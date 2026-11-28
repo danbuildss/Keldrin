@@ -2,6 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { createHash } from "node:crypto";
 import { TRIAL_CONSUME_SQL } from "../db/pg.ts";
 import { assetCorporateActions } from "./assetActions.ts";
+import { listEvents, type ConsumerEvent } from "./events.ts";
 import { navHistory } from "./nav.ts";
 import { marketContext, liveLatestRound, type DexReader, type RoundReader } from "./marketContext.ts";
 import { batchRead, liveDex } from "./dex.ts";
@@ -88,10 +89,9 @@ async function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
     clearTimeout(t);
   }
 }
-async function nextAction(db: PGlite, token: string) {
-  const ca = await assetCorporateActions(db, token);
-  if (ca.status !== 200) throw new Error("corporate actions");
-  const e = (((ca.body as { data?: Record<string, any>[] }).data ?? []).filter((x) => x.status === "predicted")).sort((a, b) => String(a.expected_adjustment_date ?? "").localeCompare(String(b.expected_adjustment_date ?? "")))[0];
+/** The soonest predicted corporate action for one token, from an events list read once per answer. */
+function nextAction(events: ConsumerEvent[], token: string) {
+  const e = events.filter((x) => x.contract_address.toLowerCase() === token.toLowerCase() && x.status === "predicted").sort((a, b) => String(a.expected_adjustment_date ?? "").localeCompare(String(b.expected_adjustment_date ?? "")))[0];
   return e ? { event_type: e.event_type, expected_adjustment_date: e.expected_adjustment_date ?? null, per_share: e.per_share ?? null } : null;
 }
 
@@ -119,13 +119,15 @@ export async function snapshot(db: PGlite, now = new Date(), readRound: RoundRea
     }
   }
   try {
+    // corporate actions for every stock in one read (was one full events read per stock)
+    const events = await withDeadline(listEvents(db), Math.max(1_000, BUDGET_MS - (Date.now() - started)));
     // at most 4 stocks in flight: the public RPC throttles a burst of ~40 reads
     const stocks = await withDeadline(mapLimit(feeds, 4, async (f) => {
       const mc = await marketContext(db, f.token_address, now, readRound, readDex);
       if (mc.status !== 200) throw new Error("market context");
       const d = (mc.body as { data: Record<string, any> }).data;
       if (TRANSIENT.has(d.nav_unavailable_reason) || TRANSIENT.has(d.dex?.unavailable_reason)) throw new Error(`live read ${d.symbol}`);
-      return { symbol: d.symbol as string, token: d.token, nav: d.nav, nav_unavailable_reason: d.nav_unavailable_reason ?? null, staleness: d.staleness, dex: d.dex, next_corporate_action: await nextAction(db, f.token_address) };
+      return { symbol: d.symbol as string, token: d.token, nav: d.nav, nav_unavailable_reason: d.nav_unavailable_reason ?? null, staleness: d.staleness, dex: d.dex, next_corporate_action: nextAction(events, f.token_address) };
     }), Math.max(1_000, BUDGET_MS - (Date.now() - started)));
     const verified = stocks.filter((s) => !UNVERIFIED.has(s.nav_unavailable_reason)).sort((a, b) => a.symbol.localeCompare(b.symbol));
     return { status: 200, body: { data: { market: marketNow(Math.floor(now.getTime() / 1000)), count: verified.length, stocks: verified }, meta: { note: "Verified data with provenance, not advice. The NAV is Chainlink's last published total-return reference, not a live equity price." } } };

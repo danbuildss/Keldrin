@@ -82,14 +82,23 @@ export async function listEvents(db: PGlite, f: { contract?: string | null; stat
   const out: ConsumerEvent[] = [];
 
   // Applied actions
+  // one query per table (was one reconciliation lookup per record: ~170 round trips per snapshot)
   const applied = (await db.query<{ record_id: string; revision: number; payload: any; payload_sha256: string; reviewed_at: string }>(
-    "SELECT record_id, revision, payload, payload_sha256, reviewed_at FROM confirmed_records WHERE payload->'action'->>'status' = 'applied'",
+    `SELECT record_id, revision, payload, payload_sha256, reviewed_at FROM confirmed_records WHERE payload->'action'->>'status' = 'applied'${f.contract ? " AND lower(payload->'asset'->>'contract_address') = lower($1)" : ""}`,
+    f.contract ? [f.contract] : [],
   )).rows;
+  const recons = new Map<string, { payload: any; created_at: string }>();
+  if (applied.length) {
+    // latest CONFIRMED reconciliation of each record's exact payload (same rule as before, in one query)
+    for (const x of (await db.query<{ record_id: string; payload: any; created_at: string }>(
+      `SELECT DISTINCT ON (r.record_id) r.record_id, r.payload, r.created_at FROM reconciliations r
+         JOIN unnest($1::text[], $2::text[]) AS k(id, sha) ON r.record_id = k.id AND r.record_payload_sha256 = k.sha
+        WHERE r.review_verdict = 'CONFIRMED' ORDER BY r.record_id, r.created_at DESC`,
+      [applied.map((r) => r.record_id), applied.map((r) => r.payload_sha256)],
+    )).rows) recons.set(x.record_id, x);
+  }
   for (const r of applied) {
-    const recon = (await db.query<{ payload: any; created_at: string }>(
-      "SELECT payload, created_at FROM reconciliations WHERE record_id=$1 AND record_payload_sha256=$2 AND review_verdict='CONFIRMED' ORDER BY created_at DESC LIMIT 1",
-      [r.record_id, r.payload_sha256],
-    )).rows[0];
+    const recon = recons.get(r.record_id);
     const a = r.payload.action;
     const decl = recon?.payload?.declaration ?? null;
     const cls = classifyApplied(a.effective.time, decl, { type: eventType(a.operator_description), ratio: a.ratio });

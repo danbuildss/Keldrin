@@ -173,3 +173,16 @@ test("bundled handler: within_days, supply_state, leaderboard sort and their val
     await db.close();
   }
 });
+
+test("bundled handler: /v1/overview has one cache key (a query string redirects to the plain URL)", async () => {
+  const { db, srv } = await setup();
+  try {
+    const port = (srv.address() as AddressInfo).port;
+    const r = await fetch(`http://127.0.0.1:${port}/v1/overview?x=${Math.random()}`, { redirect: "manual" });
+    assert.equal(r.status, 308);
+    assert.equal(r.headers.get("location"), "/v1/overview");
+  } finally {
+    srv.close();
+    await db.close();
+  }
+});

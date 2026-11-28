@@ -16,9 +16,10 @@ export async function assetCorporateActions(db: PGlite, contract: string): Promi
   const events = await listEvents(db, { contract });
   const ids = [...new Set(events.map((e) => e.record_id).filter((x): x is string => !!x))];
   const recs = new Map<string, { payload: Json; review_id: string }>();
-  for (const id of ids) {
-    const r = (await db.query<{ payload: Json; review_id: string }>("SELECT payload, review_id FROM confirmed_records WHERE record_id=$1", [id])).rows[0];
-    if (r) recs.set(id, { payload: typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload, review_id: r.review_id });
+  if (ids.length) {
+    for (const r of (await db.query<{ record_id: string; payload: Json; review_id: string }>("SELECT record_id, payload, review_id FROM confirmed_records WHERE record_id = ANY($1::text[])", [ids])).rows) {
+      if (!recs.has(r.record_id)) recs.set(r.record_id, { payload: typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload, review_id: r.review_id });
+    }
   }
   const data = events.map((e) => {
     const rec = e.record_id ? recs.get(e.record_id) : undefined;

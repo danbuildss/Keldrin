@@ -12,6 +12,12 @@ issued count shows on the site after its next run), `missing_explained`, `status
 (per network address), Bankr skill copy refreshed. 177 tests pass. Drafts for Bankr (fixes done, yes to the app with
 three conditions; skill-listing note) in docs/outreach/ADOPTION_LAUNCH_DRAFTS.md §6–7. Webhooks deferred.
 
+**Explorer fix (audit finding 1).** /v1/overview took 12–13 s against a 13 s budget and often returned 503:
+each build made 306 database round trips, 169 of them one reconciliation lookup per record per stock. Now 96
+(events read once per answer; reconciliations and records batched). A failed rebuild serves the instance's last complete
+overview (≤ 30 min, labelled); query strings redirect to the single cached URL. CLI 0.7.2 merged (PR #43); the
+founder runs "Publish CLI to npm" (the session's GitHub token can't start workflows).
+
 **Agent visibility (Alex Astro, CD-006/007).** Landing page problem section (PR #42). New /agents guide: MCP setup for
 Claude Code, Cursor and Claude Desktop, the existing 12 tools (kept in step with the server by a test), example prompts,
 x402 for agents, reproducible demo `scripts/mcp-demo.mjs` (7/7 steps pass against production). Quickstart in three

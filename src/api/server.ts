@@ -31,6 +31,9 @@ function send(res: ServerResponse, status: number, body: Json | string, type = "
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
 
+/** This instance's last complete /v1/overview, served (labelled) if a rebuild fails within 30 minutes. */
+let lastOverview: { at: number; body: Json } | null = null;
+
 /** Per-client fixed-window rate limit (per instance; the CDN cache absorbs most repeat reads). */
 const RATE = { limit: Number(process.env.RATE_LIMIT_PER_MIN ?? 120), windowMs: 60_000 };
 const hits = new Map<string, { n: number; reset: number }>();
@@ -200,7 +203,15 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
       return send(res, out.status, out.status === 200 ? withMeta(out.body as Json) : (out.body as Json), undefined, out.status !== 200 ? "no-store" : (out.body as { data?: { x402_payments?: unknown } }).data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
     }
     if (p === "/v1/overview") {
-      const out = await overview(db);
+      // one cache key: a query string would make the CDN rebuild the whole overview live on every call
+      if (url.search) { res.writeHead(308, { location: "/v1/overview", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" }); return res.end(); }
+      let out = await overview(db);
+      if (out.status === 200) lastOverview = { at: Date.now(), body: out.body as Json };
+      else if (lastOverview && Date.now() - lastOverview.at < 30 * 60_000) {
+        // a slow rebuild must not blank the Explorer: serve this instance's last complete overview (≤ 30 min), labelled
+        const b = lastOverview.body as { data: unknown; meta?: Record<string, unknown> };
+        out = { status: 200, body: { ...b, meta: { ...(b.meta ?? {}), served_from: "last_complete_overview", built_at: new Date(lastOverview.at).toISOString(), rebuild_failed: (out.body as { error?: { code?: string } })?.error?.code ?? "error" } } };
+      }
       return send(res, out.status, out.status === 200 ? withMeta(out.body as Json) : (out.body as Json), undefined, out.status === 200 ? "public, max-age=60, s-maxage=120, stale-while-revalidate=1800" : "no-store"); // served instantly from the CDN; refreshed in the background
     }
     if (p === "/health") {
