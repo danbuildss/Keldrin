@@ -43,10 +43,10 @@
 <nav id="nav"></nav>
 <main class="wrap">
 <section class="rv" style="padding-bottom:10px"><span class="label">Documentation</span><h1>Build on the verified record.</h1>
-<p class="lead">Everything you need to use keldrin from code or from an agent: the REST API, the MCP server, the CLI and the agent skill, how values are verified, what is covered and what is not. Free, keyless, read-only. Base URL <code>BASE</code>.</p></section>
+<p class="lead">Everything you need to use keldrin from code or from an agent (built for Agentic Stock Finance): the REST API, the MCP server, the CLI and the agent skill, how values are verified, what is covered and what is not. Free, keyless, read-only. Base URL <code>BASE</code>.</p></section>
 <div class="dc">
 <aside aria-label="Contents">
-<b>Start</b><a href="#intro">Introduction</a><a href="#quickstart">Quickstart</a><a href="#coverage">Data and coverage</a>
+<b>Start</b><a href="#intro">Introduction</a><a href="#quickstart">Quickstart</a><a href="/agents">Agent integration guide</a><a href="#coverage">Data and coverage</a>
 <b>Interfaces</b><a href="#api">REST API reference</a><a href="#examples">Requests and responses</a><a href="#mcp">MCP server</a><a href="#cli">CLI</a><a href="#skill">Agent skill</a>
 <b>Data</b><a href="#nav">Historical NAV</a><a href="#actions">Corporate actions</a><a href="#context">Market context</a><a href="#dex">DEX pricing and liquidity</a><a href="#earnings">Earnings releases</a><a href="#adoption">Onchain adoption</a>
 <b>Trust</b><a href="#verification">Verification</a><a href="#freshness">Freshness and sessions</a><a href="#errors">Errors and unknown states</a>
@@ -59,11 +59,17 @@
 <p>keldrin is informational. It is not an exchange, a trading agent, an adviser or an execution-critical price oracle, and it is not affiliated with Coinbase, Chainlink, Base, Clanker or Bankr.</p>
 
 <h2 id="quickstart">Quickstart</h2>
-<p>No account and no key. Find a token, then ask for what you need.</p>
+<p>No account and no key. Three interfaces over the same verified data; choose the one that fits. MCP does not replace the REST API.</p>
+<h3>1. MCP, for AI agents</h3>
+<pre data-copy><code>claude mcp add --transport http keldrin BASE/mcp</code></pre>
+<p>Then ask your agent, for example: "Is NVDAc's price trustworthy right now? Show the Chainlink round id." Other clients, all 12 tools, example prompts and a reproducible demo: <a href="/agents">agent integration guide</a>.</p>
+<h3>2. REST API, for apps and backends</h3>
 <pre data-copy><code>curl BASE/v1/assets | head -c 600</code></pre>
 <pre data-copy><code>curl BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/corporate-actions</code></pre>
 <pre data-copy><code>curl "BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/nav/history?interval=daily&amp;from=2026-11-01"</code></pre>
-<p>The address above is NVDAc. Prefer contract addresses over symbols: several tokens can share a symbol. Agents: add the MCP server (<a href="#mcp">below</a>). Terminal: <code>npx -y keldrin context NVDAc</code>.</p>
+<p>The address above is NVDAc. Prefer contract addresses over symbols: several tokens can share a symbol.</p>
+<h3>3. CLI, for terminals and scripts</h3>
+<pre data-copy><code>npx -y keldrin context NVDAc</code></pre>
 
 <h2 id="coverage">Data and asset coverage</h2>
 <p class="live" id="cov">Reading live coverage…</p>
@@ -91,7 +97,7 @@
 <pre data-copy id="ex-asset"><code>loading…</code></pre>
 
 <h2 id="mcp">MCP server</h2>
-<p>A remote MCP server (Streamable HTTP, stateless, every tool read-only) at <code>BASE/mcp</code>. Listed in the official MCP Registry.</p>
+<p>A remote MCP server (Streamable HTTP, stateless, every tool read-only) at <code>BASE/mcp</code>. Listed in the official MCP Registry. Setup for Cursor and Claude Desktop, example prompts, x402 for agents and a reproducible demo: <a href="/agents">agent integration guide</a>.</p>
 <pre data-copy><code>claude mcp add --transport http keldrin BASE/mcp</code></pre>
 <p>Or run it locally over stdio through the CLI:</p>
 <pre data-copy><code>claude mcp add keldrin -- npx -y keldrin mcp</code></pre>

@@ -89,3 +89,6 @@ Phase 2 (2026-11-27): DONE — gate passed (BACKEND_PROOF.md). P2-01 SEC calenda
 | T070 | P0 | Launch refinements: X, attribution, /docs, /contact, coverage labels, mobile | BUILT 2026-11-28; production audit after merge | |
 | T071 | P0 | Bankr agent review fixes (supply_state, status_description, within_days, leaderboard, closure flag, free-try docs) | BUILT 2026-11-28; issued count appears after the next robot run | Founder approved |
 | T072 | P2 | Bankr builds a keldrin dashboard app on Bankr | WAITING on Bankr; founder reviews before public | §6 drafts |
+| T073 | P0 | Landing page problem section (CD-006) | BUILT; PR #42 | |
+| T074 | P0 | Agent integration visibility: /agents, quickstart paths, MCP demo, single-line MCP replies (CD-007) | BUILT 2026-11-28 | |
+| T075 | P2 | Publish keldrin CLI 0.7.2 to npm (stdio re-serialise fix) | WAITING: founder approval to publish | |

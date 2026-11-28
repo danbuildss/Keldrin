@@ -156,7 +156,14 @@ var commands = {
           id = JSON.parse(line).id ?? null;
           const r = await fetch(API + "/mcp", { method: "POST", headers: { "content-type": "application/json", "user-agent": "keldrin-cli/" + VERSION }, body: line, signal: AbortSignal.timeout(3e4) });
           if (r.status === 202) continue;
-          process.stdout.write((await r.text()).trim() + "\n");
+          const text = (await r.text()).trim();
+          let one;
+          try {
+            one = JSON.stringify(JSON.parse(text));
+          } catch {
+            one = JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32603, message: `Keldrin answered HTTP ${r.status} with a non-JSON body` } });
+          }
+          process.stdout.write(one + "\n");
         } catch (e) {
           if (id !== null) process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32603, message: "Keldrin unreachable: " + e.message } }) + "\n");
         }
