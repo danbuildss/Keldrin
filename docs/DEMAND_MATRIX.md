@@ -40,3 +40,15 @@ The evidence column counts distinct builders (CUSTOMER_DISCOVERY.md). The availa
 | uiMultiplier with dates | CD-003 | Indexed and verified, not surfaced | corporate-actions route (Phase 6) |
 | Freshness across closures | CD-003 | Partial | market-context (Phase 6) |
 | Free server tier + limits | CD-003, CD-002 | ✅ keyless | Edge rate limit + docs |
+
+## Added 2026-11-28 from CD-004 / CD-005 (Stanislou, Clanker ecosystem); availability measured in docs/research/CLANKER_V5.md
+| Need | Requested by | Keldrin today | Feasible next | Data source and availability | Notes |
+|---|---|---|---|---|---|
+| Verifiable NAV | CD-003, CD-004 (tested, "useful") | ✅ 13 stocks | Add a stock when Coinbase lists a feed **and** the token is in its registry (COINc has a feed, not yet in the registry) | Chainlink onchain | Coinbase publishes 14 feeds today |
+| Market session context | CD-003, CD-004 (tested, "useful") | ✅ `/v1/market/session`, `…/market-context` | — | Deterministic NYSE calendar | — |
+| Clanker v5 pool support | CD-004 | ❌ (hooked pools excluded by design) | Verified registry of stock-paired v5 pools; **not** a stock price | v5 factory + PoolManager logs, StateView; all public | v5 pools price the community token in the stock |
+| Clear coverage per stock | CD-004 | ✅ `coverage_level` + `capabilities` in `/v1/assets` | Add a `reason` per missing capability | Our own records | docs/research/ASSET_COVERAGE_AUDIT.md |
+| Launches per stock | CD-005 (suggested) | ❌ | `/v1/assets/{c}/adoption` | v5 factory `Launched`; 546 since 2026-10-31 | Works for all 435 stocks, no NAV needed |
+| Pool volume per stock | CD-005 (suggested) | ❌ | Same endpoint, in stock-token units; dollars only at NAV | PoolManager `Swap` | Tax treatment to reconcile with the hook's `Trade` event first |
+| Pool liquidity | CD-005 (implied) | ❌ | Later | v4 per-pool accounting | Single-sided, locked; not comparable to a normal pool |
+| Demand-led coverage priority | CD-005 | ❌ | Rank research effort by launches and swaps | Above | MUc, TTWOc, GMEc lead among stocks without NAV |

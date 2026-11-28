@@ -7,12 +7,13 @@ The central record of builder conversations and evidence of demand. Rules:
 
 Detail lives in `docs/DEMAND_MATRIX.md` (needs → capabilities), `docs/INTEGRATION_PIPELINE.md` (who and status) and `docs/TOKEN_RESEARCH.md` (exploratory, separate from approved scope).
 
-## Summary (as of 2026-11-27)
+## Summary (as of 2026-11-28)
 
 | ID | Who | Channel | Strongest evidence | Status | Next action (owner) |
 |---|---|---|---|---|---|
 | CD-001 | Hector, admin of a Stocks Maxxing Telegram group | Telegram, then DM | Specific request: earnings, dividends, onchain data | Conversation open; **not** a customer or partner | Founder continues in DM; ask what he would integrate and for what |
 | CD-003 | MAXXAGENT builder (Stocks Maxxing, Agentic Stock Finance) | Public post relayed by founder | **Built it themselves**: NAV history from raw rounds, risk, market hours, liquidity checks, B20 watcher; open-source code (MIT) | **Agreed to test endpoints**; no integration commitment | Test package sent by the founder 2026-11-28 (/start.md + 3 live URLs; docs/partners/MAXXAGENT_TEST_MESSAGE_V2.md). Awaiting their feedback. |
+| CD-004/005 | Stanislou, Clanker ecosystem | Telegram (relayed by founder) | **Tested the API** (NVDAc); said verifiable NAV and market session are useful; specific request: Clanker v5 pool support and wider coverage | API tested, positive feedback; **not** a partner or integration | Founder replies (drafts in CD-005 below); research done: docs/research/CLANKER_V5.md, ASSET_COVERAGE_AUDIT.md, STOCK_PAIR_INTELLIGENCE.md. Build only after founder approval |
 | CD-002 | Bankr (agent / team) | Reply to founder's brief | Specific requests (fields, statuses, diff feed, late flag) plus an offer to host x402 | Interested; no commitment | Founder shares the live API; ask them to test `/v1/events` against GOOGLc (Dec 14) and NVDAc (Dec 23) |
 
 ## CD-001 — Hector (2026-11-27)
@@ -40,12 +41,13 @@ Full record: `docs/BUILDER_INTERVIEWS.md` §1.
 - **Delivered since:** `/v1/events` in their field shape and `/v1/changes`, both live at https://keldrin.vercel.app.
 - **Evidence level:** specific request plus an offer. **Classification:** prospect; not a customer or partner.
 
-## Patterns so far (3 conversations, still too few to conclude)
+## Patterns so far (4 builders, still too few to conclude)
 - **Dividends and corporate actions with onchain effect:** both.
 - **Onchain data:** both (Bankr: multiplier and tx proof; Hector: unspecified).
 - **Earnings:** Hector only.
 - **Token interest:** Hector only. Bankr's interest is in x402 per-call payment, not a token.
-- **Historical NAV, risk, market sessions, B20 policies:** CD-003 only, but backed by code they wrote themselves.
+- **Historical NAV, risk, market sessions, B20 policies:** CD-003, backed by code they wrote themselves. Market session and verifiable NAV now also confirmed useful by CD-004 after testing.
+- **Onchain usage of stock tokens (launches, pairs, volume):** CD-004/005 only.
 
 ## CD-003 — MAXXAGENT (2026-11-27)
 (The founder's brief called this "Update 002"; CD-002 is already Bankr, so this is CD-003.)
@@ -63,3 +65,27 @@ Full record: `docs/BUILDER_INTERVIEWS.md` §1.
 > "Yes, it would replace a good part of it: the Chainlink round history we read and cache for volatility/drawdown, and the session logic (market hours, holidays, the NAV vs DEX gap) … Happy to test it and give honest feedback. What would matter for us: Verifiable sources: Chainlink feed + round IDs behind each NAV point … Multipliers / corporate actions per B20 token (dividends, splits, uiMultiplier), with dates … Clear freshness … A free tier we can call from the server, plus reasonable rate limits. We'd keep our own onchain reads as a fallback … we're heads-down until the Dec 12 deadline, so we can test an endpoint or two now and integrate properly after."
 - **Evidence level:** willingness to test plus explicit requirements. **Classification:** design partner candidate; not a customer, partner or integration.
 - Plan: docs/PLAN_DEVELOPER_RELEASE.md · Partner page: docs/partners/MAXXAGENT.md
+
+## CD-004 — Stanislou, Clanker ecosystem (2026-11-28)
+(The founder's "Customer Discovery Update 004".)
+- **Who:** Stanislou, involved with the Clanker ecosystem (token launcher on Base). Role and authority to commit for Clanker: unknown.
+- **Verbatim (as relayed):**
+  > "tried the api with NVDAc, the verifiable NAV and market session context are useful.
+  > the main thing for us is clanker v5 support, since that's where we're focusing our building efforts. your docs mention v4 pools without hooks. could you support our v5 pools too?
+  > also noticed 13 assets have full coverage out of 435 listed. what's the main constraint for the others? missing NAV feeds, liquidity, or still going through verification? trying to understand which stock pairs our builders could use this with"
+- **Evidence level:** first externally reported API test, plus a specific request. Stronger than praise; weaker than a commitment. We have not seen the test calls ourselves (no per-user logs are kept).
+- **Requests:** (1) Clanker v5 pool support; (2) an explanation of the 13 / 435 coverage and which stocks builders can use.
+- **Classification:** prospect and possible distribution channel; **not** a partner, customer or integration.
+- **Answers found:** docs/research/CLANKER_V5.md (v5 pools price the community token in the stock, so they cannot give a stock price; what can be served is a verified registry of stock-paired launches and their activity) and docs/research/ASSET_COVERAGE_AUDIT.md (why 13 / 435).
+
+## CD-005 — Stanislou follow-up (2026-11-28)
+- **Verbatim (as relayed):**
+  > "makes sense on the verified feeds. i don't have a specific list of stocks to prioritize yet. i'd probably look at what builders are actually using on clanker, which stocks they're pairing new tokens with, how many launches each gets and what volume those pools are doing. that could help guide coverage.
+  > here's the v5 contract reference with the Base addresses and hook details: https://github.com/clanker-devco/DOCS/blob/main/references/core-contracts/v5.md
+  > our v5 pools run on uniswap v4 with the clanker hook. let me know if you run into questions while looking into it"
+- He also asked about a group with toady (founder decides; nothing sent by Claude).
+- **Suggested capabilities:** launches per stock, which stocks are paired, pool volume, to guide coverage. Recorded as a suggestion, not an order.
+- **What the chain shows (measured 2026-11-28, block 63,419,035):** 546 v5 launches paired with 53 stocks; 5,477 swaps; NVDAc and MUc carry 80% of swaps; MUc, TTWOc and GMEc have launches but no NAV feed. Detail: docs/research/STOCK_PAIR_INTELLIGENCE.md.
+- **Note on the founder's mock-up:** the "248 launches / $1.24M 24 h volume" concept in the brief was marked fictional. Real figures differ (546 launches; stock-side volume of about 1,050 NVDAc tokens since launch, roughly $157k at the 2026-11-27 NAV of $149.61, an estimate, not a record, much less for other stocks). Only measured numbers may be used.
+- **Questions to send him (founder, if approved):** docs/research/CLANKER_V5.md §5.
+- **Next:** founder reviews the findings and approves or rejects the MVP in STOCK_PAIR_INTELLIGENCE.md.

@@ -78,3 +78,8 @@ Phase 2 (2026-11-27): DONE — gate passed (BACKEND_PROOF.md). P2-01 SEC calenda
 | T059 | P1 | Phase 3 outreach and build-in-public drafts | DRAFTED 2026-11-28 (docs/outreach/PHASE3_DRAFTS.md); founder sends |
 | T060 | P1 | Reliable robot schedule via cron-job.org (founder creates token + 2 jobs + optional overview warm-up job; then GitHub schedules removed) | WAITING on founder |
 | T061 | P1 | Link preview image (og:image, Twitter card) on every page | BUILT 2026-11-28 (public/og.png 1200x630) |
+| T062 | P0 | Clanker v5 feasibility (CD-004/005) | RESEARCH DONE 2026-11-28 (docs/research/CLANKER_V5.md); nothing built | Founder decides on MVP |
+| T063 | P0 | Asset coverage audit: why 13/435 | RESEARCH DONE 2026-11-28 (docs/research/ASSET_COVERAGE_AUDIT.md) | Founder decides on fixes |
+| T064 | P0 (proposed) | Stock-pair intelligence MVP: v5 launch + swap indexer, independent pool verifier, `/v1/assets/{c}/adoption`, `/v1/pairs`, `/v1/pairs/overview`, MCP tool, Explorer section | PROPOSED, needs founder approval | docs/research/STOCK_PAIR_INTELLIGENCE.md |
+| T065 | P1 (proposed) | Coverage `reason` per missing capability in `/v1/assets` and Explorer; DEX discovery for non-NAV stocks | PROPOSED, needs founder approval | docs/research/ASSET_COVERAGE_AUDIT.md |
+| T066 | P1 | Launch videos B and A | WAITING (after the Clanker work; ideas in docs/launch-video/IDEAS.md) | Founder |
