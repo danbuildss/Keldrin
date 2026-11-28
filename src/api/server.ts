@@ -203,8 +203,6 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
       return send(res, out.status, out.status === 200 ? withMeta(out.body as Json) : (out.body as Json), undefined, out.status !== 200 ? "no-store" : (out.body as { data?: { x402_payments?: unknown } }).data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
     }
     if (p === "/v1/overview") {
-      // one cache key: a query string would make the CDN rebuild the whole overview live on every call
-      if (url.search) { res.writeHead(308, { location: "/v1/overview", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" }); return res.end(); }
       let out = await overview(db);
       if (out.status === 200) lastOverview = { at: Date.now(), body: out.body as Json };
       else if (lastOverview && Date.now() - lastOverview.at < 30 * 60_000) {
