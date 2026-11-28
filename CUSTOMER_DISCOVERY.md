@@ -89,3 +89,11 @@ Full record: `docs/BUILDER_INTERVIEWS.md` §1.
 - **Note on the founder's mock-up:** the "248 launches / $1.24M 24 h volume" concept in the brief was marked fictional. Real figures differ (546 launches; stock-side volume of about 1,050 NVDAc tokens since launch, roughly $157k at the 2026-11-27 NAV of $149.61, an estimate, not a record, much less for other stocks). Only measured numbers may be used.
 - **Questions to send him (founder, if approved):** docs/research/CLANKER_V5.md §5.
 - **Next:** founder reviews the findings and approves or rejects the MVP in STOCK_PAIR_INTELLIGENCE.md.
+
+## Website positioning and communication
+
+### CD-006 — Alex Astro: landing page clarity (2026-11-28)
+- **Feedback (as summarised by the founder, not verbatim):** Alex understood that keldrin provides financial data verification, but had to guess the underlying problem it solves. The landing page explained what keldrin does and how it works, not why a developer needs it.
+- **Type:** positioning and communication; not a feature request, not a commitment.
+- **Response (approved by the founder, 2026-11-28):** a short problem section right after the hero ("Financial data is fragmented. Building with it shouldn't be."), covering three problems: (1) data scattered across Chainlink, SEC filings, token contracts and DEX pools; (2) stale, uncertain or hard-to-verify values; (3) every team rebuilding the same collection, checks and maintenance. keldrin is introduced as the answer: one integration for unified, independently verified financial intelligence. The hero paragraph was rewritten to lead with the customer benefit ("build with tokenized stocks without building the data layer behind them"). The hero headline, branding and visual identity are unchanged.
+- **Next:** founder asks Alex (and the next new visitor) whether the problem is now clear on first read, without explanation.
