@@ -51,3 +51,4 @@
 2026-11-28 — CD-004/005 (Stanislou, Clanker ecosystem) research: Clanker v5, coverage audit, stock-pair intelligence. Nothing built. Lesson: check token decimals before computing volume (stock tokens are 8 decimals), and never assume block time (Base is 0.2 s now).
 
 2026-11-28 — Built the Clanker v5 stock-pair integration and the coverage fixes. Lesson: the independent review caught that Clanker's swap event logs the stock after tax on buys but before tax on sells; always test both trade directions against real ERC-20 transfers before publishing volume.
+- 2026-11-28: Bankr published an app on keldrin's API (bankr.bot/apps/keldrin-adoption); launch audit done; Explorer fixed (306→96 DB round trips) after a redirect-loop hotfix; CLI 0.7.2 published; video A rendered.

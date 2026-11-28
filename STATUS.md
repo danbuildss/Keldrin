@@ -12,6 +12,13 @@ issued count shows on the site after its next run), `missing_explained`, `status
 (per network address), Bankr skill copy refreshed. 177 tests pass. Drafts for Bankr (fixes done, yes to the app with
 three conditions; skill-listing note) in docs/outreach/ADOPTION_LAUNCH_DRAFTS.md §6–7. Webhooks deferred.
 
+**Bankr built an app on keldrin's API (2026-11-28):** https://bankr.bot/apps/keldrin-adoption, a Tokenized Stock
+Adoption dashboard using /v1/adoption/leaderboard, /v1/pairs and /v1/events. It is the first outside product built on
+keldrin. Founder reviewed it against our data before it went public (volume labelled as stock tokens, gross; NAV-dot
+legend accurate; "data by keldrin", not affiliated). Not a partnership; reward terms still requested in writing.
+Video A rendered with live numbers (docs/launch-video). CLI 0.7.2 on npm. Open audit items: free-try race, overview
+cache bypass (needs a Vercel preview test), writer review grants on core tables, role tests in CI.
+
 **Explorer fix (audit finding 1).** /v1/overview took 12–13 s against a 13 s budget and often returned 503:
 each build made 306 database round trips, 169 of them one reconciliation lookup per record per stock. Now 96
 (events read once per answer; reconciliations and records batched). A failed rebuild serves the instance's last complete
