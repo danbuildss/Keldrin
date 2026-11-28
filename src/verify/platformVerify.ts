@@ -8,11 +8,12 @@ import { v4PoolId } from "./dexVerify.ts";
 // decoding. Two reviews:
 //   1. POOL review (once per pool, public Base RPC = a different provider from the indexer's): the pool id recomputes
 //      from its key; the hook is the pinned v5 hook; the factory says the token is one of its launches; the hook's
-//      own poolConfig names the same community token and stock; the pool is initialized; the launch receipt shows the
-//      same pool, stock, block and tax. Any mismatch: REJECTED. Unreadable: UNSURE (retried, up to 3 times).
-//   2. SCAN review (once per indexer scan window): an independent recount of launches, swaps and tax events in the
-//      window with its own log decoding, compared exactly with what was stored; plus a spot check of stored swaps
-//      against their transaction receipts on the public RPC. Any mismatch: REJECTED.
+//      own poolConfig names the same community token and stock and the same frozen tax; the pool is initialized; the
+//      launch receipt shows the same pool, stock, block and tax. Any mismatch: REJECTED. Unreadable: UNSURE (retried, up to 3 times).
+//   2. SCAN review (once per indexer scan window): an independent recount of launches, swaps, tax events, tax pairing
+//      and gross volume in the window with its own log decoding, compared exactly with what was stored. The recount
+//      reads logs through the indexer's provider (Base's public RPC refuses large eth_getLogs); a sample of stored swaps
+//      is re-read from their receipts on the public RPC, a different provider. Any mismatch: REJECTED.
 // Only pools with a CONFIRMED pool review, and only activity inside the contiguous run of CONFIRMED scan windows, are
 // served (src/api/adoption.ts).
 
@@ -60,8 +61,13 @@ export function judgePool(p: StoredLaunch, chain: { stockVerified: boolean; isLa
   const id = v4PoolId({ currency0: p.currency0.toLowerCase(), currency1: p.currency1.toLowerCase(), fee: p.fee, tickSpacing: p.tick_spacing, hooks: p.hooks.toLowerCase() }).toLowerCase();
   add("pool id = keccak256(PoolKey)", id === p.pool_ref.toLowerCase() ? "CONFIRMED" : "REJECTED", id);
   add("factory isLaunchToken(token)", chain.isLaunchToken === null ? "UNSURE" : w(chain.isLaunchToken, 0) === 1n ? "CONFIRMED" : "REJECTED", chain.isLaunchToken ?? "unreadable");
-  if (chain.poolConfig === null) add("hook poolConfig names the token and the stock", "UNSURE", "unreadable");
-  else add("hook poolConfig names the token and the stock", wAddr(chain.poolConfig, 2) === tok && wAddr(chain.poolConfig, 3) === stock ? "CONFIRMED" : "REJECTED", `${wAddr(chain.poolConfig, 2)} / ${wAddr(chain.poolConfig, 3)}`);
+  if (chain.poolConfig === null) add("hook poolConfig names the token and the stock, with the stored tax", "UNSURE", "unreadable");
+  else {
+    add("hook poolConfig names the token and the stock", wAddr(chain.poolConfig, 2) === tok && wAddr(chain.poolConfig, 3) === stock ? "CONFIRMED" : "REJECTED", `${wAddr(chain.poolConfig, 2)} / ${wAddr(chain.poolConfig, 3)}`);
+    // the hook's own frozen tax (its state, not the factory's launch log the indexer decoded): words 16 / 17, 1e8 = 100%
+    const hb = Number(w(chain.poolConfig, 16)) / 1e6, hs = Number(w(chain.poolConfig, 17)) / 1e6;
+    add("hook's frozen buy/sell tax equals the stored tax", hb === p.config.buy_tax_pct && hs === p.config.sell_tax_pct ? "CONFIRMED" : "REJECTED", `hook ${hb}%/${hs}% vs stored ${p.config.buy_tax_pct}%/${p.config.sell_tax_pct}%`);
+  }
   add("pool initialized (StateView sqrtPriceX96 > 0)", chain.slot0 === null ? "UNSURE" : w(chain.slot0, 0) > 0n ? "CONFIRMED" : "REJECTED", chain.slot0 ? hx(w(chain.slot0, 0)) : "unreadable");
   if (!chain.receipt) add("launch receipt", "UNSURE", "unreadable");
   else {
@@ -132,22 +138,25 @@ async function logs(rpc: Rpc, address: string, topics: (string | string[])[], fr
   return out;
 }
 
-type Window = { scan_id: string; from_block: string; to_block: string; rejected: { pool_ref: string }[] };
+type Window = { scan_id: string; from_block: string; to_block: string; rejected: { pool_ref: string }[]; stocks: string[] | null };
 
 /** Scan reviews: independent recount of each stored indexer window. `logsRpc` reads logs; `receiptRpc` (public RPC)
  *  spot-checks stored swaps against their receipts. */
 export async function verifyScans(db: PGlite, logsRpc: Rpc, receiptRpc: Rpc = (m, p) => navTransport.rpc(m, p), limit = 20, spot = 8): Promise<Record<string, number>> {
   const scans = (await db.query<Window>(
-    `SELECT s.scan_id, s.from_block::text AS from_block, s.to_block::text AS to_block, s.rejected FROM platform_scans s
+    `SELECT s.scan_id, s.from_block::text AS from_block, s.to_block::text AS to_block, s.rejected, s.stocks FROM platform_scans s
       WHERE s.platform=$1 AND s.version=$2 AND NOT EXISTS (SELECT 1 FROM platform_scan_reviews r WHERE r.scan_id=s.scan_id AND r.verdict IN ('CONFIRMED','REJECTED'))
         AND (SELECT count(*) FROM platform_scan_reviews u WHERE u.scan_id=s.scan_id AND u.verdict='UNSURE') < 3
       ORDER BY s.from_block LIMIT ${Math.max(1, Math.floor(limit))}`, [V5.platform, V5.version])).rows;
-  const verified = new Set((await db.query<{ k: string }>("SELECT lower(contract_address) AS k FROM assets WHERE identity_state='verified'")).rows.map((r) => r.k));
+  const current = new Set((await db.query<{ k: string }>("SELECT lower(contract_address) AS k FROM assets WHERE identity_state='verified'")).rows.map((r) => r.k));
   const tally: Record<string, number> = {};
   for (const s of scans) {
     const claims: Claim[] = [];
     const add = (claim: string, verdict: Verdict, evidence: string) => claims.push({ claim, verdict, evidence });
     const from = BigInt(s.from_block), to = BigInt(s.to_block);
+    // recount with the stock set the indexer used for this window (stored with the scan), so a later registry change
+    // cannot make a correct window look wrong
+    const verified = s.stocks && s.stocks.length ? new Set(s.stocks.map((x) => x.toLowerCase())) : current;
     try {
       // launches: recount stock-paired Launched logs, minus the ones the indexer reported as rejected
       const rej = new Set((s.rejected ?? []).map((r) => r.pool_ref.toLowerCase()));
@@ -159,28 +168,45 @@ export async function verifyScans(db: PGlite, logsRpc: Rpc, receiptRpc: Rpc = (m
       const pools = (await db.query<{ pool_ref: string; stock_token: string; community_token: string }>("SELECT lower(pool_ref) AS pool_ref, lower(stock_token) AS stock_token, lower(community_token) AS community_token FROM platform_launches WHERE platform=$1 AND version=$2 AND launch_block <= $3", [V5.platform, V5.version, s.to_block])).rows;
       const stockIs0 = new Map(pools.map((p) => [p.pool_ref, p.stock_token < p.community_token]));
       const ids = pools.map((p) => p.pool_ref);
-      const rc = { swaps: 0, stockAbs: 0n, trades: 0, fees: 0n };
+      const rc = { swaps: 0, stockAbs: 0n, trades: 0, fees: 0n, gross: 0n, unpaired: 0 };
+      const stockOf = new Map(pools.map((p) => [p.pool_ref, p.stock_token]));
       for (let i = 0; i < ids.length; i += 100) {
         const g = ids.slice(i, i + 100).map((x) => "0x" + pad32(x));
-        for (const l of await logs(logsRpc, V5.poolManager, [V5.t.swap, g], from, to)) {
-          const s0 = stockIs0.get(l.topics[1].toLowerCase());
-          if (s0 === undefined) continue;
-          rc.swaps++;
-          rc.stockAbs += abs(signed(w(l.data, s0 ? 0 : 1)));
+        const sw = (await logs(logsRpc, V5.poolManager, [V5.t.swap, g], from, to)).filter((l) => stockIs0.has(l.topics[1].toLowerCase()));
+        const tr = (await logs(logsRpc, V5.hook, [V5.t.trade, g], from, to)).filter((l) => stockIs0.has(l.topics[1].toLowerCase()));
+        // own pairing: each stock-denominated Trade belongs to the nearest earlier Swap of the same pool in the same tx
+        const taxOf = new Map<Log, bigint>();
+        for (const t of [...tr].sort((a, b) => Number(BigInt(a.logIndex) - BigInt(b.logIndex)))) {
+          if (wAddr(t.data, 0) !== stockOf.get(t.topics[1].toLowerCase())) continue;
+          const cand = sw.filter((x) => x.transactionHash === t.transactionHash && x.topics[1].toLowerCase() === t.topics[1].toLowerCase() && BigInt(x.logIndex) < BigInt(t.logIndex) && !taxOf.has(x));
+          const best = cand.sort((a, b) => Number(BigInt(b.logIndex) - BigInt(a.logIndex)))[0];
+          if (best) taxOf.set(best, w(t.data, 1));
         }
-        for (const l of await logs(logsRpc, V5.hook, [V5.t.trade, g], from, to)) {
-          if (!stockIs0.has(l.topics[1].toLowerCase())) continue;
+        for (const l of sw) {
+          const s0 = stockIs0.get(l.topics[1].toLowerCase())!;
+          const d = signed(w(l.data, s0 ? 0 : 1));
+          rc.swaps++;
+          rc.stockAbs += abs(d);
+          const tax = taxOf.get(l);
+          if (tax === undefined) rc.unpaired++;
+          // buys (stock paid in, d < 0): the trader paid |d| + tax; sells (d > 0): the pool released d before tax
+          rc.gross += d < 0 ? -d + (tax ?? 0n) : d;
+        }
+        for (const l of tr) {
           rc.trades++;
           rc.fees += w(l.data, 1);
         }
       }
-      const st = (await db.query<{ n: number; vol: string; t: number; fees: string }>(
+      const st = (await db.query<{ n: number; vol: string; t: number; fees: string; gross: string; untaxed: number }>(
         `SELECT (SELECT count(*)::int FROM platform_swaps WHERE platform=$1 AND block_number BETWEEN $2 AND $3) AS n,
                 (SELECT COALESCE(sum(abs(stock_delta_raw)),0)::text FROM platform_swaps WHERE platform=$1 AND block_number BETWEEN $2 AND $3) AS vol,
+                (SELECT COALESCE(sum(CASE WHEN stock_delta_raw < 0 THEN -stock_delta_raw + COALESCE(tax_raw,0) ELSE stock_delta_raw END),0)::text FROM platform_swaps WHERE platform=$1 AND block_number BETWEEN $2 AND $3) AS gross,
+                (SELECT count(*)::int FROM platform_swaps WHERE platform=$1 AND block_number BETWEEN $2 AND $3 AND tax_raw IS NULL) AS untaxed,
                 (SELECT count(*)::int FROM platform_trades WHERE platform=$1 AND block_number BETWEEN $2 AND $3) AS t,
                 (SELECT COALESCE(sum(quote_fee_raw),0)::text FROM platform_trades WHERE platform=$1 AND block_number BETWEEN $2 AND $3) AS fees`, [V5.platform, s.from_block, s.to_block])).rows[0];
       add("swaps in window = independent recount", rc.swaps === Number(st.n) && rc.stockAbs === BigInt(st.vol) ? "CONFIRMED" : "REJECTED", `recount ${rc.swaps} swaps / stock ${rc.stockAbs}; stored ${st.n} / ${st.vol}`);
       add("tax events in window = independent recount", rc.trades === Number(st.t) && rc.fees === BigInt(st.fees) ? "CONFIRMED" : "REJECTED", `recount ${rc.trades} / ${rc.fees}; stored ${st.t} / ${st.fees}`);
+      add("every swap has its tax, and gross volume (buys |d| + tax, sells d) = independent recount", rc.unpaired === 0 && Number(st.untaxed) === 0 && rc.gross === BigInt(st.gross) ? "CONFIRMED" : "REJECTED", `recount gross ${rc.gross}, unpaired ${rc.unpaired}; stored gross ${st.gross}, untaxed ${st.untaxed}`);
 
       // spot check stored swaps against receipts on the public RPC (a different provider)
       const sample = (await db.query<{ pool_ref: string; tx_hash: string; log_index: number; stock_delta_raw: string; token_delta_raw: string }>(

@@ -1,5 +1,13 @@
 # Status | 2026-11-28 (Clanker v5 / coverage research done; awaiting founder decision)
 
+**Now (2026-11-28): Clanker v5 integration and coverage fixes BUILT** (approved: "Approve everything and build").
+Real-chain run: 547 stock-paired launches on 53 stocks, 5,502 swaps, all 547 pools and the recount independently
+CONFIRMED. Independent review found a sell-side tax error and 6 robustness gaps; all fixed. New: `/v1/assets/{c}/adoption`,
+`/v1/pairs`, `/v1/pairs/overview`, MCP `get_adoption` / `list_stock_pairs` (12 tools), `/adoption` page, Explorer
+section, a reason for every missing capability, DEX discovery for all 435 tokens. **Next:** apply migrations 013/017 on
+Supabase, founder merges the PR, the robot backfills on its first run; then founder tells Stanislou (draft provided).
+Not a partnership.
+
 **Latest (2026-11-28, CD-004/005).** Stanislou (Clanker ecosystem) tested the API and asked for Clanker v5 support
 and wider coverage. Research done, **nothing built**: docs/research/CLANKER_V5.md, ASSET_COVERAGE_AUDIT.md,
 STOCK_PAIR_INTELLIGENCE.md. Key findings: v5 pools price the community token *in* the stock, so they can never give a

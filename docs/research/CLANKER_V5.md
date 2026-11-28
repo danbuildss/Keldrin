@@ -1,6 +1,6 @@
 # Clanker v5 stock-paired pools: feasibility (2026-11-28)
 
-Research assignment from the founder (CD-004 / CD-005, 2026-11-28). **Nothing here is built or approved.** Clanker is
+Research assignment from the founder (CD-004 / CD-005, 2026-11-28). **Approved and built on 2026-11-28** ("Approve everything and build"); how it was built: docs/ECOSYSTEM_INTEGRATIONS.md "As built". Clanker is
 not a partner and this is not an integration: Stanislou (Clanker) tested keldrin's API and asked for v5 support in a
 Telegram conversation. That is a specific request, not a commitment.
 
@@ -77,9 +77,7 @@ Per stock (stock-side volume in stock tokens, all 8 decimals; absolute stock amo
 The other 44 stocks have under 25 swaps each. Activity is concentrated: NVDAc and MUc carry 80% of all swaps.
 
 Limits of these numbers (why they are research, not a record yet):
-- **Volume is the pool's stock-side delta from the `Swap` event.** We have not yet checked whether it includes or
-  excludes the hook's tax. The hook's own `Trade(poolId, …, quoteFeeAmount, …)` event must be reconciled against it
-  before any volume is published.
+- **Tax treatment, resolved during the build:** the `Swap` event's stock leg is after tax on buys (trader paid |delta| + tax) and before tax on sells (trader received delta − tax), checked against ERC-20 transfers in real buy and sell transactions. Every swap has exactly one hook `Trade` event (5,484 of 5,484). The per-stock volume figures in the table above were computed before this was known (sum of |delta|): they are close to, but not the same as, the published gross figures.
 - **No wash-trade filtering.** One wallet can make many swaps. Unique traders per pool are not measured yet.
 - **No dollar value.** A dollar figure needs the stock's NAV × multiplier at each trade's time. Only NAV stocks can be
   valued from verified data; MUc and TTWOc have no NAV feed (see `ASSET_COVERAGE_AUDIT.md`).

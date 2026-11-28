@@ -30,8 +30,10 @@ CREATE TABLE IF NOT EXISTS platform_launches (
 CREATE INDEX IF NOT EXISTS platform_launches_stock ON platform_launches (stock_token);
 
 -- One row per pool swap (PoolManager Swap log). Primary key = log identity, so a swap can never be counted twice.
--- stock_delta_raw / token_delta_raw: the pool's signed amounts as logged (for Clanker v5 the stock leg is AFTER the
--- hook's tax; the tax is in platform_trades).
+-- stock_delta_raw / token_delta_raw: the pool's signed amounts as logged (negative = the trader paid it in).
+-- tax_raw: the platform tax of THIS swap in the stock (Clanker v5: the hook Trade event that follows the swap in the
+-- same transaction and pool), NULL if none was found. For Clanker v5 the logged stock leg is AFTER tax on buys (the
+-- trader paid |delta| + tax) and BEFORE tax on sells (the trader received delta - tax); checked on mainnet 2026-11-28.
 CREATE TABLE IF NOT EXISTS platform_swaps (
   chain_id integer NOT NULL,
   platform text NOT NULL,
@@ -43,6 +45,7 @@ CREATE TABLE IF NOT EXISTS platform_swaps (
   stock_delta_raw numeric NOT NULL,
   token_delta_raw numeric NOT NULL,
   sender text NOT NULL,
+  tax_raw numeric,
   found_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (chain_id, tx_hash, log_index)
 );
@@ -77,6 +80,7 @@ CREATE TABLE IF NOT EXISTS platform_scans (
   swaps integer NOT NULL,
   trades integer NOT NULL,
   rejected jsonb NOT NULL DEFAULT '[]'::jsonb, -- launches with a verified stock that failed the adapter's checks (not stored)
+  stocks jsonb NOT NULL DEFAULT '[]'::jsonb,   -- the verified stock set this scan filtered launches with (the verifier recounts with the same set)
   rpc_host text NOT NULL,
   scanned_at timestamptz NOT NULL DEFAULT now()
 );

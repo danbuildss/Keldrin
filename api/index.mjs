@@ -11458,30 +11458,57 @@ var clankerV5 = {
 };
 var ADAPTERS = { "clanker:v5": clankerV5 };
 
+// src/pipeline/platforms/core.ts
+var dead = (s) => s.verdict === "REJECTED" || s.verdict === "UNSURE" && s.unsure >= 3;
+function walkScans(start, scans) {
+  const byFrom = /* @__PURE__ */ new Map();
+  for (const x of scans) {
+    const k = BigInt(x.from_block).toString();
+    const cur = byFrom.get(k);
+    if (!cur || x.scanned_at > cur.scanned_at) byFrom.set(k, x);
+  }
+  const chain = [];
+  let next = start;
+  for (let s = byFrom.get(next.toString()); s; s = byFrom.get(next.toString())) {
+    if (dead(s)) return { chain, next };
+    chain.push(s);
+    next = BigInt(s.to_block) + 1n;
+  }
+  return { chain, next };
+}
+async function loadScans(db2, chainId, platform, version3) {
+  return (await db2.query(
+    `SELECT s.scan_id, s.from_block::text AS from_block, s.to_block::text AS to_block, to_char(s.to_block_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS to_time,
+            to_char(s.scanned_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS scanned_at, s.stocks,
+            (SELECT r.verdict FROM platform_scan_reviews r WHERE r.scan_id = s.scan_id ORDER BY r.checked_at DESC LIMIT 1) AS verdict,
+            (SELECT count(*)::int FROM platform_scan_reviews u WHERE u.scan_id = s.scan_id AND u.verdict = 'UNSURE') AS unsure
+       FROM platform_scans s WHERE s.chain_id=$1 AND s.platform=$2 AND s.version=$3`,
+    [chainId, platform, version3]
+  )).rows;
+}
+
 // src/api/adoption.ts
 var ADOPTION_METHOD = "adoption-1";
 var NOT_AFFILIATED = "Read from public chain data. keldrin is not affiliated with or endorsed by the platforms listed.";
 function contiguousThrough(start, scans) {
-  let next = start;
+  const { chain } = walkScans(start, scans.map((x, i) => ({ scan_id: x.scan_id ?? String(i), scanned_at: x.scanned_at ?? "", unsure: x.unsure ?? 0, stocks: x.stocks ?? [], ...x })));
   let last = null;
-  for (const s of [...scans].sort((a, b) => BigInt(a.from_block) < BigInt(b.from_block) ? -1 : 1)) {
-    if (BigInt(s.from_block) !== next || s.verdict !== "CONFIRMED") break;
+  for (const s of chain) {
+    if (s.verdict !== "CONFIRMED") break;
     last = { block: s.to_block, time: s.to_time };
-    next = BigInt(s.to_block) + 1n;
   }
   return last;
 }
 async function verifiedThrough(db2, platform, version3) {
   const a = ADAPTERS[`${platform}:${version3}`];
   if (!a) return null;
-  const scans = (await db2.query(
-    `SELECT s.from_block::text AS from_block, s.to_block::text AS to_block, to_char(s.to_block_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS to_time,
-            (SELECT r.verdict FROM platform_scan_reviews r WHERE r.scan_id = s.scan_id ORDER BY r.checked_at DESC LIMIT 1) AS verdict
-       FROM platform_scans s WHERE s.chain_id=$1 AND s.platform=$2 AND s.version=$3`,
-    [CHAIN_ID, platform, version3]
-  )).rows;
-  const t = contiguousThrough(a.startBlock, scans);
+  const t = contiguousThrough(a.startBlock, await loadScans(db2, CHAIN_ID, platform, version3));
   return t ? { platform, version: version3, through_block: t.block, through_time: t.time } : null;
+}
+async function verifiedThroughMap(db2) {
+  const out = {};
+  for (const v of await allVerified(db2)) if (v) out[`${v.platform}:${v.version}`] = v.through_block;
+  return out;
 }
 async function allVerified(db2, platform) {
   const out = [];
@@ -11494,19 +11521,22 @@ async function aggregate(db2, v, stock) {
        SELECT l.* FROM platform_launches l
         WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($6)" : ""}
           AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'),
-     pend AS (
-       SELECT lower(l.stock_token) AS k, count(*)::int AS n FROM platform_launches l
-        WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4
-          AND COALESCE((SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1), 'none') <> 'CONFIRMED' GROUP BY 1),
+     rev AS (
+       SELECT lower(l.stock_token) AS k, COALESCE((SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1), 'none') AS verdict
+         FROM platform_launches l WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4),
+     -- per swap (Clanker v5, checked on mainnet): buys (stock paid in, delta < 0) log the stock AFTER tax, sells
+     -- (delta > 0) log it BEFORE tax. gross = trade size including tax, net = excluding it, tax = the swap's own tax.
      sw AS (
-       SELECT lower(o.stock_token) AS k, s.pool_ref, s.block_number, s.block_time, abs(s.stock_delta_raw) AS v FROM platform_swaps s JOIN ok o ON o.pool_ref = s.pool_ref WHERE s.block_number <= $4),
-     tx AS (
-       SELECT lower(o.stock_token) AS k, t.block_number, t.quote_fee_raw AS f, t.block_time AS bt
-         FROM platform_trades t JOIN ok o ON o.pool_ref = t.pool_ref WHERE t.block_number <= $4 AND lower(t.quote_currency) = lower(o.stock_token))
+       SELECT lower(o.stock_token) AS k, s.pool_ref, s.block_number, s.block_time,
+              CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw, 0) END AS v,
+              COALESCE(s.tax_raw, 0) AS f, s.block_time AS bt
+         FROM platform_swaps s JOIN ok o ON o.pool_ref = s.pool_ref WHERE s.block_number <= $4),
+     tx AS (SELECT k, f, bt FROM sw)
      SELECT a.contract_address AS stock_token, a.symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals,
             EXISTS (SELECT 1 FROM nav_feeds f WHERE lower(f.token_address)=lower(a.contract_address)) AS coverage_nav,
             (SELECT count(*)::int FROM ok WHERE lower(ok.stock_token)=lower(a.contract_address)) AS launches,
-            COALESCE((SELECT n FROM pend WHERE pend.k=lower(a.contract_address)), 0) AS pools_pending,
+            (SELECT count(*)::int FROM rev WHERE rev.k=lower(a.contract_address) AND rev.verdict IN ('none','UNSURE')) AS pools_pending,
+            (SELECT count(*)::int FROM rev WHERE rev.k=lower(a.contract_address) AND rev.verdict = 'REJECTED') AS pools_rejected,
             (SELECT count(DISTINCT pool_ref)::int FROM sw WHERE sw.k=lower(a.contract_address)) AS pools_traded,
             (SELECT count(*)::int FROM sw WHERE sw.k=lower(a.contract_address)) AS swaps_all,
             (SELECT count(*)::int FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '7 days') AS swaps_7d,
@@ -11523,7 +11553,7 @@ async function aggregate(db2, v, stock) {
        FROM assets a
       WHERE a.chain_id=$1 AND a.identity_state='verified' ${stock ? "AND lower(a.contract_address)=lower($6)" : ""}
         AND (EXISTS (SELECT 1 FROM ok WHERE lower(ok.stock_token)=lower(a.contract_address)) ${stock ? "OR true" : ""})
-      ORDER BY 8 DESC, 5 DESC, 2`,
+      ORDER BY 9 DESC, 5 DESC, 2`,
     stock ? [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time, stock] : [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time]
   )).rows;
 }
@@ -11547,6 +11577,7 @@ function shape(r, v, nav) {
     version: v.version,
     launches: r.launches,
     pools_pending_verification: r.pools_pending,
+    pools_rejected: r.pools_rejected,
     pools_traded: r.pools_traded,
     swaps: { all: r.swaps_all, "7d": r.swaps_7d, "24h": r.swaps_24h },
     stock_volume_net: vol2,
@@ -11558,7 +11589,7 @@ function shape(r, v, nav) {
     ...nav ? {} : { value_at_nav_unavailable_reason: r.coverage_nav ? "nav_not_available_now" : "no_verified_nav_feed" }
   };
 }
-var semantics = "Launches = tokens launched on the platform with this stock as the pair (quote) token. These pools price the community token in the stock; they are NOT a price for the stock (see /v1/assets/{contract}/dex). stock_volume_net = sum of the stock leg of every swap after the platform tax (Uniswap v4 Swap event); platform_tax_in_stock = the platform's tax on those swaps (Clanker v5 hook Trade event, quoteFeeAmount); gross = net + tax = what traders paid or received in total. Windows (24h, 7d) end at verified_through. No wash-trade filtering; unique traders are not measured.";
+var semantics = "Launches = tokens launched on the platform with this stock as the pair (quote) token. These pools price the community token in the stock; they are NOT a price for the stock (see /v1/assets/{contract}/dex). Per swap, in stock tokens: stock_volume_gross = the trade size including the platform tax (buys: what the trader paid; sells: what the pool released before tax); stock_volume_net = excluding the tax (buys: what reached the pool; sells: what the trader received); platform_tax_in_stock = the tax (Clanker v5 hook Trade event, paired with its swap). gross = net + tax. Windows (24h, 7d) end at verified_through. No wash-trade filtering; unique traders are not measured.";
 function metaFor(vs, extra = {}) {
   return {
     method: ADOPTION_METHOD,
@@ -11568,13 +11599,14 @@ function metaFor(vs, extra = {}) {
       const v = vs.find((x) => x && x.platform === a.platform && x.version === a.version) ?? null;
       return { platform: a.platform, version: a.version, protocol: "uniswap_v4", contracts: a.contracts, liquidity_model: a.liquidityModel, verified_through_block: v?.through_block ?? null, verified_through_time: v?.through_time ?? null };
     }),
-    verification: "Each pool independently re-derived on Base's public RPC (pool id, pinned hook, factory launch, hook pool config, launch receipt and tax); each indexer window independently recounted, with swaps spot-checked against their receipts. Unverified pools and windows are not counted.",
+    verification: "Each pool independently re-derived on Base's public RPC (pool id, pinned hook, factory launch, the hook's own pool config and frozen tax, launch receipt). Each indexer window recounted with independent decoding (logs read through the indexer's provider) and a sample of swaps re-read from their receipts on the public RPC. Unverified pools and windows are not counted.",
     ...extra
   };
 }
 async function assetAdoption(db2, contract) {
-  const a = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
+  const a = (await db2.query("SELECT contract_address, symbol, identity_state FROM assets WHERE chain_id=$1 AND lower(contract_address)=lower($2)", [CHAIN_ID, contract])).rows[0];
   if (!a) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
+  if (a.identity_state !== "verified") return { status: 200, body: { data: { token: a.contract_address, symbol: a.symbol, launches: 0, pools_traded: 0, by_platform: [], unavailable_reason: "identity_not_verified" }, meta: metaFor([]) } };
   const vs = await allVerified(db2);
   const nav = await navClose(db2, a.contract_address);
   const platforms = [];
@@ -11602,8 +11634,13 @@ async function pairs(db2, q) {
   const platform = q.get("platform");
   const stock = q.get("stock");
   if (stock && !/^0x[0-9a-fA-F]{40}$/.test(stock)) return { status: 400, body: { error: { code: "BAD_ADDRESS", message: "stock must be a 0x-prefixed 20-byte address" } } };
-  const limit = Math.min(200, Math.max(1, Number(q.get("limit") ?? 50) || 50));
-  const offset = Math.max(0, Number(q.get("offset") ?? 0) || 0);
+  if (platform && !Object.values(ADAPTERS).some((a) => a.platform === platform)) return { status: 400, body: { error: { code: "UNKNOWN_PLATFORM", message: `unknown platform ${platform}`, hint: `platforms: ${[...new Set(Object.values(ADAPTERS).map((a) => a.platform))].join(", ")}` } } };
+  const int = (v, d, lo, hi) => {
+    const n = v === null ? d : Number(v);
+    return Number.isSafeInteger(n) && n >= lo && n <= hi ? n : null;
+  };
+  const limit = int(q.get("limit"), 50, 1, 200), offset = int(q.get("offset"), 0, 0, 1e6);
+  if (limit === null || offset === null) return { status: 400, body: { error: { code: "BAD_PAGE", message: "limit must be an integer 1..200 and offset an integer 0..1000000" } } };
   const sort = q.get("sort") === "swaps" ? "swaps DESC, l.launch_block DESC" : "l.launch_block DESC";
   const vs = (await allVerified(db2, platform)).filter(Boolean);
   const out = [];
@@ -11612,15 +11649,16 @@ async function pairs(db2, q) {
     const args = [CHAIN_ID, v.platform, v.version, v.through_block];
     if (stock) args.push(stock);
     const where = `l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($5)" : ""}
-        AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'`;
+        AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'
+        AND EXISTS (SELECT 1 FROM assets av WHERE av.chain_id=l.chain_id AND lower(av.contract_address)=lower(l.stock_token) AND av.identity_state='verified')`;
     total += (await db2.query(`SELECT count(*)::int AS n FROM platform_launches l WHERE ${where}`, args)).rows[0].n;
     const rows = (await db2.query(
       `SELECT l.pool_ref, l.community_token, l.stock_token, a.symbol AS stock_symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals, l.creator, l.launch_block::text AS launch_block, l.launch_tx,
               to_char(l.launch_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS launch_time, l.fee, l.tick_spacing, l.hooks, l.liquidity_model,
               l.config->'buy_tax_pct' AS buy_tax_pct, l.config->'sell_tax_pct' AS sell_tax_pct, l.config->'anti_snipe_enabled' AS anti_snipe_enabled,
               (SELECT count(*)::int FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS swaps,
-              (SELECT COALESCE(sum(abs(s.stock_delta_raw)),0)::text FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS vol,
-              (SELECT COALESCE(sum(t.quote_fee_raw),0)::text FROM platform_trades t WHERE t.pool_ref=l.pool_ref AND t.block_number <= $4 AND lower(t.quote_currency)=lower(l.stock_token)) AS tax,
+              (SELECT COALESCE(sum(CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw,0) END),0)::text FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS vol,
+              (SELECT COALESCE(sum(COALESCE(s.tax_raw,0)),0)::text FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS tax,
               (SELECT max(s.block_number)::text FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS last_trade_block
          FROM platform_launches l JOIN assets a ON lower(a.contract_address)=lower(l.stock_token)
         WHERE ${where} ORDER BY ${sort} LIMIT ${limit} OFFSET ${offset}`,
@@ -11628,14 +11666,14 @@ async function pairs(db2, q) {
     )).rows;
     for (const r of rows) {
       const { decimals, vol: vol2, tax, ...rest } = r;
-      out.push({ platform: v.platform, version: v.version, ...rest, stock_volume_net: amount(vol2, decimals), platform_tax_in_stock: amount(tax, decimals), verification: "CONFIRMED" });
+      out.push({ platform: v.platform, version: v.version, ...rest, stock_volume_net: amount(vol2, decimals), platform_tax_in_stock: amount(tax, decimals), stock_volume_gross: amount((BigInt(vol2) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
     }
   }
   return { status: 200, body: { data: out, meta: metaFor(vs, { total, limit, offset, note: "Community tokens are listed as facts about the stock's use, not as recommendations. keldrin does not rank, review or endorse community tokens." }) } };
 }
 
 // src/api/coverage.ts
-var UNKNOWN_COVERAGE = { coverage_level: "unknown", capabilities: { identity: false, corporate_actions: false, nav_history: false, risk: false, market_context: false, dex_price: false, earnings: false, onchain_adoption: false }, missing: {} };
+var UNKNOWN_COVERAGE = { coverage_level: "unknown", capabilities: { identity: null, corporate_actions: null, nav_history: null, risk: null, market_context: null, dex_price: null, earnings: null, onchain_adoption: null }, missing: {} };
 var MISSING_REASONS = {
   identity_not_verified: "the token's identity check failed or is incomplete; nothing else is served as verified",
   no_nav_feed_published: "Coinbase lists no Chainlink NAV feed for this token",
@@ -11660,19 +11698,21 @@ var COVERAGE_SQL = `
     EXISTS (SELECT 1 FROM sec_companies c WHERE c.chain_id = $1 AND lower(c.contract_address) = lower(a.contract_address)) AS sec_company,
     EXISTS (SELECT 1 FROM earnings_releases e WHERE e.chain_id = $1 AND lower(e.contract_address) = lower(a.contract_address)) AS earn_found,
     EXISTS (SELECT 1 FROM earnings_releases e WHERE e.chain_id = $1 AND lower(e.contract_address) = lower(a.contract_address)
-            AND (SELECT v.verdict FROM earnings_reviews v WHERE v.accession = e.accession AND lower(v.contract_address) = lower(e.contract_address) ORDER BY v.checked_at DESC LIMIT 1) = 'CONFIRMED') AS earn_ok,
-    EXISTS (SELECT 1 FROM platform_launches l WHERE l.chain_id = $1 AND lower(l.stock_token) = lower(a.contract_address)
-            AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') AS adoption_ok
+            AND (SELECT v.verdict FROM earnings_reviews v WHERE v.accession = e.accession AND lower(v.contract_address) = lower(e.contract_address) ORDER BY v.checked_at DESC LIMIT 1) = 'CONFIRMED') AS earn_ok
   FROM assets a`;
+var ADOPTION_SQL = `SELECT DISTINCT lower(l.stock_token) AS k FROM platform_launches l
+  WHERE l.chain_id = $1 AND l.launch_block <= COALESCE(($2::jsonb ->> (l.platform || ':' || l.version))::bigint, -1)
+    AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'`;
 function coverageOf(r) {
-  const id = Boolean(r.id_ok), nav = id && Boolean(r.nav_ok), dex = id && Boolean(r.dex_ok), earn = id && Boolean(r.earn_ok), adopt = id && Boolean(r.adoption_ok);
+  const id = Boolean(r.id_ok), nav = id && Boolean(r.nav_ok), dex = id && Boolean(r.dex_ok), earn = id && Boolean(r.earn_ok);
+  const adopt = r.adoption_ok === null ? null : id && Boolean(r.adoption_ok);
   const missing = {};
   if (!id) for (const k of ["identity", "corporate_actions", "nav_history", "risk", "market_context", "dex_price", "earnings", "onchain_adoption"]) missing[k] = "identity_not_verified";
   else {
     if (!nav) for (const k of ["nav_history", "risk", "market_context"]) missing[k] = r.nav_feed ? "nav_feed_pending_verification" : "no_nav_feed_published";
     if (!dex) missing.dex_price = !r.dex_pools ? "no_compatible_pool" : r.dex_reviewed ? "no_verified_pool" : "pools_pending_verification";
     if (!earn) missing.earnings = !r.sec_company ? "no_sec_company_match" : r.earn_found ? "earnings_pending_verification" : "no_item_202_8k_since_2025";
-    if (!adopt) missing.onchain_adoption = "no_verified_launches";
+    if (adopt === false) missing.onchain_adoption = "no_verified_launches";
   }
   return {
     coverage_level: !id ? "unverified" : nav ? "full" : dex ? "market" : "identity",
@@ -11689,7 +11729,13 @@ async function coverageMap(db2) {
 }
 async function coverageRows(db2) {
   const rows = (await db2.query(COVERAGE_SQL, [CHAIN_ID])).rows;
-  return new Map(rows.map((r) => [r.k, coverageOf(r)]));
+  let adopted = null;
+  try {
+    adopted = new Set((await db2.query(ADOPTION_SQL, [CHAIN_ID, JSON.stringify(await verifiedThroughMap(db2))])).rows.map((r) => r.k));
+  } catch {
+    adopted = null;
+  }
+  return new Map(rows.map((r) => [r.k, coverageOf({ ...r, adoption_ok: adopted === null ? null : adopted.has(r.k) })]));
 }
 
 // src/version.ts

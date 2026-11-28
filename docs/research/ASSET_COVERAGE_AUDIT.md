@@ -71,7 +71,7 @@ nobody has, only because discovery never ran for them.
   from "not checked yet".
 - Earnings are not in `capabilities`.
 
-## 6. Proposals (each needs founder approval)
+## 6. Proposals (6.1–6.3 approved and built 2026-11-28; 6.4 stays research)
 
 1. **Add a reason per missing capability** in `/v1/assets` and the Explorer, from the categories above:
    `no_nav_feed_published`, `feed_token_not_in_registry`, `no_compatible_pool`, `pools_not_yet_examined`,
@@ -80,6 +80,8 @@ nobody has, only because discovery never ran for them.
    with a verified liquid pool gets `market` coverage. Cost: about 1.5 s of RPC per stock per run (measured: 422
    stocks in 505 s with 4 parallel workers). One session plus review.
 3. **Fix the BRK.B ticker match.** Minutes.
+
+**Built (2026-11-28):** `missing` reasons per capability in `/v1/assets` (`meta.missing_reasons`) and on Explorer stock pages; DEX discovery and verification for every identity-verified token, batched (435 tokens in ~30 s; a local run found 758 pools on 82 tokens and the independent review CONFIRMED all 82); `secTicker` maps BRK.Bc to SEC's BRK-B.
 4. **6-K results detection for foreign filers.** Research first.
 5. **Prioritise by demand**, using Clanker launches and swaps (`STOCK_PAIR_INTELLIGENCE.md` §4). MUc and TTWOc have
    both v5 activity and low-fee plain pools, so they are the first candidates for `market` coverage.

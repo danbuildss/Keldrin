@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { openDb } from "../src/db/db.ts";
 import { clankerV5, CLANKER_V5 } from "../src/pipeline/platforms/clanker.ts";
-import { indexPlatform } from "../src/pipeline/platforms/core.ts";
+import { indexPlatform, pairFees, walkScans } from "../src/pipeline/platforms/core.ts";
 import { judgePool, verifyPools, verifyScans } from "../src/verify/platformVerify.ts";
 import { assetAdoption, contiguousThrough, pairs, pairsOverview } from "../src/api/adoption.ts";
 import { coverageMap } from "../src/api/coverage.ts";
@@ -71,6 +71,43 @@ test("clanker adapter: the swap's stock leg is after tax; the hook Trade event c
   assert.equal(-sw.amount0 + fee.fee_raw, BigInt(transferIn.data));
 });
 
+test("clanker v5 sell (real receipt): the swap logs the stock BEFORE tax; the trader receives swap - tax", () => {
+  const sell = JSON.parse(readFileSync(new URL("../fixtures/recorded/clanker-v5-sell.json", import.meta.url), "utf8"));
+  const sl = sell.logs.filter((l: any) => l.topics[0] === "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f" && l.address.toLowerCase() === CLANKER_V5.poolManager);
+  const tl = sell.logs.filter((l: any) => l.topics[0] === "0x94828ef2a4522ef87a2b6e4888550121212246d1a5b67ae9e967ce88210742ea" && l.address.toLowerCase() === CLANKER_V5.hook);
+  const f = clankerV5.decodeFee(tl[0]);
+  const mine = sl.filter((l: any) => l.topics[1].toLowerCase() === f.pool_ref);
+  assert.equal(mine.length, 1, "one swap in the stock-paired pool (the trade also hops through other pools)");
+  const s = clankerV5.decodeSwap(mine[0]);
+  const stock = f.quote_currency;
+  // the stock leaves the PoolManager (this trade routes through several hops; one transfer is this pool's payout)
+  const out = sell.logs.filter((l: any) => l.address.toLowerCase() === stock && l.topics[0].startsWith("0xddf252ad") && l.topics[1].endsWith(CLANKER_V5.poolManager.slice(2)));
+  assert.ok(out.length >= 1);
+  const leg = [s.amount0, s.amount1].find((x) => x > 0n && out.some((o: any) => x - f.fee_raw === BigInt(o.data)));
+  assert.ok(leg !== undefined, "positive stock leg minus tax = what the pool paid out");
+  // pairing: the Trade belongs to the swap before it in the same tx and pool
+  const sw = [{ tx: "t", pool: s.pool_ref, index: Number(BigInt(mine[0].logIndex)) }];
+  const m = pairFees(sw, [{ tx: "t", pool: f.pool_ref, index: Number(BigInt(tl[0].logIndex)), fee: f.fee_raw }]);
+  assert.equal(m.get(sw[0]), f.fee_raw);
+});
+
+test("pairFees: two swaps in one tx and pool each get their own following tax", () => {
+  const a = { tx: "x", pool: "p", index: 1 }, b = { tx: "x", pool: "p", index: 5 };
+  const m = pairFees([a, b], [{ tx: "x", pool: "p", index: 3, fee: 10n }, { tx: "x", pool: "p", index: 7, fee: 20n }]);
+  assert.equal(m.get(a), 10n);
+  assert.equal(m.get(b), 20n);
+});
+
+test("walkScans: a rejected window is re-scanned, a re-scan replaces it, overlaps don't stop the chain", () => {
+  const sc = (from: string, to: string, verdict: string | null, at: string, unsure = 0) => ({ scan_id: from + at, from_block: from, to_block: to, to_time: "t", scanned_at: at, verdict, unsure, stocks: [] });
+  assert.equal(walkScans(100n, [sc("100", "199", "CONFIRMED", "1"), sc("200", "299", "REJECTED", "2")]).next, 200n, "re-scan the rejected window");
+  assert.equal(walkScans(100n, [sc("100", "199", "CONFIRMED", "1"), sc("200", "299", "UNSURE", "2", 3)]).next, 200n, "thrice unsure: re-scan");
+  assert.equal(walkScans(100n, [sc("100", "199", "CONFIRMED", "1"), sc("200", "299", "UNSURE", "2", 1)]).next, 300n, "still retrying the review: move on");
+  const w = walkScans(100n, [sc("100", "199", "CONFIRMED", "1"), sc("200", "299", "REJECTED", "2"), sc("200", "399", "CONFIRMED", "3")]);
+  assert.equal(w.next, 400n);
+  assert.equal(w.chain.length, 2, "the newer re-scan of 200.. replaced the rejected one");
+});
+
 test("indexer: stores the launch, swap and tax once; a rerun adds nothing; unknown stocks are ignored", async () => {
   const db = await seededDb();
   try {
@@ -103,7 +140,9 @@ const goodChain = (cfg: string) => ({
   slot0: "0x" + "0".repeat(60) + "abcd" + "0".repeat(64),
   receipt: { logs: fx.logs, blockNumber: fx.blockNumber },
 });
-const cfgWords = "0x" + "0".repeat(64) + "0".repeat(64) + TOKEN.slice(2).padStart(64, "0") + STOCK.slice(2).padStart(64, "0");
+// hook poolConfig(poolId): word 2 token, word 3 stock, words 16/17 frozen buy/sell tax (1e8 = 100%), as read on mainnet
+const word = (v: bigint) => v.toString(16).padStart(64, "0");
+const cfgWords = "0x" + [0n, 0n, BigInt(TOKEN), BigInt(STOCK), ...Array(12).fill(0n), 2_000_000n, 3_000_000n, 100_000_000n].map(word).join("");
 
 test("verifier: a correct pool is CONFIRMED; a wrong hook, stock or tax is REJECTED", () => {
   const p = { pool_ref: POOL, community_token: TOKEN, stock_token: STOCK, currency0: STOCK, currency1: TOKEN, fee: 0, tick_spacing: 200, hooks: CLANKER_V5.hook, launch_block: TX_BLOCK.toString(), launch_tx: fx.transactionHash, config: { buy_tax_pct: 2, sell_tax_pct: 3 } };
@@ -111,7 +150,7 @@ test("verifier: a correct pool is CONFIRMED; a wrong hook, stock or tax is REJEC
   assert.ok(ok.every((c) => c.verdict === "CONFIRMED"), JSON.stringify(ok.filter((c) => c.verdict !== "CONFIRMED")));
   assert.ok(judgePool({ ...p, hooks: "0x" + "1".repeat(40) }, goodChain(cfgWords)).some((c) => c.verdict === "REJECTED"));
   assert.ok(judgePool({ ...p, config: { buy_tax_pct: 1, sell_tax_pct: 3 } }, goodChain(cfgWords)).some((c) => c.verdict === "REJECTED" && /tax/.test(c.claim)));
-  const otherStock = cfgWords.slice(0, -40) + "c".repeat(40);
+  const otherStock = "0x" + [0n, 0n, BigInt(TOKEN), BigInt("0x" + "c".repeat(40)), ...Array(12).fill(0n), 2_000_000n, 3_000_000n].map(word).join("");
   assert.ok(judgePool(p, goodChain(otherStock)).some((c) => c.verdict === "REJECTED" && /poolConfig/.test(c.claim)));
   assert.ok(judgePool(p, { ...goodChain(cfgWords), isLaunchToken: null }).some((c) => c.verdict === "UNSURE"), "unreadable is UNSURE, never CONFIRMED");
 });

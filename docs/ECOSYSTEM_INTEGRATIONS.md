@@ -1,9 +1,8 @@
-# Ecosystem integrations (proposal, 2026-11-28)
+# Ecosystem integrations (approved and built 2026-11-28)
 
 The founder's strategy (2026-11-28): build Clanker v5 support so it can become the first of several ecosystem
 integrations (later possibly Bankr, Feel.cash, Sento, o1 Exchange, BaseStonk), giving one-to-many distribution to
-developers building with tokenized stocks. **This document is a design, not an approval to build.** Clanker v5 comes
-first and must be finished and independently verified before any other platform is started.
+developers building with tokenized stocks. Approved by the founder on 2026-11-28 ("Approve everything and build", DECISIONS.md) and built for Clanker v5 (see "As built" below). Clanker v5 must be complete and independently verified before any other platform is started.
 
 ## Words we use
 - **Integration (technical):** keldrin reads a platform's public contracts and serves verified records about it.
@@ -76,3 +75,13 @@ Platform is a filter, not a route prefix, so new platforms don't need new endpoi
 2. Build the core tables and the Clanker adapter together, behind the boundary above.
 3. Independent review, tests, acceptance criteria (CLANKER_V5.md §4), then the founder decides on going live.
 4. Only then research a second platform, starting with whichever builder asks.
+
+## As built (2026-11-28)
+- **Platforms are defined in code, not data:** `src/pipeline/platforms/clanker.ts` pins the Clanker v5 contracts and events; `ADAPTERS` lists every adapter. A reviewed code change is the only way to add a platform or change a pinned address.
+- **Tables** (`src/db/migrations/013_platforms.sql`, grants in `supabase/017`): `platform_launches`, `platform_swaps` (each swap with its own paired tax, `tax_raw`), `platform_trades` (raw tax events, for the recount), `platform_scans` (cursor, plus the verified stock set used), `platform_pool_reviews`, `platform_scan_reviews`. All append-only.
+- **Core** (`src/pipeline/platforms/core.ts`): finalized blocks only; a REJECTED or thrice-UNSURE window is re-scanned; a newly verified stock triggers one full re-scan; the newest scan per start block wins.
+- **Verifier** (`src/verify/platformVerify.ts`, no shared code with the indexer): per pool on Base's public RPC (pool id, pinned hook, factory `isLaunchToken`, the hook's own `poolConfig` token, stock and frozen tax, launch receipt); per window an exact recount of launches, swaps, tax events, tax pairing and gross volume (logs read through the indexer's provider, because the public RPC refuses large log reads), plus receipt spot checks on the public RPC.
+- **Volume semantics, checked on mainnet:** in a Clanker v5 pool the swap's stock leg is AFTER tax on buys and BEFORE tax on sells. Gross = trade size including tax; net = excluding it; gross = net + tax for every swap.
+- **Served** only for CONFIRMED pools and blocks inside the contiguous run of CONFIRMED windows (`verified_through_block`).
+- **API:** `/v1/assets/{c}/adoption`, `/v1/pairs`, `/v1/pairs/overview` (platform is a filter); MCP `get_adoption`, `list_stock_pairs`; website `/adoption` and an Explorer section.
+- **Known limits:** no wash-trade filtering; unique traders not measured; dollar values only for NAV stocks, at the latest official NAV close (an estimate); pool liquidity not measured (locked single-sided liquidity is not comparable to a normal pool).
