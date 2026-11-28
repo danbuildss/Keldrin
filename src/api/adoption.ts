@@ -1,6 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { CHAIN_ID } from "../config.ts";
-import { ADAPTERS } from "../pipeline/platforms/clanker.ts";
+import { ADAPTERS } from "../pipeline/platforms/registry.ts";
 import { loadScans, walkScans } from "../pipeline/platforms/core.ts";
 import { formatNav, navHistory } from "./nav.ts";
 
@@ -113,27 +113,30 @@ function shape(r: Agg, v: NonNullable<Verified>, nav: { nav: number; round_id: s
   const tax = { all: amount(r.tax_all, r.decimals), "7d": amount(r.tax_7d, r.decimals), "24h": amount(r.tax_24h, r.decimals) };
   const gross = { all: amount((BigInt(r.vol_all) + BigInt(r.tax_all)).toString(), r.decimals), "7d": amount((BigInt(r.vol_7d) + BigInt(r.tax_7d)).toString(), r.decimals), "24h": amount((BigInt(r.vol_24h) + BigInt(r.tax_24h)).toString(), r.decimals) };
   const usd = (x: string) => Math.round(Number(x) * nav!.nav * 100) / 100;
+  const a = ADAPTERS[`${v.platform}:${v.version}`];
+  const taxKnown = !!a?.feeFilter; // Bankr: the hook's fee is not emitted as a stock amount, so only gross is served
   return {
-    platform: v.platform, version: v.version,
+    platform: v.platform, version: v.version, label: a?.label ?? v.platform,
     launches: r.launches, pools_pending_verification: r.pools_pending, pools_rejected: r.pools_rejected, pools_traded: r.pools_traded,
     swaps: { all: r.swaps_all, "7d": r.swaps_7d, "24h": r.swaps_24h },
-    stock_volume_net: vol, platform_tax_in_stock: tax, stock_volume_gross: gross,
+    stock_volume_net: taxKnown ? vol : null, platform_tax_in_stock: taxKnown ? tax : null, stock_volume_gross: gross,
+    ...(taxKnown ? {} : { volume_note: "Gross stock volume only: the platform's fee is not emitted as a plain stock amount, so net and fee are not measured." }),
     first_launch_at: r.first_launch, last_trade: r.last_trade_block ? { block: r.last_trade_block, at: r.last_trade_time } : null,
     value_at_nav: nav ? { stock_volume_gross_usd: { all: usd(gross.all), "7d": usd(gross["7d"]), "24h": usd(gross["24h"]) }, nav_per_token: nav.nav, nav_round_id: nav.round_id, nav_close_day: nav.session_day, note: "Estimate: volume valued at the latest official NAV close, not at each trade's time and not a market price." } : null,
     ...(nav ? {} : { value_at_nav_unavailable_reason: r.coverage_nav ? "nav_not_available_now" : "no_verified_nav_feed" }),
   };
 }
 
-const semantics = "Launches = tokens launched on the platform with this stock as the pair (quote) token. These pools price the community token in the stock; they are NOT a price for the stock (see /v1/assets/{contract}/dex). Per swap, in stock tokens: stock_volume_gross = the trade size including the platform tax (buys: what the trader paid; sells: what the pool released before tax); stock_volume_net = excluding the tax (buys: what reached the pool; sells: what the trader received); platform_tax_in_stock = the tax (Clanker v5 hook Trade event, paired with its swap). gross = net + tax. Windows (24h, 7d) end at verified_through. No wash-trade filtering; unique traders are not measured.";
+const semantics = "Launches = tokens launched on the platform with this stock as the pair (quote) token. These pools price the community token in the stock; they are NOT a price for the stock (see /v1/assets/{contract}/dex). Per swap, in stock tokens: stock_volume_gross = the trade size including the platform tax (buys: what the trader paid; sells: what the pool released before tax); stock_volume_net = excluding the tax (buys: what reached the pool; sells: what the trader received); platform_tax_in_stock = the tax (Clanker v5 hook Trade event, paired with its swap). gross = net + tax. For Bankr (Doppler) pools only gross is served: buys log what the trader paid, sells what the pool released before Bankr's fee; net and fee are null. Windows (24h, 7d) end at verified_through. No wash-trade filtering; unique traders are not measured.";
 
 function metaFor(vs: Verified[], extra: Json = {}): Json {
   return {
     method: ADOPTION_METHOD, semantics, disclaimer: NOT_AFFILIATED,
     platforms: Object.values(ADAPTERS).map((a) => {
       const v = vs.find((x) => x && x.platform === a.platform && x.version === a.version) ?? null;
-      return { platform: a.platform, version: a.version, protocol: "uniswap_v4", contracts: a.contracts, liquidity_model: a.liquidityModel, verified_through_block: v?.through_block ?? null, verified_through_time: v?.through_time ?? null };
+      return { platform: a.platform, version: a.version, label: a.label, protocol: "uniswap_v4", contracts: a.contracts, liquidity_model: a.liquidityModel, verified_through_block: v?.through_block ?? null, verified_through_time: v?.through_time ?? null };
     }),
-    verification: "Each pool independently re-derived on Base's public RPC (pool id, pinned hook, factory launch, the hook's own pool config and frozen tax, launch receipt). Each indexer window recounted with independent decoding (logs read through the indexer's provider) and a sample of swaps re-read from their receipts on the public RPC. Unverified pools and windows are not counted.",
+    verification: "Each pool independently re-derived on Base's public RPC (Clanker: pool id, pinned hook, factory launch, the hook's own pool config and frozen tax, launch receipt; Bankr: pool id, and Doppler's own launch record naming the stock, the pool's hook and Bankr's integrator). Each indexer window recounted with independent decoding (logs read through the indexer's provider) and a sample of swaps re-read from their receipts on the public RPC. Unverified pools and windows are not counted.",
     ...extra,
   };
 }
@@ -165,8 +168,15 @@ export async function pairsOverview(db: PGlite, q: URLSearchParams): Promise<Out
     if (!v) continue;
     for (const r of await aggregate(db, v)) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) });
   }
+  // one row per stock and platform, across platforms, sorted by swaps then launches
+  rows.sort((x, y) => ((y.swaps as Json).all as number) - ((x.swaps as Json).all as number) || (y.launches as number) - (x.launches as number));
   const sum = (k: string) => rows.reduce((n, r) => n + (r[k] as number), 0);
-  return { status: 200, body: { data: rows, meta: metaFor(vs, { totals: { stocks: rows.length, launches: sum("launches"), pools_traded: sum("pools_traded"), swaps_all: rows.reduce((n, r) => n + ((r.swaps as Json).all as number), 0) }, note: "Sorted by swaps, then launches. A factual table, not a ranking or a recommendation. Dollar values: per stock, GET /v1/assets/{contract}/adoption (NAV stocks only)." }) } };
+  const byPlatform: Record<string, { launches: number; swaps_all: number; stocks: number }> = {};
+  for (const r of rows) {
+    const b = (byPlatform[r.platform as string] ??= { launches: 0, swaps_all: 0, stocks: 0 });
+    b.launches += r.launches as number; b.swaps_all += (r.swaps as Json).all as number; b.stocks += 1;
+  }
+  return { status: 200, body: { data: rows, meta: metaFor(vs, { totals: { stocks: new Set(rows.map((r) => r.token)).size, launches: sum("launches"), pools_traded: sum("pools_traded"), swaps_all: rows.reduce((n, r) => n + ((r.swaps as Json).all as number), 0), by_platform: byPlatform }, note: "One row per stock and platform. Sorted by swaps, then launches. A factual table, not a ranking or a recommendation. Dollar values: per stock, GET /v1/assets/{contract}/adoption (NAV stocks only)." }) } };
 }
 
 /** GET /v1/pairs?platform=&stock=&sort=launch|swaps&limit=&offset= : verified pools. */
@@ -201,7 +211,8 @@ export async function pairs(db: PGlite, q: URLSearchParams): Promise<Out> {
         WHERE ${where} ORDER BY ${sort} LIMIT ${limit} OFFSET ${offset}`, args)).rows;
     for (const r of rows) {
       const { decimals, vol, tax, ...rest } = r;
-      out.push({ platform: v.platform, version: v.version, ...rest, stock_volume_net: amount(vol, decimals), platform_tax_in_stock: amount(tax, decimals), stock_volume_gross: amount((BigInt(vol) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
+      const taxKnown = !!ADAPTERS[`${v.platform}:${v.version}`]?.feeFilter;
+      out.push({ platform: v.platform, version: v.version, label: ADAPTERS[`${v.platform}:${v.version}`]?.label ?? v.platform, ...rest, creator: rest.creator || null, stock_volume_net: taxKnown ? amount(vol, decimals) : null, platform_tax_in_stock: taxKnown ? amount(tax, decimals) : null, stock_volume_gross: amount((BigInt(vol) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
     }
   }
   return { status: 200, body: { data: out, meta: metaFor(vs, { total, limit, offset, note: "Community tokens are listed as facts about the stock's use, not as recommendations. keldrin does not rank, review or endorse community tokens." }) } };

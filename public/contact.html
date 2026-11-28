@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin contact and partnerships</title>
+<meta name="description" content="Contact keldrin: developer support, technical integration, ecosystem partnerships and general enquiries.">
+<meta property="og:title" content="keldrin contact and partnerships">
+<meta property="og:description" content="Contact keldrin: developer support, technical integration, ecosystem partnerships and general enquiries.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://keldrin.vercel.app/contact">
+<meta property="og:image" content="https://keldrin.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: intelligence for programmable equities. The verified record for tokenized stocks on Base.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://keldrin.vercel.app/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+.ct .opts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}
+.ct .opts .panel h3{font-size:16px;margin:6px 0 6px}.ct .opts .panel p{font-size:13px;line-height:1.55;color:#444;margin:0}
+.ct form{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:820px;margin-top:16px}
+.ct form .full{grid-column:1/-1}
+.ct label{display:block;font-family:var(--mono);font-size:11px;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+.ct input,.ct select,.ct textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:11px 12px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.ct textarea{min-height:150px;resize:vertical}
+.ct .hp{position:absolute;left:-9999px}
+.ct .msg{font-size:13px;min-height:20px}
+@media(max-width:860px){.ct .opts{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.ct .opts,.ct form{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap ct">
+<section class="rv"><span class="label">Contact</span><h1>Talk to keldrin.</h1>
+<p class="lead">For developers integrating keldrin, ecosystem platforms and prospective partners. We read every message.</p>
+<div class="opts">
+  <div class="panel"><span class="label">Developer support</span><h3>Using the API, MCP or CLI</h3><p>Start with the <a href="/docs">documentation</a>. For a bug or a wrong value, use the form below or message <a href="https://x.com/usekeldrin" target="_blank" rel="noopener">@usekeldrin</a> on X.</p></div>
+  <div class="panel"><span class="label">Technical integration</span><h3>Building on keldrin</h3><p>Tell us what you're building and which fields, freshness and limits you need. Use the form below.</p></div>
+  <div class="panel"><span class="label">Ecosystem partnerships</span><h3>Platforms and protocols</h3><p>Launch platforms, wallets, agents and data providers working with tokenized stocks. Use the form below.</p></div>
+  <div class="panel"><span class="label">General enquiries</span><h3>Everything else</h3><p>Use the form below, or message <a href="https://x.com/usekeldrin" target="_blank" rel="noopener">@usekeldrin</a> on X.</p></div>
+</div></section>
+<section style="padding-top:0"><span class="label">Send us a message</span>
+<form id="ct" novalidate>
+  <div class="full"><label for="kind">What is it about?</label><select id="kind" name="kind" required>
+    <option value="">Choose one</option><option value="developer_support">Developer support</option><option value="technical_integration">Technical integration</option><option value="ecosystem_partnership">Ecosystem partnership</option><option value="general">General enquiry</option></select></div>
+  <div><label for="name">Name</label><input id="name" name="name" required maxlength="120" autocomplete="name"></div>
+  <div><label for="email">Email</label><input id="email" name="email" type="email" required maxlength="200" autocomplete="email"></div>
+  <div><label for="company">Company or project (optional)</label><input id="company" name="company" maxlength="120" autocomplete="organization"></div>
+  <div><label for="link">Website or X handle (optional)</label><input id="link" name="link" maxlength="200" placeholder="https://… or @handle"></div>
+  <div class="full"><label for="message">Message</label><textarea id="message" name="message" required maxlength="3000"></textarea></div>
+  <input class="hp" name="website_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <div class="full" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button class="btn primary" type="submit">Send message ▸</button><span class="msg" id="ctmsg" role="status"></span></div>
+  <p class="note full" style="margin:0">We use your details only to reply to this message. They are stored privately, never published, sold or shared. Up to 5 messages a day. <a href="/legal#privacy">Privacy</a></p>
+</form></section>
+<section class="panel"><span class="label">Elsewhere</span><p class="note" style="margin-top:8px">X: <a href="https://x.com/usekeldrin" target="_blank" rel="noopener">@usekeldrin</a> · Documentation: <a href="/docs">/docs</a> · Status: <a href="/transparency">Transparency</a> · keldrin is a product of <a href="https://somehowinternet.app/" target="_blank" rel="noopener">Somehow Internet</a>. keldrin is not affiliated with Coinbase, Chainlink, Base, Clanker or Bankr.</p></section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, nav } from "/site.js";
+nav("Contact");
+$("#ct").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, msg = $("#ctmsg"), d = Object.fromEntries(new FormData(f));
+  if (!d.kind) return (msg.textContent = "Please choose what your enquiry is about.");
+  if (!d.name.trim()) return (msg.textContent = "Please enter your name.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email || "")) return (msg.textContent = "Please enter a valid email.");
+  if (!d.message.trim()) return (msg.textContent = "Please write a message.");
+  msg.textContent = "Sending…";
+  try {
+    const r = await fetch("/v1/contact", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(d) });
+    const j = await r.json().catch(() => ({}));
+    msg.textContent = r.ok ? "Thanks, we got it. We'll reply by email." : (j.error && j.error.message) || "Could not send right now.";
+    if (r.ok) f.reset();
+  } catch { msg.textContent = "Could not send right now. Please message @usekeldrin on X."; }
+});
+</script>
+</body>
+</html>

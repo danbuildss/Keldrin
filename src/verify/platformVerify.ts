@@ -133,6 +133,7 @@ async function logs(rpc: Rpc, address: string, topics: (string | string[])[], fr
     try {
       out.push(...((await rpc("eth_getLogs", [{ address, topics, fromBlock: hx(a), toBlock: hx(b) }])) as Log[]));
       a = b + 1n;
+      if (span < 1_000_000n) span *= 2n; // grow back after a busy stretch, or the rest of history crawls
     } catch (e) {
       if (span <= 250n) throw e;
       span /= 2n;

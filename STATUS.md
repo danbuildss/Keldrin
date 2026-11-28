@@ -1,4 +1,12 @@
-# Status | 2026-11-28 (Clanker v5 / coverage research done; awaiting founder decision)
+# Status | 2026-11-28 (Clanker + Bankr adoption, launch refinements)
+
+**Now (2026-11-28 evening).** Bankr is built as the second Adoption platform (7,526 launches, 132,557 swaps, all
+verified locally); website launch refinements built (X @usekeldrin, "A product of Somehow Internet.", /docs, /contact
+with private storage, clearer coverage numbers, homepage menu with Adoption, mobile fixes). Checker separation finished
+in production (writer can no longer add reviews). Robot run takes ~23 min. **Next:** founder merges the PR and runs the
+robot once (Bankr backfill, ~12 extra minutes), then the launch audit on production.
+
+## Earlier on 2026-11-28
 
 **Now (2026-11-28): Clanker v5 integration and coverage fixes BUILT** (approved: "Approve everything and build").
 Real-chain run: 547 stock-paired launches on 53 stocks, 5,502 swaps, all 547 pools and the recount independently

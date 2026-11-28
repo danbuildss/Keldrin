@@ -95,12 +95,12 @@ nav.open .links a{padding:14px 24px;border-top:1px solid var(--line);font-size:1
 .stats{padding:80px 0;text-align:center}
 .stats h2{font-size:clamp(28px,4vw,44px);letter-spacing:-.03em;font-weight:600}
 .stats p.lead{color:#444;margin:14px auto 0;max-width:560px;line-height:1.55}
-.nums{display:grid;grid-template-columns:repeat(4,1fr);margin-top:44px;border:1px solid var(--line)}
+.nums{display:grid;grid-template-columns:repeat(5,1fr);margin-top:44px;border:1px solid var(--line)}
 .nums div{padding:26px 10px;border-right:1px solid var(--line)}
 .nums div:last-child{border-right:0}
 .nums b{display:block;font-size:40px;font-weight:600;letter-spacing:-.03em;color:var(--blue);font-variant-numeric:tabular-nums}
-.nums span{font-family:var(--mono);font-size:11px;color:var(--mute);text-transform:uppercase}
-@media(max-width:700px){.nums{grid-template-columns:1fr 1fr}.nums div:nth-child(2){border-right:0}.nums div:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+.nums span{font-family:var(--mono);font-size:11px;color:var(--mute);text-transform:uppercase;display:block;line-height:1.4;padding:0 6px}
+@media(max-width:900px){.nums{grid-template-columns:1fr 1fr}.nums div{border-right:0;border-bottom:1px solid var(--line)}.nums div:nth-child(odd){border-right:1px solid var(--line)}.nums div:last-child{grid-column:1/-1;border-right:0;border-bottom:0}}
 .live{margin:28px auto 0;max-width:760px;border:1px solid var(--ink);text-align:left;font-family:var(--mono);font-size:12px}
 .live .bar{display:flex;justify-content:space-between;padding:8px 12px;background:var(--ink);color:#fff}
 .live .rows{padding:6px 12px}
@@ -113,8 +113,8 @@ nav.open .links a{padding:14px 24px;border-top:1px solid var(--line);font-size:1
 .platform h2{font-size:clamp(30px,4.4vw,48px);letter-spacing:-.03em;font-weight:600;line-height:1.05;max-width:620px;margin-top:18px}
 .list{margin-top:46px;border-top:1px solid #2a2a2a}
 .item{display:grid;grid-template-columns:1fr auto;align-items:center;padding:14px 0;border-bottom:1px solid #2a2a2a;position:relative;cursor:default}
-.item .name{font-size:clamp(38px,6vw,64px);letter-spacing:-.04em;font-weight:500;color:#3a3a3a;transition:color .35s}
-.item .desc{font-family:var(--mono);font-size:12px;color:#5a5a5a;text-align:right;max-width:260px;transition:color .35s}
+.item .name{font-size:clamp(38px,6vw,64px);letter-spacing:-.04em;font-weight:500;color:#707070;transition:color .35s}
+.item .desc{font-family:var(--mono);font-size:12px;color:#a3a3a3;text-align:right;max-width:260px;transition:color .35s}
 .item::after{content:"";position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--blue);transition:width .6s cubic-bezier(.2,.7,.2,1)}
 .item.on .name,.item:hover .name{color:#fff}.item.on .desc,.item:hover .desc{color:#cfcfcf}
 .item.on::after,.item:hover::after{width:100%}
@@ -160,6 +160,25 @@ nav.open .links a{padding:14px 24px;border-top:1px solid var(--line);font-size:1
 @media(max-width:700px){.price{grid-template-columns:1fr}}
 pre.code{margin-top:22px;background:#000;border:1px solid #2a2a2a;padding:16px;font-family:var(--mono);font-size:12px;color:#d6d6d6;overflow-x:auto;line-height:1.7}
 pre.code i{color:#6f7cff;font-style:normal}
+/* mobile: tighter rhythm, readable diagram, full-width form */
+.flow-m{display:none}
+.flow-m .src{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.flow-m .box{border:1px solid var(--ink);padding:10px 12px;font-weight:600;font-size:14px}
+.flow-m .box small{display:block;font-family:var(--mono);font-size:10px;font-weight:400;color:var(--mute);margin-top:2px}
+.flow-m .box.k{background:var(--blue);border-color:var(--blue);color:#fff}.flow-m .box.k small{color:var(--tint)}
+.flow-m .arr{text-align:center;color:var(--blue);font-size:20px;line-height:1;margin:8px 0}
+pre.code{padding-top:40px!important}
+.codewrap{position:relative}
+.codewrap .copy{position:absolute;top:30px;right:8px;font-family:var(--mono);font-size:11px;padding:3px 9px;border:1px solid #444;background:#151515;color:#ddd;cursor:pointer;z-index:1}
+@media(max-width:700px){
+  .flow svg{display:none}.flow-m{display:block;margin-top:16px}
+  .hero{padding:44px 0 36px}.flow,.stats,.platform,.proof,.agents{padding:48px 0}.cta-sec{padding:56px 0}
+  .band{height:190px!important}
+  .nums{margin-top:28px}.list{margin-top:28px}
+  footer{padding-top:40px}footer .cols>div:last-child{grid-column:1/-1}
+  .fb input,.fb textarea,.fb button{width:100%;box-sizing:border-box}
+  .item .desc{max-width:150px}
+}
 /* footer */
 footer{padding:64px 0 0;border-top:1px solid var(--line);overflow:hidden}
 footer .cols{display:grid;grid-template-columns:1.4fr repeat(3,1fr) 1.6fr;gap:28px}
@@ -173,7 +192,7 @@ form.fb .hp{position:absolute;left:-9999px}
 form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
 .fbmsg{font-family:var(--mono);font-size:11px;min-height:16px}
 @media(max-width:900px){footer .cols{grid-template-columns:1fr 1fr}}
-.giant{font-weight:700;letter-spacing:-.08em;font-size:clamp(110px,27vw,400px);line-height:.78;color:var(--blue);margin-top:50px;display:flex;user-select:none}
+.giant{font-weight:700;letter-spacing:-.08em;font-size:clamp(110px,27vw,400px);line-height:.78;color:var(--blue);margin-top:50px;display:flex;user-select:none;overflow:hidden;padding-bottom:.04em}
 .giant span{display:inline-block;transform:translateY(110%);transition:transform 1s cubic-bezier(.2,.7,.2,1)}
 .giant.in span{transform:none}
 .legal{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--mute);padding:16px 0 22px;border-top:1px solid var(--line)}
@@ -188,7 +207,7 @@ form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
 
 <nav><div class="wrap">
   <a class="brand" href="/"><svg style="color:var(--blue)"><use href="#logo"/></svg>keldrin</a>
-  <div class="links" id="navlinks"><a href="/explorer">Explorer</a><a href="/playground">Playground</a><a href="/transparency">Transparency</a><a href="/start.md">Docs</a><a href="#pricing">Pricing</a><a href="/legal" class="only-sm">Privacy and terms</a></div>
+  <div class="links" id="navlinks"><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/docs">Docs</a><a href="/playground">Playground</a><a href="/transparency">Transparency</a><a href="/contact">Contact</a><a href="#pricing">Pricing</a><a href="/legal" class="only-sm">Privacy and terms</a></div>
   <a class="btn primary" href="#pricing">Try it free ▸</a>
   <button class="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button>
 </div></nav>
@@ -232,6 +251,11 @@ form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
     <g class="node k"><rect x="420" y="120" width="180" height="60"/><text x="440" y="148">keldrin verify</text><text class="sub" x="440" y="166">independent 2nd check</text></g>
     <g class="node"><rect x="790" y="125" width="190" height="50"/><text x="808" y="150">Your app / agent</text><text class="sub" x="808" y="164">API · MCP · CLI</text></g>
   </svg>
+  <div class="flow-m" aria-hidden="true">
+    <div class="src"><div class="box">Chainlink NAV<small>round ids</small></div><div class="box">SEC filings<small>EDGAR</small></div><div class="box">Coinbase tokens<small>multipliers onchain</small></div><div class="box">DEX pools<small>Uniswap · Aerodrome</small></div></div>
+    <div class="arr">↓</div><div class="box k">keldrin verify<small>independent 2nd check</small></div>
+    <div class="arr">↓</div><div class="box">Your app / agent<small>API · MCP · CLI</small></div>
+  </div>
   <div class="pillars"><div><small>01</small>Corporate actions</div><div><small>02</small>Chainlink NAV</div><div><small>03</small>DEX prices</div></div>
 </div></section>
 
@@ -242,11 +266,12 @@ form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
 <section class="stats"><div class="wrap rv">
   <span class="label">Live from the record</span>
   <h2>Research once. Verify independently. Serve many.</h2>
-  <p class="lead">These numbers are read live from keldrin's API as this page loads. Nothing here is typed by hand.</p>
+  <p class="lead">These numbers are read live from keldrin's API as this page loads. Nothing here is typed by hand. Every tracked token is monitored for corporate actions; full financial intelligence (NAV history, risk, market context) exists only where a verified NAV feed exists.</p>
   <div class="nums">
-    <div><b data-count id="n-assets">—</b><span>tokens tracked</span></div>
-    <div><b data-count id="n-feeds">—</b><span>NAV feeds verified</span></div>
-    <div><b data-count id="n-records">—</b><span>confirmed records</span></div>
+    <div><b data-count id="n-assets">—</b><span>tokenized stocks tracked, identity verified</span></div>
+    <div><b data-count id="n-feeds">—</b><span>with a verified Chainlink NAV feed</span></div>
+    <div><b data-count id="n-dex">—</b><span>with verified DEX pools</span></div>
+    <div><b data-count id="n-ca">—</b><span>with a confirmed corporate action on record</span></div>
     <div><b id="n-session">—</b><span>US market now</span></div>
   </div>
   <div class="live" id="live"><div class="bar"><span>GET /v1/assets/NVDAc/market-context</span><span id="live-time">—</span></div>
@@ -312,9 +337,9 @@ form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
 <footer><div class="wrap">
   <div class="cols">
     <div><a class="brand" href="/"><svg style="color:var(--blue)"><use href="#logo"/></svg>keldrin</a><p style="font-size:12px;color:var(--mute);margin-top:10px;line-height:1.5">Intelligence for programmable equities. The verified record for tokenized stocks on Base.</p></div>
-    <div><h5>Product</h5><a href="#platform">API</a><a href="/mcp" onclick="return false">MCP</a><a href="https://www.npmjs.com/package/keldrin">CLI</a><a href="#pricing">Pricing</a></div>
-    <div><h5>Developers</h5><a href="/llms.txt">Docs (llms.txt)</a><a href="/openapi.json">OpenAPI</a><a href="/health">Status</a><a href="/v1">API index</a></div>
-    <div><h5>Proof</h5><a href="#proof">How we verify</a><a href="/v1/market/session">Market session</a></div>
+    <div><h5>Product</h5><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/docs#mcp">MCP</a><a href="https://www.npmjs.com/package/keldrin" target="_blank" rel="noopener">CLI on npm</a><a href="#pricing">Pricing</a></div>
+    <div><h5>Developers</h5><a href="/docs">Documentation</a><a href="/docs#api">API reference</a><a href="/openapi.json">OpenAPI</a><a href="/llms.txt">llms.txt (for agents)</a><a href="/health">Status</a></div>
+    <div><h5>Company</h5><a href="/contact">Contact and partnerships</a><a href="https://x.com/usekeldrin" target="_blank" rel="noopener">X @usekeldrin</a><a href="/transparency">Transparency</a><a href="#proof">How we verify</a></div>
     <div><h5>Feedback</h5>
       <form class="fb" id="fb" novalidate>
         <input name="email" type="email" placeholder="Email" required maxlength="200" autocomplete="email">
@@ -328,7 +353,7 @@ form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
     </div>
   </div>
   <div class="giant" id="giant" aria-label="keldrin"></div>
-  <div class="legal"><span>keldrin, built by <a href="https://somehowinternet.app/" target="_blank" rel="noopener">SOMEHOW</a></span><span>Facts with provenance, not investment advice. Not affiliated with Base, Coinbase or Chainlink. <a href="/legal">Privacy and terms</a></span></div>
+  <div class="legal"><span>A product of <a href="https://somehowinternet.app/" target="_blank" rel="noopener">Somehow Internet</a>.</span><span>Facts with provenance, not investment advice. Not affiliated with Base, Coinbase or Chainlink. <a href="/legal">Privacy and terms</a></span></div>
 </div></footer>
 
 <script>
@@ -398,13 +423,13 @@ form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
   // live data (free routes only; never the metered snapshot)
   getJson("/health").then((h) => {
     const d = h.data;
-    countTo($("#n-assets"), d.assets); countTo($("#n-records"), d.records_confirmed);
+    countTo($("#n-assets"), d.assets_identity_verified ?? d.assets);
     if (d.last_run) { $("#st-run").textContent = "record live · last research run " + ago(d.last_run.finished_at) + " · " + d.last_run.outcome; $("#band-block").textContent = "BLOCK " + Number(d.last_run.head_block).toLocaleString(); }
   }).catch(() => ($("#st-run").textContent = "status unavailable right now"));
   getJson("/v1/market/session").then((m) => ($("#n-session").textContent = m.data.session)).catch(() => {});
+  getJson("/v1/stats").then((st) => { countTo($("#n-feeds"), st.data.nav_feeds.independently_confirmed); countTo($("#n-dex"), st.data.dex_pools_verified.tokens); countTo($("#n-ca"), st.data.tokens_with_confirmed_corporate_actions ?? 0); }).catch(() => { for (const k of ["#n-feeds", "#n-dex", "#n-ca"]) $(k).textContent = "—"; });
   getJson("/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_assets", arguments: { with_nav_only: true } } }) }).then((j) => {
     const list = j.result.structuredContent.data;
-    countTo($("#n-feeds"), list.length);
     const parts = list.map((a) => "<span><b>" + esc(a.symbol) + "</b> " + esc(a.contract_address.slice(0, 6) + "…" + a.contract_address.slice(-4)) + " · multiplier " + esc((Number(a.multiplier_wad) / 1e18).toFixed(4)) + "</span>").join("");
     $("#ticker").innerHTML = parts + parts;
     const nv = list.find((a) => a.symbol === "NVDAc");
@@ -419,6 +444,21 @@ form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
       $("#live .rows").innerHTML = rows.map((r) => '<div class="row"><span>' + esc(r[0]) + "</span><span>" + esc(r[1]) + "</span></div>").join("");
     });
   }).catch(() => ($("#live .rows").innerHTML = '<div class="row"><span>live read unavailable right now</span><span></span></div>'));
+
+  // copy buttons on command blocks
+  document.querySelectorAll("pre.code").forEach((pre) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "copy"; b.textContent = "Copy"; b.setAttribute("aria-label", "Copy commands");
+    b.addEventListener("click", async () => {
+      const text = pre.textContent.split("\n").map((l) => l.replace(/^\$\s?/, "")).filter(Boolean).join("\n");
+      try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; } catch { b.textContent = "Select and copy"; }
+      setTimeout(() => (b.textContent = "Copy"), 1600);
+    });
+    const wrap = document.createElement("div");
+    wrap.className = "codewrap";
+    pre.replaceWith(wrap);
+    wrap.append(pre, b);
+  });
 
   // feedback form
   $("#fb").addEventListener("submit", (e) => {

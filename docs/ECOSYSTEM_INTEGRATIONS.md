@@ -66,8 +66,8 @@ Platform is a filter, not a route prefix, so new platforms don't need new endpoi
 
 | Platform | What it might contribute | What we know | Status |
 |---|---|---|---|
-| Clanker v5 | Stock-paired token launches and trades | Public contracts and docs; measured (docs/research/CLANKER_V5.md) | Research done; build awaits approval |
-| Bankr | Agent trading and x402 (keldrin already sells on Bankr x402) | CD-002; their requests were corporate actions, not pools | Not investigated as a pool source |
+| Clanker v5 | Stock-paired token launches and trades | Built 2026-11-28 (docs/research/CLANKER_V5.md) | **Live on the Adoption page, labelled Clanker** |
+| Bankr | Stock-paired token launches on Doppler (by Bankr's onchain integrator); B20 trading | Built 2026-11-28 (docs/research/BANKR.md) | **Live on the Adoption page, labelled Bankr** |
 | Feel.cash, Sento, o1 Exchange, BaseStonk | Unknown | Named as Stocks Maxxing partners | Not investigated; no contact |
 
 ## Order of work
@@ -85,3 +85,4 @@ Platform is a filter, not a route prefix, so new platforms don't need new endpoi
 - **Served** only for CONFIRMED pools and blocks inside the contiguous run of CONFIRMED windows (`verified_through_block`).
 - **API:** `/v1/assets/{c}/adoption`, `/v1/pairs`, `/v1/pairs/overview` (platform is a filter); MCP `get_adoption`, `list_stock_pairs`; website `/adoption` and an Explorer section.
 - **Known limits:** no wash-trade filtering; unique traders not measured; dollar values only for NAV stocks, at the latest official NAV close (an estimate); pool liquidity not measured (locked single-sided liquidity is not comparable to a normal pool).
+- **Second platform (2026-11-28): Bankr.** Adapters may find launches themselves (`discover()`), because a Doppler launch log does not name its pool: launches come from Doppler's `Create` logs with a stock numeraire, are kept when Doppler's own `getAssetData` names Bankr's integrator, and are joined to their pool by the Uniswap v4 `Initialize` in the same transaction. Each adapter has a `label` shown on the website.

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>keldrin onchain adoption</title>
-<meta name="description" content="How tokenized stocks are used as pair assets on launch platforms on Base: launches, swaps and volume per stock, from verified pools.">
+<meta name="description" content="How tokenized stocks are used as pair assets on Clanker and Bankr on Base: launches, swaps and volume per stock, from verified pools.">
 <meta property="og:title" content="keldrin onchain adoption">
-<meta property="og:description" content="How tokenized stocks are used as pair assets on launch platforms on Base: launches, swaps and volume per stock, from verified pools.">
+<meta property="og:description" content="How tokenized stocks are used as pair assets on Clanker and Bankr on Base: launches, swaps and volume per stock, from verified pools.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://keldrin.vercel.app/adoption">
 <meta property="og:image" content="https://keldrin.vercel.app/og.png">
@@ -30,22 +30,29 @@
 import { $, esc, getJson, nav, badge } from "/site.js";
 nav("Adoption");
 const main = $("#main");
+const PILL = { clanker: '<span class="pill plat-c">Clanker</span>', bankr: '<span class="pill plat-b">Bankr</span>' };
+const pill = (p, label) => PILL[p] || `<span class="pill">${esc(label || p)}</span>`;
 async function load() {
-  const ov = await getJson("/v1/pairs/overview?platform=clanker");
+  const ov = await getJson("/v1/pairs/overview");
   if (!ov.ok) { main.innerHTML = `<section><span class="label">Onchain adoption</span><p class="note" style="margin-top:12px">Adoption data is unavailable right now (${esc(ov.body?.error?.code || ov.status)}). Try again in a minute.</p></section>`; return; }
-  const m = ov.body.meta, t = m.totals, p = (m.platforms || [])[0] || {};
-  const rows = ov.body.data.map((r) => `<tr><td><a class="sym" href="/explorer?token=${encodeURIComponent(r.symbol)}">${badge(r.symbol, 26)}${esc(r.symbol)}</a></td><td>${Number(r.launches)}</td><td>${Number(r.pools_traded)}</td><td>${Number(r.swaps.all)}</td><td>${Number(r.swaps["7d"])}</td><td>${Number(r.swaps["24h"])}</td><td class="mono">${esc(r.stock_volume_gross.all)}</td><td>${r.has_verified_nav ? '<span class="pill good">NAV</span>' : '<span class="pill">no NAV</span>'}</td></tr>`).join("");
-  main.innerHTML = `<section class="rv"><span class="label">Onchain adoption · Clanker v5</span><h1>Which stocks builders pair with.</h1>
-    <p class="lead">Community tokens launched on Clanker v5 with a Coinbase tokenized stock as their pair, and the trading in those pools. Read from Base and independently verified, pool by pool.</p>
-    <div class="grid g4" style="margin-top:22px"><div class="panel"><span class="label">Stocks paired</span><h2>${Number(t.stocks)}</h2></div><div class="panel"><span class="label">Verified launches</span><h2>${Number(t.launches)}</h2></div><div class="panel"><span class="label">Pools traded</span><h2>${Number(t.pools_traded)}</h2></div><div class="panel"><span class="label">Swaps, all time</span><h2>${Number(t.swaps_all)}</h2></div></div></section>
-    <section style="padding-top:0"><div class="scroll"><table><thead><tr><th>Stock</th><th>Launches</th><th>Pools traded</th><th>Swaps</th><th>7d</th><th>24h</th><th>Stock volume (gross, in stock tokens)</th><th>Keldrin NAV</th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="note">No verified launches yet.</td></tr>'}</tbody></table></div>
-    <p class="note" style="margin-top:10px">Verified through block ${esc(p.verified_through_block ?? "—")}${p.verified_through_time ? ` (${esc(p.verified_through_time.replace("T", " ").slice(0, 16))} UTC)` : ""}; 24h and 7d end there. Sorted by swaps. A factual table, not a ranking or a recommendation.</p></section>
+  const m = ov.body.meta, t = m.totals, plats = m.platforms || [];
+  const bp = t.by_platform || {};
+  const rows = ov.body.data.map((r) => `<tr><td><a class="sym" href="/explorer?token=${encodeURIComponent(r.symbol)}">${badge(r.symbol, 26)}${esc(r.symbol)}</a></td><td>${pill(r.platform, r.label)}</td><td>${Number(r.launches).toLocaleString()}</td><td>${Number(r.pools_traded).toLocaleString()}</td><td>${Number(r.swaps.all).toLocaleString()}</td><td>${Number(r.swaps["7d"]).toLocaleString()}</td><td>${Number(r.swaps["24h"]).toLocaleString()}</td><td class="mono">${esc(r.stock_volume_gross.all)}</td><td>${r.has_verified_nav ? '<span class="pill good">NAV</span>' : '<span class="pill">no NAV</span>'}</td></tr>`).join("");
+  const platLine = plats.map((p) => `${pill(p.platform, p.label)} ${p.verified_through_block ? `verified through block ${esc(p.verified_through_block)}${p.verified_through_time ? ` (${esc(p.verified_through_time.replace("T", " ").slice(0, 16))} UTC)` : ""}` : "verification in progress: not counted yet"}`).join(" &nbsp;·&nbsp; ");
+  const tile = (k, v) => `<div class="panel"><span class="label">${k}</span><h2>${v}</h2></div>`;
+  main.innerHTML = `<section class="rv"><span class="label">Onchain adoption · Clanker · Bankr</span><h1>Which stocks builders pair with.</h1>
+    <p class="lead">Community tokens launched on Clanker v5 and Bankr with a Coinbase tokenized stock as their pair, and the trading in those pools. Read from Base and independently verified, pool by pool.</p>
+    <div class="grid g4" style="margin-top:22px">${tile("Stocks paired", Number(t.stocks).toLocaleString())}${tile("Verified launches", Number(t.launches).toLocaleString())}${tile("Pools traded", Number(t.pools_traded).toLocaleString())}${tile("Swaps, all time", Number(t.swaps_all).toLocaleString())}</div>
+    <p class="note" style="margin-top:12px">${Object.entries(bp).map(([k, v]) => `${pill(k)} ${Number(v.launches).toLocaleString()} launches · ${Number(v.swaps_all).toLocaleString()} swaps · ${Number(v.stocks)} stocks`).join(" &nbsp;·&nbsp; ")}</p></section>
+    <section style="padding-top:0"><div class="scroll"><table><thead><tr><th>Stock</th><th>Platform</th><th>Launches</th><th>Pools traded</th><th>Swaps</th><th>7d</th><th>24h</th><th>Stock volume (gross, stock tokens)</th><th>keldrin NAV</th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="note">No verified launches yet.</td></tr>'}</tbody></table></div>
+    <p class="note" style="margin-top:10px">${platLine}. 24h and 7d end at each platform's verified block. Sorted by swaps. A factual table, not a ranking or a recommendation.</p></section>
     <section class="panel"><span class="label">How to read this</span><ul class="note" style="margin:8px 0 0 18px;line-height:1.7">
       <li>These pools price the community token <b>in</b> the stock. They are not a price for the stock: for that, see the stock's DEX price in the Explorer.</li>
-      <li>Volume is the stock side of each swap. Gross = what traders paid or received, including Clanker's buy/sell tax; the tax alone is on each stock's page.</li>
-      <li>Only pools that pass an independent check are counted (pool id, Clanker's own hook and factory records, launch receipt and tax), and only blocks whose recount matched. No wash-trade filtering.</li>
+      <li>${PILL.clanker} launches come from Clanker v5's factory and hook. ${PILL.bankr} launches are Doppler launches whose onchain launch record names Bankr's integrator (checked against Bankr's public launch API).</li>
+      <li>Volume is the stock side of each swap, including the platform's fee (gross). For Clanker, net and tax are on each stock's page; for Bankr only gross is measured.</li>
+      <li>Only pools that pass an independent check are counted, and only blocks whose recount matched. No wash-trade filtering.</li>
       <li>Dollar values appear on a stock's page only where keldrin has a verified Chainlink NAV, as an estimate.</li>
-      <li>API: <a href="/v1/pairs/overview?platform=clanker">/v1/pairs/overview</a> · <span class="mono">/v1/pairs?stock=0x…</span> · <span class="mono">/v1/assets/{contract}/adoption</span> · MCP tools get_adoption and list_stock_pairs.</li>
+      <li>API: <a href="/v1/pairs/overview">/v1/pairs/overview</a> · <span class="mono">/v1/pairs?platform=bankr&amp;stock=0x…</span> · <span class="mono">/v1/assets/{contract}/adoption</span> · MCP tools get_adoption and list_stock_pairs.</li>
       <li>${esc(m.disclaimer)}</li></ul></section>`;
 }
 load().catch((e) => (main.innerHTML = `<section><p class="note">Could not load live data right now. ${esc(e.message)}</p></section>`));

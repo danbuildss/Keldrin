@@ -15,14 +15,14 @@ const MAX_SPAN = 2_000_000n;
 const MIN_SPAN = 500n;
 
 /** eth_getLogs over [from, to], halving the block span when the provider refuses (too many results / range). */
-export async function getLogsAdaptive(rpc: Rpc, f: LogFilter, topics1: string[] | null, from: bigint, to: bigint): Promise<RawLog[]> {
+export async function getLogsAdaptive(rpc: Rpc, f: LogFilter, topics1: string[] | null, from: bigint, to: bigint, topics: (string | string[] | null)[] | null = null): Promise<RawLog[]> {
   const out: RawLog[] = [];
   let span = MAX_SPAN;
   let a = from;
   while (a <= to) {
     const b = a + span - 1n < to ? a + span - 1n : to;
     try {
-      const logs = (await rpc("eth_getLogs", [{ address: f.address, topics: topics1 ? [f.topic0, topics1] : [f.topic0], fromBlock: hex(a), toBlock: hex(b) }])) as RawLog[];
+      const logs = (await rpc("eth_getLogs", [{ address: f.address, topics: topics ?? (topics1 ? [f.topic0, topics1] : [f.topic0]), fromBlock: hex(a), toBlock: hex(b) }])) as RawLog[];
       out.push(...logs);
       a = b + 1n;
       if (span < MAX_SPAN) span *= 2n;
@@ -128,30 +128,38 @@ export async function indexPlatform(db: PGlite, a: PlatformAdapter, rpc: Rpc, rp
 
 
   // 1. launches
-  const launchLogs = await getLogsAdaptive(rpc, a.launchFilter, null, from, to);
-  const times = await blockTimes(rpc, launchLogs);
   const rejected: { pool_ref: string; reason: string }[] = [];
   let launches = 0;
-  for (const l of launchLogs) {
-    const b = a.decodeLaunch(l);
-    if (!b || !stocks.has(b.quote)) continue;
-    const rc = (await rpc("eth_getTransactionReceipt", [l.transactionHash])) as { status?: string; logs: RawLog[] } | null;
-    if (!rc) throw new Error(`receipt unavailable for ${l.transactionHash}`); // fail the run; retried next run
-    if (rc.status !== undefined && rc.status !== "0x1") continue;
-    let d;
-    try {
-      d = a.completeLaunch(b, rc.logs);
-    } catch (e) {
-      rejected.push({ pool_ref: b.pool_ref, reason: String((e as Error).message).slice(0, 200) });
-      continue;
+  if (a.discover) {
+    const found = await a.discover({ rpc, from, to, stocks, getLogs: (f, t1, x, y, t) => getLogsAdaptive(rpc, f, t1, x, y, t) });
+    rejected.push(...(found.rejected ?? []));
+    launches += await insertMany(db, "platform_launches", ["chain_id", "platform", "version", "pool_ref", "community_token", "stock_token", "creator", "currency0", "currency1", "fee", "tick_spacing", "hooks", "liquidity_model", "launch_supply_raw", "launch_block", "launch_tx", "launch_time", "config", "source"],
+      found.launches.filter((d) => stocks.has(d.quote)).map((d) => [a.chainId, a.platform, a.version, d.pool_ref, d.community_token, d.quote, d.creator, d.currency0, d.currency1, d.fee, d.tick_spacing, d.hooks, a.liquidityModel, d.supply_raw.toString(), d.launch_block.toString(), d.launch_tx, d.launch_time, JSON.stringify(d.config), d.source]),
+      { 16: "to_timestamp(?)" });
+  } else {
+    const launchLogs = await getLogsAdaptive(rpc, a.launchFilter, null, from, to);
+    const times = await blockTimes(rpc, launchLogs);
+    for (const l of launchLogs) {
+      const b = a.decodeLaunch(l);
+      if (!b || !stocks.has(b.quote)) continue;
+      const rc = (await rpc("eth_getTransactionReceipt", [l.transactionHash])) as { status?: string; logs: RawLog[] } | null;
+      if (!rc) throw new Error(`receipt unavailable for ${l.transactionHash}`); // fail the run; retried next run
+      if (rc.status !== undefined && rc.status !== "0x1") continue;
+      let d;
+      try {
+        d = a.completeLaunch(b, rc.logs);
+      } catch (e) {
+        rejected.push({ pool_ref: b.pool_ref, reason: String((e as Error).message).slice(0, 200) });
+        continue;
+      }
+      const r = await db.query(
+        `INSERT INTO platform_launches (chain_id, platform, version, pool_ref, community_token, stock_token, creator, currency0, currency1, fee, tick_spacing, hooks, liquidity_model, launch_supply_raw, launch_block, launch_tx, launch_time, config, source)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,to_timestamp($17),$18,$19) ON CONFLICT DO NOTHING RETURNING pool_ref`,
+        [a.chainId, a.platform, a.version, b.pool_ref, b.community_token, b.quote, b.creator, d.currency0, d.currency1, d.fee, d.tick_spacing, d.hooks, a.liquidityModel, b.supply_raw.toString(),
+          BigInt(l.blockNumber).toString(), l.transactionHash.toLowerCase(), times.get(l.blockNumber), JSON.stringify(d.config), `${a.launchFilter.address} log ${l.transactionHash}#${BigInt(l.logIndex)}`],
+      );
+      launches += r.rows.length;
     }
-    const r = await db.query(
-      `INSERT INTO platform_launches (chain_id, platform, version, pool_ref, community_token, stock_token, creator, currency0, currency1, fee, tick_spacing, hooks, liquidity_model, launch_supply_raw, launch_block, launch_tx, launch_time, config, source)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,to_timestamp($17),$18,$19) ON CONFLICT DO NOTHING RETURNING pool_ref`,
-      [a.chainId, a.platform, a.version, b.pool_ref, b.community_token, b.quote, b.creator, d.currency0, d.currency1, d.fee, d.tick_spacing, d.hooks, a.liquidityModel, b.supply_raw.toString(),
-        BigInt(l.blockNumber).toString(), l.transactionHash.toLowerCase(), times.get(l.blockNumber), JSON.stringify(d.config), `${a.launchFilter.address} log ${l.transactionHash}#${BigInt(l.logIndex)}`],
-    );
-    launches += r.rows.length;
   }
 
   // 2. activity in every stored pool of this platform version (including the ones just added)

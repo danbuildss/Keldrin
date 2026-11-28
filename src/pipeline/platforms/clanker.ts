@@ -37,6 +37,7 @@ const pct = (v: bigint) => Number(v) / (SCALE / 100);
 export const clankerV5: PlatformAdapter = {
   platform: "clanker",
   version: "v5",
+  label: "Clanker",
   chainId: 8453,
   startBlock: CLANKER_V5.deployBlock,
   liquidityModel: "locked_single_sided",
@@ -90,4 +91,3 @@ export const clankerV5: PlatformAdapter = {
   },
 };
 
-export const ADAPTERS: Record<string, PlatformAdapter> = { "clanker:v5": clankerV5 };

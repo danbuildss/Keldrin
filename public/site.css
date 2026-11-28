@@ -39,6 +39,7 @@ td{padding:11px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tab
 tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .scroll{overflow-x:auto}
 .pill{display:inline-block;font-family:var(--mono);font-size:10px;padding:2px 7px;border:1px solid var(--line);white-space:nowrap}
+.pill.plat-c{background:#111;border-color:#111;color:#fff}.pill.plat-b{background:var(--blue);border-color:var(--blue);color:#fff}
 .pill.good{border-color:var(--good);color:var(--good)}.pill.warn{border-color:var(--warn);color:var(--warn)}.pill.bad{border-color:var(--bad);color:var(--bad)}.pill.blue{border-color:var(--blue);color:var(--blue)}
 .up{color:var(--good)}.down{color:var(--bad)}
 input,select{font:inherit;font-size:13px;padding:9px 10px;border:1px solid var(--line);background:var(--soft);outline:none;min-width:0}
@@ -61,3 +62,8 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .sym{display:flex;align-items:center;gap:10px}
 .skel td{color:transparent;background:linear-gradient(90deg,var(--soft),#eef0f3,var(--soft));background-size:200% 100%;animation:sh 1.2s infinite}@keyframes sh{to{background-position:-200% 0}}
 .badge.logo{background:#fff;border:1px solid var(--line)}
+/* code blocks with a copy button (docs, contact, homepage) */
+.cb{position:relative;margin:12px 0}
+.cb pre{margin:0;background:#0b0b0b;border:1px solid #222;padding:14px 16px;padding-right:76px;font-family:var(--mono);font-size:12px;color:#e3e3e3;overflow-x:auto;line-height:1.65;white-space:pre}
+.cb .copy{position:absolute;top:8px;right:8px;font-family:var(--mono);font-size:11px;padding:4px 9px;border:1px solid #444;background:#151515;color:#ddd;cursor:pointer}
+.cb .copy:hover{border-color:var(--blue);color:#fff}
