@@ -32,12 +32,30 @@ export function stalePill(state) {
   return `<span class="pill ${cls}">${esc(state || "unknown")}</span>`;
 }
 export function nav(active) {
-  const items = [["/explorer", "Explorer"], ["/adoption", "Adoption"], ["/playground", "Playground"], ["/transparency", "Transparency"], ["/start.md", "Docs"], ["/#pricing", "Pricing"], ["/legal", "Privacy and terms", "only-sm"]];
+  const items = [["/explorer", "Explorer"], ["/adoption", "Adoption"], ["/docs", "Docs"], ["/playground", "Playground"], ["/transparency", "Transparency"], ["/contact", "Contact"], ["/#pricing", "Pricing"], ["/legal", "Privacy and terms", "only-sm"]];
   const el = document.querySelector("#nav");
   el.innerHTML = `<div class="wrap"><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</a><div class="links" id="navlinks">${items.map(([h, t, c]) => `<a href="${h}" class="${c || ""} ${active === t ? "on" : ""}">${t}</a>`).join("")}</div><button class="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button></div>`;
   const btn = el.querySelector(".menu");
   const set = (open) => { el.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open)); btn.textContent = open ? "Close" : "Menu"; };
   btn.addEventListener("click", () => set(!el.classList.contains("open")));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") set(false); });
-  document.querySelector("#foot").innerHTML = `<div class="wrap"><span>keldrin, built by <a href="https://somehowinternet.app/" target="_blank" rel="noopener">SOMEHOW</a></span><span>Facts with provenance, not investment advice. Not affiliated with Base, Coinbase or Chainlink. <a href="/legal">Privacy and terms</a></span></div>`;
+  document.querySelector("#foot").innerHTML = `<div class="wrap"><span>A product of <a href="https://somehowinternet.app/" target="_blank" rel="noopener">Somehow Internet</a>. · <a href="https://x.com/usekeldrin" target="_blank" rel="noopener">X @usekeldrin</a> · <a href="/docs">Docs</a> · <a href="/contact">Contact</a></span><span>Facts with provenance, not investment advice. Not affiliated with Base, Coinbase or Chainlink. <a href="/legal">Privacy and terms</a></span></div>`;
+}
+/** Turns every <pre data-copy> into a code block with a copy button. */
+export function copyButtons(root = document) {
+  for (const pre of root.querySelectorAll("pre[data-copy]")) {
+    if (pre.parentElement?.classList.contains("cb")) continue;
+    const wrap = document.createElement("div");
+    wrap.className = "cb";
+    pre.replaceWith(wrap);
+    wrap.appendChild(pre);
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "copy"; b.textContent = "Copy"; b.setAttribute("aria-label", "Copy to clipboard");
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(pre.innerText.replace(/^\$ /gm, "")); b.textContent = "Copied"; }
+      catch { b.textContent = "Select and copy"; }
+      setTimeout(() => (b.textContent = "Copy"), 1600);
+    });
+    wrap.appendChild(b);
+  }
 }

@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin documentation</title>
+<meta name="description" content="keldrin developer documentation: REST API, MCP server, CLI, agent skill, verification, coverage, x402 payments, limits and errors.">
+<meta property="og:title" content="keldrin documentation">
+<meta property="og:description" content="keldrin developer documentation: REST API, MCP server, CLI, agent skill, verification, coverage, x402 payments, limits and errors.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://keldrin.vercel.app/docs">
+<meta property="og:image" content="https://keldrin.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: intelligence for programmable equities. The verified record for tokenized stocks on Base.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://keldrin.vercel.app/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+.dc{display:grid;grid-template-columns:220px minmax(0,1fr);gap:40px;align-items:start}
+.dc aside{position:sticky;top:76px;font-size:13px;max-height:calc(100vh - 96px);overflow:auto;padding-bottom:20px}
+.dc aside a{display:block;padding:4px 0;color:#444;text-decoration:none}.dc aside a:hover{color:var(--blue)}
+.dc aside b{display:block;font-family:var(--mono);font-size:10px;text-transform:uppercase;color:var(--mute);margin:14px 0 4px}
+.dc article h2{font-size:24px;letter-spacing:-.02em;margin:46px 0 10px;scroll-margin-top:80px}
+.dc article h3{font-size:16px;margin:24px 0 6px;scroll-margin-top:80px}
+.dc article p,.dc article li{font-size:14px;line-height:1.7;color:#333;max-width:780px}
+.dc article ul{margin:6px 0 0 20px}
+.dc article code{font-family:var(--mono);font-size:12px;background:#f2f3f7;padding:1px 5px}
+.dc article .cb pre code{background:none;padding:0}
+.dc td,.dc th{font-size:13px;vertical-align:top}
+.dc .note{max-width:780px}
+.dc .live b{color:var(--blue)}
+@media(max-width:900px){.dc{grid-template-columns:minmax(0,1fr);gap:0}.dc aside{position:static;max-height:none;border:1px solid var(--line);padding:12px 16px;margin-bottom:10px;display:grid;grid-template-columns:1fr 1fr;column-gap:16px}.dc aside b{grid-column:1/-1}}
+@media(max-width:520px){.dc aside{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap">
+<section class="rv" style="padding-bottom:10px"><span class="label">Documentation</span><h1>Build on the verified record.</h1>
+<p class="lead">Everything you need to use keldrin from code or from an agent: the REST API, the MCP server, the CLI and the agent skill, how values are verified, what is covered and what is not. Free, keyless, read-only. Base URL <code>BASE</code>.</p></section>
+<div class="dc">
+<aside aria-label="Contents">
+<b>Start</b><a href="#intro">Introduction</a><a href="#quickstart">Quickstart</a><a href="#coverage">Data and coverage</a>
+<b>Interfaces</b><a href="#api">REST API reference</a><a href="#examples">Requests and responses</a><a href="#mcp">MCP server</a><a href="#cli">CLI</a><a href="#skill">Agent skill</a>
+<b>Data</b><a href="#nav">Historical NAV</a><a href="#actions">Corporate actions</a><a href="#context">Market context</a><a href="#dex">DEX pricing and liquidity</a><a href="#earnings">Earnings releases</a><a href="#adoption">Onchain adoption</a>
+<b>Trust</b><a href="#verification">Verification</a><a href="#freshness">Freshness and sessions</a><a href="#errors">Errors and unknown states</a>
+<b>Using it</b><a href="#x402">x402 payments</a><a href="#limits">Pricing and rate limits</a><a href="#limitations">Known limitations</a><a href="#support">Support and contact</a>
+</aside>
+<article>
+
+<h2 id="intro">Introduction</h2>
+<p>keldrin is the verified record for Coinbase tokenized stocks (B20 tokens) on Base, chain 8453. It collects facts from public sources (Base chain state, Chainlink NAV feeds, SEC filings and Coinbase's public token list), checks each one with an independent second code path, and serves only what passed. When something is not known, keldrin says <code>unknown</code> with a reason instead of guessing.</p>
+<p>keldrin is informational. It is not an exchange, a trading agent, an adviser or an execution-critical price oracle, and it is not affiliated with Coinbase, Chainlink, Base, Clanker or Bankr.</p>
+
+<h2 id="quickstart">Quickstart</h2>
+<p>No account and no key. Find a token, then ask for what you need.</p>
+<pre data-copy><code>curl BASE/v1/assets | head -c 600</code></pre>
+<pre data-copy><code>curl BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/corporate-actions</code></pre>
+<pre data-copy><code>curl "BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/nav/history?interval=daily&amp;from=2026-11-01"</code></pre>
+<p>The address above is NVDAc. Prefer contract addresses over symbols: several tokens can share a symbol. Agents: add the MCP server (<a href="#mcp">below</a>). Terminal: <code>npx -y keldrin context NVDAc</code>.</p>
+
+<h2 id="coverage">Data and asset coverage</h2>
+<p class="live" id="cov">Reading live coverage…</p>
+<div class="scroll"><table><thead><tr><th>Capability</th><th>Where it exists</th><th>Source</th></tr></thead><tbody>
+<tr><td>Identity (contract, symbol, ISIN, decimals, multiplier)</td><td>Every tracked token</td><td>Coinbase token list, cross-checked against chain state</td></tr>
+<tr><td>Corporate actions (dividends, splits, multiplier changes)</td><td>Every tracked token is monitored; records exist where an action happened</td><td>Base chain + SEC filings</td></tr>
+<tr><td>Historical NAV, risk, market context</td><td>Only tokens with a Chainlink NAV feed listed by Coinbase and independently confirmed</td><td>Chainlink on Base</td></tr>
+<tr><td>DEX price and depth</td><td>Tokens with verified plain pools (Uniswap v3, hookless v4, Aerodrome) against USDC, WETH or ETH</td><td>Base chain, read live</td></tr>
+<tr><td>Earnings releases</td><td>US filers with SEC Form 8-K item 2.02 since 2025-01-01 (foreign 6-K filers not covered)</td><td>SEC EDGAR</td></tr>
+<tr><td>Onchain adoption</td><td>Stocks used as the pair of verified Clanker v5 or Bankr launches</td><td>Base chain</td></tr>
+</tbody></table></div>
+<p>Each token in <code>GET /v1/assets</code> carries <code>coverage_level</code> (<code>full</code>, <code>market</code>, <code>identity</code>, <code>unverified</code>, <code>unknown</code>), <code>capabilities</code> (one boolean per row above) and <code>missing</code>: the reason each false capability is false (for example <code>no_nav_feed_published</code>), explained in <code>meta.missing_reasons</code>.</p>
+
+<h2 id="api">REST API reference</h2>
+<p>All endpoints are <code>GET</code> unless noted, return JSON <code>{"data": …, "meta": …}</code> and are listed in the OpenAPI 3.1 contract at <a href="/openapi.json">/openapi.json</a>. <code>{contract}</code> is a 0x address.</p>
+<div class="scroll"><table><thead><tr><th>Endpoint</th><th>What it returns</th></tr></thead><tbody id="eps"></tbody></table></div>
+
+<h2 id="examples">Requests and responses</h2>
+<h3>Market context for one token</h3>
+<pre data-copy><code>curl BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context</code></pre>
+<p>Live response (read when this page loaded):</p>
+<pre data-copy id="ex-mc"><code>loading…</code></pre>
+<h3>A token's coverage</h3>
+<pre data-copy id="ex-asset"><code>loading…</code></pre>
+
+<h2 id="mcp">MCP server</h2>
+<p>A remote MCP server (Streamable HTTP, stateless, every tool read-only) at <code>BASE/mcp</code>. Listed in the official MCP Registry.</p>
+<pre data-copy><code>claude mcp add --transport http keldrin BASE/mcp</code></pre>
+<p>Or run it locally over stdio through the CLI:</p>
+<pre data-copy><code>claude mcp add keldrin -- npx -y keldrin mcp</code></pre>
+<div class="scroll"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody id="tools"><tr><td colspan="2">Reading the live tool list…</td></tr></tbody></table></div>
+
+<h2 id="cli">CLI</h2>
+<p>Zero dependencies, Node 20+. Every command takes <code>--json</code>; <code>--api=&lt;url&gt;</code> and <code>--rpc=&lt;url&gt;</code> override the defaults (keldrin's API and Base's public RPC). Exit codes: 0 ok, 1 a verification found a mismatch, 2 error.</p>
+<pre data-copy><code>npx -y keldrin session
+npx -y keldrin assets NVDA
+npx -y keldrin actions GOOGLc
+npx -y keldrin nav NVDAc --from=2026-11-01
+npx -y keldrin context NVDAc
+npx -y keldrin dex AAPLc
+npx -y keldrin snapshot
+npx -y keldrin report NVDAc
+npx -y keldrin verify-nav NVDAc
+npx -y keldrin verify-dex NVDAc
+npx -y keldrin mcp</code></pre>
+<p><code>verify-nav</code> and <code>verify-dex</code> re-read the served values on the chain yourself and compare. <code>snapshot</code> and <code>report</code> use the free daily tries (below).</p>
+
+<h2 id="skill">Agent skill</h2>
+<p>An agent guide in plain Markdown: when to use keldrin, how to read each field, and the safety and payment rules. Point your agent at it:</p>
+<pre data-copy><code>Read BASE/skill.md and follow it.</code></pre>
+<p>Machine-readable summaries for agents: <a href="/llms.txt">/llms.txt</a>, <a href="/skill.md">/skill.md</a>, <a href="/start.md">/start.md</a>, <a href="/openapi.json">/openapi.json</a>.</p>
+
+<h2 id="nav">Historical NAV</h2>
+<p><code>GET /v1/assets/{contract}/nav/history?interval=daily|round&amp;from=YYYY-MM-DD&amp;to=YYYY-MM-DD</code>. The Chainlink NAV is a total-return reference published by the feed: it already includes dividends and splits, so never apply the multiplier to it again. <code>daily</code> gives the last official in-session round per NYSE trading day; <code>round</code> gives every official round (paged with <code>limit</code>). Every point names its feed, phase, aggregator and round id, so you can re-read it with <code>getRoundData</code>. Missing days are listed, never filled. Only independently verified feeds are served (<code>503 NAV_NOT_VERIFIED</code> otherwise).</p>
+<p>Risk from the same closes: <code>GET /v1/assets/{contract}/risk</code> (30- and 60-day annualized volatility, max drawdown with peak and trough round ids, 1/5/20-day returns). History, not a forecast.</p>
+
+<h2 id="actions">Corporate actions</h2>
+<p><code>GET /v1/assets/{contract}/corporate-actions</code>, <code>GET /v1/events</code>, <code>GET /v1/changes?since=…</code>, <code>GET /v1/calendar?state=upcoming</code>, <code>GET /v1/actions/{record_id}</code>. Applied actions come from the token's onchain multiplier change (exact WAD integers, 1e18 = 1) matched to the issuer's SEC filing, with transaction hashes. Upcoming ones come from declared dividends and issuer announcements; the expected adjustment date is an observed pattern, stated with its rate, and a late adjustment is flagged <code>late</code>. Balances never change: the multiplier does (shares per token = multiplier).</p>
+
+<h2 id="context">Market context</h2>
+<p><code>GET /v1/assets/{contract}/market-context</code> and <code>GET /v1/market/session</code>. The US session now (open, pre, after, closed, weekend, holiday; NYSE calendar 2026–2027), next open and close, the latest Chainlink NAV read live with its round id and age, and a staleness verdict: <code>fresh</code>, <code>expected_closed</code> or <code>unexpectedly_stale</code>, judged against the feed's own verified update rhythm. The gap between the DEX price and the NAV is withheld when the NAV is stale or its rhythm unknown.</p>
+
+<h2 id="dex">DEX pricing and liquidity</h2>
+<p><code>GET /v1/assets/{contract}/dex</code>. Read live at one pinned block from pools keldrin found and independently re-derived: Uniswap v3, hookless Uniswap v4, Aerodrome and Slipstream, against USDC, WETH or ETH. Returns the main market (the deepest usable pool), price per token in USD, estimated depth to move the price 2%, and every pool with its status (<code>too_thin</code>, <code>high_fee</code>, <code>outlier</code>, …). Hooked launch pools (Clanker, Doppler) are never used as a stock price. Pools above a 1% fee are excluded; <code>thin_market</code> flags shallow main pools.</p>
+
+<h2 id="earnings">Earnings releases</h2>
+<p><code>GET /v1/assets/{contract}/earnings</code>: SEC Form 8-K (and 8-K/A) filings listing item 2.02 since 2025-01-01, with SEC's exact acceptance time and links to the filing. Each is re-checked against the filing's own headers on www.sec.gov. Facts only: no estimates, consensus or predicted dates. Foreign issuers that report on Form 6-K are not covered yet.</p>
+
+<h2 id="adoption">Onchain adoption</h2>
+<p><code>GET /v1/assets/{contract}/adoption</code>, <code>GET /v1/pairs?platform=clanker|bankr&amp;stock=0x…</code>, <code>GET /v1/pairs/overview</code>. How a stock is used as the pair asset of community-token launches: launches, pools traded, swaps and stock-side volume for 24 h, 7 days and all time, from independently verified pools. Two platforms today: Clanker v5 and Bankr (Doppler launches whose onchain launch record names Bankr's integrator). These pools price the community token in the stock and are never a price for the stock. For Clanker, volume comes as net, tax and gross; for Bankr only gross is measured. See the <a href="/adoption">Adoption page</a>.</p>
+
+<h2 id="verification">Verification methodology</h2>
+<ul>
+<li><b>Two code paths.</b> The research robot indexes; a separate verifier, with its own code, its own database login (it can only add reviews) and where possible a different data provider (Base's public RPC instead of the robot's), re-derives each fact. Only CONFIRMED facts are served.</li>
+<li><b>Fail closed.</b> Any mismatch is REJECTED and never served; an unreadable source is UNSURE and retried. A token whose identity check fails gets nothing beyond its registry entry.</li>
+<li><b>Exact values.</b> Multipliers are integers (WAD), NAV points carry round ids, DEX reads name their block, SEC facts link the filing. Append-only storage: corrections are new revisions, never edits.</li>
+<li><b>Recheck it yourself.</b> <code>npx keldrin verify-nav</code> and <code>verify-dex</code>; every response names its source.</li>
+</ul>
+
+<h2 id="freshness">Data freshness and market sessions</h2>
+<ul>
+<li>Live reads at request time: market context NAV, DEX prices, the session.</li>
+<li>Indexed by the research robot, which runs once a day: corporate actions, NAV history, earnings, DEX pool discovery, onchain adoption. <code>GET /health</code> shows the last run.</li>
+<li>Cached: <code>/v1/overview</code> (a few minutes), <code>/v1/stats</code> (up to about 20 minutes).</li>
+<li>The Chainlink NAV updates during US market hours and holds its last value while the market is closed; <code>expected_closed</code> tells you that apart from a stale feed.</li>
+</ul>
+
+<h2 id="errors">Error responses and unknown states</h2>
+<p>Errors are <code>{"error": {"code", "message", "hint"}}</code> and are never charged.</p>
+<div class="scroll"><table><thead><tr><th>HTTP</th><th>Code</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>400</td><td>BAD_ADDRESS, TOKEN_REQUIRED, BAD_PAGE, BAD_SINCE, BAD_LIMIT, BAD_CURSOR, UNKNOWN_PLATFORM</td><td>Fix the input (an exact 0x address, a valid parameter)</td></tr>
+<tr><td>402</td><td>FREE_TRIES_USED</td><td>Today's 3 free snapshots/reports are used; <code>pay</code> lists the x402 links</td></tr>
+<tr><td>404</td><td>UNKNOWN_ASSET, UNKNOWN_SYMBOL, UNKNOWN_RECORD, NO_NAV_FEED, NOT_FOUND</td><td>Not tracked, or no verified NAV feed for this token</td></tr>
+<tr><td>405</td><td>METHOD_NOT_ALLOWED</td><td>Read-only API: use GET (POST only for <code>/mcp</code> and the website forms)</td></tr>
+<tr><td>409</td><td>AMBIGUOUS_SYMBOL</td><td>Several tokens share the symbol: pass the address</td></tr>
+<tr><td>413</td><td>TOO_LARGE</td><td>Request body too large</td></tr>
+<tr><td>429</td><td>RATE_LIMITED</td><td>Slow down; see <code>retry-after</code></td></tr>
+<tr><td>503</td><td>INCOMPLETE, NAV_NOT_ENABLED, NAV_NOT_VERIFIED, FREE_TRIES_UNAVAILABLE, DB_UNAVAILABLE</td><td>A complete, verified answer can't be built right now; retry in a minute</td></tr>
+</tbody></table></div>
+<p>Inside successful answers, missing data is explicit: fields such as <code>unavailable_reason</code>, <code>nav_unavailable_reason</code>, <code>value_at_nav_unavailable_reason</code> and <code>missing</code> say why a value is absent. Treat <code>null</code> as unknown, never as zero.</p>
+
+<h2 id="x402">x402 payments</h2>
+<p>Only the one-call snapshot and report are paid, and only after the free daily tries: $0.05 USDC on Base through Bankr's x402 service. Call without payment, read the terms in the <code>payment-required</code> header of the 402 response, check them (x402 version 2, scheme <code>exact</code>, network <code>eip155:8453</code>, USDC <code>0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913</code>, amount 50000 or less, payTo <code>0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0</code>), sign one EIP-3009 authorization and resend with <code>PAYMENT-SIGNATURE</code>. Only a 2xx is charged; keldrin returns a 2xx only for a complete answer.</p>
+<pre data-copy><code>curl -i BASE/api/snapshot</code></pre>
+<p>Full payment rules for agents: <a href="/skill.md">/skill.md</a>.</p>
+
+<h2 id="limits">Pricing and rate limits</h2>
+<div class="scroll"><table><thead><tr><th></th><th>Free</th><th>Paid</th></tr></thead><tbody>
+<tr><td>REST API, MCP, CLI</td><td>Yes, no key</td><td>—</td></tr>
+<tr><td>Snapshot (all verified stocks) and report (one stock)</td><td>3 a day per client</td><td>$0.05 USDC per call via x402</td></tr>
+<tr><td>Rate limit</td><td colspan="2">Up to 300 requests per minute per IP at the network edge; the API may answer 429 sooner under load (about 120 per minute per client per server)</td></tr>
+</tbody></table></div>
+
+<h2 id="limitations">Known limitations</h2>
+<ul>
+<li>NAV history, risk and market context exist only for tokens with a Chainlink NAV feed listed by Coinbase; most tracked tokens have none.</li>
+<li>Coinbase tokenized stocks on Base only. Other issuers and chains are not covered yet.</li>
+<li>Earnings: US 8-K item 2.02 filers only; no estimates or upcoming dates.</li>
+<li>DEX prices describe onchain pools at a block, not the stock's exchange price; many pools are thin.</li>
+<li>Onchain adoption: no wash-trade filtering, unique traders not measured; Bankr volume is gross only; dollar values only where a verified NAV exists, as an estimate.</li>
+<li>The research robot runs once a day, so indexed data can be up to about a day old (live reads are not).</li>
+<li>keldrin is not an oracle: do not use it as the only input for liquidations, settlement or other execution-critical decisions.</li>
+</ul>
+
+<h2 id="support">Support and contact</h2>
+<p>Questions, bugs, integrations and partnerships: the <a href="/contact">contact form</a> or <a href="https://x.com/usekeldrin" target="_blank" rel="noopener">@usekeldrin</a> on X. Live counts: <a href="/transparency">Transparency</a>. Terms and privacy: <a href="/legal">/legal</a>.</p>
+</article></div>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, getJson, nav, copyButtons } from "/site.js";
+nav("Docs");
+const EPS = [
+  ["/v1/assets", "Every tracked token: identity, multiplier (WAD), coverage_level, capabilities and missing reasons"],
+  ["/v1/assets/{contract}", "One token's identity record"],
+  ["/v1/assets/{contract}/corporate-actions", "Verified dividends, splits and multiplier changes with evidence"],
+  ["/v1/events", "Applied and upcoming corporate actions in one list (filter by status, contract)"],
+  ["/v1/changes?since=…", "Events added or changed since a timestamp (poll this)"],
+  ["/v1/calendar?state=upcoming", "Declared dividends and the date each token is expected to adjust"],
+  ["/v1/actions, /v1/actions/{record_id}", "Confirmed corporate-action records with review claims and revisions"],
+  ["/v1/assets/{contract}/nav/history", "Chainlink NAV history with round ids (daily or every round)"],
+  ["/v1/assets/{contract}/risk", "Volatility, drawdown and returns from official NAV closes"],
+  ["/v1/assets/{contract}/market-context", "Session, live NAV with age and staleness, DEX price and gap vs NAV"],
+  ["/v1/market/session", "The US equity session right now"],
+  ["/v1/assets/{contract}/dex", "Live DEX price and 2% depth from verified pools at one block"],
+  ["/v1/assets/{contract}/earnings", "SEC 8-K item 2.02 earnings releases with acceptance time"],
+  ["/v1/assets/{contract}/adoption", "Clanker v5 and Bankr launches paired with the stock, swaps and volume"],
+  ["/v1/pairs, /v1/pairs/overview", "Verified stock-paired launch pools; totals per stock and platform"],
+  ["/v1/overview", "Every verified stock's NAV, freshness, DEX price and next corporate action (cached)"],
+  ["/v1/snapshot, /v1/report?token=", "One-call answers: 3 free a day, then $0.05 via x402 (/api/snapshot, /api/report)"],
+  ["/v1/stats, /health", "Transparency counts and the last research run"],
+  ["POST /mcp", "Remote MCP server (JSON-RPC)"],
+];
+$("#eps").innerHTML = EPS.map(([p, d]) => `<tr><td class="mono" style="word-break:break-word;min-width:9em">${esc(p)}</td><td>${esc(d)}</td></tr>`).join("");
+document.querySelectorAll("article code, article p, #eps").forEach((el) => { if (el.innerHTML.includes("BASE")) el.innerHTML = el.innerHTML.replaceAll("BASE", location.origin); });
+document.querySelectorAll(".lead code").forEach((el) => (el.textContent = location.origin));
+copyButtons();
+const [st, as, tl] = await Promise.all([getJson("/v1/stats"), getJson("/v1/assets"), getJson("/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) })]);
+if (st.ok) {
+  const d = st.body.data, n = (v) => (typeof v === "number" ? v.toLocaleString() : "—");
+  $("#cov").innerHTML = `Live: <b>${n(d.assets_tracked)}</b> tokenized stocks tracked and monitored for corporate actions · <b>${n(d.nav_feeds.independently_confirmed)}</b> with a verified Chainlink NAV feed (NAV history, risk, market context) · <b>${n(d.dex_pools_verified.tokens)}</b> with verified DEX pools · <b>${n(d.tokens_with_confirmed_corporate_actions)}</b> with a confirmed corporate action on record. Most tracked tokens do not have full financial intelligence.`;
+} else $("#cov").textContent = "Live coverage is unavailable right now; see /v1/stats.";
+if (as.ok) {
+  const nv = as.body.data.find((a) => a.symbol === "NVDAc");
+  if (nv) $("#ex-asset code").textContent = "GET /v1/assets → NVDAc\n" + JSON.stringify({ symbol: nv.symbol, contract_address: nv.contract_address, coverage_level: nv.coverage_level, capabilities: nv.capabilities, missing: nv.missing }, null, 2);
+  const mu = as.body.data.find((a) => a.symbol === "MUc");
+  if (mu) $("#ex-asset code").textContent += "\n\nGET /v1/assets → MUc\n" + JSON.stringify({ symbol: mu.symbol, coverage_level: mu.coverage_level, capabilities: mu.capabilities, missing: mu.missing }, null, 2);
+}
+getJson("/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context").then((r) => { $("#ex-mc code").textContent = r.ok ? JSON.stringify(r.body, null, 2).slice(0, 2600) + (JSON.stringify(r.body).length > 2600 ? "\n…" : "") : `HTTP ${r.status}: ${JSON.stringify(r.body).slice(0, 300)}`; });
+if (tl.ok && tl.body.result) $("#tools").innerHTML = tl.body.result.tools.map((t) => `<tr><td class="mono">${esc(t.name)}</td><td>${esc(t.description)}</td></tr>`).join("");
+else $("#tools").innerHTML = `<tr><td colspan="2">The live tool list is unavailable right now.</td></tr>`;
+</script>
+</body>
+</html>

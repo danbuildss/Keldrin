@@ -1,6 +1,6 @@
-# Bankr: what keldrin could integrate (research, 2026-11-28)
+# Bankr: what keldrin integrates (research and build, 2026-11-28)
 
-The founder asked (2026-11-28) to research adding Bankr next to Clanker. **Research only; nothing built or approved.**
+The founder asked (2026-11-28) to research adding Bankr next to Clanker. **Built 2026-11-28** after the founder's approval: Bankr is the second platform on the Adoption page (`src/pipeline/platforms/bankr.ts`, verifier `src/verify/bankrVerify.ts`).
 Bankr is a hackathon sponsor, already hosts keldrin's paid x402 calls, and is prospect CD-002. It is **not** a partner.
 
 Sources: Bankr's public skill docs on GitHub (`BankrBot/skills`, `bankr/references/tokenized-stocks.md` and
@@ -59,3 +59,9 @@ That is about **20 times** Clanker v5's count. Trading activity in these pools i
 - A Doppler adapter is about 2 sessions, reusing the Clanker core.
 - Its first backfill covers about 12,000 pools: launches by integrator first, swaps second. It needs the faster robot (PR #39) and a one-time backfill run.
 - Daily cost fits the once-a-day schedule. To be measured on the first run.
+
+## 6. As built (2026-11-28)
+- **Attribution confirmed:** Bankr's public API (`GET api.bankr.bot/token-launches/{token}/vesting`, no key) answered 200 for 6 of 6 launches with integrator `0xf606…163e` and 404 for 17 of 17 launches of other integrators. The robot labels launches from the chain alone (Doppler's `getAssetData(token).integrator`); no Bankr API at runtime.
+- **Real-chain run (local, blocks 49,466,539..63,481,973):** 7,526 Bankr launches paired with 37 stocks, 132,557 swaps; all 7,526 pools CONFIRMED by the verifier (pool id, Doppler's record of numeraire, hook and integrator, initialized); the window recount matched exactly (7,526 launches, 132,557 swaps, summed stock leg equal). Recount 3.5 min.
+- **Volume:** gross stock volume only. On buys the trader pays the logged stock amount (Bankr's hook takes its fee in the token); on sells the pool releases the logged amount and the hook keeps ~1.5% in stock, not emitted as a plain number. Net and fee are served as null for Bankr.
+- **Not covered:** other Doppler launchers (other integrators) and the unidentified B20-token launchers; activity before block 49,466,539 (none with a stock numeraire).

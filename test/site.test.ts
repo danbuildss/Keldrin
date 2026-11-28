@@ -9,8 +9,10 @@ import { handle } from "../src/api/server.ts";
 
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 
-test("site: lowercase wordmark, SOMEHOW footer, honest live numbers, no metered call, reduced-motion support", () => {
-  assert.match(html, /keldrin, built by <a href="https:\/\/somehowinternet.app\/"[^>]*>SOMEHOW<\/a>/);
+test("site: lowercase wordmark, Somehow Internet footer, honest live numbers, no metered call, reduced-motion support", () => {
+  assert.match(html, /A product of <a href="https:\/\/somehowinternet.app\/"[^>]*>Somehow Internet<\/a>\./);
+  assert.match(html, /href="https:\/\/x.com\/usekeldrin"/, "official X account linked");
+  assert.doesNotMatch(html, /confirmed records/, "no ambiguous metric labels");
   assert.doesNotMatch(html, />Keldrin</, "the wordmark is lowercase");
   assert.match(html, /prefers-reduced-motion/);
   assert.match(html, /fetch\("\/health"|getJson\("\/health"\)/);
@@ -57,12 +59,12 @@ test("feedback: validated, stored with a hashed client (no IP), honeypot ignored
 });
 
 test("product pages: no hard-coded financial figures; every number comes from the API at load time", () => {
-  for (const f of ["explorer", "playground", "transparency"]) {
+  for (const f of ["explorer", "playground", "transparency", "adoption", "docs", "contact"]) {
     const page = readFileSync(new URL(`../public/${f}.html`, import.meta.url), "utf8");
     const body = page.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/\$0\.05 USDC/g, "PRICE");
     assert.doesNotMatch(body, /\$\s?\d/, `${f}: a dollar figure is hard-coded`);
     assert.doesNotMatch(body, /\b\d{2,3},\d{3}\b/, `${f}: a count is hard-coded`);
-    assert.match(page, /keldrin, built by SOMEHOW|nav\(/, `${f}: shared nav/footer`);
+    assert.match(page, /A product of|nav\(/, `${f}: shared nav/footer`);
   }
 });
 

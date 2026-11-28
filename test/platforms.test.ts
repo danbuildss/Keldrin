@@ -231,3 +231,35 @@ test("adoption: served only after both reviews; contiguous verified windows only
     await d2.close();
   }
 });
+
+// Bankr (Doppler) — attribution and pool checks, with words laid out as the chain returns them
+import { decodeAssetData, decodeCreate, BANKR } from "../src/pipeline/platforms/bankr.ts";
+import { judgeBankrPool } from "../src/verify/bankrVerify.ts";
+import { v4PoolId } from "../src/verify/dexVerify.ts";
+
+const hw = (v: bigint | string) => (typeof v === "string" ? v.toLowerCase().replace(/^0x/, "") : v.toString(16)).padStart(64, "0");
+const BK_TOKEN = "0xa230ff490cd38b79d600319155433ead665dcba3", BK_STOCK = "0xb200000000000000000000c2e324d24d7eecd1fb", BK_HOOK = "0xbdf938149ac6a781f94faa0ed45e6a0e984c6544";
+const assetData = (integrator: string, numeraire = BK_STOCK, init = BK_HOOK) => "0x" + [numeraire, "0xdead", "0xdead", "0x6ddfed58d238ca3195e49d8ac3d4cea6386e5c33", init, BK_TOKEN, "0xdead"].map(hw).join("") + hw(10n ** 27n) + hw(10n ** 29n) + hw(integrator);
+
+test("bankr: Doppler Create log and getAssetData decode; Bankr's integrator is pinned", () => {
+  const c = decodeCreate({ address: BANKR.airlock, topics: ["0x68ff1cfcdcf76864161555fc0de1878d8f83ec6949bf351df74d8a4a1a2679ab", "0x" + hw(BK_STOCK)], data: "0x" + hw(BK_TOKEN) + hw(BK_HOOK) + hw(BK_TOKEN), blockNumber: "0x10", transactionHash: "0xab", logIndex: "0x1", blockTimestamp: "0x6b000000" })!;
+  assert.equal(c.asset, BK_TOKEN);
+  assert.equal(c.numeraire, BK_STOCK);
+  assert.equal(c.initializer, BK_HOOK);
+  const d = decodeAssetData(assetData(BANKR.integrator))!;
+  assert.equal(d.integrator, BANKR.integrator);
+  assert.equal(d.totalSupply, 10n ** 29n, "100 billion tokens, Bankr's documented launch size");
+  assert.equal(decodeAssetData("0x1234"), null);
+});
+
+test("bankr verifier: a Bankr pool is CONFIRMED; another integrator, stock or hook is REJECTED", () => {
+  const [c0, c1] = [BK_TOKEN, BK_STOCK].sort();
+  const id = v4PoolId({ currency0: c0, currency1: c1, fee: 8388608, tickSpacing: 200, hooks: BK_HOOK });
+  const p = { pool_ref: id, community_token: BK_TOKEN, stock_token: BK_STOCK, currency0: c0, currency1: c1, fee: 8388608, tick_spacing: 200, hooks: BK_HOOK, stock_ok: true };
+  const slot0 = "0x" + hw(123n) + hw(0n);
+  assert.ok(judgeBankrPool(p, assetData(BANKR.integrator), slot0).every((c) => c.verdict === "CONFIRMED"));
+  assert.ok(judgeBankrPool(p, assetData("0x3879b1ee8389ffefb7afd51b1bafb9faf23d6699"), slot0).some((c) => c.verdict === "REJECTED" && /integrator/.test(c.claim)));
+  assert.ok(judgeBankrPool(p, assetData(BANKR.integrator, "0x" + "c".repeat(40)), slot0).some((c) => c.verdict === "REJECTED" && /numeraire/.test(c.claim)));
+  assert.ok(judgeBankrPool({ ...p, tick_spacing: 60 }, assetData(BANKR.integrator), slot0).some((c) => c.verdict === "REJECTED" && /pool id/.test(c.claim)));
+  assert.ok(judgeBankrPool(p, null, slot0).some((c) => c.verdict === "UNSURE"), "unreadable is UNSURE, never CONFIRMED");
+});

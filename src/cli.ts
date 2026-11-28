@@ -24,8 +24,9 @@ import { verifyEarnings } from "./verify/earningsVerify.ts";
 import { rpc as chainRpc } from "./adapters/chain.ts";
 import { RPC_URL } from "./config.ts";
 import { indexPlatform } from "./pipeline/platforms/core.ts";
-import { ADAPTERS } from "./pipeline/platforms/clanker.ts";
+import { ADAPTERS } from "./pipeline/platforms/registry.ts";
 import { verifyPools, verifyScans } from "./verify/platformVerify.ts";
+import { verifyBankrPools, verifyBankrScans } from "./verify/bankrVerify.ts";
 
 const args = process.argv.slice(2);
 const cmd = args[0];
@@ -397,9 +398,12 @@ async function platformsVerifyCmd() {
   const db = await openVerifierDb();
   const pools = await verifyPools(db, undefined, Number(flag("limit") ?? 2000));
   const scans = await verifyScans(db, (m, p) => chainRpc(m, p));
-  console.log(`platforms-verify: pools ${JSON.stringify(pools)}; scan windows ${JSON.stringify(scans)}`);
+  console.log(`platforms-verify clanker:v5: pools ${JSON.stringify(pools)}; scan windows ${JSON.stringify(scans)}`);
+  const bPools = await verifyBankrPools(db);
+  const bScans = await verifyBankrScans(db, (m, p) => chainRpc(m, p));
+  console.log(`platforms-verify bankr:doppler: pools ${JSON.stringify(bPools)}; scan windows ${JSON.stringify(bScans)}`);
   await db.close();
-  if (pools.REJECTED || scans.REJECTED) process.exit(1);
+  if (pools.REJECTED || scans.REJECTED || bPools.REJECTED || bScans.REJECTED) process.exit(1);
 }
 
 async function verifyFile() {
