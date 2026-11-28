@@ -4,9 +4,10 @@ name: Keldrin research (scheduled)
 # the least-privilege `keldrin_writer` login (append + asset upsert; no delete, no DDL).
 # Disabled unless the repository variable RESEARCH_ENABLED is "true". GitHub cron can be delayed or skipped:
 # freshness is shown by /health, not promised.
+# Since 2026-11-28 the schedule is kept by cron-job.org, which starts this workflow through GitHub's
+# workflow_dispatch API with a key limited to Actions on this repository (founder set it up; test run 204).
+# GitHub's own schedule was removed because it skipped and delayed runs.
 on:
-  schedule:
-    - cron: "23 2,10,18 * * *"
   workflow_dispatch:
     inputs:
       symbols:
@@ -23,7 +24,7 @@ jobs:
     if: vars.RESEARCH_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: keldrin-research
-    timeout-minutes: 45
+    timeout-minutes: 60 # the first Clanker backfill review adds ~10 min once; steady state ~25-35 min
     steps:
       # Actions pinned to the commits their tags pointed to on 2026-11-27 (git ls-remote).
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

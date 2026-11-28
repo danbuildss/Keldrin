@@ -2,9 +2,8 @@ name: keldrin status
 # Read-only checks of what users and agents rely on (site, API freshness, MCP, agent guide, live chain read, and the
 # x402 terms of both paid endpoints). No secrets, no payments. A failed run emails the repository owner.
 # Every 6 hours, offset from the research run, to keep Actions minutes low.
+# Started by cron-job.org through workflow_dispatch since 2026-11-28 (GitHub's own schedule removed: it skipped runs).
 on:
-  schedule:
-    - cron: "41 2,8,14,20 * * *"
   workflow_dispatch:
 permissions:
   contents: read
