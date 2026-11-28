@@ -1524,7 +1524,7 @@ var init_utils2 = __esm({
     init_assert();
     u32 = (arr) => new Uint32Array(arr.buffer, arr.byteOffset, Math.floor(arr.byteLength / 4));
     isLE = /* @__PURE__ */ (() => new Uint8Array(new Uint32Array([287454020]).buffer)[0] === 68)();
-    byteSwap = (word2) => word2 << 24 & 4278190080 | word2 << 8 & 16711680 | word2 >>> 8 & 65280 | word2 >>> 24 & 255;
+    byteSwap = (word3) => word3 << 24 & 4278190080 | word3 << 8 & 16711680 | word3 >>> 8 & 65280 | word3 >>> 24 & 255;
     Hash = class {
       // Safe version that clones internal state
       clone() {
@@ -9937,6 +9937,146 @@ var keldrin_v1_default = {
           }
         }
       }
+    },
+    "/v1/assets/{contract}/adoption": {
+      get: {
+        summary: "Onchain adoption of the stock on launch platforms (Clanker v5)",
+        description: "Tokens launched on a launch platform (Clanker v5 first) with this stock as their pair (quote) token, and the trading in those pools: launches, pools traded, swaps and stock-side volume (net of the platform tax, the tax itself, and gross) for 24h, 7d and all time, with the last trade. Served only for pools whose independent review is CONFIRMED and blocks inside the contiguous run of CONFIRMED recount windows (meta.platforms[].verified_through_block). value_at_nav (NAV stocks only) is an estimate at the latest official NAV close. These pools price the community token in the stock: they are never a price for the stock (see /dex).",
+        parameters: [
+          {
+            name: "contract",
+            in: "path",
+            required: true,
+            schema: {
+              type: "string",
+              pattern: "^0x[0-9a-fA-F]{40}$"
+            }
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Adoption per platform",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object"
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Bad address"
+          },
+          "404": {
+            description: "Unknown asset"
+          }
+        }
+      }
+    },
+    "/v1/pairs": {
+      get: {
+        summary: "Verified stock-paired launch pools",
+        description: "Pools launched on a platform with a tokenized stock as the pair: pool id, community token, stock, creator, launch block/tx/time, fee, tick spacing, hook, liquidity model, buy/sell tax, swaps, stock-side volume, last trade block. Only independently CONFIRMED pools. Facts about how the stock is used, not recommendations.",
+        parameters: [
+          {
+            name: "platform",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "clanker"
+              ]
+            }
+          },
+          {
+            name: "stock",
+            in: "query",
+            schema: {
+              type: "string",
+              pattern: "^0x[0-9a-fA-F]{40}$"
+            }
+          },
+          {
+            name: "sort",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "launch",
+                "swaps"
+              ],
+              default: "launch"
+            }
+          },
+          {
+            name: "limit",
+            in: "query",
+            schema: {
+              type: "integer",
+              minimum: 1,
+              maximum: 200,
+              default: 50
+            }
+          },
+          {
+            name: "offset",
+            in: "query",
+            schema: {
+              type: "integer",
+              minimum: 0,
+              default: 0
+            }
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Pools",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object"
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Bad address"
+          }
+        }
+      }
+    },
+    "/v1/pairs/overview": {
+      get: {
+        summary: "Totals per stock on launch platforms",
+        description: "Every stock with at least one verified launch: launches, pools traded, swaps (24h, 7d, all) and stock-side volume, sorted by swaps; totals in meta. A factual table, not a ranking.",
+        parameters: [
+          {
+            name: "platform",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "clanker"
+              ]
+            }
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Per-stock totals",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object"
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Unknown platform"
+          }
+        }
+      }
     }
   },
   components: {
@@ -11240,20 +11380,304 @@ async function assetEarnings(db2, contract) {
   };
 }
 
+// src/pipeline/platforms/clanker.ts
+var CLANKER_V5 = {
+  factory: "0x572e88d3cd7f23e4241eb6cedd96667271bf09a0",
+  hook: "0x5e320ea6278107968c119942e57d876c5f922acc",
+  poolManager: "0x498581ff718922c3f8e6a244956af099b2652b2b",
+  stateView: "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71",
+  deployBlock: 53331374n
+};
+var TOPICS = {
+  // Launched(address indexed token, bytes32 indexed poolId, address indexed originalCreator, address quoteToken, uint256 launchSupply, int24 tickSpacing)
+  launched: "0x207384e895174175cc774fe7f7457b37c382f27ebf53d37d5257b862f80eaf9c",
+  // LaunchTaxConfigured(bytes32 indexed poolId, address indexed token, uint256 indexed configVersion, admittedPolicy, taxConfiguration, integratorFeeRecipient, antiSnipeEnabled)
+  launchTaxConfigured: "0xca38976cd82d14818c38913aecbfb2384a94f680214aba7ed4d051ecff7c7750",
+  // Uniswap v4 PoolManager Initialize(bytes32 indexed id, address indexed currency0, address indexed currency1, uint24 fee, int24 tickSpacing, address hooks, uint160 sqrtPriceX96, int24 tick)
+  initialize: "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438",
+  // Uniswap v4 PoolManager Swap(bytes32 indexed id, address indexed sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)
+  swap: "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+  // hook Trade(bytes32 indexed poolId, address indexed executor, address indexed referrer, address quoteCurrency, uint256 quoteFeeAmount, bytes32 comment)
+  trade: "0x94828ef2a4522ef87a2b6e4888550121212246d1a5b67ae9e967ce88210742ea"
+};
+var SCALE = 1e8;
+var word2 = (data, i) => BigInt("0x" + data.slice(2 + i * 64, 2 + (i + 1) * 64));
+var addrOf = (hex32) => "0x" + hex32.slice(-40).toLowerCase();
+var addrWord = (data, i) => "0x" + data.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
+var int256 = (u) => u >= 1n << 255n ? u - (1n << 256n) : u;
+var pct = (v) => Number(v) / (SCALE / 100);
+var clankerV5 = {
+  platform: "clanker",
+  version: "v5",
+  chainId: 8453,
+  startBlock: CLANKER_V5.deployBlock,
+  liquidityModel: "locked_single_sided",
+  contracts: { factory: CLANKER_V5.factory, hook: CLANKER_V5.hook, pool_manager: CLANKER_V5.poolManager, state_view: CLANKER_V5.stateView },
+  launchFilter: { address: CLANKER_V5.factory, topic0: TOPICS.launched },
+  decodeLaunch(log) {
+    if (log.address.toLowerCase() !== CLANKER_V5.factory || log.topics[0] !== TOPICS.launched || log.topics.length < 4) return null;
+    return { community_token: addrOf(log.topics[1]), pool_ref: log.topics[2].toLowerCase(), creator: addrOf(log.topics[3]), quote: addrWord(log.data, 0), supply_raw: word2(log.data, 1) };
+  },
+  completeLaunch(base, txLogs) {
+    const init = txLogs.find((l) => l.address.toLowerCase() === CLANKER_V5.poolManager && l.topics[0] === TOPICS.initialize && l.topics[1]?.toLowerCase() === base.pool_ref);
+    if (!init) throw new Error(`clanker v5: no Initialize for pool ${base.pool_ref} in its launch tx`);
+    const currency0 = addrOf(init.topics[2]);
+    const currency1 = addrOf(init.topics[3]);
+    const fee = Number(word2(init.data, 0));
+    const tick_spacing = Number(int256(word2(init.data, 1)));
+    const hooks = addrWord(init.data, 2);
+    if (hooks !== CLANKER_V5.hook) throw new Error(`clanker v5: pool ${base.pool_ref} hook ${hooks} is not the v5 hook`);
+    const pair = [base.community_token, base.quote].sort();
+    if (currency0 !== pair[0] || currency1 !== pair[1]) throw new Error(`clanker v5: pool ${base.pool_ref} currencies ${currency0}/${currency1} do not match the launch`);
+    const tax = txLogs.find((l) => l.address.toLowerCase() === CLANKER_V5.factory && l.topics[0] === TOPICS.launchTaxConfigured && l.topics[1]?.toLowerCase() === base.pool_ref);
+    if (!tax) throw new Error(`clanker v5: no LaunchTaxConfigured for pool ${base.pool_ref}`);
+    const w = (i) => word2(tax.data, i);
+    const config = {
+      config_version: Number(BigInt(tax.topics[3] ?? "0x0")),
+      buy_tax_pct: pct(w(11)),
+      sell_tax_pct: pct(w(12)),
+      creator_share_pct: pct(w(13)),
+      burn_share_pct: pct(w(14)),
+      dividend_share_pct: pct(w(15)),
+      integrator_share_pct: pct(w(16)),
+      minimum_dividend_holding_raw: w(17).toString(),
+      integrator_fee_recipient: addrWord(tax.data, 18),
+      anti_snipe_enabled: w(19) === 1n,
+      decoded_from: `LaunchTaxConfigured log ${tax.transactionHash}#${BigInt(tax.logIndex)} (field order per Clanker v5 docs; 1e8 = 100%)`
+    };
+    return { currency0, currency1, fee, tick_spacing, hooks, config };
+  },
+  swapFilter: { address: CLANKER_V5.poolManager, topic0: TOPICS.swap },
+  decodeSwap(log) {
+    return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf(log.topics[2]), amount0: int256(word2(log.data, 0)), amount1: int256(word2(log.data, 1)) };
+  },
+  feeFilter: { address: CLANKER_V5.hook, topic0: TOPICS.trade },
+  decodeFee(log) {
+    return { pool_ref: log.topics[1].toLowerCase(), quote_currency: addrWord(log.data, 0), fee_raw: word2(log.data, 1) };
+  }
+};
+var ADAPTERS = { "clanker:v5": clankerV5 };
+
+// src/api/adoption.ts
+var ADOPTION_METHOD = "adoption-1";
+var NOT_AFFILIATED = "Read from public chain data. keldrin is not affiliated with or endorsed by the platforms listed.";
+function contiguousThrough(start, scans) {
+  let next = start;
+  let last = null;
+  for (const s of [...scans].sort((a, b) => BigInt(a.from_block) < BigInt(b.from_block) ? -1 : 1)) {
+    if (BigInt(s.from_block) !== next || s.verdict !== "CONFIRMED") break;
+    last = { block: s.to_block, time: s.to_time };
+    next = BigInt(s.to_block) + 1n;
+  }
+  return last;
+}
+async function verifiedThrough(db2, platform, version3) {
+  const a = ADAPTERS[`${platform}:${version3}`];
+  if (!a) return null;
+  const scans = (await db2.query(
+    `SELECT s.from_block::text AS from_block, s.to_block::text AS to_block, to_char(s.to_block_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS to_time,
+            (SELECT r.verdict FROM platform_scan_reviews r WHERE r.scan_id = s.scan_id ORDER BY r.checked_at DESC LIMIT 1) AS verdict
+       FROM platform_scans s WHERE s.chain_id=$1 AND s.platform=$2 AND s.version=$3`,
+    [CHAIN_ID, platform, version3]
+  )).rows;
+  const t = contiguousThrough(a.startBlock, scans);
+  return t ? { platform, version: version3, through_block: t.block, through_time: t.time } : null;
+}
+async function allVerified(db2, platform) {
+  const out = [];
+  for (const a of Object.values(ADAPTERS)) if (!platform || platform === a.platform) out.push(await verifiedThrough(db2, a.platform, a.version));
+  return out;
+}
+async function aggregate(db2, v, stock) {
+  return (await db2.query(
+    `WITH ok AS (
+       SELECT l.* FROM platform_launches l
+        WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($6)" : ""}
+          AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'),
+     pend AS (
+       SELECT lower(l.stock_token) AS k, count(*)::int AS n FROM platform_launches l
+        WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4
+          AND COALESCE((SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1), 'none') <> 'CONFIRMED' GROUP BY 1),
+     sw AS (
+       SELECT lower(o.stock_token) AS k, s.pool_ref, s.block_number, s.block_time, abs(s.stock_delta_raw) AS v FROM platform_swaps s JOIN ok o ON o.pool_ref = s.pool_ref WHERE s.block_number <= $4),
+     tx AS (
+       SELECT lower(o.stock_token) AS k, t.block_number, t.quote_fee_raw AS f, t.block_time AS bt
+         FROM platform_trades t JOIN ok o ON o.pool_ref = t.pool_ref WHERE t.block_number <= $4 AND lower(t.quote_currency) = lower(o.stock_token))
+     SELECT a.contract_address AS stock_token, a.symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals,
+            EXISTS (SELECT 1 FROM nav_feeds f WHERE lower(f.token_address)=lower(a.contract_address)) AS coverage_nav,
+            (SELECT count(*)::int FROM ok WHERE lower(ok.stock_token)=lower(a.contract_address)) AS launches,
+            COALESCE((SELECT n FROM pend WHERE pend.k=lower(a.contract_address)), 0) AS pools_pending,
+            (SELECT count(DISTINCT pool_ref)::int FROM sw WHERE sw.k=lower(a.contract_address)) AS pools_traded,
+            (SELECT count(*)::int FROM sw WHERE sw.k=lower(a.contract_address)) AS swaps_all,
+            (SELECT count(*)::int FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '7 days') AS swaps_7d,
+            (SELECT count(*)::int FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '24 hours') AS swaps_24h,
+            (SELECT COALESCE(sum(v),0)::text FROM sw WHERE sw.k=lower(a.contract_address)) AS vol_all,
+            (SELECT COALESCE(sum(v),0)::text FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '7 days') AS vol_7d,
+            (SELECT COALESCE(sum(v),0)::text FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '24 hours') AS vol_24h,
+            (SELECT COALESCE(sum(f),0)::text FROM tx WHERE tx.k=lower(a.contract_address)) AS tax_all,
+            (SELECT COALESCE(sum(f),0)::text FROM tx WHERE tx.k=lower(a.contract_address) AND tx.bt > $5::timestamptz - interval '7 days') AS tax_7d,
+            (SELECT COALESCE(sum(f),0)::text FROM tx WHERE tx.k=lower(a.contract_address) AND tx.bt > $5::timestamptz - interval '24 hours') AS tax_24h,
+            (SELECT to_char(min(launch_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM ok WHERE lower(ok.stock_token)=lower(a.contract_address)) AS first_launch,
+            (SELECT max(block_number)::text FROM sw WHERE sw.k=lower(a.contract_address)) AS last_trade_block,
+            (SELECT to_char(max(block_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM sw WHERE sw.k=lower(a.contract_address)) AS last_trade_time
+       FROM assets a
+      WHERE a.chain_id=$1 AND a.identity_state='verified' ${stock ? "AND lower(a.contract_address)=lower($6)" : ""}
+        AND (EXISTS (SELECT 1 FROM ok WHERE lower(ok.stock_token)=lower(a.contract_address)) ${stock ? "OR true" : ""})
+      ORDER BY 8 DESC, 5 DESC, 2`,
+    stock ? [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time, stock] : [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time]
+  )).rows;
+}
+var amount = (raw, decimals) => formatNav(raw, decimals);
+async function navClose(db2, contract) {
+  if (process.env.NAV_HISTORY_PUBLIC !== "true") return null;
+  const now = /* @__PURE__ */ new Date();
+  const h = await navHistory(db2, contract, new URLSearchParams({ interval: "daily", from: new Date(now.getTime() - 14 * 864e5).toISOString().slice(0, 10), to: now.toISOString().slice(0, 10) }), now);
+  if (h.status !== 200) return null;
+  const d = (h.body.data ?? []).filter((x) => !x.provisional && x.nav !== null);
+  const last = d[d.length - 1];
+  return last ? { nav: Number(last.nav), round_id: last.round_id, session_day: last.session_day } : null;
+}
+function shape(r, v, nav) {
+  const vol2 = { all: amount(r.vol_all, r.decimals), "7d": amount(r.vol_7d, r.decimals), "24h": amount(r.vol_24h, r.decimals) };
+  const tax = { all: amount(r.tax_all, r.decimals), "7d": amount(r.tax_7d, r.decimals), "24h": amount(r.tax_24h, r.decimals) };
+  const gross = { all: amount((BigInt(r.vol_all) + BigInt(r.tax_all)).toString(), r.decimals), "7d": amount((BigInt(r.vol_7d) + BigInt(r.tax_7d)).toString(), r.decimals), "24h": amount((BigInt(r.vol_24h) + BigInt(r.tax_24h)).toString(), r.decimals) };
+  const usd = (x) => Math.round(Number(x) * nav.nav * 100) / 100;
+  return {
+    platform: v.platform,
+    version: v.version,
+    launches: r.launches,
+    pools_pending_verification: r.pools_pending,
+    pools_traded: r.pools_traded,
+    swaps: { all: r.swaps_all, "7d": r.swaps_7d, "24h": r.swaps_24h },
+    stock_volume_net: vol2,
+    platform_tax_in_stock: tax,
+    stock_volume_gross: gross,
+    first_launch_at: r.first_launch,
+    last_trade: r.last_trade_block ? { block: r.last_trade_block, at: r.last_trade_time } : null,
+    value_at_nav: nav ? { stock_volume_gross_usd: { all: usd(gross.all), "7d": usd(gross["7d"]), "24h": usd(gross["24h"]) }, nav_per_token: nav.nav, nav_round_id: nav.round_id, nav_close_day: nav.session_day, note: "Estimate: volume valued at the latest official NAV close, not at each trade's time and not a market price." } : null,
+    ...nav ? {} : { value_at_nav_unavailable_reason: r.coverage_nav ? "nav_not_available_now" : "no_verified_nav_feed" }
+  };
+}
+var semantics = "Launches = tokens launched on the platform with this stock as the pair (quote) token. These pools price the community token in the stock; they are NOT a price for the stock (see /v1/assets/{contract}/dex). stock_volume_net = sum of the stock leg of every swap after the platform tax (Uniswap v4 Swap event); platform_tax_in_stock = the platform's tax on those swaps (Clanker v5 hook Trade event, quoteFeeAmount); gross = net + tax = what traders paid or received in total. Windows (24h, 7d) end at verified_through. No wash-trade filtering; unique traders are not measured.";
+function metaFor(vs, extra = {}) {
+  return {
+    method: ADOPTION_METHOD,
+    semantics,
+    disclaimer: NOT_AFFILIATED,
+    platforms: Object.values(ADAPTERS).map((a) => {
+      const v = vs.find((x) => x && x.platform === a.platform && x.version === a.version) ?? null;
+      return { platform: a.platform, version: a.version, protocol: "uniswap_v4", contracts: a.contracts, liquidity_model: a.liquidityModel, verified_through_block: v?.through_block ?? null, verified_through_time: v?.through_time ?? null };
+    }),
+    verification: "Each pool independently re-derived on Base's public RPC (pool id, pinned hook, factory launch, hook pool config, launch receipt and tax); each indexer window independently recounted, with swaps spot-checked against their receipts. Unverified pools and windows are not counted.",
+    ...extra
+  };
+}
+async function assetAdoption(db2, contract) {
+  const a = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
+  if (!a) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
+  const vs = await allVerified(db2);
+  const nav = await navClose(db2, a.contract_address);
+  const platforms = [];
+  for (const v of vs) {
+    if (!v) continue;
+    const r = (await aggregate(db2, v, a.contract_address))[0];
+    if (r) platforms.push(shape(r, v, nav));
+  }
+  const total = (k) => platforms.reduce((n, p) => n + p[k], 0);
+  return { status: 200, body: { data: { token: a.contract_address, symbol: a.symbol, launches: total("launches"), pools_traded: total("pools_traded"), by_platform: platforms, ...vs.some(Boolean) ? {} : { unavailable_reason: "no verified platform data yet" } }, meta: metaFor(vs) } };
+}
+async function pairsOverview(db2, q) {
+  const platform = q.get("platform");
+  if (platform && !Object.values(ADAPTERS).some((a) => a.platform === platform)) return { status: 400, body: { error: { code: "UNKNOWN_PLATFORM", message: `unknown platform ${platform}`, hint: `platforms: ${[...new Set(Object.values(ADAPTERS).map((a) => a.platform))].join(", ")}` } } };
+  const vs = await allVerified(db2, platform);
+  const rows = [];
+  for (const v of vs) {
+    if (!v) continue;
+    for (const r of await aggregate(db2, v)) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) });
+  }
+  const sum = (k) => rows.reduce((n, r) => n + r[k], 0);
+  return { status: 200, body: { data: rows, meta: metaFor(vs, { totals: { stocks: rows.length, launches: sum("launches"), pools_traded: sum("pools_traded"), swaps_all: rows.reduce((n, r) => n + r.swaps.all, 0) }, note: "Sorted by swaps, then launches. A factual table, not a ranking or a recommendation. Dollar values: per stock, GET /v1/assets/{contract}/adoption (NAV stocks only)." }) } };
+}
+async function pairs(db2, q) {
+  const platform = q.get("platform");
+  const stock = q.get("stock");
+  if (stock && !/^0x[0-9a-fA-F]{40}$/.test(stock)) return { status: 400, body: { error: { code: "BAD_ADDRESS", message: "stock must be a 0x-prefixed 20-byte address" } } };
+  const limit = Math.min(200, Math.max(1, Number(q.get("limit") ?? 50) || 50));
+  const offset = Math.max(0, Number(q.get("offset") ?? 0) || 0);
+  const sort = q.get("sort") === "swaps" ? "swaps DESC, l.launch_block DESC" : "l.launch_block DESC";
+  const vs = (await allVerified(db2, platform)).filter(Boolean);
+  const out = [];
+  let total = 0;
+  for (const v of vs) {
+    const args = [CHAIN_ID, v.platform, v.version, v.through_block];
+    if (stock) args.push(stock);
+    const where = `l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($5)" : ""}
+        AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'`;
+    total += (await db2.query(`SELECT count(*)::int AS n FROM platform_launches l WHERE ${where}`, args)).rows[0].n;
+    const rows = (await db2.query(
+      `SELECT l.pool_ref, l.community_token, l.stock_token, a.symbol AS stock_symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals, l.creator, l.launch_block::text AS launch_block, l.launch_tx,
+              to_char(l.launch_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS launch_time, l.fee, l.tick_spacing, l.hooks, l.liquidity_model,
+              l.config->'buy_tax_pct' AS buy_tax_pct, l.config->'sell_tax_pct' AS sell_tax_pct, l.config->'anti_snipe_enabled' AS anti_snipe_enabled,
+              (SELECT count(*)::int FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS swaps,
+              (SELECT COALESCE(sum(abs(s.stock_delta_raw)),0)::text FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS vol,
+              (SELECT COALESCE(sum(t.quote_fee_raw),0)::text FROM platform_trades t WHERE t.pool_ref=l.pool_ref AND t.block_number <= $4 AND lower(t.quote_currency)=lower(l.stock_token)) AS tax,
+              (SELECT max(s.block_number)::text FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS last_trade_block
+         FROM platform_launches l JOIN assets a ON lower(a.contract_address)=lower(l.stock_token)
+        WHERE ${where} ORDER BY ${sort} LIMIT ${limit} OFFSET ${offset}`,
+      args
+    )).rows;
+    for (const r of rows) {
+      const { decimals, vol: vol2, tax, ...rest } = r;
+      out.push({ platform: v.platform, version: v.version, ...rest, stock_volume_net: amount(vol2, decimals), platform_tax_in_stock: amount(tax, decimals), verification: "CONFIRMED" });
+    }
+  }
+  return { status: 200, body: { data: out, meta: metaFor(vs, { total, limit, offset, note: "Community tokens are listed as facts about the stock's use, not as recommendations. keldrin does not rank, review or endorse community tokens." }) } };
+}
+
 // src/api/coverage.ts
-var UNKNOWN_COVERAGE = { coverage_level: "unknown", capabilities: { identity: false, corporate_actions: false, nav_history: false, risk: false, market_context: false, dex_price: false } };
+var UNKNOWN_COVERAGE = { coverage_level: "unknown", capabilities: { identity: false, corporate_actions: false, nav_history: false, risk: false, market_context: false, dex_price: false, earnings: false, onchain_adoption: false }, missing: {} };
+var MISSING_REASONS = {
+  identity_not_verified: "the token's identity check failed or is incomplete; nothing else is served as verified",
+  no_nav_feed_published: "Coinbase lists no Chainlink NAV feed for this token",
+  nav_feed_pending_verification: "a NAV feed is listed but its independent review is not CONFIRMED yet",
+  no_compatible_pool: "no plain DEX pool (Uniswap v3/v4 without hooks, Aerodrome) vs USDC/WETH/ETH found; hooked launch pools are excluded by design",
+  pools_pending_verification: "plain pools were found and await their independent review",
+  no_verified_pool: "pools were found but none passed the independent review",
+  no_sec_company_match: "no SEC company resolved for this token",
+  no_item_202_8k_since_2025: "no SEC 8-K with item 2.02 since 2025-01-01 (foreign issuers report results on Form 6-K, not covered yet)",
+  earnings_pending_verification: "earnings releases found, none CONFIRMED yet",
+  no_verified_launches: "no verified launch-platform pool paired with this stock"
+};
 var COVERAGE_SQL = `
   SELECT lower(a.contract_address) AS k, a.identity_state = 'verified' AS id_ok,
     COALESCE((SELECT COALESCE(r.verdict = 'CONFIRMED' AND jsonb_typeof(r.detail->'covered') = 'array', false) FROM nav_feeds f LEFT JOIN LATERAL (SELECT verdict, detail FROM nav_reviews n WHERE n.chain_id = f.chain_id AND n.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) r ON true
               WHERE f.chain_id = $1 AND lower(f.token_address) = lower(a.contract_address) ORDER BY f.discovered_at DESC LIMIT 1), false) AS nav_ok,
     COALESCE((SELECT d.verdict = 'CONFIRMED' AND jsonb_array_length(COALESCE(d.detail->'covered', '[]'::jsonb)) > 0 FROM dex_reviews d
               WHERE d.chain_id = $1 AND lower(d.token_address) = lower(a.contract_address) ORDER BY d.checked_at DESC LIMIT 1), false) AS dex_ok
+  , EXISTS (SELECT 1 FROM nav_feeds f WHERE f.chain_id = $1 AND lower(f.token_address) = lower(a.contract_address)) AS nav_feed,
+    EXISTS (SELECT 1 FROM dex_pools p WHERE p.chain_id = $1 AND lower(p.token_address) = lower(a.contract_address)) AS dex_pools,
+    EXISTS (SELECT 1 FROM dex_reviews d WHERE d.chain_id = $1 AND lower(d.token_address) = lower(a.contract_address)) AS dex_reviewed,
+    EXISTS (SELECT 1 FROM sec_companies c WHERE c.chain_id = $1 AND lower(c.contract_address) = lower(a.contract_address)) AS sec_company,
+    EXISTS (SELECT 1 FROM earnings_releases e WHERE e.chain_id = $1 AND lower(e.contract_address) = lower(a.contract_address)) AS earn_found,
+    EXISTS (SELECT 1 FROM earnings_releases e WHERE e.chain_id = $1 AND lower(e.contract_address) = lower(a.contract_address)
+            AND (SELECT v.verdict FROM earnings_reviews v WHERE v.accession = e.accession AND lower(v.contract_address) = lower(e.contract_address) ORDER BY v.checked_at DESC LIMIT 1) = 'CONFIRMED') AS earn_ok,
+    EXISTS (SELECT 1 FROM platform_launches l WHERE l.chain_id = $1 AND lower(l.stock_token) = lower(a.contract_address)
+            AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') AS adoption_ok
   FROM assets a`;
 function coverageOf(r) {
-  const id = Boolean(r.id_ok), nav = id && Boolean(r.nav_ok), dex = id && Boolean(r.dex_ok);
+  const id = Boolean(r.id_ok), nav = id && Boolean(r.nav_ok), dex = id && Boolean(r.dex_ok), earn = id && Boolean(r.earn_ok), adopt = id && Boolean(r.adoption_ok);
+  const missing = {};
+  if (!id) for (const k of ["identity", "corporate_actions", "nav_history", "risk", "market_context", "dex_price", "earnings", "onchain_adoption"]) missing[k] = "identity_not_verified";
+  else {
+    if (!nav) for (const k of ["nav_history", "risk", "market_context"]) missing[k] = r.nav_feed ? "nav_feed_pending_verification" : "no_nav_feed_published";
+    if (!dex) missing.dex_price = !r.dex_pools ? "no_compatible_pool" : r.dex_reviewed ? "no_verified_pool" : "pools_pending_verification";
+    if (!earn) missing.earnings = !r.sec_company ? "no_sec_company_match" : r.earn_found ? "earnings_pending_verification" : "no_item_202_8k_since_2025";
+    if (!adopt) missing.onchain_adoption = "no_verified_launches";
+  }
   return {
     coverage_level: !id ? "unverified" : nav ? "full" : dex ? "market" : "identity",
-    capabilities: { identity: id, corporate_actions: id, nav_history: nav, risk: nav, market_context: nav, dex_price: dex }
+    capabilities: { identity: id, corporate_actions: id, nav_history: nav, risk: nav, market_context: nav, dex_price: dex, earnings: earn, onchain_adoption: adopt },
+    missing
   };
 }
 async function coverageMap(db2) {
@@ -11473,6 +11897,8 @@ var TOOLS = [
   { name: "get_nav_history", title: "Chainlink NAV history with proof", description: "Official Chainlink total-return NAV history for one token, each point with feed, phase, aggregator and round id (re-readable with getRoundData). interval=daily gives the last official in-session round per NYSE trading day; interval=round gives every official round. Missing days are listed, never filled. The NAV already includes dividends and splits.", inputSchema: { type: "object", properties: { token: tokenArg, interval: { type: "string", enum: ["daily", "round"], default: "daily" }, from: { type: "string", description: "YYYY-MM-DD" }, to: { type: "string", description: "YYYY-MM-DD" }, limit: { type: "integer", minimum: 1, maximum: 1e3, description: "round interval only" } }, required: ["token"], additionalProperties: false }, annotations: ro },
   { name: "get_risk", title: "NAV-based risk for a token", description: "Volatility (30- and 60-day, annualized), max drawdown (since the first official close and over the last 90 closes, with peak and trough round ids) and 1/5/20-day returns, computed from official Chainlink total-return NAV daily closes. Facts from history, not a forecast or advice.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
   { name: "get_earnings", title: "Earnings releases from SEC filings", description: "The company's earnings releases for a tokenized stock: SEC Form 8-K filings listing item 2.02 (Results of Operations), with SEC's exact acceptance time and links to the filing. Each re-checked against the filing's own headers on www.sec.gov. Facts only: no estimates or predicted dates.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
+  { name: "get_adoption", title: "Onchain adoption of a stock token", description: "How a tokenized stock is used as a pair asset on launch platforms (Clanker v5 first): community tokens launched against it, pools traded, swaps and stock-side volume (net of the platform tax, the tax and gross) for 24h / 7d / all time, from independently verified pools. These pools price the community token in the stock; they are not a price for the stock. Facts, not recommendations.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
+  { name: "list_stock_pairs", title: "Stocks used as pairs, platform overview", description: "Every tokenized stock with verified launches on a platform (Clanker v5 first), with launches, pools traded, swaps and stock-side volume, sorted by swaps. A factual table, not a ranking or advice.", inputSchema: { type: "object", properties: { platform: { type: "string", enum: ["clanker"] } }, additionalProperties: false }, annotations: ro },
   { name: "get_market_context", title: "Market context for a token", description: "US session now (open/pre/after/closed/weekend/holiday), next open/close, the latest Chainlink NAV read live with round id and age, staleness (fresh / expected_closed / unexpectedly_stale), and the main DEX price with its gap vs NAV. The NAV is the last published reference, not a live equity price.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_dex_price", title: "Live DEX price on Base", description: "Live DEX price of one token read onchain at one block from keldrin's verified pools (Uniswap v3, Aerodrome, Slipstream, plain Uniswap v4 vs USDC/WETH/ETH): price per token in USD, estimated 2% depth, the main (deepest usable) pool and every pool's status.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_snapshot", title: "All verified stocks in one answer", description: "Every Coinbase tokenized stock on Base with a verified Chainlink NAV feed: latest NAV with round id, freshness, main DEX price with gap vs NAV, next corporate action, plus the US session. Uses the caller's 3 free snapshots/reports per day; after that it returns the paid x402 link ($0.05 USDC on Base) and never pays by itself.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
@@ -11535,6 +11961,17 @@ async function callTool(db2, name, args, client) {
         const out = await assetEarnings(db2, await resolveToken(db2, args.token));
         return toolResult(out, (b) => `${b.meta.symbol}: ${b.meta.count} verified earnings release(s)${b.data[0] ? `; latest accepted by SEC ${b.data[0].accepted_at} (${b.data[0].sec_filing_url})` : ""}${b.meta.unavailable_reason ? `; ${b.meta.unavailable_reason}` : ""}. Facts from SEC filings, not estimates.`);
       }
+      case "get_adoption": {
+        const out = await assetAdoption(db2, await resolveToken(db2, args.token));
+        return toolResult(out, (b) => {
+          const p = b.data.by_platform[0];
+          return p ? `${b.data.symbol}: ${p.launches} verified ${p.platform} ${p.version} launch(es) paired with it, ${p.pools_traded} traded; ${p.swaps.all} swaps (${p.swaps["24h"]} in 24h), stock-side volume ${p.stock_volume_gross.all} ${b.data.symbol} gross, through block ${b.meta.platforms[0]?.verified_through_block}. Not a price for the stock.` : `${b.data.symbol}: no verified platform launches${b.data.unavailable_reason ? ` (${b.data.unavailable_reason})` : ""}.`;
+        });
+      }
+      case "list_stock_pairs": {
+        const out = await pairsOverview(db2, new URLSearchParams(typeof args.platform === "string" ? { platform: args.platform } : {}));
+        return toolResult(out, (b) => `${b.meta.totals.stocks} stock(s) with verified launches: ${b.meta.totals.launches} launches, ${b.meta.totals.swaps_all} swaps. Top by swaps: ${b.data.slice(0, 5).map((r) => `${r.symbol} ${r.swaps.all}`).join(", ") || "none"}. Facts, not a ranking.`);
+      }
       case "get_market_context": {
         if (!navOn) return toolResult(navOff, () => "");
         const out = await marketContext(db2, await resolveToken(db2, args.token));
@@ -11595,7 +12032,7 @@ async function handleMcp(db2, raw, client = "mcp") {
           protocolVersion: version3,
           capabilities: { tools: {} },
           serverInfo: { name: "keldrin", title: "keldrin", version: PACKAGE_VERSION },
-          instructions: "keldrin (intelligence for programmable equities) is the verified record for Coinbase tokenized stocks on Base. Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer."
+          instructions: "keldrin (intelligence for programmable equities) is the verified record for Coinbase tokenized stocks on Base. Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer."
         });
       }
       case "ping":
@@ -11744,6 +12181,9 @@ Records state what is unknown instead of guessing. Informational only: not an or
 - GET /start.md \u2014 5-minute developer quick start (feeds, coverage, cURL)
 - GET /skill.md \u2014 the agent guide: when to use keldrin, how to read every field, safety and payment rules
 - GET /v1/assets/{contract}/earnings \u2014 the company's earnings releases: SEC Form 8-K filings listing item 2.02, with SEC's exact acceptance time, filing and index links; each re-checked against the filing's own headers on www.sec.gov. Facts only, complete since 2025-01-01; foreign issuers (6-K) not covered
+- GET /v1/assets/{contract}/adoption \u2014 onchain adoption of the stock on launch platforms (Clanker v5 first): tokens launched with the stock as their pair, pools traded, swaps and stock-side volume (net of the platform tax, the tax, and gross) over 24h / 7d / all time, last trade; valued at the latest official NAV close for NAV stocks (an estimate). Verified pools and recounted windows only. These pools price the community token in the stock, never the stock itself
+- GET /v1/pairs?platform=clanker&stock=0x\u2026&sort=launch|swaps&limit=&offset= \u2014 verified stock-paired pools: pool id, community token, stock, launch tx and time, tax settings, swaps, stock-side volume. Facts, not recommendations
+- GET /v1/pairs/overview?platform=clanker \u2014 totals per stock (launches, pools traded, swaps, volume), sorted by swaps
 - GET /v1/assets/{contract}/risk \u2014 NAV-based risk from official daily closes: 30- and 60-day annualized volatility, max drawdown (since the first official close and over the last 90 closes, with peak and trough round ids), 1/5/20-day and since-start returns. Verified feeds only; method risk-1; facts from history, not a forecast
 - GET /v1/assets/{contract}/nav/history?interval=daily|round&from=YYYY-MM-DD&to=YYYY-MM-DD \u2014 Chainlink NAV history with feed, phase and round id per point (re-readable onchain via getRoundData). Total-return NAV: already includes dividends and splits; never apply the multiplier again. Only independently verified feeds are served (503 NAV_NOT_VERIFIED otherwise); missing days are listed, never filled
 - GET /v1/actions?contract=0x...&limit=50&cursor=... \u2014 confirmed corporate actions, newest first
@@ -11822,7 +12262,7 @@ async function handle(db2, req, res) {
       return send(res, out.status, out.body, void 0, "no-store");
     }
     if (p === "/mcp") return send(res, 405, err3("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/pairs", "/v1/pairs/overview", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
       if (contract && !ADDR3.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
@@ -11891,7 +12331,7 @@ async function handle(db2, req, res) {
       const data = rows.rows.map((r) => ({ ...r, ...(cov && cov.get(String(r.contract_address).toLowerCase())) ?? UNKNOWN_COVERAGE }));
       const levels = {};
       for (const d of data) levels[d.coverage_level] = (levels[d.coverage_level] ?? 0) + 1;
-      return send(res, 200, ok(data, { count: data.length, coverage_levels: levels, ...cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }, coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read" }));
+      return send(res, 200, ok(data, { count: data.length, coverage_levels: levels, missing_reasons: MISSING_REASONS, ...cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }, coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read" }));
     }
     const meta = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...body.meta ?? {} } });
     if (p === "/v1/market/session") return send(res, 200, meta({ data: marketNow(Math.floor(Date.now() / 1e3)) }), void 0, "no-store");
@@ -11924,6 +12364,16 @@ async function handle(db2, req, res) {
     if (em) {
       if (!ADDR3.test(em[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await assetEarnings(db2, em[1]);
+      return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
+    }
+    const adm = p.match(/^\/v1\/assets\/([^/]+)\/adoption$/);
+    if (adm) {
+      if (!ADDR3.test(adm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      const out = await assetAdoption(db2, adm[1]);
+      return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
+    }
+    if (p === "/v1/pairs" || p === "/v1/pairs/overview") {
+      const out = p === "/v1/pairs" ? await pairs(db2, url.searchParams) : await pairsOverview(db2, url.searchParams);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const rm = p.match(/^\/v1\/assets\/([^/]+)\/risk$/);

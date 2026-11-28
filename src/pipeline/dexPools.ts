@@ -3,7 +3,7 @@ import { getBlock, readManyAbi, rpc, type BlockRef } from "../adapters/chain.ts"
 import { CHAIN_ID } from "../config.ts";
 import type { PGlite } from "@electric-sql/pglite";
 
-// Phase 8: discover the DEX pools of the feed-backed tokenized stocks on Base, onchain only (no aggregator):
+// Phase 8: discover the DEX pools of the identity-verified tokenized stocks on Base, onchain only (no aggregator):
 //   - Uniswap v3: factory getPool(token, quote, fee)
 //   - Aerodrome v2: factory getPool(token, quote, stable)
 //   - Aerodrome Slipstream (CL): factory getPool(token, quote, tickSpacing)
@@ -89,47 +89,67 @@ export async function scanV4Initialize(headBlock: bigint, orders: (string | stri
 }
 
 export async function discoverPools(token: string, head: BlockRef): Promise<DexPool[]> {
-  const t = getAddress(token);
+  return (await discoverPoolsMany([token], head)).get(getAddress(token)) ?? [];
+}
+
+/** Discovery for many tokens at once (ASSET_COVERAGE_AUDIT §6.2: all 435 tokens, not only NAV tokens): one batched
+ *  multicall for the factory pools of every token, and Uniswap v4 Initialize logs filtered by groups of up to 100
+ *  token topics. Same rules as per-token discovery. */
+export async function discoverPoolsMany(tokens: string[], head: BlockRef): Promise<Map<string, DexPool[] & { v4_scan_complete?: boolean }>> {
+  const toks = [...new Set(tokens.map((t) => getAddress(t)))];
+  const out = new Map<string, DexPool[] & { v4_scan_complete?: boolean }>(toks.map((t) => [t, [] as DexPool[]]));
   const quotes: { sym: "USDC" | "WETH"; addr: string }[] = [{ sym: "USDC", addr: BASE.USDC }, { sym: "WETH", addr: BASE.WETH }];
-  const calls: { address: string; abi: readonly unknown[]; fn: string; args: readonly unknown[]; meta: Omit<DexPool, "pool_ref" | "currency0" | "currency1" | "source"> & { factory: string; arg: string; q: string } }[] = [];
-  for (const q of quotes) {
-    for (const fee of V3_FEES) calls.push({ address: BASE.UNI_V3_FACTORY, abi: ABI_V3, fn: "getPool", args: [t, q.addr, fee], meta: { venue: "uniswap_v3", quote: q.sym, fee, tick_spacing: null, hooks: null, stable: null, factory: BASE.UNI_V3_FACTORY, arg: `fee=${fee}`, q: q.addr } });
-    for (const stable of [false, true]) calls.push({ address: BASE.AERO_V2_FACTORY, abi: ABI_AERO_V2, fn: "getPool", args: [t, q.addr, stable], meta: { venue: "aerodrome_v2", quote: q.sym, fee: null, tick_spacing: null, hooks: null, stable, factory: BASE.AERO_V2_FACTORY, arg: `stable=${stable}`, q: q.addr } });
-    for (const ts of CL_TICK_SPACINGS) calls.push({ address: BASE.AERO_CL_FACTORY, abi: ABI_CL, fn: "getPool", args: [t, q.addr, ts], meta: { venue: "aerodrome_cl", quote: q.sym, fee: null, tick_spacing: ts, hooks: null, stable: null, factory: BASE.AERO_CL_FACTORY, arg: `tickSpacing=${ts}`, q: q.addr } });
+  type Meta = Omit<DexPool, "pool_ref" | "currency0" | "currency1" | "source"> & { factory: string; arg: string; q: string; t: string };
+  const calls: { address: string; abi: readonly unknown[]; fn: string; args: readonly unknown[]; meta: Meta }[] = [];
+  for (const t of toks) {
+    for (const q of quotes) {
+      for (const fee of V3_FEES) calls.push({ address: BASE.UNI_V3_FACTORY, abi: ABI_V3, fn: "getPool", args: [t, q.addr, fee], meta: { venue: "uniswap_v3", quote: q.sym, fee, tick_spacing: null, hooks: null, stable: null, factory: BASE.UNI_V3_FACTORY, arg: `fee=${fee}`, q: q.addr, t } });
+      for (const stable of [false, true]) calls.push({ address: BASE.AERO_V2_FACTORY, abi: ABI_AERO_V2, fn: "getPool", args: [t, q.addr, stable], meta: { venue: "aerodrome_v2", quote: q.sym, fee: null, tick_spacing: null, hooks: null, stable, factory: BASE.AERO_V2_FACTORY, arg: `stable=${stable}`, q: q.addr, t } });
+      for (const ts of CL_TICK_SPACINGS) calls.push({ address: BASE.AERO_CL_FACTORY, abi: ABI_CL, fn: "getPool", args: [t, q.addr, ts], meta: { venue: "aerodrome_cl", quote: q.sym, fee: null, tick_spacing: ts, hooks: null, stable: null, factory: BASE.AERO_CL_FACTORY, arg: `tickSpacing=${ts}`, q: q.addr, t } });
+    }
   }
   const res = await readManyAbi(calls, head.number);
-  const out: DexPool[] = [];
   res.forEach((r, i) => {
     const addr = r as string | null;
     if (!addr || addr === ZERO) return;
     const m = calls[i].meta;
-    const [c0, c1] = sorted(t, m.q);
-    out.push({ venue: m.venue, pool_ref: getAddress(addr), currency0: c0, currency1: c1, quote: m.quote, fee: m.fee, tick_spacing: m.tick_spacing, hooks: null, stable: m.stable, source: `${m.factory}.getPool(${t},${m.q},${m.arg})@${head.number}` });
+    const [c0, c1] = sorted(m.t, m.q);
+    out.get(m.t)!.push({ venue: m.venue, pool_ref: getAddress(addr), currency0: c0, currency1: c1, quote: m.quote, fee: m.fee, tick_spacing: m.tick_spacing, hooks: null, stable: m.stable, source: `${m.factory}.getPool(${m.t},${m.q},${m.arg})@${head.number}` });
   });
   // Uniswap v4: currencies are sorted by address, so the stock can be currency0 or currency1: query both orders.
   const quoteTopics = [BASE.ETH, BASE.WETH, BASE.USDC].map((a) => pad(a.toLowerCase() as `0x${string}`));
-  const tokTopic = pad(t.toLowerCase() as `0x${string}`);
-  const { logs, complete } = await scanV4Initialize(head.number, [[quoteTopics, tokTopic], [tokTopic, quoteTopics]]);
   const quoteOf = (a: string) => (a === getAddress(BASE.USDC) ? "USDC" : a === getAddress(BASE.WETH) ? "WETH" : a === ZERO ? "ETH" : null);
-  for (const l of logs) {
-    const p = parseV4Initialize(l);
-    if (p.hooks !== ZERO) continue; // launchpad / custom-logic pools are not a plain market
-    const other = p.currency0 === t ? p.currency1 : p.currency1 === t ? p.currency0 : null;
-    const quote = other === null ? null : quoteOf(other);
-    if (!quote) continue;
-    out.push({ venue: "uniswap_v4", pool_ref: p.id, currency0: p.currency0, currency1: p.currency1, quote, fee: p.fee, tick_spacing: p.tickSpacing, hooks: p.hooks, stable: null, source: `PoolManager Initialize tx ${l.transactionHash} block ${BigInt(l.blockNumber)}` });
+  for (let i = 0; i < toks.length; i += 100) {
+    const group = toks.slice(i, i + 100);
+    const topics = group.map((t) => pad(t.toLowerCase() as `0x${string}`));
+    const { logs, complete } = await scanV4Initialize(head.number, [[quoteTopics, topics], [topics, quoteTopics]]);
+    for (const t of group) if (!complete) out.get(t)!.v4_scan_complete = false;
+    for (const l of logs) {
+      const p = parseV4Initialize(l);
+      if (p.hooks !== ZERO) continue; // launchpad / custom-logic pools are not a plain market
+      for (const t of [p.currency0, p.currency1]) {
+        const list = out.get(t);
+        if (!list) continue;
+        const other = p.currency0 === t ? p.currency1 : p.currency0;
+        const quote = quoteOf(other);
+        if (!quote) continue;
+        list.push({ venue: "uniswap_v4", pool_ref: p.id, currency0: p.currency0, currency1: p.currency1, quote, fee: p.fee, tick_spacing: p.tickSpacing, hooks: p.hooks, stable: null, source: `PoolManager Initialize tx ${l.transactionHash} block ${BigInt(l.blockNumber)}` });
+      }
+    }
   }
   // a failed v4 scan never drops the factory pools; it is reported so the next run retries
-  (out as DexPool[] & { v4_scan_complete?: boolean }).v4_scan_complete = complete;
+  for (const [, list] of out) if (list.v4_scan_complete !== false) list.v4_scan_complete = true;
   return out;
 }
 
 export async function indexDexPools(db: PGlite, only?: string[]): Promise<{ head: string; tokens: { symbol: string; token: string; found: number; added: number; v4_scan_complete: boolean }[] }> {
   const head = await getBlock("latest");
-  const feeds = (await db.query<{ token_address: string; symbol: string }>("SELECT DISTINCT token_address, symbol FROM nav_feeds WHERE chain_id=$1 ORDER BY symbol", [CHAIN_ID])).rows.filter((f) => !only || only.includes(f.symbol));
+  // every identity-verified token (was: NAV tokens only; ASSET_COVERAGE_AUDIT §6.2, approved 2026-11-28)
+  const feeds = (await db.query<{ token_address: string; symbol: string }>("SELECT contract_address AS token_address, symbol FROM assets WHERE chain_id=$1 AND identity_state='verified' ORDER BY symbol", [CHAIN_ID])).rows.filter((f) => !only || only.includes(f.symbol));
+  const found = await discoverPoolsMany(feeds.map((f) => f.token_address), head);
   const tokens: { symbol: string; token: string; found: number; added: number; v4_scan_complete: boolean }[] = [];
   for (const f of feeds) {
-    const pools = await discoverPools(f.token_address, head);
+    const pools = found.get(getAddress(f.token_address)) ?? [];
     let added = 0;
     for (const p of pools) {
       const r = await db.query<{ pool_ref: string }>(

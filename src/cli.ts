@@ -23,6 +23,9 @@ import { indexEarnings } from "./pipeline/earnings.ts";
 import { verifyEarnings } from "./verify/earningsVerify.ts";
 import { rpc as chainRpc } from "./adapters/chain.ts";
 import { RPC_URL } from "./config.ts";
+import { indexPlatform } from "./pipeline/platforms/core.ts";
+import { ADAPTERS } from "./pipeline/platforms/clanker.ts";
+import { verifyPools, verifyScans } from "./verify/platformVerify.ts";
 
 const args = process.argv.slice(2);
 const cmd = args[0];
@@ -303,7 +306,7 @@ async function navVerifyCmd() {
   if (tally.REJECTED) process.exit(1);
 }
 
-/** Phase 8: discover DEX pools (canonical factories + plain Uniswap v4 pools) for the feed-backed tokens. */
+/** Phase 8: discover DEX pools (canonical factories + plain Uniswap v4 pools) for every identity-verified token. */
 async function dexIndexCmd() {
   const db = await openDb(DB_DIR);
   const res = await indexDexPools(db, flag("symbols")?.split(","));
@@ -343,7 +346,7 @@ async function earningsVerifyCmd() {
 async function dexVerifyCmd() {
   const db = await openVerifierDb();
   const only = flag("symbols")?.split(",");
-  const toks = (await db.query<{ token_address: string; symbol: string }>("SELECT DISTINCT p.token_address, f.symbol FROM dex_pools p JOIN nav_feeds f ON lower(f.token_address)=lower(p.token_address) ORDER BY f.symbol")).rows.filter((x) => !only || only.includes(x.symbol));
+  const toks = (await db.query<{ token_address: string; symbol: string }>("SELECT DISTINCT p.token_address, a.symbol FROM dex_pools p JOIN assets a ON lower(a.contract_address)=lower(p.token_address) WHERE a.identity_state='verified' ORDER BY a.symbol")).rows.filter((x) => !only || only.includes(x.symbol));
   const tally: Record<string, number> = {};
   for (const t of toks) {
     const pools = (await db.query<{ venue: string; pool_ref: string; currency0: string; currency1: string; quote: string; fee: number | null; tick_spacing: number | null; hooks: string | null; stable: boolean | null }>(
@@ -358,6 +361,28 @@ async function dexVerifyCmd() {
   console.log(`dex-verify: ${toks.length} token(s); ${JSON.stringify(tally)}`);
   await db.close();
   if (tally.REJECTED) process.exit(1);
+}
+
+/** Ecosystem integrations (approved 2026-11-28): index each platform adapter's stock-paired launches and activity. */
+async function platformsIndexCmd() {
+  const db = await openDb(DB_DIR);
+  const max = flag("max-blocks");
+  for (const [key, a] of Object.entries(ADAPTERS)) {
+    const r = await indexPlatform(db, a, (m, p) => chainRpc(m, p), new URL(RPC_URL).host, max ? { maxBlocks: BigInt(max) } : {});
+    console.log(r.skipped ? `platforms-index ${key}: nothing new (finalized ${r.to})` : `platforms-index ${key}: blocks ${r.from}..${r.to}: +${r.launches} launch(es), +${r.swaps} swap(s), +${r.trades} tax event(s), ${r.rejected.length} rejected`);
+    for (const x of r.rejected.slice(0, 10)) console.log(`      rejected ${x.pool_ref}: ${x.reason}`);
+  }
+  await db.close();
+}
+
+/** Independent review of platform pools (public RPC) and of each indexer scan window (recount + receipt spot checks). */
+async function platformsVerifyCmd() {
+  const db = await openVerifierDb();
+  const pools = await verifyPools(db, undefined, Number(flag("limit") ?? 2000));
+  const scans = await verifyScans(db, (m, p) => chainRpc(m, p));
+  console.log(`platforms-verify: pools ${JSON.stringify(pools)}; scan windows ${JSON.stringify(scans)}`);
+  await db.close();
+  if (pools.REJECTED || scans.REJECTED) process.exit(1);
 }
 
 async function verifyFile() {
@@ -384,6 +409,8 @@ const commands: Record<string, () => Promise<void>> = {
   "earnings-index": earningsIndexCmd,
   "earnings-verify": earningsVerifyCmd,
   "dex-verify": dexVerifyCmd,
+  "platforms-index": platformsIndexCmd,
+  "platforms-verify": platformsVerifyCmd,
   serve: async () => {
     const db = await openDb(DB_DIR);
     const port = Number(flag("port") ?? 8787);

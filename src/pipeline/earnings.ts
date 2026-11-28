@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { randomUUID } from "node:crypto";
 import { CHAIN_ID, LIMITS, SEC_USER_AGENT } from "../config.ts";
 import { fetchJson } from "../lib/http.ts";
-import { resolveCik, underlyingTicker } from "./company.ts";
+import { resolveCik, secTicker } from "./company.ts";
 
 // ROADMAP Phase 6.2 (approved 2026-11-28): earnings releases. An earnings release here is a Form 8-K whose item list
 // includes 2.02 (Results of Operations and Financial Condition), read from SEC's submissions index on data.sec.gov,
@@ -67,7 +67,7 @@ export async function indexEarnings(db: PGlite, symbols?: string[], maxAgeHours 
   const record = async (contract: string, found: number, note?: string) => db.query("INSERT INTO earnings_scans (scan_id, chain_id, contract_address, releases_found, note) VALUES ($1,$2,$3,$4,$5)", [randomUUID(), CHAIN_ID, contract, found, note ?? null]);
   for (const a of assets) {
     if (!symbols && recent.has(a.contract_address.toLowerCase())) { skipped_recent++; continue; }
-    const ticker = underlyingTicker(a.symbol);
+    const ticker = secTicker(a.symbol);
     if (!ticker) { res.push({ symbol: a.symbol, releases: 0, added: 0, note: "no underlying ticker" }); continue; }
     let cik = (await db.query<{ cik: string }>("SELECT cik FROM sec_companies WHERE chain_id=$1 AND lower(contract_address)=lower($2) ORDER BY resolved_at DESC LIMIT 1", [CHAIN_ID, a.contract_address])).rows[0]?.cik;
     if (!cik) {

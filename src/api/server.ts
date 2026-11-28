@@ -13,7 +13,8 @@ import { submitFeedback } from "./feedback.ts";
 import { overview, stats } from "./stats.ts";
 import { assetRisk } from "./risk.ts";
 import { assetEarnings } from "./earnings.ts";
-import { coverageMap, UNKNOWN_COVERAGE } from "./coverage.ts";
+import { assetAdoption, pairs, pairsOverview } from "./adoption.ts";
+import { coverageMap, MISSING_REASONS, UNKNOWN_COVERAGE } from "./coverage.ts";
 import { PAID, report, snapshot, triesLeft, trialUnavailable, trialUsedUp, useTry } from "./trial.ts";
 
 // Read-only API. Serves ONLY records whose latest review CONFIRMED the exact payload hash
@@ -70,6 +71,9 @@ Records state what is unknown instead of guessing. Informational only: not an or
 - GET /start.md — 5-minute developer quick start (feeds, coverage, cURL)
 - GET /skill.md — the agent guide: when to use keldrin, how to read every field, safety and payment rules
 - GET /v1/assets/{contract}/earnings — the company's earnings releases: SEC Form 8-K filings listing item 2.02, with SEC's exact acceptance time, filing and index links; each re-checked against the filing's own headers on www.sec.gov. Facts only, complete since 2025-01-01; foreign issuers (6-K) not covered
+- GET /v1/assets/{contract}/adoption — onchain adoption of the stock on launch platforms (Clanker v5 first): tokens launched with the stock as their pair, pools traded, swaps and stock-side volume (net of the platform tax, the tax, and gross) over 24h / 7d / all time, last trade; valued at the latest official NAV close for NAV stocks (an estimate). Verified pools and recounted windows only. These pools price the community token in the stock, never the stock itself
+- GET /v1/pairs?platform=clanker&stock=0x…&sort=launch|swaps&limit=&offset= — verified stock-paired pools: pool id, community token, stock, launch tx and time, tax settings, swaps, stock-side volume. Facts, not recommendations
+- GET /v1/pairs/overview?platform=clanker — totals per stock (launches, pools traded, swaps, volume), sorted by swaps
 - GET /v1/assets/{contract}/risk — NAV-based risk from official daily closes: 30- and 60-day annualized volatility, max drawdown (since the first official close and over the last 90 closes, with peak and trough round ids), 1/5/20-day and since-start returns. Verified feeds only; method risk-1; facts from history, not a forecast
 - GET /v1/assets/{contract}/nav/history?interval=daily|round&from=YYYY-MM-DD&to=YYYY-MM-DD — Chainlink NAV history with feed, phase and round id per point (re-readable onchain via getRoundData). Total-return NAV: already includes dividends and splits; never apply the multiplier again. Only independently verified feeds are served (503 NAV_NOT_VERIFIED otherwise); missing days are listed, never filled
 - GET /v1/actions?contract=0x...&limit=50&cursor=... — confirmed corporate actions, newest first
@@ -155,7 +159,7 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
     }
     if (p === "/mcp") return send(res, 405, err("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), undefined, "no-store");
 
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/pairs", "/v1/pairs/overview", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "/mcp", "/health"] }));
 
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
@@ -228,7 +232,7 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
       const data = rows.rows.map((r) => ({ ...r, ...((cov && cov.get(String(r.contract_address).toLowerCase())) ?? UNKNOWN_COVERAGE) }));
       const levels: Record<string, number> = {};
       for (const d of data) levels[d.coverage_level as string] = (levels[d.coverage_level as string] ?? 0) + 1;
-      return send(res, 200, ok(data, { count: data.length, coverage_levels: levels, ...(cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }), coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read" }));
+      return send(res, 200, ok(data, { count: data.length, coverage_levels: levels, missing_reasons: MISSING_REASONS, ...(cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }), coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read" }));
     }
     const meta = (body: Json) => ({ ...body, meta: { as_of: new Date().toISOString(), schema_version: SCHEMA_VERSION, ...((body.meta as Json) ?? {}) } });
     if (p === "/v1/market/session") return send(res, 200, meta({ data: marketNow(Math.floor(Date.now() / 1000)) }), undefined, "no-store"); // time-sensitive: never CDN-cached
@@ -262,6 +266,16 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
     if (em) {
       if (!ADDR.test(em[1])) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await assetEarnings(db as never, em[1]);
+      return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json));
+    }
+    const adm = p.match(/^\/v1\/assets\/([^/]+)\/adoption$/);
+    if (adm) {
+      if (!ADDR.test(adm[1])) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      const out = await assetAdoption(db, adm[1]);
+      return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json));
+    }
+    if (p === "/v1/pairs" || p === "/v1/pairs/overview") {
+      const out = p === "/v1/pairs" ? await pairs(db, url.searchParams) : await pairsOverview(db, url.searchParams);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json));
     }
     const rm = p.match(/^\/v1\/assets\/([^/]+)\/risk$/);

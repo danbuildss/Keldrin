@@ -1,0 +1,194 @@
+// Ecosystem integrations (approved 2026-11-28): Clanker v5 adapter, shared indexer, independent verifier, adoption API.
+// Uses a real Base mainnet receipt (fixtures/recorded/clanker-v5-launch.json) and a fake RPC over its logs.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { openDb } from "../src/db/db.ts";
+import { clankerV5, CLANKER_V5 } from "../src/pipeline/platforms/clanker.ts";
+import { indexPlatform } from "../src/pipeline/platforms/core.ts";
+import { judgePool, verifyPools, verifyScans } from "../src/verify/platformVerify.ts";
+import { assetAdoption, contiguousThrough, pairs, pairsOverview } from "../src/api/adoption.ts";
+import { coverageMap } from "../src/api/coverage.ts";
+
+const fx = JSON.parse(readFileSync(new URL("../fixtures/recorded/clanker-v5-launch.json", import.meta.url), "utf8"));
+const STOCK = "0xb2000000000000000000007b9fcbd005511acbd5";
+const TOKEN = "0xf582cdb9090c27b0ec9e5896966060176f82cccc";
+const POOL = "0x40fea2f3c0ddfd54032b3ee8fe622ef937235b51f4f921b8f91c330501cca930";
+const TX_BLOCK = BigInt(fx.blockNumber);
+const TS = 1795800000;
+
+function fakeRpc(logs = fx.logs, extra: Record<string, (p: any[]) => any> = {}) {
+  return async (method: string, params: any[]) => {
+    if (extra[method]) return extra[method](params);
+    if (method === "eth_getBlockByNumber") {
+      const n = params[0] === "finalized" ? TX_BLOCK + 1000n : BigInt(params[0]);
+      return { number: "0x" + n.toString(16), timestamp: "0x" + (TS + Number(n - TX_BLOCK) / 5).toString(16) };
+    }
+    if (method === "eth_getTransactionReceipt") return { status: "0x1", blockNumber: fx.blockNumber, logs };
+    if (method === "eth_getLogs") {
+      const f = params[0];
+      const from = BigInt(f.fromBlock), to = BigInt(f.toBlock);
+      return logs.filter((l: any) => l.address.toLowerCase() === f.address.toLowerCase() && l.topics[0] === f.topics[0]
+        && (!f.topics[1] || (f.topics[1] as string[]).map((x) => x.toLowerCase()).includes(l.topics[1].toLowerCase()))
+        && BigInt(l.blockNumber) >= from && BigInt(l.blockNumber) <= to);
+    }
+    throw new Error("unexpected " + method);
+  };
+}
+
+async function seededDb() {
+  const db = await openDb();
+  await db.query("INSERT INTO assets (chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad, observed_block, identity, updated_at) VALUES (8453,$1,'TESTc','Test stock',null,'verified','1000000000000000000','1',$2,now())", [STOCK, JSON.stringify({ decimals_onchain: 8 })]);
+  return db;
+}
+
+test("clanker adapter: decodes the real launch (pool key, hook, stock as quote, tax settings)", () => {
+  const L = fx.logs.find((l: any) => l.topics[0] === "0x207384e895174175cc774fe7f7457b37c382f27ebf53d37d5257b862f80eaf9c");
+  const b = clankerV5.decodeLaunch(L)!;
+  assert.equal(b.community_token, TOKEN);
+  assert.equal(b.quote, STOCK);
+  assert.equal(b.pool_ref, POOL);
+  const d = clankerV5.completeLaunch(b, fx.logs);
+  assert.equal(d.hooks, CLANKER_V5.hook);
+  assert.equal(d.fee, 0);
+  assert.equal(d.tick_spacing, 200);
+  assert.deepEqual([d.currency0, d.currency1], [STOCK, TOKEN], "stock sorts first (0xb2… < 0xf5…)");
+  assert.equal(d.config.buy_tax_pct, 2);
+  assert.equal(d.config.sell_tax_pct, 3);
+  assert.equal(d.config.anti_snipe_enabled, true);
+  // a pool with another hook is not a v5 pool
+  const bad = fx.logs.map((l: any) => (l.topics[0] === "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438" ? { ...l, data: l.data.replace(CLANKER_V5.hook.slice(2), "1".repeat(40)) } : l));
+  assert.throws(() => clankerV5.completeLaunch(b, bad), /not the v5 hook/);
+});
+
+test("clanker adapter: the swap's stock leg is after tax; the hook Trade event carries the tax", () => {
+  const sw = clankerV5.decodeSwap(fx.logs.find((l: any) => l.topics[0] === "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"));
+  const fee = clankerV5.decodeFee(fx.logs.find((l: any) => l.topics[0] === "0x94828ef2a4522ef87a2b6e4888550121212246d1a5b67ae9e967ce88210742ea"));
+  assert.equal(sw.pool_ref, POOL);
+  assert.equal(fee.quote_currency, STOCK);
+  // stock actually sent to the PoolManager in this tx (ERC-20 Transfer) = net swap leg + tax
+  const transferIn = fx.logs.find((l: any) => l.address.toLowerCase() === STOCK && l.topics[0].startsWith("0xddf252ad") && l.topics[2].endsWith(CLANKER_V5.poolManager.slice(2)));
+  assert.equal(-sw.amount0 + fee.fee_raw, BigInt(transferIn.data));
+});
+
+test("indexer: stores the launch, swap and tax once; a rerun adds nothing; unknown stocks are ignored", async () => {
+  const db = await seededDb();
+  try {
+    const r = await indexPlatform(db, clankerV5, fakeRpc(), "test");
+    assert.equal(r.launches, 1);
+    assert.equal(r.swaps, 1);
+    assert.equal(r.trades, 1);
+    assert.equal(r.from, CLANKER_V5.deployBlock);
+    const again = await indexPlatform(db, clankerV5, fakeRpc(), "test");
+    assert.equal(again.skipped, true, "cursor: nothing new below the finalized block");
+    const rows = (await db.query<{ stock_delta_raw: string }>("SELECT stock_delta_raw::text FROM platform_swaps")).rows;
+    assert.equal(rows.length, 1);
+    assert.ok(BigInt(rows[0].stock_delta_raw) < 0n, "the trader paid stock into the pool");
+  } finally {
+    await db.close();
+  }
+  const empty = await openDb(); // no verified stock: nothing stored
+  try {
+    const r = await indexPlatform(empty, clankerV5, fakeRpc(), "test");
+    assert.equal(r.launches, 0);
+  } finally {
+    await empty.close();
+  }
+});
+
+const goodChain = (cfg: string) => ({
+  stockVerified: true,
+  isLaunchToken: "0x" + "0".repeat(63) + "1",
+  poolConfig: cfg,
+  slot0: "0x" + "0".repeat(60) + "abcd" + "0".repeat(64),
+  receipt: { logs: fx.logs, blockNumber: fx.blockNumber },
+});
+const cfgWords = "0x" + "0".repeat(64) + "0".repeat(64) + TOKEN.slice(2).padStart(64, "0") + STOCK.slice(2).padStart(64, "0");
+
+test("verifier: a correct pool is CONFIRMED; a wrong hook, stock or tax is REJECTED", () => {
+  const p = { pool_ref: POOL, community_token: TOKEN, stock_token: STOCK, currency0: STOCK, currency1: TOKEN, fee: 0, tick_spacing: 200, hooks: CLANKER_V5.hook, launch_block: TX_BLOCK.toString(), launch_tx: fx.transactionHash, config: { buy_tax_pct: 2, sell_tax_pct: 3 } };
+  const ok = judgePool(p, goodChain(cfgWords));
+  assert.ok(ok.every((c) => c.verdict === "CONFIRMED"), JSON.stringify(ok.filter((c) => c.verdict !== "CONFIRMED")));
+  assert.ok(judgePool({ ...p, hooks: "0x" + "1".repeat(40) }, goodChain(cfgWords)).some((c) => c.verdict === "REJECTED"));
+  assert.ok(judgePool({ ...p, config: { buy_tax_pct: 1, sell_tax_pct: 3 } }, goodChain(cfgWords)).some((c) => c.verdict === "REJECTED" && /tax/.test(c.claim)));
+  const otherStock = cfgWords.slice(0, -40) + "c".repeat(40);
+  assert.ok(judgePool(p, goodChain(otherStock)).some((c) => c.verdict === "REJECTED" && /poolConfig/.test(c.claim)));
+  assert.ok(judgePool(p, { ...goodChain(cfgWords), isLaunchToken: null }).some((c) => c.verdict === "UNSURE"), "unreadable is UNSURE, never CONFIRMED");
+});
+
+async function indexedAndReviewed(tamper?: (logs: any[]) => any[]) {
+  const db = await seededDb();
+  await indexPlatform(db, clankerV5, fakeRpc(), "test");
+  const calls: Record<string, string> = { [CLANKER_V5.factory]: "0x" + "0".repeat(63) + "1", [CLANKER_V5.hook]: cfgWords, [CLANKER_V5.stateView]: "0x" + "0".repeat(60) + "abcd" + "0".repeat(64) };
+  const pub = fakeRpc(fx.logs, { eth_call: (p) => calls[p[0].to.toLowerCase()] });
+  const pools = await verifyPools(db, pub);
+  const scans = await verifyScans(db, fakeRpc(tamper ? tamper(fx.logs) : fx.logs), pub);
+  return { db, pools, scans };
+}
+
+test("verifier: the recount matches the stored window and the receipt spot check passes", async () => {
+  const { db, pools, scans } = await indexedAndReviewed();
+  try {
+    assert.deepEqual(pools, { CONFIRMED: 1 });
+    assert.deepEqual(scans, { CONFIRMED: 1 });
+    assert.deepEqual(await verifyPools(db), {}, "final reviews are not repeated");
+  } finally {
+    await db.close();
+  }
+});
+
+test("verifier: a swap the indexer missed makes the window REJECTED", async () => {
+  const extraSwap = (logs: any[]) => {
+    const s = logs.find((l) => l.topics[0] === "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f");
+    return [...logs, { ...s, logIndex: "0x99", transactionHash: "0x" + "ab".repeat(32) }];
+  };
+  const { db, scans } = await indexedAndReviewed(extraSwap);
+  try {
+    assert.deepEqual(scans, { REJECTED: 1 });
+  } finally {
+    await db.close();
+  }
+});
+
+test("adoption: served only after both reviews; contiguous verified windows only", async () => {
+  assert.equal(contiguousThrough(100n, [{ from_block: "100", to_block: "199", to_time: "t1", verdict: "CONFIRMED" }, { from_block: "200", to_block: "299", to_time: "t2", verdict: "UNSURE" }, { from_block: "300", to_block: "399", to_time: "t3", verdict: "CONFIRMED" }])?.block, "199");
+  assert.equal(contiguousThrough(100n, [{ from_block: "150", to_block: "199", to_time: "t", verdict: "CONFIRMED" }]), null, "must start at the platform's first block");
+
+  const db = await seededDb();
+  try {
+    await indexPlatform(db, clankerV5, fakeRpc(), "test");
+    const before = (await assetAdoption(db, STOCK)).body as any;
+    assert.equal(before.data.launches, 0, "nothing served before the independent reviews");
+    await db.close();
+  } catch (e) {
+    await db.close();
+    throw e;
+  }
+  const { db: d2 } = await indexedAndReviewed();
+  try {
+    const a = (await assetAdoption(d2, STOCK)).body as any;
+    assert.equal(a.data.launches, 1);
+    const p = a.data.by_platform[0];
+    assert.equal(p.platform, "clanker");
+    assert.equal(p.swaps.all, 1);
+    assert.equal(p.pools_traded, 1);
+    // net 0.02678626 + tax 0.00054665 = gross 0.02733291 stock tokens (8 decimals)
+    assert.equal(p.stock_volume_net.all, "0.02678626");
+    assert.equal(p.platform_tax_in_stock.all, "0.00054665");
+    assert.equal(p.stock_volume_gross.all, "0.02733291");
+    assert.equal(p.value_at_nav, null);
+    assert.equal(p.value_at_nav_unavailable_reason, "no_verified_nav_feed");
+    assert.match(a.meta.semantics, /NOT a price for the stock/);
+    const ov = (await pairsOverview(d2, new URLSearchParams())).body as any;
+    assert.equal(ov.meta.totals.launches, 1);
+    assert.equal(ov.data[0].symbol, "TESTc");
+    const pl = (await pairs(d2, new URLSearchParams({ stock: STOCK }))).body as any;
+    assert.equal(pl.data[0].pool_ref, POOL);
+    assert.equal(pl.data[0].buy_tax_pct, 2);
+    assert.equal((await pairsOverview(d2, new URLSearchParams({ platform: "nope" }))).status, 400);
+    const cov = (await coverageMap(d2))!.get(STOCK)!;
+    assert.equal(cov.capabilities.onchain_adoption, true);
+  } finally {
+    await d2.close();
+  }
+});

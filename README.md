@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://keldrin.vercel.app">keldrin.vercel.app</a> ·
   <a href="https://keldrin.vercel.app/explorer">Explorer</a> ·
+  <a href="https://keldrin.vercel.app/adoption">Adoption</a> ·
   <a href="https://keldrin.vercel.app/playground">Playground</a> ·
   <a href="https://keldrin.vercel.app/transparency">Transparency</a> ·
   <a href="https://keldrin.vercel.app/start.md">5-minute start</a> ·
@@ -49,13 +50,15 @@ oracle, and is not affiliated with Coinbase, Chainlink or Base. Positioning: [PO
  SEC filings ──┐
  Coinbase B20  ├─▶ research (GitHub Actions, every 8 h) ─▶ independent verification ─▶ Supabase ─▶ API · MCP · CLI · x402
  Chainlink NAV │     deterministic, append-only               second provider, fail closed        read-only, live reads
- DEX pools ────┘
+ DEX pools ────┤
+ Clanker v5 ───┘
 ```
 
 - **Corporate actions** are matched to the issuer's SEC filing and the onchain multiplier event, then re-verified.
 - **Chainlink NAV** rounds are re-read with `getRoundData` through a second RPC provider; only rounds the proxy officially served count.
 - **DEX pools** are re-derived from canonical factories; prices are read at one block, with depth capped by what each pool holds.
 - **Freshness** is judged in NYSE trading time against each feed's own update rhythm.
+- **Onchain adoption:** tokens launched on Clanker v5 with a stock as their pair, and the swaps in those pools, re-derived pool by pool (pool id, Clanker's hook and factory, launch receipt) and recounted window by window. These pools price the community token in the stock, never the stock itself. Read from public chain data; keldrin is not affiliated with Clanker.
 
 ## Quick start
 
@@ -67,7 +70,7 @@ curl "https://keldrin.vercel.app/v1/overview"
 ```
 
 ```bash
-# AI agents (remote MCP, 10 tools)
+# AI agents (remote MCP, 12 tools)
 claude mcp add --transport http keldrin https://keldrin.vercel.app/mcp
 ```
 
