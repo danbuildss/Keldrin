@@ -91,3 +91,50 @@ test("MCP tools: list_assets, corporate actions by symbol or address, clear tool
     await db.close();
   }
 });
+
+// Agent integration visibility (2026-11-28, Alex Astro feedback): the guide must match the real server
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+test("MCP replies are single-line JSON (the stdio bridge forwards one message per line)", async () => {
+  const { db, srv, base } = await setup();
+  try {
+    for (const body of [{ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } }, { jsonrpc: "2.0", id: 2, method: "tools/list" }, { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "get_market_session", arguments: {} } }]) {
+      const text = (await (await fetch(base + "/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).text()).trim();
+      assert.ok(!text.includes("\n"), "one line: " + text.slice(0, 80));
+      JSON.parse(text);
+    }
+  } finally {
+    srv.close();
+    await db.close();
+  }
+});
+
+test("agent guide (/agents) lists exactly the server's tools; the served demo is the repository's script", () => {
+  const page = readFileSync(new URL("../public/agents.html", import.meta.url), "utf8");
+  const listed = [...page.matchAll(/<tr data-tool="([a-z_]+)">/g)].map((m) => m[1]);
+  assert.deepEqual([...listed].sort(), TOOLS.map((t) => t.name).sort());
+  assert.match(page, new RegExp(`${TOOLS.length} read-only tools`));
+  assert.match(page, /Agentic Stock Finance/);
+  assert.equal(readFileSync(new URL("../public/mcp-demo.mjs", import.meta.url), "utf8"), readFileSync(new URL("../scripts/mcp-demo.mjs", import.meta.url), "utf8"));
+  const home = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(home, new RegExp(`MCP server with ${TOOLS.length} read-only tools`));
+  assert.match(home, /claude mcp add --transport http keldrin https:\/\/keldrin.vercel.app\/mcp/);
+});
+
+test("the reproducible MCP demo passes end to end against a local server", async () => {
+  const { db, srv, base } = await setup();
+  try {
+    // the fixture DB has GOOGLc only, so the NVDAc steps must fail closed (non-zero exit), never invent values
+    const run = await promisify(execFile)(process.execPath, [new URL("../scripts/mcp-demo.mjs", import.meta.url).pathname, base + "/mcp"]).then((r) => ({ code: 0, out: r.stdout }), (e) => ({ code: e.code, out: String(e.stdout) }));
+    assert.match(run.out, /PASS {2}1\. initialize/);
+    assert.match(run.out, new RegExp(`PASS {2}2\\. tools/list[\\s\\S]*${TOOLS.length} tools, all read-only`));
+    assert.match(run.out, /PASS {2}3\. get_market_session/);
+    assert.match(run.out, /PASS {2}7\. unknown token fails closed/);
+    assert.match(run.out, /FAIL {2}4\. list_assets/, "NVDAc is not in the fixture: reported as a failure, not made up");
+    assert.equal(run.code, 1);
+  } finally {
+    srv.close();
+    await db.close();
+  }
+});

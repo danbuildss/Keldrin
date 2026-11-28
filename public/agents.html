@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin for AI agents: MCP, x402 and the agent guide</title>
+<meta name="description" content="Connect an AI agent to verified financial intelligence on tokenized stocks: remote MCP server with 12 read-only tools, REST API, CLI, example prompts, x402 premium answers and a reproducible demo. Built for Agentic Stock Finance.">
+<meta property="og:title" content="keldrin for AI agents: MCP, x402 and the agent guide">
+<meta property="og:description" content="Connect an AI agent to verified financial intelligence on tokenized stocks: remote MCP server with 12 read-only tools, REST API, CLI, example prompts, x402 premium answers and a reproducible demo. Built for Agentic Stock Finance.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://keldrin.vercel.app/agents">
+<meta property="og:image" content="https://keldrin.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: intelligence for programmable equities. The verified record for tokenized stocks on Base.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://keldrin.vercel.app/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+.ag h2{font-size:clamp(24px,3vw,32px);letter-spacing:-.02em;margin:0 0 10px;font-weight:600}
+.ag section{padding:44px 0;border-top:1px solid var(--line)}
+.ag section:first-of-type{border-top:0}
+.ag p,.ag li{font-size:14px;line-height:1.7;color:#333;max-width:780px}
+.ag ul,.ag ol{margin:6px 0 0 20px}
+.ag code{font-family:var(--mono);font-size:12px;background:#f2f3f7;padding:1px 5px}
+.ag .cb pre code{background:none;padding:0}
+.ag .paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.ag .paths pre{white-space:pre-wrap;word-break:break-all}
+.ag .paths .panel h3{font-size:17px;margin:6px 0 4px}.ag .paths .panel p{font-size:13px;margin:0 0 4px;color:#444}
+.ag .prompts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.ag .prompts div{border:1px solid var(--line);padding:14px 16px;font-size:14px;line-height:1.5}
+.ag .prompts small{display:block;font-family:var(--mono);font-size:10px;color:var(--mute);margin-top:6px;text-transform:uppercase}
+.ag td,.ag th{font-size:13px;vertical-align:top}
+.ag .track{display:inline-block;border:1px solid var(--blue);color:var(--blue);font-family:var(--mono);font-size:11px;padding:3px 8px;margin-top:14px;text-transform:uppercase;letter-spacing:.06em}
+.ag .live b{color:var(--blue)}
+@media(max-width:860px){.ag .paths{grid-template-columns:minmax(0,1fr)}.ag .prompts{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap ag">
+<section class="rv"><span class="label">For AI agents</span><h1>Give your agent verified financial intelligence.</h1>
+<p class="lead">keldrin is a remote MCP server, a REST API and a CLI over the same verified record of Coinbase tokenized stocks on Base. Connect an agent in one command; it gets NAV with proof, corporate actions, market context and live prices, or a clear "unknown" with the reason. Never a made-up number.</p>
+<span class="track">Built for Agentic Stock Finance · Base Stocks Maxxing</span>
+<p class="note" style="margin-top:8px">keldrin is entered in Base's Stocks Maxxing campaign, Agentic Stock Finance track. It is the research layer an agent reads before it acts; keldrin itself never trades. Not affiliated with Base, Coinbase or Chainlink.</p></section>
+
+<section id="quickstart"><span class="label">Quickstart</span><h2>Three ways in. Same verified data.</h2>
+<p>Pick the interface that fits your stack. All three are free, keyless and read-only; MCP does not replace the REST API.</p>
+<div class="paths">
+  <div class="panel"><span class="label">MCP</span><h3>For AI agents</h3><p>Claude Code, Cursor, Claude Desktop or any MCP client.</p>
+<pre data-copy><code>claude mcp add --transport http keldrin BASE/mcp</code></pre></div>
+  <div class="panel"><span class="label">REST API</span><h3>For apps and backends</h3><p>JSON with sources, OpenAPI 3.1 at <a href="/openapi.json">/openapi.json</a>.</p>
+<pre data-copy><code>curl BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context</code></pre></div>
+  <div class="panel"><span class="label">CLI</span><h3>For terminals and scripts</h3><p>Zero dependencies, Node 20+. Re-checks answers onchain.</p>
+<pre data-copy><code>npx -y keldrin context NVDAc</code></pre></div>
+</div></section>
+
+<section id="connect"><span class="label">Connect</span><h2>Install the MCP server</h2>
+<p><b>Claude Code</b> (remote server, nothing to install):</p>
+<pre data-copy><code>claude mcp add --transport http keldrin BASE/mcp</code></pre>
+<p><b>Cursor and other clients that support remote MCP servers</b> (for Cursor: <code>~/.cursor/mcp.json</code>):</p>
+<pre data-copy><code>{
+  "mcpServers": {
+    "keldrin": { "url": "BASE/mcp" }
+  }
+}</code></pre>
+<p><b>Claude Desktop and clients that run local servers</b> (stdio, through the CLI; needs Node 20+):</p>
+<pre data-copy><code>{
+  "mcpServers": {
+    "keldrin": { "command": "npx", "args": ["-y", "keldrin", "mcp"] }
+  }
+}</code></pre>
+<p>Endpoint: <code>BASE/mcp</code>, Streamable HTTP, stateless JSON responses, protocol 2025-06-18. No key. Also listed in the official MCP Registry. Agents without MCP can read <a href="/skill.md">/skill.md</a>, the plain-Markdown agent guide.</p></section>
+
+<section id="tools"><span class="label">Tools</span><h2>12 read-only tools</h2>
+<p class="live" id="toolslive">Checking the live server…</p>
+<div class="scroll"><table><thead><tr><th>Tool</th><th>What it answers</th><th>Cost</th></tr></thead><tbody id="toolrows">
+<tr data-tool="list_assets"><td class="mono">list_assets</td><td><b>Find tokens</b><br>Coinbase tokenized stocks on Base: symbol, contract, current multiplier and whether a verified NAV feed exists. Filter by name or symbol.</td><td>free</td></tr>
+<tr data-tool="get_market_context"><td class="mono">get_market_context</td><td><b>Is the price trustworthy now?</b><br>US session, the latest Chainlink NAV read live with round id and age, its freshness, and the DEX price with its gap vs NAV.</td><td>free</td></tr>
+<tr data-tool="get_corporate_actions"><td class="mono">get_corporate_actions</td><td><b>Dividends, splits, multipliers</b><br>Applied and upcoming corporate actions for one token, with multiplier before and after, SEC filing and onchain transaction.</td><td>free</td></tr>
+<tr data-tool="get_nav_history"><td class="mono">get_nav_history</td><td><b>NAV history with proof</b><br>Official Chainlink NAV, daily closes or every round, each with its round id. Missing days are listed, never filled.</td><td>free</td></tr>
+<tr data-tool="get_risk"><td class="mono">get_risk</td><td><b>Volatility and drawdown</b><br>30/60-day volatility, max drawdown and 1/5/20-day returns from official NAV closes. Facts from history, not a forecast.</td><td>free</td></tr>
+<tr data-tool="get_dex_price"><td class="mono">get_dex_price</td><td><b>Live onchain price</b><br>DEX price at one block from verified pools, with estimated 2% depth and every pool's status.</td><td>free</td></tr>
+<tr data-tool="get_earnings"><td class="mono">get_earnings</td><td><b>Earnings releases</b><br>SEC Form 8-K item 2.02 filings with SEC's exact acceptance time and links.</td><td>free</td></tr>
+<tr data-tool="get_market_session"><td class="mono">get_market_session</td><td><b>Is the market open?</b><br>US equity session now, with next open and close (NYSE calendar).</td><td>free</td></tr>
+<tr data-tool="get_adoption"><td class="mono">get_adoption</td><td><b>How builders use a stock</b><br>Clanker v5 and Bankr launches paired with the stock: pools, swaps and stock-side volume, from verified pools.</td><td>free</td></tr>
+<tr data-tool="list_stock_pairs"><td class="mono">list_stock_pairs</td><td><b>Adoption overview</b><br>Every stock with verified launches on Clanker v5 and Bankr, with launches, swaps and volume.</td><td>free</td></tr>
+<tr data-tool="get_snapshot"><td class="mono">get_snapshot</td><td><b>All verified stocks, one answer</b><br>NAV, freshness, DEX price and next corporate action for every verified stock, plus the session.</td><td>3 free a day, then x402</td></tr>
+<tr data-tool="get_report"><td class="mono">get_report</td><td><b>Everything on one stock</b><br>Corporate actions, market context, 30 daily NAV closes and every verified DEX pool for one token.</td><td>3 free a day, then x402</td></tr>
+</tbody></table></div>
+<p class="note">Every tool is marked read-only. Each answer starts with a one-line summary for the agent, followed by the full JSON with sources (round ids, SEC filings, transactions, blocks). Pass a contract address when you can: several tokens can share a symbol.</p></section>
+
+<section id="prompts"><span class="label">Try it</span><h2>Example prompts</h2>
+<p>After connecting keldrin, ask your agent:</p>
+<div class="prompts">
+  <div>"Is NVDAc's price on Base trustworthy right now? Show the Chainlink round id and how old the NAV is."<small>get_market_context</small></div>
+  <div>"Is a dividend or split coming for NVDAc? Link the SEC filing."<small>get_corporate_actions</small></div>
+  <div>"Which tokenized stocks have a verified NAV feed and DEX pools?"<small>list_assets · get_dex_price</small></div>
+  <div>"Compare the 30-day volatility and max drawdown of NVDAc and AAPLc from official NAV."<small>get_risk</small></div>
+  <div>"Is the US market open, and why does NVDAc's DEX price differ from its NAV right now?"<small>get_market_session · get_market_context</small></div>
+  <div>"Which stocks are builders pairing new tokens with on Clanker and Bankr this week?"<small>list_stock_pairs</small></div>
+  <div>"When did NVIDIA last report earnings? Give SEC's acceptance time."<small>get_earnings</small></div>
+  <div>"Give me one snapshot of every verified tokenized stock. Ask me before paying for anything."<small>get_snapshot · x402</small></div>
+</div></section>
+
+<section id="x402"><span class="label">Premium</span><h2>Premium answers through x402</h2>
+<p>Ten tools are free with fair use. Two premium tools, <code>get_snapshot</code> (every verified stock in one answer) and <code>get_report</code> (everything on one stock), give 3 free answers a day per network address. After that:</p>
+<ol>
+<li>The tool returns <code>FREE_TRIES_USED</code> with the paid link. keldrin's MCP server never pays by itself.</li>
+<li>An agent with an x402 wallet, and the user's consent, calls <code>BASE/api/snapshot</code> or <code>BASE/api/report?token=…</code> and receives HTTP 402 with the terms: $0.05 USDC on Base (eip155:8453), scheme <code>exact</code>.</li>
+<li>It checks the terms, signs one EIP-3009 USDC authorization and resends the request with <code>PAYMENT-SIGNATURE</code>. No account, no API key.</li>
+<li>Only a complete answer (HTTP 2xx) is charged. keldrin's own errors are free.</li>
+</ol>
+<pre data-copy><code>curl -i BASE/api/snapshot</code></pre>
+<p>Payments settle through Bankr's x402 service. Exact payment rules for agents (amount limits, the payTo address, what to do on a timeout): <a href="/skill.md">/skill.md</a> and <a href="/docs#x402">docs</a>.</p></section>
+
+<section id="demo"><span class="label">Reproducible demo</span><h2>Watch an agent's calls, step by step</h2>
+<p>This script connects to keldrin's MCP server exactly as an agent client does (JSON-RPC over HTTP), lists the tools, and answers "Is NVDAc's price trustworthy right now, and is a dividend coming?" using free tools only. Zero dependencies, Node 20+; it exits non-zero if any step fails.</p>
+<pre data-copy><code>curl -sO BASE/mcp-demo.mjs
+node mcp-demo.mjs</code></pre>
+<p>Read it first: it is about 100 lines, makes only read requests to <code>BASE/mcp</code> and never calls a paid tool. The same file is in keldrin's repository as <code>scripts/mcp-demo.mjs</code>.</p>
+<p>Or run the same handshake by hand:</p>
+<pre data-copy><code>curl -s BASE/mcp -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_market_context","arguments":{"token":"0xb20000000000000000000078ee7ce2fE4908108C"}}}'</code></pre>
+<p>Live answer (called when this page loaded):</p>
+<pre data-copy id="demoout"><code>loading…</code></pre></section>
+
+<section id="not"><span class="label">Boundaries</span><h2>What your agent gets, and what it doesn't</h2>
+<ul>
+<li>Facts with provenance: every value names its source and passed an independent second check. "unknown" is a valid answer.</li>
+<li>Read-only: no trading, no wallet access, no custody. keldrin is not an adviser, an exchange or an execution-critical price oracle.</li>
+<li>The NAV is the last official Chainlink value, not a live equity price; outside market hours it is held, and keldrin says so.</li>
+</ul>
+<p>Full reference: <a href="/docs">documentation</a> · questions: <a href="/contact">contact</a>.</p></section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, getJson, nav, copyButtons } from "/site.js";
+nav("Agents");
+document.querySelectorAll("main code, main p").forEach((el) => { if (el.innerHTML.includes("BASE/")) el.innerHTML = el.innerHTML.replaceAll("BASE/", location.origin + "/"); });
+copyButtons();
+const rpc = (method, params) => getJson("/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, ...(params ? { params } : {}) }) });
+rpc("tools/list").then((r) => {
+  const live = r.ok && r.body.result ? r.body.result.tools : null;
+  if (!live) { $("#toolslive").textContent = "The live tool list is unavailable right now; the table below is from the implementation."; return; }
+  const names = live.map((t) => t.name), listed = [...document.querySelectorAll("#toolrows tr")].map((tr) => tr.dataset.tool);
+  const same = names.length === listed.length && names.every((n) => listed.includes(n));
+  $("#toolslive").innerHTML = same ? `Live: the server at <b>${esc(location.origin)}/mcp</b> answered tools/list with these <b>${names.length}</b> tools, all read-only.` : `Live server lists ${names.length} tools: ${esc(names.join(", "))}.`;
+});
+rpc("tools/call", { name: "get_market_context", arguments: { token: "0xb20000000000000000000078ee7ce2fE4908108C" } }).then((r) => {
+  const res = r.ok && r.body.result;
+  if (!res) { $("#demoout code").textContent = "Unavailable right now."; return; }
+  const d = res.structuredContent?.data;
+  $("#demoout code").textContent = "summary: " + (res.content?.[0]?.text ?? "") + (d ? "\n\n" + JSON.stringify({ nav: { value: d.nav?.nav, round_id: d.nav?.round_id, updated_at: d.nav?.updated_at }, staleness: d.staleness?.state, session: d.market?.session, dex: { price_usd: d.dex?.price_usd, venue: d.dex?.venue, block: d.dex?.block, gap_vs_nav_pct: d.dex?.nav_premium_pct, gap_reflects_market_closure: d.dex?.gap_reflects_market_closure } }, null, 2) : "");
+});
+</script>
+</body>
+</html>

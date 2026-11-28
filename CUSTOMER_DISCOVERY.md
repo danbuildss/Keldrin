@@ -97,3 +97,14 @@ Full record: `docs/BUILDER_INTERVIEWS.md` §1.
 - **Type:** positioning and communication; not a feature request, not a commitment.
 - **Response (approved by the founder, 2026-11-28):** a short problem section right after the hero ("Financial data is fragmented. Building with it shouldn't be."), covering three problems: (1) data scattered across Chainlink, SEC filings, token contracts and DEX pools; (2) stale, uncertain or hard-to-verify values; (3) every team rebuilding the same collection, checks and maintenance. keldrin is introduced as the answer: one integration for unified, independently verified financial intelligence. The hero paragraph was rewritten to lead with the customer benefit ("build with tokenized stocks without building the data layer behind them"). The hero headline, branding and visual identity are unchanged.
 - **Next:** founder asks Alex (and the next new visitor) whether the problem is now clear on first read, without explanation.
+
+### CD-007 — Alex Astro: agent integration visibility (2026-11-28)
+- **Feedback (as summarised by the founder, not verbatim):** Alex suggested building an MCP server so autonomous agents could connect to keldrin. keldrin already runs one (remote, 12 read-only tools, listed in the MCP Registry), so the gap is visibility, not capability.
+- **Type:** positioning and discoverability; no new tools requested or built.
+- **Response (approved by the founder, 2026-11-28):**
+  - a dedicated agent guide at /agents: setup for Claude Code, Cursor and Claude Desktop; all 12 tools taken from the implementation, with a test that keeps the page in step with the server; example prompts; how agents pay for premium answers over x402; a reproducible demo (`/mcp-demo.mjs`, also `scripts/mcp-demo.mjs`);
+  - three quickstart paths (MCP, REST API, CLI) on the homepage and in the docs, with the MCP install command in plain view;
+  - "Agentic Stock Finance" stated on the homepage, the docs and the guide.
+  - REST stays a first-class interface.
+- **Found while validating:** the stdio bridge (`npx keldrin mcp`) forwarded the server's multi-line JSON, but MCP's stdio transport needs one message per line. Fixed on the server, so the published CLI is fixed as soon as this is deployed; the CLI also re-serialises from its next release.
+- **Next:** founder asks Alex whether /agents makes it obvious within a minute how to connect an agent.

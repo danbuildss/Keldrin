@@ -12,7 +12,13 @@ issued count shows on the site after its next run), `missing_explained`, `status
 (per network address), Bankr skill copy refreshed. 177 tests pass. Drafts for Bankr (fixes done, yes to the app with
 three conditions; skill-listing note) in docs/outreach/ADOPTION_LAUNCH_DRAFTS.md §6–7. Webhooks deferred.
 
-**Production issue found and fixed in this PR:** after run #15 (success, 23 min) loaded Bankr, `/v1/pairs/overview`
+**Agent visibility (Alex Astro, CD-006/007).** Landing page problem section (PR #42). New /agents guide: MCP setup for
+Claude Code, Cursor and Claude Desktop, the existing 12 tools (kept in step with the server by a test), example prompts,
+x402 for agents, reproducible demo `scripts/mcp-demo.mjs` (7/7 steps pass against production). Quickstart in three
+paths on homepage and docs. Fixed: MCP replies are now single-line JSON (the `npx keldrin mcp` stdio bridge needs one
+message per line); a new npm release (0.7.2) would add the CLI-side fix too, and needs founder approval to publish.
+
+**Production issue found and fixed (PR #41, merged):** after run #15 (success, 23 min) loaded Bankr, `/v1/pairs/overview`
 (and so the Adoption page) answered 500: the per-stock query took longer than the reader's 8 s limit on 132,557 Bankr
 swaps. Rewritten as grouped one-pass queries: 24 s → 0.4 s locally, `/v1/pairs` 7 s → 0.4 s, output identical row for
 row. Clanker kept working throughout.

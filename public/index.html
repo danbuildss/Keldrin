@@ -152,6 +152,12 @@ nav.open .links a{padding:14px 24px;border-top:1px solid var(--line);font-size:1
 .step.lit .dot{background:var(--blue);border-color:var(--blue);color:#fff}
 .step b{display:block;margin-top:12px;font-family:var(--mono);font-size:12px;letter-spacing:.08em}
 .step span{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.qs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:34px}
+.qs .tag{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--blue)}
+.qs pre.qsc{white-space:pre-wrap!important;word-break:break-all;margin-top:8px}
+.qs .codewrap .copy{top:16px}
+.qs-more{margin-top:14px;font-size:14px}.qs-more a{font-weight:600}
+@media(max-width:900px){.qs{grid-template-columns:minmax(0,1fr)}}
 .feat{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:56px;border-top:1px solid var(--line);padding-top:26px}
 .feat h4{font-size:14px;margin:10px 0 6px}.feat p{font-size:12.5px;color:#555;line-height:1.5}
 .feat small{font-family:var(--mono);font-size:10px;color:var(--blue)}
@@ -216,7 +222,7 @@ form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
 
 <nav><div class="wrap">
   <a class="brand" href="/"><svg style="color:var(--blue)"><use href="#logo"/></svg>keldrin</a>
-  <div class="links" id="navlinks"><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/docs">Docs</a><a href="/playground">Playground</a><a href="/transparency">Transparency</a><a href="/contact">Contact</a><a href="#pricing">Pricing</a><a href="/legal" class="only-sm">Privacy and terms</a></div>
+  <div class="links" id="navlinks"><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/agents">Agents</a><a href="/docs">Docs</a><a href="/playground">Playground</a><a href="/transparency">Transparency</a><a href="/contact">Contact</a><a href="#pricing">Pricing</a><a href="/legal" class="only-sm">Privacy and terms</a></div>
   <a class="btn primary" href="#pricing">Try it free ▸</a>
   <button class="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button>
 </div></nav>
@@ -324,8 +330,14 @@ form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
 <section class="band" aria-hidden="true" style="height:220px"><canvas data-halftone="grid"></canvas></section>
 
 <section class="agents"><div class="wrap">
-  <div class="top"><div><span class="label">For agents</span><h2 class="rv">Verified financial intelligence, accessible to autonomous agents.</h2></div>
-  <p>Agents call keldrin over MCP or x402 and get a complete, checked answer, or a clear "unknown" with the reason. Never a made-up number.</p></div>
+  <div class="top"><div><span class="label">For agents · Agentic Stock Finance</span><h2 class="rv">Verified financial intelligence, accessible to autonomous agents.</h2></div>
+  <p>keldrin already runs a remote MCP server with 12 read-only tools. Agents connect in one command and get a complete, checked answer, or a clear "unknown" with the reason. Never a made-up number.</p></div>
+  <div class="qs">
+    <div><span class="tag">MCP · for agents</span><pre class="code qsc">claude mcp add --transport http keldrin https://keldrin.vercel.app/mcp</pre></div>
+    <div><span class="tag">REST API · for apps</span><pre class="code qsc">curl https://keldrin.vercel.app/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context</pre></div>
+    <div><span class="tag">CLI · for terminals</span><pre class="code qsc">npx -y keldrin context NVDAc</pre></div>
+  </div>
+  <p class="qs-more"><a href="/agents">Agent integration guide ▸</a> tools, example prompts, premium answers over x402 and a reproducible MCP demo.</p>
   <div class="steps" id="steps"><div class="prog"></div>
     <div class="step"><div class="dot">01</div><b>ASK</b><span>symbol or address</span></div>
     <div class="step"><div class="dot">02</div><b>FETCH</b><span>chain, SEC, Chainlink</span></div>
@@ -357,7 +369,7 @@ form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
 <footer><div class="wrap">
   <div class="cols">
     <div><a class="brand" href="/"><svg style="color:var(--blue)"><use href="#logo"/></svg>keldrin</a><p style="font-size:12px;color:var(--mute);margin-top:10px;line-height:1.5">Intelligence for programmable equities. The verified record for tokenized stocks on Base.</p></div>
-    <div><h5>Product</h5><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/docs#mcp">MCP</a><a href="https://www.npmjs.com/package/keldrin" target="_blank" rel="noopener">CLI on npm</a><a href="#pricing">Pricing</a></div>
+    <div><h5>Product</h5><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/agents">MCP for agents</a><a href="https://www.npmjs.com/package/keldrin" target="_blank" rel="noopener">CLI on npm</a><a href="#pricing">Pricing</a></div>
     <div><h5>Developers</h5><a href="/docs">Documentation</a><a href="/docs#api">API reference</a><a href="/openapi.json">OpenAPI</a><a href="/llms.txt">llms.txt (for agents)</a><a href="/health">Status</a></div>
     <div><h5>Company</h5><a href="/contact">Contact and partnerships</a><a href="https://x.com/usekeldrin" target="_blank" rel="noopener">X @usekeldrin</a><a href="/transparency">Transparency</a><a href="#proof">How we verify</a></div>
     <div><h5>Feedback</h5>

@@ -69,6 +69,7 @@ Records state what is unknown instead of guessing. Informational only: not an or
 - GET /v1/overview — every verified stock's NAV, freshness, DEX price and gap, next corporate action (free, CDN-cached and refreshed in the background, normally a few minutes old and at most about 30 min; the paid snapshot is live)
 - GET /v1/stats — transparency counts from keldrin's records (assets, feeds, NAV rounds, confirmed records, pools, research runs) and x402 payments counted onchain
 - GET /docs — human-readable developer documentation (HTML)
+- GET /agents — agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 12 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
 - GET /contact — contact and partnership form (HTML)
 - GET /start.md — 5-minute developer quick start (feeds, coverage, cURL)
 - GET /skill.md — the agent guide: when to use keldrin, how to read every field, safety and payment rules
@@ -161,7 +162,8 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
       }
       const out = await handleMcp(db, msg, fwd || req.socket?.remoteAddress || "unknown");
       if (out.body === null) return send(res, 202, "", "text/plain", "no-store");
-      return send(res, out.status, out.body as Json, undefined, "no-store");
+      // compact, single-line JSON: the stdio bridge (`npx keldrin mcp`) forwards it as one line, as MCP's stdio transport requires
+      return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");
     }
     if (p === "/mcp") return send(res, 405, err("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), undefined, "no-store");
 

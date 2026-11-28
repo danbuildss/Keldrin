@@ -47,6 +47,8 @@ await t("MCP tools/list", "/mcp", (r, b) => [r.status === 200 && b.result?.tools
 await t("MCP get_market_context", "/mcp", (r, b) => [r.status === 200 && b.result?.isError === false, b.result?.content?.[0]?.text?.slice(0, 90)], mcp({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_market_context", arguments: { token: "NVDAc" } } }));
 await t("MCP get_nav_history", "/mcp", (r, b) => [r.status === 200 && b.result?.isError === false, b.result?.content?.[0]?.text?.slice(0, 90)], mcp({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "get_nav_history", arguments: { token: "NVDAc", from: "2026-11-20" } } }));
 await t("developer docs page", "/docs", (r, b) => [r.status === 200 && /keldrin documentation/.test(String(b)), r.headers.get("content-type")]);
+await t("agent integration guide", "/agents", (r, b) => [r.status === 200 && /12 read-only tools/.test(String(b)) && /Agentic Stock Finance/.test(String(b)), r.headers.get("content-type")]);
+await t("reproducible MCP demo script", "/mcp-demo.mjs", (r, b) => [r.status === 200 && /keldrin MCP demo/.test(String(b)), `${String(b).length} bytes`]);
 await t("contact page", "/contact", (r, b) => [r.status === 200 && /Talk to keldrin/.test(String(b)), r.headers.get("content-type")]);
 await t("adoption page", "/adoption", (r, b) => [r.status === 200 && /Onchain adoption/.test(String(b)), r.headers.get("content-type")]);
 await t("adoption overview (Clanker + Bankr)", "/v1/pairs/overview", (r, b) => [r.status === 200 && Array.isArray(b.data) && (b.meta?.platforms ?? []).some((p) => p.platform === "bankr"), `${b.meta?.totals?.launches} launches, ${b.meta?.totals?.stocks} stocks`]);
