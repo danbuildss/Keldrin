@@ -80,3 +80,18 @@ Paste the answers back to Claude: they will be checked against what keldrin foun
 > Hi, I've updated the keldrin skill in my open pull request to match what's live: new fields (supply_state, status_description, within_days, the adoption leaderboard) and a clearer free-try rule (3 a day per network address, then $0.05 USDC via x402). It's a read-only data skill: no wallet access, no trading. Could someone review it when you have a moment? Happy to change anything to fit your catalog.
 
 (The founder pushes the updated SKILL.md to that pull request; Claude does not post or comment.)
+
+## 8. Clanker group chat: "we shipped it" (founder sends; live numbers checked 2026-11-28 ~19:40 UTC)
+
+> We shipped Clanker v5 support on keldrin 🚀
+>
+> keldrin.vercel.app/adoption now shows every Clanker v5 token launched against a Coinbase stock on Base: 547 launches across 53 stocks and 5,518 trades so far. MU and NVDA are the most traded; NVDA has the most launches (132). Each pool is checked against the Clanker factory, hook and launch receipt before it's counted, and volume is shown net of tax, tax and gross.
+>
+> Free for builders and agents:
+> - API: /v1/assets/{token}/adoption · /v1/pairs?platform=clanker · /v1/adoption/leaderboard (this week's most active stocks)
+> - MCP: get_adoption, list_stock_pairs (setup in one command: keldrin.vercel.app/agents)
+>
+> Thanks @Stanislou for the v5 contract reference, it made this possible. What should we add next for Clanker builders?
+
+(Re-check the numbers on /v1/pairs/overview?platform=clanker right before sending. Integration from public chain
+data, not a partnership: don't say "official" or "partner". Tag Stanislou only with his handle as he uses it.)
