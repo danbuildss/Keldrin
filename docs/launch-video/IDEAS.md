@@ -1,8 +1,7 @@
 # Launch video ideas (saved 2026-11-28)
 
 The founder said: "You will create all right but start with C." **C is made** (`keldrin-C-square.mp4`,
-`keldrin-C-wide.mp4`, 18 s, original synthesised sound). **B and A are still to make**, after the Clanker
-investigation. All three: about 18 s, square 1080×1080 and wide 1920×1080, Base blue and near-black, lowercase
+`keldrin-C-wide.mp4`, 18 s, original synthesised sound). **B is made** (`keldrin-B-square.mp4`, `keldrin-B-wide.mp4`, 21 s, original sound, live NVDAc data read 2026-11-28). **A** is built (`a.html`, `sound_a.py`) and rendered with the live totals once the Bankr backfill is in production. All three: about 18 s, square 1080×1080 and wide 1920×1080, Base blue and near-black, lowercase
 "keldrin", motion typography, original sound. Copy only the style of the founder's saved examples, never their look.
 
 **Rule for every number:** re-check it against the live site on the day of rendering and date it. The figures below
