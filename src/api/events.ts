@@ -17,6 +17,7 @@ export type ConsumerEvent = {
   contract_address: string;
   event_type: EventType;
   status: EventStatus;
+  status_description?: string;
   confidence: Confidence;
   expected_adjustment_date: string | null;
   adjusted_at: string | null;
@@ -63,6 +64,18 @@ export function classifyApplied(adjustedAt: string, decl: { payable_date: string
   const late = dayDiff(adjustedAt, decl.payable_date);
   if (late > 1) return { status: "late", confidence: cap("high"), basis: `Token adjusted ${late} days after the declared payable date ${decl.payable_date}.`, warnings };
   return { status: "verified_matched", confidence: cap("high"), basis: `Token adjusted on ${adjustedAt.slice(0, 10)}, matching the declared payable date ${decl.payable_date}.` + (warnings.length ? " The size of the multiplier change is not explained by the declaration." : ""), warnings };
+}
+
+/** Plain-English meaning of an event's status, so a client can show it without re-deriving the enum (Bankr agent review). */
+export function statusDescription(e: { status: EventStatus; expected_adjustment_date?: string | null; adjusted_at?: string | null; payable_date?: string | null }): string {
+  const day = (v?: string | null) => (v ? v.slice(0, 10) : null);
+  switch (e.status) {
+    case "predicted": return `Announced, expected to apply ${day(e.expected_adjustment_date) ? "on or around " + day(e.expected_adjustment_date) : "on a date not yet known"}; not yet applied onchain.`;
+    case "late": return e.adjusted_at ? `Applied onchain on ${day(e.adjusted_at)}, more than a day after the declared payable date ${day(e.payable_date) ?? "?"}.` : `Overdue: expected ${day(e.expected_adjustment_date) ?? "earlier"} but not yet applied onchain. Prices derived from the current multiplier may be stale.`;
+    case "verified_matched": return `Applied onchain on ${day(e.adjusted_at)}, matching the company's declared payable date.`;
+    case "confirmed_onchain": return `Applied onchain on ${day(e.adjusted_at)} and independently verified; no dated company declaration was matched.`;
+    default: return "Status unknown: keldrin could not classify this event.";
+  }
 }
 
 export async function listEvents(db: PGlite, f: { contract?: string | null; status?: string | null } = {}): Promise<ConsumerEvent[]> {
@@ -150,6 +163,7 @@ export async function listEvents(db: PGlite, f: { contract?: string | null; stat
   }
   // An announced (predicted) entry is superseded once the same corporate action is applied.
   const appliedUuids = new Set(out.filter((x) => x.adjusted_at).map((x) => x.issuer_corporate_action_uuid));
+  for (const x of out) x.status_description = statusDescription(x);
   return out
     .filter((x) => x.adjusted_at || !x.issuer_corporate_action_uuid || !appliedUuids.has(x.issuer_corporate_action_uuid))
     .filter((x) => !f.contract || x.contract_address.toLowerCase() === f.contract.toLowerCase())

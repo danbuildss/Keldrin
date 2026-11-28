@@ -15,7 +15,7 @@ import { PAYOUT } from "../pipeline/payments.ts";
 export async function stats(db: PGlite): Promise<Out> {
   const one = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0];
   const [assets, feeds, rounds, records, calendar, pools, runs] = await Promise.all([
-    one<{ n: number }>("SELECT count(*)::int AS n FROM assets"),
+    one<{ n: number; issued: number; not_issued: number }>("SELECT count(*)::int AS n, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric > 0)::int AS issued, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric = 0)::int AS not_issued FROM assets"),
     one<{ n: number; confirmed: number }>("SELECT count(*)::int AS n, count(*) FILTER (WHERE v.verdict = 'CONFIRMED')::int AS confirmed FROM nav_feeds f LEFT JOIN LATERAL (SELECT verdict FROM nav_reviews r WHERE r.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) v ON true WHERE f.chain_id = $1", [CHAIN_ID]),
     one<{ n: number; first: string | null; last: string | null }>("SELECT count(*)::int AS n, to_char(min(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS first, to_char(max(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS last FROM nav_rounds"),
     one<{ n: number; tokens: number; applied: number; applied_tokens: number }>("SELECT count(*)::int AS n, count(DISTINCT lower(payload->'asset'->>'contract_address'))::int AS tokens, count(*) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied, count(DISTINCT lower(payload->'asset'->>'contract_address')) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied_tokens FROM confirmed_records"),
@@ -43,6 +43,9 @@ export async function stats(db: PGlite): Promise<Out> {
     body: {
       data: {
         assets_tracked: assets.n,
+        // null unless every token's supply has been read: a partial count would understate issued tokens
+        assets_issued: assets.n > 0 && assets.issued + assets.not_issued === assets.n ? assets.issued : null,
+        assets_registered_not_issued: assets.n > 0 && assets.issued + assets.not_issued === assets.n ? assets.not_issued : null,
         nav_feeds: { total: feeds.n, independently_confirmed: feeds.confirmed },
         nav_rounds_indexed: { count: rounds.n, first: rounds.first, last: rounds.last },
         corporate_action_records_confirmed: records.n,

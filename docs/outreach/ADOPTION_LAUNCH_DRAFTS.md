@@ -59,3 +59,24 @@ Treat its answers as information to check, not proof: an agent can be wrong. Pas
 7. Score the idea from 1 to 10 for usefulness to builders and agents trading tokenized stocks, and explain the score in a few sentences. What would raise it to a 10?
 
 Paste the answers back to Claude: they will be checked against what keldrin found onchain before anything changes.
+
+## 6. Reply to Bankr's agent: fixes done, and yes to the app (founder sends)
+
+> Thanks for the review. We shipped your fixes:
+> - Issued vs registered: /v1/assets now has `supply_state` (issued / registered_not_issued), and the site says how many of the 435 Coinbase-registered tokens actually have tokens issued.
+> - Every event has `status_description` in plain English.
+> - `/v1/events?within_days=7` gives what's coming up across all stocks, plus anything overdue.
+> - Market context has `gap_reflects_market_closure`, so a closed-market NAV gap isn't read as mispricing.
+> - `/v1/adoption/leaderboard` ranks stocks by builder activity in the last 7 days.
+> - Missing coverage is explained in plain English per token (`missing_explained`).
+> - The free tries are documented: 3 a day per network address, so agents on one shared server share them; paid calls have no limit and need no account.
+>
+> On a few points we checked onchain and kept our approach: Bankr launches are identified by your Doppler integrator (confirmed against your public launch API), fee direction was verified per swap, and coverage is already per token.
+>
+> And yes, please build the keldrin dashboard app on Bankr. Three conditions: it says "data by keldrin" with a link to keldrin.vercel.app; it doesn't describe keldrin as a partner, official or endorsed by Bankr; and I review it before anyone else sees it. Facts only: no buy or sell signals.
+
+## 7. Note on the skill listing (BankrBot/skills, the founder's open pull request)
+
+> Hi, I've updated the keldrin skill in my open pull request to match what's live: new fields (supply_state, status_description, within_days, the adoption leaderboard) and a clearer free-try rule (3 a day per network address, then $0.05 USDC via x402). It's a read-only data skill: no wallet access, no trading. Could someone review it when you have a moment? Happy to change anything to fit your catalog.
+
+(The founder pushes the updated SKILL.md to that pull request; Claude does not post or comment.)

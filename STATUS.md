@@ -6,6 +6,17 @@ with private storage, clearer coverage numbers, homepage menu with Adoption, mob
 in production (writer can no longer add reviews). Robot run takes ~23 min. **Next:** founder merges the PR and runs the
 robot once (Bankr backfill, ~12 extra minutes), then the launch audit on production.
 
+**Latest (Bankr agent review fixes, approved).** Built: `supply_state` per token (the robot reads totalSupply; the
+issued count shows on the site after its next run), `missing_explained`, `status_description` on every event,
+`/v1/events?within_days=N`, `gap_reflects_market_closure`, `/v1/adoption/leaderboard` (sort=7d), free-try scope documented
+(per network address), Bankr skill copy refreshed. 177 tests pass. Drafts for Bankr (fixes done, yes to the app with
+three conditions; skill-listing note) in docs/outreach/ADOPTION_LAUNCH_DRAFTS.md §6–7. Webhooks deferred.
+
+**Production issue found and fixed in this PR:** after run #15 (success, 23 min) loaded Bankr, `/v1/pairs/overview`
+(and so the Adoption page) answered 500: the per-stock query took longer than the reader's 8 s limit on 132,557 Bankr
+swaps. Rewritten as grouped one-pass queries: 24 s → 0.4 s locally, `/v1/pairs` 7 s → 0.4 s, output identical row for
+row. Clanker kept working throughout.
+
 ## Earlier on 2026-11-28
 
 **Now (2026-11-28): Clanker v5 integration and coverage fixes BUILT** (approved: "Approve everything and build").

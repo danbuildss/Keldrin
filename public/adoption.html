@@ -33,7 +33,8 @@ const main = $("#main");
 const PILL = { clanker: '<span class="pill plat-c">Clanker</span>', bankr: '<span class="pill plat-b">Bankr</span>' };
 const pill = (p, label) => PILL[p] || `<span class="pill">${esc(label || p)}</span>`;
 async function load() {
-  const ov = await getJson("/v1/pairs/overview");
+  const sort = new URLSearchParams(location.search).get("sort") === "7d" ? "7d" : "all";
+  const ov = await getJson("/v1/pairs/overview?sort=" + sort);
   if (!ov.ok) { main.innerHTML = `<section><span class="label">Onchain adoption</span><p class="note" style="margin-top:12px">Adoption data is unavailable right now (${esc(ov.body?.error?.code || ov.status)}). Try again in a minute.</p></section>`; return; }
   const m = ov.body.meta, t = m.totals, plats = m.platforms || [];
   const bp = t.by_platform || {};
@@ -45,7 +46,7 @@ async function load() {
     <div class="grid g4" style="margin-top:22px">${tile("Stocks paired", Number(t.stocks).toLocaleString())}${tile("Verified launches", Number(t.launches).toLocaleString())}${tile("Pools traded", Number(t.pools_traded).toLocaleString())}${tile("Swaps, all time", Number(t.swaps_all).toLocaleString())}</div>
     <p class="note" style="margin-top:12px">${Object.entries(bp).map(([k, v]) => `${pill(k)} ${Number(v.launches).toLocaleString()} launches · ${Number(v.swaps_all).toLocaleString()} swaps · ${Number(v.stocks)} stocks`).join(" &nbsp;·&nbsp; ")}</p></section>
     <section style="padding-top:0"><div class="scroll"><table><thead><tr><th>Stock</th><th>Platform</th><th>Launches</th><th>Pools traded</th><th>Swaps</th><th>7d</th><th>24h</th><th>Stock volume (gross, stock tokens)</th><th>keldrin NAV</th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="note">No verified launches yet.</td></tr>'}</tbody></table></div>
-    <p class="note" style="margin-top:10px">${platLine}. 24h and 7d end at each platform's verified block. Sorted by swaps. A factual table, not a ranking or a recommendation.</p></section>
+    <p class="note" style="margin-top:10px">${platLine}. 24h and 7d end at each platform's verified block. Sorted by ${sort === "7d" ? "the last 7 days' swaps, then launches" : "swaps, all time"}: <a href="?sort=${sort === "7d" ? "all" : "7d"}">sort by ${sort === "7d" ? "all time" : "the last 7 days"}</a>. A factual table, not a recommendation.</p></section>
     <section class="panel"><span class="label">How to read this</span><ul class="note" style="margin:8px 0 0 18px;line-height:1.7">
       <li>These pools price the community token <b>in</b> the stock. They are not a price for the stock: for that, see the stock's DEX price in the Explorer.</li>
       <li>${PILL.clanker} launches come from Clanker v5's factory and hook. ${PILL.bankr} launches are Doppler launches whose onchain launch record names Bankr's integrator (checked against Bankr's public launch API).</li>

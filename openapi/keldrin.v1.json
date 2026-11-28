@@ -83,7 +83,7 @@
             }
           }
         },
-        "description": "Each token carries coverage_level (full = verified identity + independently CONFIRMED Chainlink NAV feed (DEX price only where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read) and a capabilities object (identity, corporate_actions, nav_history, risk, market_context, dex_price). meta.coverage_levels counts tokens per level."
+        "description": "Each token carries coverage_level (full = verified identity + independently CONFIRMED Chainlink NAV feed (DEX price only where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read) and a capabilities object (identity, corporate_actions, nav_history, risk, market_context, dex_price). meta.coverage_levels counts tokens per level. Each token carries supply_state (issued: totalSupply > 0; registered_not_issued: listed by Coinbase, no tokens issued yet; unknown) and missing_explained (plain-English reasons for each false capability); meta.supply_states counts them."
       }
     },
     "/v1/assets/{contract}": {
@@ -451,6 +451,16 @@
                 "unknown"
               ]
             }
+          },
+          {
+            "name": "within_days",
+            "in": "query",
+            "description": "Only events expected to apply in the next N days (0-365), plus overdue ones",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 365
+            }
           }
         ],
         "responses": {
@@ -499,7 +509,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Every event carries status_description, its status in plain English."
       }
     },
     "/v1/changes": {
@@ -860,7 +871,7 @@
     "/v1/assets/{contract}/market-context": {
       "get": {
         "summary": "Session, latest Chainlink NAV (live, with round id and age) and staleness for one token",
-        "description": "The latest round is read live from Base's public RPC (reused up to 30 s in the server; responses are not CDN-cached) and served only if its phase was covered by the latest CONFIRMED review with matching decimals. staleness (method v2): trading (regular-session) seconds since the round, across days, against threshold = max(2 × the feed's p99 in-session gap, 30 min): fresh | expected_closed | unexpectedly_stale | unknown | calendar_not_covered. Failures degrade to nav: null with nav_unavailable_reason (no_nav_feed, feed_not_verified, rpc_unavailable, rpc_result_invalid, phase_not_reviewed, aggregator_decimals_differ_from_proxy). dex: the main verified pool's price, venue, pool, block, 2% depth and nav_premium_pct (DEX vs last published NAV), with a note when the market is closed. Returns 503 NAV_NOT_ENABLED until enabled.",
+        "description": "The latest round is read live from Base's public RPC (reused up to 30 s in the server; responses are not CDN-cached) and served only if its phase was covered by the latest CONFIRMED review with matching decimals. staleness (method v2): trading (regular-session) seconds since the round, across days, against threshold = max(2 \u00d7 the feed's p99 in-session gap, 30 min): fresh | expected_closed | unexpectedly_stale | unknown | calendar_not_covered. Failures degrade to nav: null with nav_unavailable_reason (no_nav_feed, feed_not_verified, rpc_unavailable, rpc_result_invalid, phase_not_reviewed, aggregator_decimals_differ_from_proxy). dex: the main verified pool's price, venue, pool, block, 2% depth and nav_premium_pct (DEX vs last published NAV), with a note when the market is closed. Returns 503 NAV_NOT_ENABLED until enabled. When the DEX-vs-NAV gap is shown, dex.gap_reflects_market_closure is true outside the regular session (the NAV is held at its last value).",
         "parameters": [
           {
             "name": "contract",
@@ -1780,7 +1791,7 @@
     "/v1/pairs/overview": {
       "get": {
         "summary": "Totals per stock on launch platforms",
-        "description": "Every stock with at least one verified launch: launches, pools traded, swaps (24h, 7d, all) and stock-side volume, sorted by swaps; totals in meta. A factual table, not a ranking.",
+        "description": "Every stock with at least one verified launch: launches, pools traded, swaps (24h, 7d, all) and stock-side volume, sorted by swaps; totals in meta. A factual table, not a ranking. Each row also carries launches_7d.",
         "parameters": [
           {
             "name": "platform",
@@ -1790,6 +1801,18 @@
               "enum": [
                 "clanker",
                 "bankr"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "all (by swaps all time; default for overview) or 7d (by the last 7 days' swaps, then launches; default for leaderboard)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "7d"
               ]
             }
           }
@@ -1806,9 +1829,56 @@
             }
           },
           "400": {
-            "description": "Unknown platform"
+            "description": "Unknown platform or sort"
           }
         }
+      }
+    },
+    "/v1/adoption/leaderboard": {
+      "get": {
+        "summary": "Stocks ranked by builder activity in the last 7 days",
+        "description": "Same rows as /v1/pairs/overview, sorted by the last 7 days' swaps then launches (sort=all for all time). Verified pools only. A factual table, not a recommendation. Each row also carries launches_7d.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "clanker",
+                "bankr"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "all (by swaps all time; default for overview) or 7d (by the last 7 days' swaps, then launches; default for leaderboard)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "7d"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Per-stock totals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown platform or sort"
+          }
+        },
+        "operationId": "adoptionLeaderboard"
       }
     }
   },

@@ -99,6 +99,8 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
     const navNum = Number(formatNav(round.answer_raw, feed.decimals));
     dex.nav_premium_pct = Number(((Number(dex.price_usd) / navNum - 1) * 100).toFixed(4));
     const when = `DEX at block ${dex.block} vs the NAV round updated ${new Date(round.updated_unix * 1000).toISOString()}.`;
+    // explicit flag so an agent can't misread a closed-market gap as mispricing (Bankr agent review)
+    dex.gap_reflects_market_closure = market.session !== "open";
     dex.premium_note = (market.session === "open" ? "DEX price vs the last published NAV during the regular session. " : "Market closed: the NAV is held at its last value while the DEX keeps trading, so the gap reflects the closure, not necessarily mispricing. ") + when;
   }
   return {

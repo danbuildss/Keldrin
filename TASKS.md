@@ -87,3 +87,5 @@ Phase 2 (2026-11-27): DONE — gate passed (BACKEND_PROOF.md). P2-01 SEC calenda
 | T068 | P0 | Faster robot (batched inserts, incremental SEC reads, skip unchanged checks) | DONE: run 45+ min → 23 min | PR #39 |
 | T069 | P1 | Checker on its own login; writer can't add reviews | DONE 2026-11-28 (supabase/018 applied, checked) | |
 | T070 | P0 | Launch refinements: X, attribution, /docs, /contact, coverage labels, mobile | BUILT 2026-11-28; production audit after merge | |
+| T071 | P0 | Bankr agent review fixes (supply_state, status_description, within_days, leaderboard, closure flag, free-try docs) | BUILT 2026-11-28; issued count appears after the next robot run | Founder approved |
+| T072 | P2 | Bankr builds a keldrin dashboard app on Bankr | WAITING on Bankr; founder reviews before public | §6 drafts |

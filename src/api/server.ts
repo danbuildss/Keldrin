@@ -75,7 +75,9 @@ Records state what is unknown instead of guessing. Informational only: not an or
 - GET /v1/assets/{contract}/earnings — the company's earnings releases: SEC Form 8-K filings listing item 2.02, with SEC's exact acceptance time, filing and index links; each re-checked against the filing's own headers on www.sec.gov. Facts only, complete since 2025-01-01; foreign issuers (6-K) not covered
 - GET /v1/assets/{contract}/adoption — onchain adoption of the stock on launch platforms (Clanker v5 and Bankr): tokens launched with the stock as their pair, pools traded, swaps and stock-side volume (net of the platform tax, the tax, and gross) over 24h / 7d / all time, last trade; valued at the latest official NAV close for NAV stocks (an estimate). Verified pools and recounted windows only. These pools price the community token in the stock, never the stock itself
 - GET /v1/pairs?platform=clanker|bankr&stock=0x…&sort=launch|swaps&limit=&offset= — verified stock-paired pools (Clanker v5, and Bankr launches on Doppler): pool id, community token, stock, launch tx and time, tax settings, swaps, stock-side volume. Facts, not recommendations
-- GET /v1/pairs/overview?platform=clanker|bankr — totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
+- GET /v1/pairs/overview?platform=clanker|bankr&sort=all|7d — totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
+- GET /v1/adoption/leaderboard — stocks ranked by builder activity in the last 7 days (swaps, then launches) on Clanker and Bankr; sort=all for all time
+- GET /v1/events?within_days=7 — corporate actions expected to apply in the next N days across all stocks, plus overdue ones (each event carries status_description)
 - GET /v1/assets/{contract}/risk — NAV-based risk from official daily closes: 30- and 60-day annualized volatility, max drawdown (since the first official close and over the last 90 closes, with peak and trough round ids), 1/5/20-day and since-start returns. Verified feeds only; method risk-1; facts from history, not a forecast
 - GET /v1/assets/{contract}/nav/history?interval=daily|round&from=YYYY-MM-DD&to=YYYY-MM-DD — Chainlink NAV history with feed, phase and round id per point (re-readable onchain via getRoundData). Total-return NAV: already includes dividends and splits; never apply the multiplier again. Only independently verified feeds are served (503 NAV_NOT_VERIFIED otherwise); missing days are listed, never filled
 - GET /v1/actions?contract=0x...&limit=50&cursor=... — confirmed corporate actions, newest first
@@ -163,7 +165,7 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
     }
     if (p === "/mcp") return send(res, 405, err("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), undefined, "no-store");
 
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/pairs", "/v1/pairs/overview", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
 
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
@@ -176,8 +178,16 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
         since = s ? Date.parse(s) : NaN;
         if (!s || Number.isNaN(since)) return send(res, 400, err("BAD_SINCE", "since must be an ISO 8601 timestamp", "use meta.as_of from your previous call"));
       }
-      const events = (await listEvents(db, { contract, status })).filter((e) => since === null || Date.parse(e.updated_at) > since);
-      return send(res, 200, ok(events, { count: events.length, ...(since !== null ? { since: new Date(since).toISOString() } : {}) }));
+      // within_days: only events expected to apply in the next N days, or overdue (Bankr agent review: "what's coming up")
+      const wd = url.searchParams.get("within_days");
+      const within = wd === null ? null : Number(wd);
+      if (within !== null && !(Number.isInteger(within) && within >= 0 && within <= 365)) return send(res, 400, err("BAD_WITHIN_DAYS", "within_days must be an integer 0..365"));
+      const today = new Date().toISOString().slice(0, 10);
+      const until = within === null ? null : new Date(Date.now() + within * 86_400_000).toISOString().slice(0, 10);
+      const events = (await listEvents(db, { contract, status }))
+        .filter((e) => since === null || Date.parse(e.updated_at) > since)
+        .filter((e) => until === null || (!e.adjusted_at && (e.status === "late" || (e.expected_adjustment_date !== null && e.expected_adjustment_date <= until))));
+      return send(res, 200, ok(events, { count: events.length, ...(since !== null ? { since: new Date(since).toISOString() } : {}), ...(until !== null ? { within_days: within, window: { from: today, to: until }, note: "Not yet applied onchain: expected by the end of the window, including any whose expected date has passed (overdue)." } : {}) }));
     }
 
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
@@ -231,12 +241,21 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
       return send(res, 200, ok(rows.map((r) => ({ ...r.payload, review: r.review })), { count: rows.length, snapshot_as_of: snap.as_of }));
     }
     if (p === "/v1/assets") {
-      const rows = await db.query<Json>("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text FROM assets ORDER BY symbol");
+      const rows = await db.query<Json>("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity->>'total_supply_raw' AS total_supply_raw FROM assets ORDER BY symbol");
       const cov = await coverageMap(db as never);
-      const data = rows.rows.map((r) => ({ ...r, ...((cov && cov.get(String(r.contract_address).toLowerCase())) ?? UNKNOWN_COVERAGE) }));
+      const data = rows.rows.map((r) => {
+        const c = (cov && cov.get(String(r.contract_address).toLowerCase())) ?? UNKNOWN_COVERAGE;
+        // issued = tokens exist onchain; registered = Coinbase lists the contract but no tokens have been issued yet
+        const supply = typeof r.total_supply_raw === "string" ? r.total_supply_raw : null;
+        const supply_state = supply === null ? "unknown" : BigInt(supply) > 0n ? "issued" : "registered_not_issued";
+        const missing_explained = Object.fromEntries(Object.entries(c.missing ?? {}).map(([k, v]) => [k, (MISSING_REASONS as Record<string, string>)[v] ?? v]));
+        return { ...r, supply_state, ...c, missing_explained };
+      });
       const levels: Record<string, number> = {};
       for (const d of data) levels[d.coverage_level as string] = (levels[d.coverage_level as string] ?? 0) + 1;
-      return send(res, 200, ok(data, { count: data.length, coverage_levels: levels, missing_reasons: MISSING_REASONS, ...(cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }), coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read" }));
+      const supply: Record<string, number> = {};
+      for (const d of data) supply[d.supply_state] = (supply[d.supply_state] ?? 0) + 1;
+      return send(res, 200, ok(data, { count: data.length, supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...(cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }), coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read" }));
     }
     const meta = (body: Json) => ({ ...body, meta: { as_of: new Date().toISOString(), schema_version: SCHEMA_VERSION, ...((body.meta as Json) ?? {}) } });
     if (p === "/v1/market/session") return send(res, 200, meta({ data: marketNow(Math.floor(Date.now() / 1000)) }), undefined, "no-store"); // time-sensitive: never CDN-cached
@@ -278,8 +297,12 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
       const out = await assetAdoption(db, adm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json));
     }
-    if (p === "/v1/pairs" || p === "/v1/pairs/overview") {
-      const out = p === "/v1/pairs" ? await pairs(db, url.searchParams) : await pairsOverview(db, url.searchParams);
+    if (p === "/v1/pairs" || p === "/v1/pairs/overview" || p === "/v1/adoption/leaderboard") {
+      // /v1/adoption/leaderboard = the overview ranked by the last 7 days unless sort=all is given
+      const qs = new URLSearchParams(url.searchParams);
+      if (p === "/v1/adoption/leaderboard" && !qs.get("sort")) qs.set("sort", "7d");
+      if (qs.get("sort") && !(p === "/v1/pairs" ? ["launch", "swaps"] : ["7d", "all"]).includes(qs.get("sort")!)) return send(res, 400, err("BAD_SORT", "sort must be 7d or all (overview), launch or swaps (pairs)"));
+      const out = p === "/v1/pairs" ? await pairs(db, qs) : await pairsOverview(db, qs);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json));
     }
     const rm = p.match(/^\/v1\/assets\/([^/]+)\/risk$/);

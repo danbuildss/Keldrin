@@ -75,7 +75,8 @@
 <tr><td>Earnings releases</td><td>US filers with SEC Form 8-K item 2.02 since 2025-01-01 (foreign 6-K filers not covered)</td><td>SEC EDGAR</td></tr>
 <tr><td>Onchain adoption</td><td>Stocks used as the pair of verified Clanker v5 or Bankr launches</td><td>Base chain</td></tr>
 </tbody></table></div>
-<p>Each token in <code>GET /v1/assets</code> carries <code>coverage_level</code> (<code>full</code>, <code>market</code>, <code>identity</code>, <code>unverified</code>, <code>unknown</code>), <code>capabilities</code> (one boolean per row above) and <code>missing</code>: the reason each false capability is false (for example <code>no_nav_feed_published</code>), explained in <code>meta.missing_reasons</code>.</p>
+<p><b>Issued vs registered.</b> Coinbase's list includes tokens that have been registered but not issued yet: the contract exists, but no tokens do, so nothing can be held or traded. Each token in <code>GET /v1/assets</code> has <code>supply_state</code>: <code>issued</code> (total supply above zero), <code>registered_not_issued</code>, or <code>unknown</code>; <code>meta.supply_states</code> counts them.</p>
+<p>Each token in <code>GET /v1/assets</code> carries <code>coverage_level</code> (<code>full</code>, <code>market</code>, <code>identity</code>, <code>unverified</code>, <code>unknown</code>), <code>capabilities</code> (one boolean per row above) and <code>missing</code>: the reason each false capability is false (for example <code>no_nav_feed_published</code>), and <code>missing_explained</code>: the same reasons in plain English, on the token itself.</p>
 
 <h2 id="api">REST API reference</h2>
 <p>All endpoints are <code>GET</code> unless noted, return JSON <code>{"data": …, "meta": …}</code> and are listed in the OpenAPI 3.1 contract at <a href="/openapi.json">/openapi.json</a>. <code>{contract}</code> is a 0x address.</p>
@@ -121,10 +122,10 @@ npx -y keldrin mcp</code></pre>
 <p>Risk from the same closes: <code>GET /v1/assets/{contract}/risk</code> (30- and 60-day annualized volatility, max drawdown with peak and trough round ids, 1/5/20-day returns). History, not a forecast.</p>
 
 <h2 id="actions">Corporate actions</h2>
-<p><code>GET /v1/assets/{contract}/corporate-actions</code>, <code>GET /v1/events</code>, <code>GET /v1/changes?since=…</code>, <code>GET /v1/calendar?state=upcoming</code>, <code>GET /v1/actions/{record_id}</code>. Applied actions come from the token's onchain multiplier change (exact WAD integers, 1e18 = 1) matched to the issuer's SEC filing, with transaction hashes. Upcoming ones come from declared dividends and issuer announcements; the expected adjustment date is an observed pattern, stated with its rate, and a late adjustment is flagged <code>late</code>. Balances never change: the multiplier does (shares per token = multiplier).</p>
+<p><code>GET /v1/assets/{contract}/corporate-actions</code>, <code>GET /v1/events</code>, <code>GET /v1/changes?since=…</code>, <code>GET /v1/calendar?state=upcoming</code>, <code>GET /v1/actions/{record_id}</code>. Applied actions come from the token's onchain multiplier change (exact WAD integers, 1e18 = 1) matched to the issuer's SEC filing, with transaction hashes. Upcoming ones come from declared dividends and issuer announcements; the expected adjustment date is an observed pattern, stated with its rate, and a late adjustment is flagged <code>late</code>. Every event carries <code>status_description</code>, the status in plain English. Across all stocks, <code>GET /v1/events?within_days=7</code> returns what is expected to apply in the next N days plus anything overdue; poll <code>GET /v1/changes?since=…</code> for anything new or changed. Balances never change: the multiplier does (shares per token = multiplier).</p>
 
 <h2 id="context">Market context</h2>
-<p><code>GET /v1/assets/{contract}/market-context</code> and <code>GET /v1/market/session</code>. The US session now (open, pre, after, closed, weekend, holiday; NYSE calendar 2026–2027), next open and close, the latest Chainlink NAV read live with its round id and age, and a staleness verdict: <code>fresh</code>, <code>expected_closed</code> or <code>unexpectedly_stale</code>, judged against the feed's own verified update rhythm. The gap between the DEX price and the NAV is withheld when the NAV is stale or its rhythm unknown.</p>
+<p><code>GET /v1/assets/{contract}/market-context</code> and <code>GET /v1/market/session</code>. The US session now (open, pre, after, closed, weekend, holiday; NYSE calendar 2026–2027), next open and close, the latest Chainlink NAV read live with its round id and age, and a staleness verdict: <code>fresh</code>, <code>expected_closed</code> or <code>unexpectedly_stale</code>, judged against the feed's own verified update rhythm. The gap between the DEX price and the NAV is withheld when the NAV is stale or its rhythm unknown; when it is shown, <code>gap_reflects_market_closure: true</code> means the market is closed and the NAV is held at its last value, so the gap reflects the closure, not mispricing.</p>
 
 <h2 id="dex">DEX pricing and liquidity</h2>
 <p><code>GET /v1/assets/{contract}/dex</code>. Read live at one pinned block from pools keldrin found and independently re-derived: Uniswap v3, hookless Uniswap v4, Aerodrome and Slipstream, against USDC, WETH or ETH. Returns the main market (the deepest usable pool), price per token in USD, estimated depth to move the price 2%, and every pool with its status (<code>too_thin</code>, <code>high_fee</code>, <code>outlier</code>, …). Hooked launch pools (Clanker, Doppler) are never used as a stock price. Pools above a 1% fee are excluded; <code>thin_market</code> flags shallow main pools.</p>
@@ -133,7 +134,7 @@ npx -y keldrin mcp</code></pre>
 <p><code>GET /v1/assets/{contract}/earnings</code>: SEC Form 8-K (and 8-K/A) filings listing item 2.02 since 2025-01-01, with SEC's exact acceptance time and links to the filing. Each is re-checked against the filing's own headers on www.sec.gov. Facts only: no estimates, consensus or predicted dates. Foreign issuers that report on Form 6-K are not covered yet.</p>
 
 <h2 id="adoption">Onchain adoption</h2>
-<p><code>GET /v1/assets/{contract}/adoption</code>, <code>GET /v1/pairs?platform=clanker|bankr&amp;stock=0x…</code>, <code>GET /v1/pairs/overview</code>. How a stock is used as the pair asset of community-token launches: launches, pools traded, swaps and stock-side volume for 24 h, 7 days and all time, from independently verified pools. Two platforms today: Clanker v5 and Bankr (Doppler launches whose onchain launch record names Bankr's integrator). These pools price the community token in the stock and are never a price for the stock. For Clanker, volume comes as net, tax and gross; for Bankr only gross is measured. See the <a href="/adoption">Adoption page</a>.</p>
+<p><code>GET /v1/assets/{contract}/adoption</code>, <code>GET /v1/pairs?platform=clanker|bankr&amp;stock=0x…</code>, <code>GET /v1/pairs/overview</code>. How a stock is used as the pair asset of community-token launches: launches, pools traded, swaps and stock-side volume for 24 h, 7 days and all time, from independently verified pools. Two platforms today: Clanker v5 and Bankr (Doppler launches whose onchain launch record names Bankr's integrator). These pools price the community token in the stock and are never a price for the stock. For Clanker, volume comes as net, tax and gross; for Bankr only gross is measured. Ranked by the last 7 days' builder activity: <code>GET /v1/adoption/leaderboard</code> (<code>sort=all</code> for all time). See the <a href="/adoption">Adoption page</a>.</p>
 
 <h2 id="verification">Verification methodology</h2>
 <ul>
@@ -173,7 +174,7 @@ npx -y keldrin mcp</code></pre>
 <h2 id="limits">Pricing and rate limits</h2>
 <div class="scroll"><table><thead><tr><th></th><th>Free</th><th>Paid</th></tr></thead><tbody>
 <tr><td>REST API, MCP, CLI</td><td>Yes, no key</td><td>—</td></tr>
-<tr><td>Snapshot (all verified stocks) and report (one stock)</td><td>3 a day per client</td><td>$0.05 USDC per call via x402</td></tr>
+<tr><td>Snapshot (all verified stocks) and report (one stock)</td><td>3 a day per network address (shared by everyone calling from the same address, e.g. an agent server serving many users)</td><td>$0.05 USDC per call via x402, no daily limit</td></tr>
 <tr><td>Rate limit</td><td colspan="2">Up to 300 requests per minute per IP at the network edge; the API may answer 429 sooner under load (about 120 per minute per client per server)</td></tr>
 </tbody></table></div>
 
@@ -197,10 +198,10 @@ npx -y keldrin mcp</code></pre>
 import { $, esc, getJson, nav, copyButtons } from "/site.js";
 nav("Docs");
 const EPS = [
-  ["/v1/assets", "Every tracked token: identity, multiplier (WAD), coverage_level, capabilities and missing reasons"],
+  ["/v1/assets", "Every tracked token: identity, multiplier (WAD), supply_state (issued or not yet), coverage_level, capabilities and missing reasons in plain English"],
   ["/v1/assets/{contract}", "One token's identity record"],
   ["/v1/assets/{contract}/corporate-actions", "Verified dividends, splits and multiplier changes with evidence"],
-  ["/v1/events", "Applied and upcoming corporate actions in one list (filter by status, contract)"],
+  ["/v1/events", "Applied and upcoming corporate actions in one list, each with status_description (filter by status, contract; within_days=N for what's coming up)"],
   ["/v1/changes?since=…", "Events added or changed since a timestamp (poll this)"],
   ["/v1/calendar?state=upcoming", "Declared dividends and the date each token is expected to adjust"],
   ["/v1/actions, /v1/actions/{record_id}", "Confirmed corporate-action records with review claims and revisions"],
@@ -212,6 +213,7 @@ const EPS = [
   ["/v1/assets/{contract}/earnings", "SEC 8-K item 2.02 earnings releases with acceptance time"],
   ["/v1/assets/{contract}/adoption", "Clanker v5 and Bankr launches paired with the stock, swaps and volume"],
   ["/v1/pairs, /v1/pairs/overview", "Verified stock-paired launch pools; totals per stock and platform"],
+  ["/v1/adoption/leaderboard", "Stocks ranked by builder activity in the last 7 days (sort=all for all time)"],
   ["/v1/overview", "Every verified stock's NAV, freshness, DEX price and next corporate action (cached)"],
   ["/v1/snapshot, /v1/report?token=", "One-call answers: 3 free a day, then $0.05 via x402 (/api/snapshot, /api/report)"],
   ["/v1/stats, /health", "Transparency counts and the last research run"],

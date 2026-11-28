@@ -55,7 +55,7 @@ if (!s.ok) {
   const d = s.body.data;
   const card = (v, label, sub) => `<div class="panel stat"><b>${v}</b><span>${esc(label)}</span><small>${sub}</small></div>`;
   $("#stats").innerHTML = [
-    card(n(d.assets_tracked), "tokenized stocks tracked", "Coinbase tokenized stocks on Base, identity checked onchain; all monitored for corporate actions"),
+    card(n(d.assets_tracked), "tokenized stocks registered", typeof d.assets_issued === "number" ? `${n(d.assets_issued)} issued (tokens exist onchain), ${n(d.assets_registered_not_issued)} registered by Coinbase with no tokens issued yet; all identity checked and monitored for corporate actions` : "Coinbase tokenized stocks on Base, identity checked onchain; all monitored for corporate actions"),
     card(`${n(d.nav_feeds.independently_confirmed)}`, "with a verified NAV feed", `of ${n(d.assets_tracked)} tracked: NAV history, risk and market context exist only for these`),
     card(n(d.dex_pools_verified.tokens), "with verified DEX pools", `${n(d.dex_pools_verified.count)} pools verified, of ${n(d.dex_pools_verified.discovered)} discovered`),
     card(n(d.nav_rounds_indexed.count), "NAV rounds indexed", d.nav_rounds_indexed.first ? `from ${esc(d.nav_rounds_indexed.first.slice(0, 10))} to ${esc((d.nav_rounds_indexed.last || "").slice(0, 10))}` : ""),

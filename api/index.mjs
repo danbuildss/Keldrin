@@ -8352,7 +8352,7 @@ var keldrin_v1_default = {
             }
           }
         },
-        description: "Each token carries coverage_level (full = verified identity + independently CONFIRMED Chainlink NAV feed (DEX price only where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read) and a capabilities object (identity, corporate_actions, nav_history, risk, market_context, dex_price). meta.coverage_levels counts tokens per level."
+        description: "Each token carries coverage_level (full = verified identity + independently CONFIRMED Chainlink NAV feed (DEX price only where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read) and a capabilities object (identity, corporate_actions, nav_history, risk, market_context, dex_price). meta.coverage_levels counts tokens per level. Each token carries supply_state (issued: totalSupply > 0; registered_not_issued: listed by Coinbase, no tokens issued yet; unknown) and missing_explained (plain-English reasons for each false capability); meta.supply_states counts them."
       }
     },
     "/v1/assets/{contract}": {
@@ -8720,6 +8720,16 @@ var keldrin_v1_default = {
                 "unknown"
               ]
             }
+          },
+          {
+            name: "within_days",
+            in: "query",
+            description: "Only events expected to apply in the next N days (0-365), plus overdue ones",
+            schema: {
+              type: "integer",
+              minimum: 0,
+              maximum: 365
+            }
           }
         ],
         responses: {
@@ -8768,7 +8778,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        description: "Every event carries status_description, its status in plain English."
       }
     },
     "/v1/changes": {
@@ -9129,7 +9140,7 @@ var keldrin_v1_default = {
     "/v1/assets/{contract}/market-context": {
       get: {
         summary: "Session, latest Chainlink NAV (live, with round id and age) and staleness for one token",
-        description: "The latest round is read live from Base's public RPC (reused up to 30 s in the server; responses are not CDN-cached) and served only if its phase was covered by the latest CONFIRMED review with matching decimals. staleness (method v2): trading (regular-session) seconds since the round, across days, against threshold = max(2 \xD7 the feed's p99 in-session gap, 30 min): fresh | expected_closed | unexpectedly_stale | unknown | calendar_not_covered. Failures degrade to nav: null with nav_unavailable_reason (no_nav_feed, feed_not_verified, rpc_unavailable, rpc_result_invalid, phase_not_reviewed, aggregator_decimals_differ_from_proxy). dex: the main verified pool's price, venue, pool, block, 2% depth and nav_premium_pct (DEX vs last published NAV), with a note when the market is closed. Returns 503 NAV_NOT_ENABLED until enabled.",
+        description: "The latest round is read live from Base's public RPC (reused up to 30 s in the server; responses are not CDN-cached) and served only if its phase was covered by the latest CONFIRMED review with matching decimals. staleness (method v2): trading (regular-session) seconds since the round, across days, against threshold = max(2 \xD7 the feed's p99 in-session gap, 30 min): fresh | expected_closed | unexpectedly_stale | unknown | calendar_not_covered. Failures degrade to nav: null with nav_unavailable_reason (no_nav_feed, feed_not_verified, rpc_unavailable, rpc_result_invalid, phase_not_reviewed, aggregator_decimals_differ_from_proxy). dex: the main verified pool's price, venue, pool, block, 2% depth and nav_premium_pct (DEX vs last published NAV), with a note when the market is closed. Returns 503 NAV_NOT_ENABLED until enabled. When the DEX-vs-NAV gap is shown, dex.gap_reflects_market_closure is true outside the regular session (the NAV is held at its last value).",
         parameters: [
           {
             name: "contract",
@@ -10049,7 +10060,7 @@ var keldrin_v1_default = {
     "/v1/pairs/overview": {
       get: {
         summary: "Totals per stock on launch platforms",
-        description: "Every stock with at least one verified launch: launches, pools traded, swaps (24h, 7d, all) and stock-side volume, sorted by swaps; totals in meta. A factual table, not a ranking.",
+        description: "Every stock with at least one verified launch: launches, pools traded, swaps (24h, 7d, all) and stock-side volume, sorted by swaps; totals in meta. A factual table, not a ranking. Each row also carries launches_7d.",
         parameters: [
           {
             name: "platform",
@@ -10059,6 +10070,18 @@ var keldrin_v1_default = {
               enum: [
                 "clanker",
                 "bankr"
+              ]
+            }
+          },
+          {
+            name: "sort",
+            in: "query",
+            description: "all (by swaps all time; default for overview) or 7d (by the last 7 days' swaps, then launches; default for leaderboard)",
+            schema: {
+              type: "string",
+              enum: [
+                "all",
+                "7d"
               ]
             }
           }
@@ -10075,9 +10098,56 @@ var keldrin_v1_default = {
             }
           },
           "400": {
-            description: "Unknown platform"
+            description: "Unknown platform or sort"
           }
         }
+      }
+    },
+    "/v1/adoption/leaderboard": {
+      get: {
+        summary: "Stocks ranked by builder activity in the last 7 days",
+        description: "Same rows as /v1/pairs/overview, sorted by the last 7 days' swaps then launches (sort=all for all time). Verified pools only. A factual table, not a recommendation. Each row also carries launches_7d.",
+        parameters: [
+          {
+            name: "platform",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "clanker",
+                "bankr"
+              ]
+            }
+          },
+          {
+            name: "sort",
+            in: "query",
+            description: "all (by swaps all time; default for overview) or 7d (by the last 7 days' swaps, then launches; default for leaderboard)",
+            schema: {
+              type: "string",
+              enum: [
+                "all",
+                "7d"
+              ]
+            }
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Per-stock totals",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object"
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Unknown platform or sort"
+          }
+        },
+        operationId: "adoptionLeaderboard"
       }
     }
   },
@@ -10451,6 +10521,21 @@ function classifyApplied(adjustedAt, decl, opts = {}) {
   if (late > 1) return { status: "late", confidence: cap("high"), basis: `Token adjusted ${late} days after the declared payable date ${decl.payable_date}.`, warnings };
   return { status: "verified_matched", confidence: cap("high"), basis: `Token adjusted on ${adjustedAt.slice(0, 10)}, matching the declared payable date ${decl.payable_date}.` + (warnings.length ? " The size of the multiplier change is not explained by the declaration." : ""), warnings };
 }
+function statusDescription(e2) {
+  const day = (v) => v ? v.slice(0, 10) : null;
+  switch (e2.status) {
+    case "predicted":
+      return `Announced, expected to apply ${day(e2.expected_adjustment_date) ? "on or around " + day(e2.expected_adjustment_date) : "on a date not yet known"}; not yet applied onchain.`;
+    case "late":
+      return e2.adjusted_at ? `Applied onchain on ${day(e2.adjusted_at)}, more than a day after the declared payable date ${day(e2.payable_date) ?? "?"}.` : `Overdue: expected ${day(e2.expected_adjustment_date) ?? "earlier"} but not yet applied onchain. Prices derived from the current multiplier may be stale.`;
+    case "verified_matched":
+      return `Applied onchain on ${day(e2.adjusted_at)}, matching the company's declared payable date.`;
+    case "confirmed_onchain":
+      return `Applied onchain on ${day(e2.adjusted_at)} and independently verified; no dated company declaration was matched.`;
+    default:
+      return "Status unknown: keldrin could not classify this event.";
+  }
+}
 async function listEvents(db2, f = {}) {
   const out = [];
   const applied = (await db2.query(
@@ -10531,6 +10616,7 @@ async function listEvents(db2, f = {}) {
     }
   }
   const appliedUuids = new Set(out.filter((x) => x.adjusted_at).map((x) => x.issuer_corporate_action_uuid));
+  for (const x of out) x.status_description = statusDescription(x);
   return out.filter((x) => x.adjusted_at || !x.issuer_corporate_action_uuid || !appliedUuids.has(x.issuer_corporate_action_uuid)).filter((x) => !f.contract || x.contract_address.toLowerCase() === f.contract.toLowerCase()).filter((x) => !f.status || x.status === f.status).sort((a, b) => (b.adjusted_at ?? b.expected_adjustment_date ?? "").localeCompare(a.adjusted_at ?? a.expected_adjustment_date ?? "") || a.ticker.localeCompare(b.ticker));
 }
 
@@ -11181,6 +11267,7 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
     const navNum = Number(formatNav(round2.answer_raw, feed.decimals));
     dex.nav_premium_pct = Number(((Number(dex.price_usd) / navNum - 1) * 100).toFixed(4));
     const when = `DEX at block ${dex.block} vs the NAV round updated ${new Date(round2.updated_unix * 1e3).toISOString()}.`;
+    dex.gap_reflects_market_closure = market.session !== "open";
     dex.premium_note = (market.session === "open" ? "DEX price vs the last published NAV during the regular session. " : "Market closed: the NAV is held at its last value while the DEX keeps trading, so the gap reflects the closure, not necessarily mispricing. ") + when;
   }
   return {
@@ -11646,13 +11733,14 @@ async function allVerified(db2, platform) {
 }
 async function aggregate(db2, v, stock) {
   return (await db2.query(
-    `WITH ok AS (
-       SELECT l.* FROM platform_launches l
-        WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($6)" : ""}
-          AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'),
+    `WITH lr AS (
+       -- each pool's latest review, once (the newest checked_at wins, as before)
+       SELECT DISTINCT ON (pool_ref) pool_ref, verdict FROM platform_pool_reviews ORDER BY pool_ref, checked_at DESC),
      rev AS (
-       SELECT lower(l.stock_token) AS k, COALESCE((SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1), 'none') AS verdict
-         FROM platform_launches l WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4),
+       SELECT l.*, lower(l.stock_token) AS k, COALESCE(lr.verdict, 'none') AS verdict
+         FROM platform_launches l LEFT JOIN lr ON lr.pool_ref = l.pool_ref
+        WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($6)" : ""}),
+     ok AS (SELECT * FROM rev WHERE verdict = 'CONFIRMED'),
      -- per swap (Clanker v5, checked on mainnet): buys (stock paid in, delta < 0) log the stock AFTER tax, sells
      -- (delta > 0) log it BEFORE tax. gross = trade size including tax, net = excluding it, tax = the swap's own tax.
      sw AS (
@@ -11660,28 +11748,49 @@ async function aggregate(db2, v, stock) {
               CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw, 0) END AS v,
               COALESCE(s.tax_raw, 0) AS f, s.block_time AS bt
          FROM platform_swaps s JOIN ok o ON o.pool_ref = s.pool_ref WHERE s.block_number <= $4),
-     tx AS (SELECT k, f, bt FROM sw)
+     -- one pass per table (grouped), then joined: per-stock correlated subqueries over 100k+ swaps exceeded the
+     -- reader's 8 s statement timeout once Bankr was live
+     ls AS MATERIALIZED (SELECT lower(stock_token) AS k, count(*)::int AS launches, min(launch_time) AS first_launch,
+                   count(*) FILTER (WHERE launch_time > $5::timestamptz - interval '7 days')::int AS launches_7d
+              FROM ok GROUP BY 1),
+     rs AS MATERIALIZED (SELECT k, count(*) FILTER (WHERE verdict IN ('none','UNSURE'))::int AS pools_pending,
+                   count(*) FILTER (WHERE verdict = 'REJECTED')::int AS pools_rejected FROM rev GROUP BY 1),
+     ss AS MATERIALIZED (SELECT k, count(DISTINCT pool_ref)::int AS pools_traded, count(*)::int AS swaps_all,
+                   count(*) FILTER (WHERE block_time > $5::timestamptz - interval '7 days')::int AS swaps_7d,
+                   count(*) FILTER (WHERE block_time > $5::timestamptz - interval '24 hours')::int AS swaps_24h,
+                   sum(v) AS vol_all,
+                   sum(v) FILTER (WHERE block_time > $5::timestamptz - interval '7 days') AS vol_7d,
+                   sum(v) FILTER (WHERE block_time > $5::timestamptz - interval '24 hours') AS vol_24h,
+                   sum(f) AS tax_all,
+                   sum(f) FILTER (WHERE bt > $5::timestamptz - interval '7 days') AS tax_7d,
+                   sum(f) FILTER (WHERE bt > $5::timestamptz - interval '24 hours') AS tax_24h,
+                   max(block_number) AS last_trade_block, max(block_time) AS last_trade_time
+              FROM sw GROUP BY 1)
      SELECT a.contract_address AS stock_token, a.symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals,
             EXISTS (SELECT 1 FROM nav_feeds f WHERE lower(f.token_address)=lower(a.contract_address)) AS coverage_nav,
-            (SELECT count(*)::int FROM ok WHERE lower(ok.stock_token)=lower(a.contract_address)) AS launches,
-            (SELECT count(*)::int FROM rev WHERE rev.k=lower(a.contract_address) AND rev.verdict IN ('none','UNSURE')) AS pools_pending,
-            (SELECT count(*)::int FROM rev WHERE rev.k=lower(a.contract_address) AND rev.verdict = 'REJECTED') AS pools_rejected,
-            (SELECT count(DISTINCT pool_ref)::int FROM sw WHERE sw.k=lower(a.contract_address)) AS pools_traded,
-            (SELECT count(*)::int FROM sw WHERE sw.k=lower(a.contract_address)) AS swaps_all,
-            (SELECT count(*)::int FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '7 days') AS swaps_7d,
-            (SELECT count(*)::int FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '24 hours') AS swaps_24h,
-            (SELECT COALESCE(sum(v),0)::text FROM sw WHERE sw.k=lower(a.contract_address)) AS vol_all,
-            (SELECT COALESCE(sum(v),0)::text FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '7 days') AS vol_7d,
-            (SELECT COALESCE(sum(v),0)::text FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '24 hours') AS vol_24h,
-            (SELECT COALESCE(sum(f),0)::text FROM tx WHERE tx.k=lower(a.contract_address)) AS tax_all,
-            (SELECT COALESCE(sum(f),0)::text FROM tx WHERE tx.k=lower(a.contract_address) AND tx.bt > $5::timestamptz - interval '7 days') AS tax_7d,
-            (SELECT COALESCE(sum(f),0)::text FROM tx WHERE tx.k=lower(a.contract_address) AND tx.bt > $5::timestamptz - interval '24 hours') AS tax_24h,
-            (SELECT to_char(min(launch_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM ok WHERE lower(ok.stock_token)=lower(a.contract_address)) AS first_launch,
-            (SELECT max(block_number)::text FROM sw WHERE sw.k=lower(a.contract_address)) AS last_trade_block,
-            (SELECT to_char(max(block_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM sw WHERE sw.k=lower(a.contract_address)) AS last_trade_time
+            COALESCE(ls.launches, 0) AS launches,
+            COALESCE(rs.pools_pending, 0) AS pools_pending,
+            COALESCE(rs.pools_rejected, 0) AS pools_rejected,
+            COALESCE(ss.pools_traded, 0) AS pools_traded,
+            COALESCE(ss.swaps_all, 0) AS swaps_all,
+            COALESCE(ss.swaps_7d, 0) AS swaps_7d,
+            COALESCE(ss.swaps_24h, 0) AS swaps_24h,
+            COALESCE(ss.vol_all, 0)::text AS vol_all,
+            COALESCE(ss.vol_7d, 0)::text AS vol_7d,
+            COALESCE(ss.vol_24h, 0)::text AS vol_24h,
+            COALESCE(ss.tax_all, 0)::text AS tax_all,
+            COALESCE(ss.tax_7d, 0)::text AS tax_7d,
+            COALESCE(ss.tax_24h, 0)::text AS tax_24h,
+            to_char(ls.first_launch AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first_launch,
+            ss.last_trade_block::text AS last_trade_block,
+            to_char(ss.last_trade_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_trade_time,
+            COALESCE(ls.launches_7d, 0) AS launches_7d
        FROM assets a
+       LEFT JOIN ls ON ls.k = lower(a.contract_address)
+       LEFT JOIN rs ON rs.k = lower(a.contract_address)
+       LEFT JOIN ss ON ss.k = lower(a.contract_address)
       WHERE a.chain_id=$1 AND a.identity_state='verified' ${stock ? "AND lower(a.contract_address)=lower($6)" : ""}
-        AND (EXISTS (SELECT 1 FROM ok WHERE lower(ok.stock_token)=lower(a.contract_address)) ${stock ? "OR true" : ""})
+        AND (ls.k IS NOT NULL ${stock ? "OR true" : ""})
       ORDER BY 9 DESC, 5 DESC, 2`,
     stock ? [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time, stock] : [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time]
   )).rows;
@@ -11708,6 +11817,7 @@ function shape(r, v, nav) {
     version: v.version,
     label: a?.label ?? v.platform,
     launches: r.launches,
+    launches_7d: r.launches_7d,
     pools_pending_verification: r.pools_pending,
     pools_rejected: r.pools_rejected,
     pools_traded: r.pools_traded,
@@ -11760,7 +11870,9 @@ async function pairsOverview(db2, q) {
     if (!v) continue;
     for (const r of await aggregate(db2, v)) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) });
   }
-  rows.sort((x, y) => y.swaps.all - x.swaps.all || y.launches - x.launches);
+  const by7d = q.get("sort") === "7d";
+  const sw = (r, k) => r.swaps[k];
+  rows.sort((x, y) => by7d ? sw(y, "7d") - sw(x, "7d") || y.launches_7d - x.launches_7d || sw(y, "all") - sw(x, "all") : sw(y, "all") - sw(x, "all") || y.launches - x.launches);
   const sum = (k) => rows.reduce((n, r) => n + r[k], 0);
   const byPlatform = {};
   for (const r of rows) {
@@ -11769,7 +11881,7 @@ async function pairsOverview(db2, q) {
     b.swaps_all += r.swaps.all;
     b.stocks += 1;
   }
-  return { status: 200, body: { data: rows, meta: metaFor(vs, { totals: { stocks: new Set(rows.map((r) => r.token)).size, launches: sum("launches"), pools_traded: sum("pools_traded"), swaps_all: rows.reduce((n, r) => n + r.swaps.all, 0), by_platform: byPlatform }, note: "One row per stock and platform. Sorted by swaps, then launches. A factual table, not a ranking or a recommendation. Dollar values: per stock, GET /v1/assets/{contract}/adoption (NAV stocks only)." }) } };
+  return { status: 200, body: { data: rows, meta: metaFor(vs, { totals: { stocks: new Set(rows.map((r) => r.token)).size, launches: sum("launches"), pools_traded: sum("pools_traded"), swaps_all: rows.reduce((n, r) => n + r.swaps.all, 0), by_platform: byPlatform }, sort: by7d ? "7d" : "all", note: "One row per stock and platform. Sorted by swaps, then launches (sort=7d: by the last 7 days). A factual table of onchain activity, not a recommendation. Dollar values: per stock, GET /v1/assets/{contract}/adoption (NAV stocks only)." }) } };
 }
 async function pairs(db2, q) {
   const platform = q.get("platform");
@@ -11782,27 +11894,32 @@ async function pairs(db2, q) {
   };
   const limit = int(q.get("limit"), 50, 1, 200), offset = int(q.get("offset"), 0, 0, 1e6);
   if (limit === null || offset === null) return { status: 400, body: { error: { code: "BAD_PAGE", message: "limit must be an integer 1..200 and offset an integer 0..1000000" } } };
-  const sort = q.get("sort") === "swaps" ? "swaps DESC, l.launch_block DESC" : "l.launch_block DESC";
+  const sort = q.get("sort") === "swaps" ? "swaps DESC, l.launch_block DESC, l.pool_ref" : "l.launch_block DESC, l.pool_ref";
   const vs = (await allVerified(db2, platform)).filter(Boolean);
   const out = [];
   let total = 0;
   for (const v of vs) {
     const args = [CHAIN_ID, v.platform, v.version, v.through_block];
     if (stock) args.push(stock);
-    const where = `l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($5)" : ""}
-        AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'
-        AND EXISTS (SELECT 1 FROM assets av WHERE av.chain_id=l.chain_id AND lower(av.contract_address)=lower(l.stock_token) AND av.identity_state='verified')`;
-    total += (await db2.query(`SELECT count(*)::int AS n FROM platform_launches l WHERE ${where}`, args)).rows[0].n;
+    const base = `WITH lr AS MATERIALIZED (SELECT DISTINCT ON (pool_ref) pool_ref, verdict FROM platform_pool_reviews ORDER BY pool_ref, checked_at DESC),
+      ok AS MATERIALIZED (
+        SELECT l.* FROM platform_launches l JOIN lr ON lr.pool_ref = l.pool_ref AND lr.verdict = 'CONFIRMED'
+         WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($5)" : ""}
+           AND EXISTS (SELECT 1 FROM assets av WHERE av.chain_id=l.chain_id AND lower(av.contract_address)=lower(l.stock_token) AND av.identity_state='verified'))`;
+    total += (await db2.query(`${base} SELECT count(*)::int AS n FROM ok`, args)).rows[0].n;
     const rows = (await db2.query(
-      `SELECT l.pool_ref, l.community_token, l.stock_token, a.symbol AS stock_symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals, l.creator, l.launch_block::text AS launch_block, l.launch_tx,
+      `${base},
+      ps AS MATERIALIZED (
+        SELECT s.pool_ref, count(*)::int AS swaps,
+               sum(CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw,0) END) AS vol,
+               sum(COALESCE(s.tax_raw,0)) AS tax, max(s.block_number) AS last_trade_block
+          FROM platform_swaps s JOIN ok ON ok.pool_ref = s.pool_ref WHERE s.block_number <= $4 GROUP BY 1)
+      SELECT l.pool_ref, l.community_token, l.stock_token, a.symbol AS stock_symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals, l.creator, l.launch_block::text AS launch_block, l.launch_tx,
               to_char(l.launch_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS launch_time, l.fee, l.tick_spacing, l.hooks, l.liquidity_model,
               l.config->'buy_tax_pct' AS buy_tax_pct, l.config->'sell_tax_pct' AS sell_tax_pct, l.config->'anti_snipe_enabled' AS anti_snipe_enabled,
-              (SELECT count(*)::int FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS swaps,
-              (SELECT COALESCE(sum(CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw,0) END),0)::text FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS vol,
-              (SELECT COALESCE(sum(COALESCE(s.tax_raw,0)),0)::text FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS tax,
-              (SELECT max(s.block_number)::text FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS last_trade_block
-         FROM platform_launches l JOIN assets a ON lower(a.contract_address)=lower(l.stock_token)
-        WHERE ${where} ORDER BY ${sort} LIMIT ${limit} OFFSET ${offset}`,
+              COALESCE(ps.swaps, 0) AS swaps, COALESCE(ps.vol, 0)::text AS vol, COALESCE(ps.tax, 0)::text AS tax, ps.last_trade_block::text AS last_trade_block
+         FROM ok l JOIN assets a ON lower(a.contract_address)=lower(l.stock_token) LEFT JOIN ps ON ps.pool_ref = l.pool_ref
+        ORDER BY ${sort} LIMIT ${limit} OFFSET ${offset}`,
       args
     )).rows;
     for (const r of rows) {
@@ -12301,7 +12418,7 @@ var CONFIRMED_INTEGRATIONS = [];
 async function stats(db2) {
   const one = async (sql, params = []) => (await db2.query(sql, params)).rows[0];
   const [assets, feeds, rounds, records, calendar, pools, runs] = await Promise.all([
-    one("SELECT count(*)::int AS n FROM assets"),
+    one("SELECT count(*)::int AS n, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric > 0)::int AS issued, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric = 0)::int AS not_issued FROM assets"),
     one("SELECT count(*)::int AS n, count(*) FILTER (WHERE v.verdict = 'CONFIRMED')::int AS confirmed FROM nav_feeds f LEFT JOIN LATERAL (SELECT verdict FROM nav_reviews r WHERE r.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) v ON true WHERE f.chain_id = $1", [CHAIN_ID]),
     one(`SELECT count(*)::int AS n, to_char(min(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first, to_char(max(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last FROM nav_rounds`),
     one("SELECT count(*)::int AS n, count(DISTINCT lower(payload->'asset'->>'contract_address'))::int AS tokens, count(*) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied, count(DISTINCT lower(payload->'asset'->>'contract_address')) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied_tokens FROM confirmed_records"),
@@ -12328,6 +12445,9 @@ async function stats(db2) {
     body: {
       data: {
         assets_tracked: assets.n,
+        // null unless every token's supply has been read: a partial count would understate issued tokens
+        assets_issued: assets.n > 0 && assets.issued + assets.not_issued === assets.n ? assets.issued : null,
+        assets_registered_not_issued: assets.n > 0 && assets.issued + assets.not_issued === assets.n ? assets.not_issued : null,
         nav_feeds: { total: feeds.n, independently_confirmed: feeds.confirmed },
         nav_rounds_indexed: { count: rounds.n, first: rounds.first, last: rounds.last },
         corporate_action_records_confirmed: records.n,
@@ -12403,7 +12523,9 @@ Records state what is unknown instead of guessing. Informational only: not an or
 - GET /v1/assets/{contract}/earnings \u2014 the company's earnings releases: SEC Form 8-K filings listing item 2.02, with SEC's exact acceptance time, filing and index links; each re-checked against the filing's own headers on www.sec.gov. Facts only, complete since 2025-01-01; foreign issuers (6-K) not covered
 - GET /v1/assets/{contract}/adoption \u2014 onchain adoption of the stock on launch platforms (Clanker v5 and Bankr): tokens launched with the stock as their pair, pools traded, swaps and stock-side volume (net of the platform tax, the tax, and gross) over 24h / 7d / all time, last trade; valued at the latest official NAV close for NAV stocks (an estimate). Verified pools and recounted windows only. These pools price the community token in the stock, never the stock itself
 - GET /v1/pairs?platform=clanker|bankr&stock=0x\u2026&sort=launch|swaps&limit=&offset= \u2014 verified stock-paired pools (Clanker v5, and Bankr launches on Doppler): pool id, community token, stock, launch tx and time, tax settings, swaps, stock-side volume. Facts, not recommendations
-- GET /v1/pairs/overview?platform=clanker|bankr \u2014 totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
+- GET /v1/pairs/overview?platform=clanker|bankr&sort=all|7d \u2014 totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
+- GET /v1/adoption/leaderboard \u2014 stocks ranked by builder activity in the last 7 days (swaps, then launches) on Clanker and Bankr; sort=all for all time
+- GET /v1/events?within_days=7 \u2014 corporate actions expected to apply in the next N days across all stocks, plus overdue ones (each event carries status_description)
 - GET /v1/assets/{contract}/risk \u2014 NAV-based risk from official daily closes: 30- and 60-day annualized volatility, max drawdown (since the first official close and over the last 90 closes, with peak and trough round ids), 1/5/20-day and since-start returns. Verified feeds only; method risk-1; facts from history, not a forecast
 - GET /v1/assets/{contract}/nav/history?interval=daily|round&from=YYYY-MM-DD&to=YYYY-MM-DD \u2014 Chainlink NAV history with feed, phase and round id per point (re-readable onchain via getRoundData). Total-return NAV: already includes dividends and splits; never apply the multiplier again. Only independently verified feeds are served (503 NAV_NOT_VERIFIED otherwise); missing days are listed, never filled
 - GET /v1/actions?contract=0x...&limit=50&cursor=... \u2014 confirmed corporate actions, newest first
@@ -12484,7 +12606,7 @@ async function handle(db2, req, res) {
       return send(res, out.status, out.body, void 0, "no-store");
     }
     if (p === "/mcp") return send(res, 405, err3("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/pairs", "/v1/pairs/overview", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
       if (contract && !ADDR3.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
@@ -12496,8 +12618,13 @@ async function handle(db2, req, res) {
         since = s ? Date.parse(s) : NaN;
         if (!s || Number.isNaN(since)) return send(res, 400, err3("BAD_SINCE", "since must be an ISO 8601 timestamp", "use meta.as_of from your previous call"));
       }
-      const events = (await listEvents(db2, { contract, status })).filter((e2) => since === null || Date.parse(e2.updated_at) > since);
-      return send(res, 200, ok(events, { count: events.length, ...since !== null ? { since: new Date(since).toISOString() } : {} }));
+      const wd = url.searchParams.get("within_days");
+      const within = wd === null ? null : Number(wd);
+      if (within !== null && !(Number.isInteger(within) && within >= 0 && within <= 365)) return send(res, 400, err3("BAD_WITHIN_DAYS", "within_days must be an integer 0..365"));
+      const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      const until = within === null ? null : new Date(Date.now() + within * 864e5).toISOString().slice(0, 10);
+      const events = (await listEvents(db2, { contract, status })).filter((e2) => since === null || Date.parse(e2.updated_at) > since).filter((e2) => until === null || !e2.adjusted_at && (e2.status === "late" || e2.expected_adjustment_date !== null && e2.expected_adjustment_date <= until));
+      return send(res, 200, ok(events, { count: events.length, ...since !== null ? { since: new Date(since).toISOString() } : {}, ...until !== null ? { within_days: within, window: { from: today, to: until }, note: "Not yet applied onchain: expected by the end of the window, including any whose expected date has passed (overdue)." } : {} }));
     }
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
@@ -12548,12 +12675,20 @@ async function handle(db2, req, res) {
       return send(res, 200, ok(rows.map((r) => ({ ...r.payload, review: r.review })), { count: rows.length, snapshot_as_of: snap.as_of }));
     }
     if (p === "/v1/assets") {
-      const rows = await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text FROM assets ORDER BY symbol");
+      const rows = await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity->>'total_supply_raw' AS total_supply_raw FROM assets ORDER BY symbol");
       const cov = await coverageMap(db2);
-      const data = rows.rows.map((r) => ({ ...r, ...(cov && cov.get(String(r.contract_address).toLowerCase())) ?? UNKNOWN_COVERAGE }));
+      const data = rows.rows.map((r) => {
+        const c = (cov && cov.get(String(r.contract_address).toLowerCase())) ?? UNKNOWN_COVERAGE;
+        const supply2 = typeof r.total_supply_raw === "string" ? r.total_supply_raw : null;
+        const supply_state = supply2 === null ? "unknown" : BigInt(supply2) > 0n ? "issued" : "registered_not_issued";
+        const missing_explained = Object.fromEntries(Object.entries(c.missing ?? {}).map(([k, v]) => [k, MISSING_REASONS[v] ?? v]));
+        return { ...r, supply_state, ...c, missing_explained };
+      });
       const levels = {};
       for (const d of data) levels[d.coverage_level] = (levels[d.coverage_level] ?? 0) + 1;
-      return send(res, 200, ok(data, { count: data.length, coverage_levels: levels, missing_reasons: MISSING_REASONS, ...cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }, coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read" }));
+      const supply = {};
+      for (const d of data) supply[d.supply_state] = (supply[d.supply_state] ?? 0) + 1;
+      return send(res, 200, ok(data, { count: data.length, supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }, coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read" }));
     }
     const meta = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...body.meta ?? {} } });
     if (p === "/v1/market/session") return send(res, 200, meta({ data: marketNow(Math.floor(Date.now() / 1e3)) }), void 0, "no-store");
@@ -12594,8 +12729,11 @@ async function handle(db2, req, res) {
       const out = await assetAdoption(db2, adm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
-    if (p === "/v1/pairs" || p === "/v1/pairs/overview") {
-      const out = p === "/v1/pairs" ? await pairs(db2, url.searchParams) : await pairsOverview(db2, url.searchParams);
+    if (p === "/v1/pairs" || p === "/v1/pairs/overview" || p === "/v1/adoption/leaderboard") {
+      const qs = new URLSearchParams(url.searchParams);
+      if (p === "/v1/adoption/leaderboard" && !qs.get("sort")) qs.set("sort", "7d");
+      if (qs.get("sort") && !(p === "/v1/pairs" ? ["launch", "swaps"] : ["7d", "all"]).includes(qs.get("sort"))) return send(res, 400, err3("BAD_SORT", "sort must be 7d or all (overview), launch or swaps (pairs)"));
+      const out = p === "/v1/pairs" ? await pairs(db2, qs) : await pairsOverview(db2, qs);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const rm = p.match(/^\/v1\/assets\/([^/]+)\/risk$/);
