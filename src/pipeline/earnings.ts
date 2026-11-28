@@ -63,6 +63,10 @@ export async function indexEarnings(db: PGlite, symbols?: string[], maxAgeHours 
   // companies read in the last `maxAgeHours` are skipped (earnings come quarterly; one read a day is enough)
   const recentRows = (await db.query<{ k: string }>(`SELECT DISTINCT lower(contract_address) AS k FROM earnings_scans WHERE chain_id = $1 AND scanned_at > now() - make_interval(hours => $2)`, [CHAIN_ID, Math.max(0, Math.floor(maxAgeHours))])).rows;
   const recent = new Set(recentRows.map((r) => r.k));
+  // after a company's first complete read, SEC's older submission pages (history before ~1 year) never change for our
+  // purpose: read them only when the company has no earlier successful scan (speed fix 2026-11-28; was ~10 min a run)
+  const lastScan = new Map((await db.query<{ k: string; d: string }>(
+    `SELECT lower(contract_address) AS k, to_char(max(scanned_at) - interval '2 days', 'YYYY-MM-DD') AS d FROM earnings_scans WHERE chain_id = $1 AND (note IS NULL OR note NOT LIKE 'SEC read failed%') GROUP BY 1`, [CHAIN_ID])).rows.map((r) => [r.k, r.d]));
   let skipped_recent = 0;
   const record = async (contract: string, found: number, note?: string) => db.query("INSERT INTO earnings_scans (scan_id, chain_id, contract_address, releases_found, note) VALUES ($1,$2,$3,$4,$5)", [randomUUID(), CHAIN_ID, contract, found, note ?? null]);
   for (const a of assets) {
@@ -84,7 +88,7 @@ export async function indexEarnings(db: PGlite, symbols?: string[], maxAgeHours 
         [CHAIN_ID, a.contract_address, cik, r.name, ticker, JSON.stringify(r.evidence)]);
     }
     try {
-      const { recent, sources } = await filingsSince(cik);
+      const { recent, sources } = await filingsSince(cik, lastScan.get(a.contract_address.toLowerCase()) ?? EARNINGS_SINCE);
       const rel = earningsReleases(recent, cik);
       let added = 0;
       for (const r of rel) {

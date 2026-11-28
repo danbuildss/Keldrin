@@ -91,33 +91,36 @@ export async function verifyPools(db: PGlite, rpc: Rpc = (m, p) => navTransport.
         AND NOT EXISTS (SELECT 1 FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref AND r.verdict IN ('CONFIRMED','REJECTED'))
         AND (SELECT count(*) FROM platform_pool_reviews u WHERE u.pool_ref=l.pool_ref AND u.verdict='UNSURE') < 3
       ORDER BY l.launch_block LIMIT ${Math.max(1, Math.floor(limit))}`, [V5.platform, V5.version])).rows;
-  const call = async (to: string, data: string): Promise<string | null> => {
-    try {
-      const r = await rpc("eth_call", [{ to, data }, "latest"]);
-      return typeof r === "string" && r.length >= 66 ? r : null;
-    } catch {
-      return null;
+  // a rate-limited public RPC answers with an error, not a value: retry with backoff before calling it unreadable
+  const retry = async <T>(f: () => Promise<T>): Promise<T | null> => {
+    for (let i = 0; i < 4; i++) {
+      try {
+        return await f();
+      } catch {
+        await new Promise((r) => setTimeout(r, 400 * 2 ** i));
+      }
     }
+    return null;
+  };
+  const call = async (to: string, data: string): Promise<string | null> => {
+    const r = await retry(() => rpc("eth_call", [{ to, data }, "latest"]));
+    return typeof r === "string" && r.length >= 66 ? r : null;
   };
   const tally: Record<string, number> = {};
-  for (const p of rows) {
-    let receipt: { logs: Log[]; blockNumber: string } | null = null;
-    try {
-      receipt = await rpc("eth_getTransactionReceipt", [p.launch_tx]);
-    } catch {
-      receipt = null;
-    }
-    const claims = judgePool(p, {
-      stockVerified: p.stock_ok,
-      isLaunchToken: await call(V5.factory, V5.sel.isLaunchToken + pad32(p.community_token)),
-      poolConfig: await call(V5.hook, V5.sel.poolConfig + pad32(p.pool_ref)),
-      slot0: await call(V5.stateView, V5.sel.getSlot0 + pad32(p.pool_ref)),
-      receipt,
-    });
+  // 3 pools at a time on the public RPC (sequential reviews of a first backfill took ~10 min); unreadable answers
+  // become UNSURE and are retried next run, never CONFIRMED
+  let next = 0;
+  const reviewOne = async (p: (typeof rows)[number]) => {
+    const receipt = (await retry(() => rpc("eth_getTransactionReceipt", [p.launch_tx]))) as { logs: Log[]; blockNumber: string } | null;
+    const [isLaunchToken, poolConfig, slot0] = await Promise.all([call(V5.factory, V5.sel.isLaunchToken + pad32(p.community_token)), call(V5.hook, V5.sel.poolConfig + pad32(p.pool_ref)), call(V5.stateView, V5.sel.getSlot0 + pad32(p.pool_ref))]);
+    const claims = judgePool(p, { stockVerified: p.stock_ok, isLaunchToken, poolConfig, slot0, receipt });
     const verdict = worst(claims);
     await db.query("INSERT INTO platform_pool_reviews (review_id, chain_id, platform, pool_ref, verdict, detail) VALUES ($1,8453,$2,$3,$4,$5)", [randomUUID(), V5.platform, p.pool_ref, verdict, JSON.stringify({ claims })]);
     tally[verdict] = (tally[verdict] ?? 0) + 1;
-  }
+  };
+  await Promise.all([0, 1, 2].map(async () => {
+    while (next < rows.length) await reviewOne(rows[next++]);
+  }));
   return tally;
 }
 
