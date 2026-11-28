@@ -34,6 +34,20 @@ export async function getLogsAdaptive(rpc: Rpc, f: LogFilter, topics1: string[] 
   return out;
 }
 
+/** Multi-row INSERT … ON CONFLICT DO NOTHING in chunks (one round trip per chunk instead of per row; the database is
+ *  remote, so per-row inserts dominated a run). `wrap[i]` wraps column i's placeholder, e.g. "to_timestamp(?)". */
+export async function insertMany(db: PGlite, table: string, cols: string[], rows: unknown[][], wrap: Record<number, string> = {}, chunk = 400): Promise<number> {
+  let added = 0;
+  for (let i = 0; i < rows.length; i += chunk) {
+    const part = rows.slice(i, i + chunk);
+    const params: unknown[] = [];
+    const values = part.map((r) => "(" + r.map((v, j) => { params.push(v); const ph = "$" + params.length; return wrap[j] ? wrap[j].replace("?", ph) : ph; }).join(",") + ")").join(",");
+    const res = await db.query(`INSERT INTO ${table} (${cols.join(", ")}) VALUES ${values} ON CONFLICT DO NOTHING RETURNING 1 AS ok`, params);
+    added += res.rows.length;
+  }
+  return added;
+}
+
 async function blockTimes(rpc: Rpc, logs: RawLog[]): Promise<Map<string, number>> {
   const m = new Map<string, number>();
   for (const l of logs) if (l.blockTimestamp) m.set(l.blockNumber, Number(BigInt(l.blockTimestamp)));
@@ -156,22 +170,14 @@ export async function indexPlatform(db: PGlite, a: PlatformAdapter, rpc: Rpc, rp
     const fe = fl.map((l) => ({ l, t: a.decodeFee(l), tx: l.transactionHash.toLowerCase(), index: Number(BigInt(l.logIndex)) })).map((x) => ({ ...x, pool: x.t.pool_ref, fee: x.t.fee_raw })).filter((x) => stock0.has(x.pool));
     // only fees paid in the stock are a tax on the stock leg
     const tax = pairFees(sw, fe.filter((x) => x.t.quote_currency === (pools.find((p) => p.pool_ref.toLowerCase() === x.pool)?.stock_token.toLowerCase())));
-    for (const x of sw) {
-      const isStock0 = stock0.get(x.pool)!;
-      const r = await db.query(
-        "INSERT INTO platform_swaps (chain_id, platform, pool_ref, tx_hash, log_index, block_number, block_time, stock_delta_raw, token_delta_raw, sender, tax_raw) VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7),$8,$9,$10,$11) ON CONFLICT DO NOTHING RETURNING tx_hash",
-        [a.chainId, a.platform, x.pool, x.tx, x.index, BigInt(x.l.blockNumber).toString(), st.get(x.l.blockNumber),
-          (isStock0 ? x.s.amount0 : x.s.amount1).toString(), (isStock0 ? x.s.amount1 : x.s.amount0).toString(), x.s.sender, tax.has(x) ? tax.get(x)!.toString() : null],
-      );
-      swaps += r.rows.length;
-    }
-    for (const x of fe) {
-      const r = await db.query(
-        "INSERT INTO platform_trades (chain_id, platform, pool_ref, tx_hash, log_index, block_number, block_time, quote_currency, quote_fee_raw) VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7),$8,$9) ON CONFLICT DO NOTHING RETURNING tx_hash",
-        [a.chainId, a.platform, x.pool, x.tx, x.index, BigInt(x.l.blockNumber).toString(), ft.get(x.l.blockNumber), x.t.quote_currency, x.fee.toString()],
-      );
-      trades += r.rows.length;
-    }
+    swaps += await insertMany(db, "platform_swaps", ["chain_id", "platform", "pool_ref", "tx_hash", "log_index", "block_number", "block_time", "stock_delta_raw", "token_delta_raw", "sender", "tax_raw"],
+      sw.map((x) => {
+        const isStock0 = stock0.get(x.pool)!;
+        return [a.chainId, a.platform, x.pool, x.tx, x.index, BigInt(x.l.blockNumber).toString(), st.get(x.l.blockNumber),
+          (isStock0 ? x.s.amount0 : x.s.amount1).toString(), (isStock0 ? x.s.amount1 : x.s.amount0).toString(), x.s.sender, tax.has(x) ? tax.get(x)!.toString() : null];
+      }), { 6: "to_timestamp(?)" });
+    trades += await insertMany(db, "platform_trades", ["chain_id", "platform", "pool_ref", "tx_hash", "log_index", "block_number", "block_time", "quote_currency", "quote_fee_raw"],
+      fe.map((x) => [a.chainId, a.platform, x.pool, x.tx, x.index, BigInt(x.l.blockNumber).toString(), ft.get(x.l.blockNumber), x.t.quote_currency, x.fee.toString()]), { 6: "to_timestamp(?)" });
   }
   await db.query(
     "INSERT INTO platform_scans (scan_id, chain_id, platform, version, from_block, to_block, to_block_time, launches, swaps, trades, rejected, stocks, rpc_host) VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7),$8,$9,$10,$11,$12,$13)",

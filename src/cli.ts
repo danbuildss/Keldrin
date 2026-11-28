@@ -102,7 +102,14 @@ async function reconcileAll(only?: string[]) {
   const dir = join(OUT, "reconciliations");
   mkdirSync(dir, { recursive: true });
   const tally: Record<string, number> = {};
+  // speed fix (2026-11-28): an action whose identical record already has a CONFIRMED reconciliation is not re-fetched
+  // from SEC on every run; each one is re-checked on its own day of the week (spread by its hash), and at once if its
+  // record changes (a new payload hash has no confirmed reconciliation yet)
+  const confirmed = new Set((await db.query<{ h: string }>("SELECT DISTINCT record_payload_sha256 AS h FROM reconciliations WHERE review_verdict = 'CONFIRMED'")).rows.map((r) => r.h));
+  const today = Math.floor(Date.now() / 86_400_000);
+  const weeklyDay = (h: string) => (today + parseInt(h.slice(0, 8), 16)) % 7 === 0;
   for (const row of rows) {
+    if (!only && confirmed.has(row.payload_sha256) && !weeklyDay(row.payload_sha256)) { tally["skipped_confirmed_this_week"] = (tally["skipped_confirmed_this_week"] ?? 0) + 1; continue; }
     const recon = await reconcileAction(row.payload, row.payload_sha256);
     const review = await verifyReconciliation(JSON.parse(JSON.stringify(recon)), JSON.parse(JSON.stringify(row.payload)));
     const h = hashReconciliation(recon);
@@ -259,12 +266,13 @@ async function supabaseCmd(sub: string) {
 /** ROADMAP 1.5: the independent verifier writes reviews through its own login (KELDRIN_VERIFIER_URL, role
  *  keldrin_verifier: read research tables, append reviews only). Until that secret exists it uses the writer login. */
 async function openVerifierDb() {
-  if (DB_DIR === "pg" && process.env.KELDRIN_VERIFIER_URL) {
+  if (DB_DIR === "pg") {
+    // separation finished 2026-11-28: no fallback to the indexer's login; a missing secret fails the step visibly
+    if (!process.env.KELDRIN_VERIFIER_URL) throw new Error("KELDRIN_VERIFIER_URL is not set: the independent verifier must use its own login (keldrin_verifier)");
     const { openPgWriter } = await import("./db/pg.ts");
     console.log("verifier: using its own login (keldrin_verifier)");
     return openPgWriter(process.env.KELDRIN_VERIFIER_URL) as unknown as Awaited<ReturnType<typeof openDb>>;
   }
-  if (DB_DIR === "pg") console.log("verifier: KELDRIN_VERIFIER_URL not set; using the writer login");
   return openDb(DB_DIR);
 }
 
@@ -351,6 +359,15 @@ async function dexVerifyCmd() {
   for (const t of toks) {
     const pools = (await db.query<{ venue: string; pool_ref: string; currency0: string; currency1: string; quote: string; fee: number | null; tick_spacing: number | null; hooks: string | null; stable: boolean | null }>(
       "SELECT venue, pool_ref, currency0, currency1, quote, fee, tick_spacing, hooks, stable FROM dex_pools WHERE lower(token_address)=lower($1)", [t.token_address])).rows;
+    // speed fix (2026-11-28): pools are immutable facts once re-derived; skip a token whose latest review is CONFIRMED,
+    // covers every pool stored for it and is under 7 days old (a new pool, or the weekly re-check, triggers a review)
+    const last = (await db.query<{ verdict: string; detail: { covered?: string[] }; fresh: boolean }>(
+      "SELECT verdict, detail, checked_at > now() - interval '7 days' AS fresh FROM dex_reviews WHERE lower(token_address)=lower($1) ORDER BY checked_at DESC LIMIT 1", [t.token_address])).rows[0];
+    const covered = new Set((last?.detail?.covered ?? []).map((x) => x.toLowerCase()));
+    if (!only && last?.verdict === "CONFIRMED" && last.fresh && pools.every((p) => covered.has(`${p.venue}:${p.pool_ref}`.toLowerCase()))) {
+      tally.unchanged_skipped = (tally.unchanged_skipped ?? 0) + 1;
+      continue;
+    }
     const review = await verifyDexPools(t.token_address, pools);
     await db.query("INSERT INTO dex_reviews (review_id, chain_id, token_address, verdict, pools_checked, detail, checked_at) VALUES ($1,8453,$2,$3,$4,$5,$6)",
       [`dexrev:${t.token_address.toLowerCase()}:${review.checked_at}`, t.token_address, review.verdict, review.pools_checked, JSON.stringify({ claims: review.claims, covered: review.covered, verifier_rpc_host: review.verifier_rpc_host }), review.checked_at]);
