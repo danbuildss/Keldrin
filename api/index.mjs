@@ -12642,10 +12642,6 @@ async function handle(db2, req, res) {
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, out.status !== 200 ? "no-store" : out.body.data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
     }
     if (p === "/v1/overview") {
-      if (url.search) {
-        res.writeHead(308, { location: "/v1/overview", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" });
-        return res.end();
-      }
       let out = await overview(db2);
       if (out.status === 200) lastOverview = { at: Date.now(), body: out.body };
       else if (lastOverview && Date.now() - lastOverview.at < 30 * 6e4) {
