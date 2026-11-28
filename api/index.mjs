@@ -10539,13 +10539,20 @@ function statusDescription(e2) {
 async function listEvents(db2, f = {}) {
   const out = [];
   const applied = (await db2.query(
-    "SELECT record_id, revision, payload, payload_sha256, reviewed_at FROM confirmed_records WHERE payload->'action'->>'status' = 'applied'"
+    `SELECT record_id, revision, payload, payload_sha256, reviewed_at FROM confirmed_records WHERE payload->'action'->>'status' = 'applied'${f.contract ? " AND lower(payload->'asset'->>'contract_address') = lower($1)" : ""}`,
+    f.contract ? [f.contract] : []
   )).rows;
+  const recons = /* @__PURE__ */ new Map();
+  if (applied.length) {
+    for (const x of (await db2.query(
+      `SELECT DISTINCT ON (r.record_id) r.record_id, r.payload, r.created_at FROM reconciliations r
+         JOIN unnest($1::text[], $2::text[]) AS k(id, sha) ON r.record_id = k.id AND r.record_payload_sha256 = k.sha
+        WHERE r.review_verdict = 'CONFIRMED' ORDER BY r.record_id, r.created_at DESC`,
+      [applied.map((r) => r.record_id), applied.map((r) => r.payload_sha256)]
+    )).rows) recons.set(x.record_id, x);
+  }
   for (const r of applied) {
-    const recon = (await db2.query(
-      "SELECT payload, created_at FROM reconciliations WHERE record_id=$1 AND record_payload_sha256=$2 AND review_verdict='CONFIRMED' ORDER BY created_at DESC LIMIT 1",
-      [r.record_id, r.payload_sha256]
-    )).rows[0];
+    const recon = recons.get(r.record_id);
     const a = r.payload.action;
     const decl = recon?.payload?.declaration ?? null;
     const cls = classifyApplied(a.effective.time, decl, { type: eventType(a.operator_description), ratio: a.ratio });
@@ -11301,9 +11308,10 @@ async function assetCorporateActions(db2, contract) {
   const events = await listEvents(db2, { contract });
   const ids = [...new Set(events.map((e2) => e2.record_id).filter((x) => !!x))];
   const recs = /* @__PURE__ */ new Map();
-  for (const id of ids) {
-    const r = (await db2.query("SELECT payload, review_id FROM confirmed_records WHERE record_id=$1", [id])).rows[0];
-    if (r) recs.set(id, { payload: typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload, review_id: r.review_id });
+  if (ids.length) {
+    for (const r of (await db2.query("SELECT record_id, payload, review_id FROM confirmed_records WHERE record_id = ANY($1::text[])", [ids])).rows) {
+      if (!recs.has(r.record_id)) recs.set(r.record_id, { payload: typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload, review_id: r.review_id });
+    }
   }
   const data = events.map((e2) => {
     const rec = e2.record_id ? recs.get(e2.record_id) : void 0;
@@ -12122,10 +12130,8 @@ async function withDeadline(p, ms) {
     clearTimeout(t);
   }
 }
-async function nextAction(db2, token) {
-  const ca = await assetCorporateActions(db2, token);
-  if (ca.status !== 200) throw new Error("corporate actions");
-  const e2 = (ca.body.data ?? []).filter((x) => x.status === "predicted").sort((a, b) => String(a.expected_adjustment_date ?? "").localeCompare(String(b.expected_adjustment_date ?? "")))[0];
+function nextAction(events, token) {
+  const e2 = events.filter((x) => x.contract_address.toLowerCase() === token.toLowerCase() && x.status === "predicted").sort((a, b) => String(a.expected_adjustment_date ?? "").localeCompare(String(b.expected_adjustment_date ?? "")))[0];
   return e2 ? { event_type: e2.event_type, expected_adjustment_date: e2.expected_adjustment_date ?? null, per_share: e2.per_share ?? null } : null;
 }
 async function snapshot(db2, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
@@ -12147,12 +12153,13 @@ async function snapshot(db2, now = /* @__PURE__ */ new Date(), readRound = liveL
     }
   }
   try {
+    const events = await withDeadline(listEvents(db2), Math.max(1e3, BUDGET_MS - (Date.now() - started)));
     const stocks = await withDeadline(mapLimit(feeds, 4, async (f) => {
       const mc = await marketContext(db2, f.token_address, now, readRound, readDex);
       if (mc.status !== 200) throw new Error("market context");
       const d = mc.body.data;
       if (TRANSIENT.has(d.nav_unavailable_reason) || TRANSIENT.has(d.dex?.unavailable_reason)) throw new Error(`live read ${d.symbol}`);
-      return { symbol: d.symbol, token: d.token, nav: d.nav, nav_unavailable_reason: d.nav_unavailable_reason ?? null, staleness: d.staleness, dex: d.dex, next_corporate_action: await nextAction(db2, f.token_address) };
+      return { symbol: d.symbol, token: d.token, nav: d.nav, nav_unavailable_reason: d.nav_unavailable_reason ?? null, staleness: d.staleness, dex: d.dex, next_corporate_action: nextAction(events, f.token_address) };
     }), Math.max(1e3, BUDGET_MS - (Date.now() - started)));
     const verified = stocks.filter((s) => !UNVERIFIED.has(s.nav_unavailable_reason)).sort((a, b) => a.symbol.localeCompare(b.symbol));
     return { status: 200, body: { data: { market: marketNow(Math.floor(now.getTime() / 1e3)), count: verified.length, stocks: verified }, meta: { note: "Verified data with provenance, not advice. The NAV is Chainlink's last published total-return reference, not a live equity price." } } };
@@ -12480,6 +12487,7 @@ function send(res, status, body, type = "application/json", cacheOverride) {
   res.writeHead(status, { "content-type": type, "cache-control": cache3, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
+var lastOverview = null;
 var RATE = { limit: Number(process.env.RATE_LIMIT_PER_MIN ?? 120), windowMs: 6e4 };
 var hits = /* @__PURE__ */ new Map();
 function rateLimited(client, now = Date.now()) {
@@ -12634,7 +12642,16 @@ async function handle(db2, req, res) {
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, out.status !== 200 ? "no-store" : out.body.data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
     }
     if (p === "/v1/overview") {
-      const out = await overview(db2);
+      if (url.search) {
+        res.writeHead(308, { location: "/v1/overview", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" });
+        return res.end();
+      }
+      let out = await overview(db2);
+      if (out.status === 200) lastOverview = { at: Date.now(), body: out.body };
+      else if (lastOverview && Date.now() - lastOverview.at < 30 * 6e4) {
+        const b = lastOverview.body;
+        out = { status: 200, body: { ...b, meta: { ...b.meta ?? {}, served_from: "last_complete_overview", built_at: new Date(lastOverview.at).toISOString(), rebuild_failed: out.body?.error?.code ?? "error" } } };
+      }
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=120, stale-while-revalidate=1800" : "no-store");
     }
     if (p === "/health") {
