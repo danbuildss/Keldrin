@@ -132,6 +132,7 @@ export async function indexPlatform(db: PGlite, a: PlatformAdapter, rpc: Rpc, rp
   let launches = 0;
   if (a.discover) {
     const found = await a.discover({ rpc, from, to, stocks, getLogs: (f, t1, x, y, t) => getLogsAdaptive(rpc, f, t1, x, y, t) });
+    rejected.push(...(found.rejected ?? []));
     launches += await insertMany(db, "platform_launches", ["chain_id", "platform", "version", "pool_ref", "community_token", "stock_token", "creator", "currency0", "currency1", "fee", "tick_spacing", "hooks", "liquidity_model", "launch_supply_raw", "launch_block", "launch_tx", "launch_time", "config", "source"],
       found.launches.filter((d) => stocks.has(d.quote)).map((d) => [a.chainId, a.platform, a.version, d.pool_ref, d.community_token, d.quote, d.creator, d.currency0, d.currency1, d.fee, d.tick_spacing, d.hooks, a.liquidityModel, d.supply_raw.toString(), d.launch_block.toString(), d.launch_tx, d.launch_time, JSON.stringify(d.config), d.source]),
       { 16: "to_timestamp(?)" });

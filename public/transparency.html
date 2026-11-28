@@ -59,7 +59,7 @@ if (!s.ok) {
     card(`${n(d.nav_feeds.independently_confirmed)}`, "with a verified NAV feed", `of ${n(d.assets_tracked)} tracked: NAV history, risk and market context exist only for these`),
     card(n(d.dex_pools_verified.tokens), "with verified DEX pools", `${n(d.dex_pools_verified.count)} pools verified, of ${n(d.dex_pools_verified.discovered)} discovered`),
     card(n(d.nav_rounds_indexed.count), "NAV rounds indexed", d.nav_rounds_indexed.first ? `from ${esc(d.nav_rounds_indexed.first.slice(0, 10))} to ${esc((d.nav_rounds_indexed.last || "").slice(0, 10))}` : ""),
-    card(n(d.tokens_with_confirmed_corporate_actions ?? null), "with a confirmed corporate action on record", `${n(d.corporate_action_records_confirmed)} applied actions confirmed onchain and against SEC filings, plus ${n(d.calendar_entries)} announced calendar entries`),
+    card(n(d.tokens_with_confirmed_corporate_actions ?? null), "with a confirmed corporate action on record", `${n(d.corporate_action_records_confirmed)} confirmed records (${n(d.corporate_actions_applied_confirmed ?? null)} applied onchain, the rest scheduled), plus ${n(d.calendar_entries)} announced calendar entries`),
     card(`${n(d.research_runs.ok)}/${n(d.research_runs.total)}`, "research runs ok", d.research_runs.last_finished_at ? `last ${esc(ago(d.research_runs.last_finished_at))} · ${esc(d.research_runs.last_outcome || "")}` : ""),
     // payments are shown only when the onchain count is available (no "unavailable" placeholder card)
     ...(d.x402_payments ? [card(n(d.x402_payments.external_paying_wallets), "external paying wallets", "wallets other than keldrin's payout wallet that paid for an answer")] : []),

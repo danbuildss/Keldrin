@@ -46,6 +46,11 @@ await t("free report unknown token", "/v1/report?token=ZZZc", (r, b) => [r.statu
 await t("MCP tools/list", "/mcp", (r, b) => [r.status === 200 && b.result?.tools?.length === 12, `${b.result?.tools?.length} tools`], mcp({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
 await t("MCP get_market_context", "/mcp", (r, b) => [r.status === 200 && b.result?.isError === false, b.result?.content?.[0]?.text?.slice(0, 90)], mcp({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_market_context", arguments: { token: "NVDAc" } } }));
 await t("MCP get_nav_history", "/mcp", (r, b) => [r.status === 200 && b.result?.isError === false, b.result?.content?.[0]?.text?.slice(0, 90)], mcp({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "get_nav_history", arguments: { token: "NVDAc", from: "2026-11-20" } } }));
+await t("developer docs page", "/docs", (r, b) => [r.status === 200 && /keldrin documentation/.test(String(b)), r.headers.get("content-type")]);
+await t("contact page", "/contact", (r, b) => [r.status === 200 && /Talk to keldrin/.test(String(b)), r.headers.get("content-type")]);
+await t("adoption page", "/adoption", (r, b) => [r.status === 200 && /Onchain adoption/.test(String(b)), r.headers.get("content-type")]);
+await t("adoption overview (Clanker + Bankr)", "/v1/pairs/overview", (r, b) => [r.status === 200 && Array.isArray(b.data) && (b.meta?.platforms ?? []).some((p) => p.platform === "bankr"), `${b.meta?.totals?.launches} launches, ${b.meta?.totals?.stocks} stocks`]);
+await t("contact rejects bad input", "/v1/contact", (r, b) => [r.status === 400 && b.error?.code === "BAD_KIND", b.error?.code], { method: "POST", headers: { "content-type": "application/json" }, body: j({ name: "x" }) });
 await t("feedback rejects bad input", "/v1/feedback", (r, b) => [r.status === 400 && b.error?.code === "BAD_EMAIL", b.error?.code], { method: "POST", headers: { "content-type": "application/json" }, body: j({ email: "nope" }) });
 await t("feedback cannot be read (GET)", "/v1/feedback", (r, b) => [r.status === 404 || r.status === 405, `${r.status} ${b.error?.code ?? ""}`]);
 await t("other writes refused", "/v1/events", (r, b) => [r.status === 405, b.error?.code], { method: "POST" });

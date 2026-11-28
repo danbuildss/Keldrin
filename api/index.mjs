@@ -11537,11 +11537,23 @@ var bankrDoppler = {
         for (const l of await ctx.getLogs({ address: BANKR.poolManager, topic0: BANKR_TOPICS.initialize }, null, lo, hi, order)) pools.set(l.transactionHash.toLowerCase() + "|" + addrOf2(l.topics[2]) + "|" + addrOf2(l.topics[3]), l);
       }
     }
+    const times = /* @__PURE__ */ new Map();
+    for (const x of mine) if (x.c.time !== null) times.set(x.c.block, x.c.time);
+    for (const b of new Set(mine.filter((x) => !times.has(x.c.block)).map((x) => x.c.block))) {
+      const blk = await ctx.rpc("eth_getBlockByNumber", ["0x" + b.toString(16), false]);
+      if (!blk) throw new Error(`block ${b} unavailable`);
+      times.set(b, Number(BigInt(blk.timestamp)));
+    }
     const launches = [];
+    const rejected = [];
     for (const { c, d } of mine) {
       const [c0, c1] = [c.asset, c.numeraire].sort();
       const init = pools.get(c.tx + "|" + c0 + "|" + c1);
-      if (!init || addrWord2(init.data, 2) !== c.initializer || c.time === null) continue;
+      if (!init || addrWord2(init.data, 2) !== c.initializer) {
+        rejected.push({ pool_ref: "asset:" + c.asset, reason: !init ? "no Uniswap v4 Initialize for the asset and stock in the launch transaction" : `pool hook ${addrWord2(init.data, 2)} is not the launch's initializer ${c.initializer}` });
+        continue;
+      }
+      c.time = times.get(c.block);
       launches.push({
         community_token: c.asset,
         quote: c.numeraire,
@@ -11560,7 +11572,7 @@ var bankrDoppler = {
         source: `${BANKR.airlock} Create log ${c.tx}#${c.index}; getAssetData at block ${ctx.to}`
       });
     }
-    return { launches, skipped };
+    return { launches, skipped, rejected };
   },
   swapFilter: { address: BANKR.poolManager, topic0: BANKR_TOPICS.swap },
   decodeSwap(log) {
@@ -12292,7 +12304,7 @@ async function stats(db2) {
     one("SELECT count(*)::int AS n FROM assets"),
     one("SELECT count(*)::int AS n, count(*) FILTER (WHERE v.verdict = 'CONFIRMED')::int AS confirmed FROM nav_feeds f LEFT JOIN LATERAL (SELECT verdict FROM nav_reviews r WHERE r.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) v ON true WHERE f.chain_id = $1", [CHAIN_ID]),
     one(`SELECT count(*)::int AS n, to_char(min(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first, to_char(max(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last FROM nav_rounds`),
-    one("SELECT count(*)::int AS n, count(DISTINCT lower(payload->'asset'->>'contract_address'))::int AS tokens FROM confirmed_records"),
+    one("SELECT count(*)::int AS n, count(DISTINCT lower(payload->'asset'->>'contract_address'))::int AS tokens, count(*) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied, count(DISTINCT lower(payload->'asset'->>'contract_address')) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied_tokens FROM confirmed_records"),
     one("SELECT count(DISTINCT entry_id)::int AS n FROM calendar_entries"),
     // served pools only: those in each token's latest CONFIRMED review (the same rule as /v1/assets/{c}/dex)
     one("SELECT count(*) FILTER (WHERE v.verdict = 'CONFIRMED' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v.detail->'covered') c WHERE lower(c) = lower(p.venue || ':' || p.pool_ref)))::int AS n, count(DISTINCT lower(p.token_address)) FILTER (WHERE v.verdict = 'CONFIRMED' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v.detail->'covered') c WHERE lower(c) = lower(p.venue || ':' || p.pool_ref)))::int AS tokens, count(*)::int AS discovered FROM dex_pools p LEFT JOIN LATERAL (SELECT verdict, detail FROM dex_reviews r WHERE r.chain_id = p.chain_id AND lower(r.token_address) = lower(p.token_address) ORDER BY checked_at DESC LIMIT 1) v ON true WHERE p.chain_id = $1", [CHAIN_ID]),
@@ -12319,7 +12331,9 @@ async function stats(db2) {
         nav_feeds: { total: feeds.n, independently_confirmed: feeds.confirmed },
         nav_rounds_indexed: { count: rounds.n, first: rounds.first, last: rounds.last },
         corporate_action_records_confirmed: records.n,
+        corporate_actions_applied_confirmed: records.applied,
         tokens_with_confirmed_corporate_actions: records.tokens,
+        tokens_with_applied_corporate_actions: records.applied_tokens,
         tokens_monitored_for_corporate_actions: assets.n,
         calendar_entries: calendar.n,
         dex_pools_verified: { count: pools.n, tokens: pools.tokens, discovered: pools.discovered },
@@ -12443,7 +12457,7 @@ async function handle(db2, req, res) {
       return send(res, 429, err3("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
     }
     if (isFeedback) {
-      const max = p === "/v1/contact" ? 16 * 1024 : 4 * 1024;
+      const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
       const raw = await readBody(req, max);
       if (raw === null) return send(res, 413, err3("TOO_LARGE", `request body over ${max / 1024} KB`), void 0, "no-store");
       let body;
@@ -12470,7 +12484,7 @@ async function handle(db2, req, res) {
       return send(res, out.status, out.body, void 0, "no-store");
     }
     if (p === "/mcp") return send(res, 405, err3("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/pairs", "/v1/pairs/overview", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/pairs", "/v1/pairs/overview", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
       if (contract && !ADDR3.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));

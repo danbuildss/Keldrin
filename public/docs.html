@@ -137,7 +137,7 @@ npx -y keldrin mcp</code></pre>
 
 <h2 id="verification">Verification methodology</h2>
 <ul>
-<li><b>Two code paths.</b> The research robot indexes; a separate verifier, with its own code, its own database login (it can only add reviews) and where possible a different data provider (Base's public RPC instead of the robot's), re-derives each fact. Only CONFIRMED facts are served.</li>
+<li><b>Two code paths.</b> The research robot indexes; a separate verifier, with its own code, its own database login (it can only add reviews), re-derives each fact. Pool and NAV checks and receipt spot checks use a different data provider (Base's public RPC); large log recounts use the robot's provider with independent decoding. Only CONFIRMED facts are served.</li>
 <li><b>Fail closed.</b> Any mismatch is REJECTED and never served; an unreadable source is UNSURE and retried. A token whose identity check fails gets nothing beyond its registry entry.</li>
 <li><b>Exact values.</b> Multipliers are integers (WAD), NAV points carry round ids, DEX reads name their block, SEC facts link the filing. Append-only storage: corrections are new revisions, never edits.</li>
 <li><b>Recheck it yourself.</b> <code>npx keldrin verify-nav</code> and <code>verify-dex</code>; every response names its source.</li>
@@ -154,14 +154,14 @@ npx -y keldrin mcp</code></pre>
 <h2 id="errors">Error responses and unknown states</h2>
 <p>Errors are <code>{"error": {"code", "message", "hint"}}</code> and are never charged.</p>
 <div class="scroll"><table><thead><tr><th>HTTP</th><th>Code</th><th>Meaning</th></tr></thead><tbody>
-<tr><td>400</td><td>BAD_ADDRESS, TOKEN_REQUIRED, BAD_PAGE, BAD_SINCE, BAD_LIMIT, BAD_CURSOR, UNKNOWN_PLATFORM</td><td>Fix the input (an exact 0x address, a valid parameter)</td></tr>
+<tr><td>400</td><td>BAD_ADDRESS, TOKEN_REQUIRED, BAD_PAGE, BAD_SINCE, BAD_LIMIT, BAD_CURSOR, UNKNOWN_PLATFORM; website forms: BAD_KIND, BAD_NAME, BAD_EMAIL, BAD_MESSAGE, TOO_LONG</td><td>Fix the input (an exact 0x address, a valid parameter)</td></tr>
 <tr><td>402</td><td>FREE_TRIES_USED</td><td>Today's 3 free snapshots/reports are used; <code>pay</code> lists the x402 links</td></tr>
 <tr><td>404</td><td>UNKNOWN_ASSET, UNKNOWN_SYMBOL, UNKNOWN_RECORD, NO_NAV_FEED, NOT_FOUND</td><td>Not tracked, or no verified NAV feed for this token</td></tr>
 <tr><td>405</td><td>METHOD_NOT_ALLOWED</td><td>Read-only API: use GET (POST only for <code>/mcp</code> and the website forms)</td></tr>
 <tr><td>409</td><td>AMBIGUOUS_SYMBOL</td><td>Several tokens share the symbol: pass the address</td></tr>
 <tr><td>413</td><td>TOO_LARGE</td><td>Request body too large</td></tr>
 <tr><td>429</td><td>RATE_LIMITED</td><td>Slow down; see <code>retry-after</code></td></tr>
-<tr><td>503</td><td>INCOMPLETE, NAV_NOT_ENABLED, NAV_NOT_VERIFIED, FREE_TRIES_UNAVAILABLE, DB_UNAVAILABLE</td><td>A complete, verified answer can't be built right now; retry in a minute</td></tr>
+<tr><td>503</td><td>INCOMPLETE, NAV_NOT_ENABLED, NAV_NOT_VERIFIED, FREE_TRIES_UNAVAILABLE, DB_UNAVAILABLE, CONTACT_UNAVAILABLE</td><td>A complete, verified answer can't be built right now; retry in a minute</td></tr>
 </tbody></table></div>
 <p>Inside successful answers, missing data is explicit: fields such as <code>unavailable_reason</code>, <code>nav_unavailable_reason</code>, <code>value_at_nav_unavailable_reason</code> and <code>missing</code> say why a value is absent. Treat <code>null</code> as unknown, never as zero.</p>
 

@@ -121,8 +121,8 @@ async function logs(rpc: Rpc, address: string, topics: (string | string[] | null
 }
 
 export async function verifyBankrScans(db: PGlite, logsRpc: Rpc, receiptRpc: Rpc = (m, p) => navTransport.rpc(m, p), limit = 20, spot = 8): Promise<Record<string, number>> {
-  const scans = (await db.query<{ scan_id: string; from_block: string; to_block: string; stocks: string[] | null }>(
-    `SELECT s.scan_id, s.from_block::text AS from_block, s.to_block::text AS to_block, s.stocks FROM platform_scans s
+  const scans = (await db.query<{ scan_id: string; from_block: string; to_block: string; stocks: string[] | null; rejected: { pool_ref: string }[] | null }>(
+    `SELECT s.scan_id, s.from_block::text AS from_block, s.to_block::text AS to_block, s.stocks, s.rejected FROM platform_scans s
       WHERE s.platform=$1 AND s.version=$2 AND NOT EXISTS (SELECT 1 FROM platform_scan_reviews r WHERE r.scan_id=s.scan_id AND r.verdict IN ('CONFIRMED','REJECTED'))
         AND (SELECT count(*) FROM platform_scan_reviews u WHERE u.scan_id=s.scan_id AND u.verdict='UNSURE') < 3
       ORDER BY s.from_block LIMIT ${Math.max(1, Math.floor(limit))}`, [BK.platform, BK.version])).rows;
@@ -150,7 +150,10 @@ export async function verifyBankrScans(db: PGlite, logsRpc: Rpc, receiptRpc: Rpc
       const recount = new Set(ours);
       const extra = stored.filter((t) => !recount.has(t));
       add("every stored launch in the window is a Bankr launch in the independent recount", extra.length === 0 ? "CONFIRMED" : "REJECTED", `recount ${ours.length}, stored ${stored.length}, stored but not recounted ${extra.length}`);
-      add("launches recounted but not stored are few (pool not found)", ours.length - stored.length <= Math.max(2, Math.ceil(ours.length * 0.005)) ? "CONFIRMED" : "UNSURE", `${ours.length - stored.length} missing`);
+      // every recounted launch is either stored or listed by the indexer as rejected (with its reason): nothing silent
+      const storedSet = new Set(stored), rej = new Set((s.rejected ?? []).map((r) => r.pool_ref.replace(/^asset:/, "").toLowerCase()));
+      const unaccounted = ours.filter((t) => !storedSet.has(t) && !rej.has(t));
+      add("every recounted Bankr launch is stored or explicitly rejected by the indexer", unaccounted.length === 0 ? "CONFIRMED" : "REJECTED", `${unaccounted.length} unaccounted${unaccounted.length ? ": " + unaccounted.slice(0, 3).join(", ") : ""}; ${rej.size} rejected with a reason`);
       // swaps in every stored pool launched up to the end of the window
       const pools = (await db.query<{ pool_ref: string; s0: boolean }>("SELECT lower(pool_ref) AS pool_ref, lower(stock_token) < lower(community_token) AS s0 FROM platform_launches WHERE platform=$1 AND version=$2 AND launch_block <= $3", [BK.platform, BK.version, s.to_block])).rows;
       const s0 = new Map(pools.map((p) => [p.pool_ref, p.s0]));

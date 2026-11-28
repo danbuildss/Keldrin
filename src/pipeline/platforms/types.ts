@@ -34,7 +34,7 @@ export interface PlatformAdapter {
   label: string;
   /** Optional: find launches itself (used instead of launchFilter/decodeLaunch/completeLaunch). Returns only this
    *  platform's launches paired with a stock in ctx.stocks; `skipped` counts launches of other apps on the same rails. */
-  discover?(ctx: DiscoverCtx): Promise<{ launches: DiscoveredLaunch[]; skipped: number }>;
+  discover?(ctx: DiscoverCtx): Promise<{ launches: DiscoveredLaunch[]; skipped: number; rejected?: { pool_ref: string; reason: string }[] }>;
   platform: string; // 'clanker'
   version: string; // 'v5'
   chainId: number;

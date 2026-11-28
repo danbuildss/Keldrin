@@ -423,14 +423,13 @@ form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
   // live data (free routes only; never the metered snapshot)
   getJson("/health").then((h) => {
     const d = h.data;
-    countTo($("#n-assets"), d.assets);
+    countTo($("#n-assets"), d.assets_identity_verified ?? d.assets);
     if (d.last_run) { $("#st-run").textContent = "record live · last research run " + ago(d.last_run.finished_at) + " · " + d.last_run.outcome; $("#band-block").textContent = "BLOCK " + Number(d.last_run.head_block).toLocaleString(); }
   }).catch(() => ($("#st-run").textContent = "status unavailable right now"));
   getJson("/v1/market/session").then((m) => ($("#n-session").textContent = m.data.session)).catch(() => {});
-  getJson("/v1/stats").then((st) => { countTo($("#n-dex"), st.data.dex_pools_verified.tokens); countTo($("#n-ca"), st.data.tokens_with_confirmed_corporate_actions ?? 0); }).catch(() => { $("#n-dex").textContent = "—"; $("#n-ca").textContent = "—"; });
+  getJson("/v1/stats").then((st) => { countTo($("#n-feeds"), st.data.nav_feeds.independently_confirmed); countTo($("#n-dex"), st.data.dex_pools_verified.tokens); countTo($("#n-ca"), st.data.tokens_with_confirmed_corporate_actions ?? 0); }).catch(() => { for (const k of ["#n-feeds", "#n-dex", "#n-ca"]) $(k).textContent = "—"; });
   getJson("/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_assets", arguments: { with_nav_only: true } } }) }).then((j) => {
     const list = j.result.structuredContent.data;
-    countTo($("#n-feeds"), list.length);
     const parts = list.map((a) => "<span><b>" + esc(a.symbol) + "</b> " + esc(a.contract_address.slice(0, 6) + "…" + a.contract_address.slice(-4)) + " · multiplier " + esc((Number(a.multiplier_wad) / 1e18).toFixed(4)) + "</span>").join("");
     $("#ticker").innerHTML = parts + parts;
     const nv = list.find((a) => a.symbol === "NVDAc");

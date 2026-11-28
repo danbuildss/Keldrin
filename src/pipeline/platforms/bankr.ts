@@ -102,11 +102,25 @@ export const bankrDoppler: PlatformAdapter = {
         for (const l of await ctx.getLogs({ address: BANKR.poolManager, topic0: BANKR_TOPICS.initialize }, null, lo, hi, order)) pools.set(l.transactionHash.toLowerCase() + "|" + addrOf(l.topics[2]) + "|" + addrOf(l.topics[3]), l);
       }
     }
+    // block times: from the log when the provider includes them, otherwise from the block itself
+    const times = new Map<bigint, number>();
+    for (const x of mine) if (x.c.time !== null) times.set(x.c.block, x.c.time);
+    for (const b of new Set(mine.filter((x) => !times.has(x.c.block)).map((x) => x.c.block))) {
+      const blk = (await ctx.rpc("eth_getBlockByNumber", ["0x" + b.toString(16), false])) as { timestamp: string } | null;
+      if (!blk) throw new Error(`block ${b} unavailable`); // fail the run rather than drop launches
+      times.set(b, Number(BigInt(blk.timestamp)));
+    }
     const launches: DiscoveredLaunch[] = [];
+    const rejected: { pool_ref: string; reason: string }[] = [];
     for (const { c, d } of mine) {
       const [c0, c1] = [c.asset, c.numeraire].sort();
       const init = pools.get(c.tx + "|" + c0 + "|" + c1);
-      if (!init || addrWord(init.data, 2) !== c.initializer || c.time === null) continue; // no matching pool: not served
+      if (!init || addrWord(init.data, 2) !== c.initializer) {
+        // recorded, never silently dropped: the verifier's recount must account for every one
+        rejected.push({ pool_ref: "asset:" + c.asset, reason: !init ? "no Uniswap v4 Initialize for the asset and stock in the launch transaction" : `pool hook ${addrWord(init.data, 2)} is not the launch's initializer ${c.initializer}` });
+        continue;
+      }
+      c.time = times.get(c.block)!;
       launches.push({
         community_token: c.asset, quote: c.numeraire, pool_ref: init.topics[1].toLowerCase(), creator: "", supply_raw: d!.totalSupply,
         currency0: c0, currency1: c1, fee: Number(word(init.data, 0)), tick_spacing: Number(int256(word(init.data, 1))), hooks: c.initializer,
@@ -115,7 +129,7 @@ export const bankrDoppler: PlatformAdapter = {
         source: `${BANKR.airlock} Create log ${c.tx}#${c.index}; getAssetData at block ${ctx.to}`,
       });
     }
-    return { launches, skipped };
+    return { launches, skipped, rejected };
   },
 
   swapFilter: { address: BANKR.poolManager, topic0: BANKR_TOPICS.swap },
