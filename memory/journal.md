@@ -47,3 +47,7 @@
 2026-11-28 — #26 merged before its independent review finished; the review found 7 fixes (no blockers), done in a follow-up. Production showed the payment count unavailable (public RPC throttling) and cached as success. Lesson: a fallback that returns 200 must not be cached like a real answer; and finish review before asking for a merge, saying so clearly.
 
 2026-11-28 — Roadmap approved; Phase 1 built: risk endpoint, coverage levels, robot-stored payment count, privacy/terms. Competitor and issuer research changed the plan: the onchain adoption layer is free elsewhere (StocksOnChain, Pegproof), so keldrin doubles down on NAV history plus corporate-action reconciliation, with Robinhood then Ondo as the next issuers. Lesson: read competitors' live machine files before prioritising; my first P0 (supply/mint-burn) would have rebuilt a free product.
+
+2026-11-28 — CD-004/005 (Stanislou, Clanker ecosystem) research: Clanker v5, coverage audit, stock-pair intelligence. Nothing built. Lesson: check token decimals before computing volume (stock tokens are 8 decimals), and never assume block time (Base is 0.2 s now).
+
+2026-11-28 — Built the Clanker v5 stock-pair integration and the coverage fixes. Lesson: the independent review caught that Clanker's swap event logs the stock after tax on buys but before tax on sells; always test both trade directions against real ERC-20 transfers before publishing volume.

@@ -14,6 +14,12 @@ export function underlyingTicker(tokenSymbol: string): string | null {
   return /^[A-Z][A-Z0-9.]{0,9}c$/.test(tokenSymbol) ? tokenSymbol.slice(0, -1) : null;
 }
 
+/** The ticker as SEC writes it: share classes use a dash ("BRK.Bc" -> "BRK-B"; SEC lists Berkshire as BRK-B). */
+export function secTicker(tokenSymbol: string): string | null {
+  const t = underlyingTicker(tokenSymbol);
+  return t ? t.replace(/\./g, "-") : null;
+}
+
 type EntityHit = { _id: string; _source: { entity?: string; tickers?: string } };
 
 /** Pure selection rule, separated for tests: exactly one hit whose ticker list contains the ticker. */

@@ -223,3 +223,15 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
   - `nav-verify`, `dex-verify` and `earnings-verify` use `KELDRIN_VERIFIER_URL` when that secret exists, and otherwise log that they fall back to the writer login.
 - **Link previews.** Every page has og:image (public/og.png, 1200×630, brand colours) plus a Twitter large-image card.
 - **PR #22** (the superseded Vercel analytics PR) closed.
+
+## Clanker v5 stock pairs and coverage fixes (2026-11-28, founder: "Approve everything and build")
+- **Real-chain run on a fresh local database** (Base mainnet, Alchemy for the indexer, public RPC for the verifier):
+  - `platforms-index`: blocks 53,331,374..63,455,122 → 547 launches paired with verified stocks, 5,502 swaps, 5,502 tax events, 0 rejected (~80 s).
+  - `platforms-verify`: 547 of 547 pools CONFIRMED (pool id, pinned hook, `isLaunchToken`, the hook's own `poolConfig` token/stock/frozen tax, launch receipt); the scan window CONFIRMED (exact recount of launches, swaps, tax events, per-swap tax pairing with 0 unpaired, and gross volume; receipt spot checks on the public RPC). ~8 min, almost all of it public-RPC pacing.
+  - Result through block 63,455,122: 53 stocks, 547 launches, 122 pools traded, 5,502 swaps; NVDAc 132 launches / 2,022 swaps / 1,070.22 NVDAc gross (20.04 tax); MUc 2,366 swaps.
+- **Independent review** (separate context) found 1 blocker + 6 should-fix, all fixed:
+  - Blocker: on sells the swap logs the stock BEFORE tax (buys: after). Confirmed on mainnet (sell tx 0x9123ad43…: pool released 15,902,377, tax 318,047, trader received 15,584,330). Volume is now computed per swap by direction; the verifier recounts gross with its own pairing. Real buy and sell receipts are test fixtures.
+  - One bad window no longer freezes data (re-scan of REJECTED / thrice-UNSURE windows; newest scan per start block wins); the verified stock set is stored per scan and used by the verifier; a newly verified stock triggers one full re-scan; coverage's `onchain_adoption` uses the same verified windows as the endpoint; a coverage failure now gives `null` capabilities (Explorer keeps asking) instead of `false`; rejected pools are counted separately from pending ones; the hook's frozen tax is cross-checked; page parameters validated.
+- **DEX discovery for all 435 tokens**, batched: ~30 s (was ~35 min one by one). Local run: 758 pools on 82 tokens; `dex-verify` CONFIRMED 82 of 82.
+- **Tests:** 168 pass (11 new for platforms, 1 for coverage reasons, 1 for the SEC ticker).
+- **Not yet in production:** migrations 013/017 must be applied before merging (the API reads the new tables); the robot backfills on its first run after merge.

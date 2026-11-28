@@ -1,4 +1,23 @@
-# Status | 2026-11-28 (roadmap approved; Phase 1 "launch ready" in progress)
+# Status | 2026-11-28 (Clanker v5 / coverage research done; awaiting founder decision)
+
+**Now (2026-11-28): Clanker v5 integration and coverage fixes BUILT** (approved: "Approve everything and build").
+Real-chain run: 547 stock-paired launches on 53 stocks, 5,502 swaps, all 547 pools and the recount independently
+CONFIRMED. Independent review found a sell-side tax error and 6 robustness gaps; all fixed. New: `/v1/assets/{c}/adoption`,
+`/v1/pairs`, `/v1/pairs/overview`, MCP `get_adoption` / `list_stock_pairs` (12 tools), `/adoption` page, Explorer
+section, a reason for every missing capability, DEX discovery for all 435 tokens. **Next:** apply migrations 013/017 on
+Supabase, founder merges the PR, the robot backfills on its first run; then founder tells Stanislou (draft provided).
+Not a partnership.
+
+**Latest (2026-11-28, CD-004/005).** Stanislou (Clanker ecosystem) tested the API and asked for Clanker v5 support
+and wider coverage. Research done, **nothing built**: docs/research/CLANKER_V5.md, ASSET_COVERAGE_AUDIT.md,
+STOCK_PAIR_INTELLIGENCE.md. Key findings: v5 pools price the community token *in* the stock, so they can never give a
+stock price (hooked pools stay excluded from DEX pricing); 546 stock-paired launches on 53 stocks, 5,477 swaps;
+13/435 full coverage because Coinbase publishes only 14 NAV feeds and the 14th (COINc) is not yet in its token
+registry. Corrected: Base blocks are 0.2 s, not 2 s (ONCHAIN_EQUITY_INTELLIGENCE.md). **Next:** founder approves or
+rejects the stock-pair MVP and the coverage fixes; founder sends the reply and questions to Stanislou.
+Launch video C is made; ideas A and B saved in docs/launch-video/IDEAS.md.
+
+## Earlier on 2026-11-28 (roadmap approved; Phase 1 "launch ready")
 
 **Current state.** Live at https://keldrin.vercel.app:
 - REST API, remote MCP (10 tools), CLI 0.7.1 on npm, and the MCP Registry listing (0.7.1, active).

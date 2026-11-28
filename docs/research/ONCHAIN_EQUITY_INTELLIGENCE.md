@@ -5,8 +5,12 @@ built. The numbers below were measured on Base mainnet through our Alchemy RPC o
 
 ## 1. What we measured onchain
 
-The window is the last 43,200 blocks, about 24 h at 2 s per block, read with `eth_getLogs` for ERC-20 `Transfer`
-on the token contract:
+The window is the last 43,200 blocks, read with `eth_getLogs` for ERC-20 `Transfer`
+on the token contract.
+
+> **Correction (2026-11-28):** this note first said the window was "about 24 h at 2 s per block". That was wrong.
+> Base blocks are now 0.2 s apart (measured: block 63,422,387 at 2026-11-28; see docs/research/CLANKER_V5.md §2), so
+> 43,200 blocks is about **2.4 hours**, not a day. The counts below are per ~2.4 h. They were not re-measured over 24 h.
 
 | Token | Raw supply (tokens) | Transfers | Mints (from 0x0) | Burns (to 0x0) | Distinct addresses seen |
 |---|---|---|---|---|---|
@@ -18,7 +22,7 @@ What this tells us:
   `Transfer` logs from or to the zero address, and each one comes with a block number and transaction hash we can
   serve as proof. No mint or burn happened in this window, so issuance is lumpy and history has to be read from token
   creation onward. (An all-time mint/burn and holder scan was started, then stopped at the founder's request; still to do.)
-- **Transfers are not trades.** About 4,000 NVDAc transfers a day touch only about 240 addresses. Many of them pass
+- **Transfers are not trades.** About 4,000 NVDAc transfers in ~2.4 hours touch only about 240 addresses. Many of them pass
   through pools and routers. Trading volume has to come from pool `Swap` events, not from token transfers.
 - **Raw supply is not equity exposure.** Share-equivalents are raw × multiplier ÷ 1e18. A dollar value needs the
   multiplier at that block and a clear statement of which price is used: the NAV, which is a total-return reference,

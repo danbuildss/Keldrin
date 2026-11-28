@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { declarationCandidates, pickEntity, underlyingTicker } from "../src/pipeline/company.ts";
+import { declarationCandidates, pickEntity, secTicker, underlyingTicker } from "../src/pipeline/company.ts";
 import { actionKind, normName } from "../src/pipeline/reconcile.ts";
 
 // Hit shapes as returned by efts.sec.gov/LATEST/search-index (observed 2026-11-27).
@@ -23,6 +23,8 @@ test("underlying ticker from Coinbase token symbols", () => {
   assert.equal(underlyingTicker("SNDKc"), "SNDK");
   assert.equal(underlyingTicker("GOOGL"), null);
   assert.equal(underlyingTicker("c"), null);
+  assert.equal(secTicker("BRK.Bc"), "BRK-B", "SEC writes share classes with a dash");
+  assert.equal(secTicker("GOOGLc"), "GOOGL");
 });
 
 test("declaration candidates: relevant 8-K items or 6-K, inside the window before the action only", () => {

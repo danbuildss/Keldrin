@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin onchain adoption</title>
+<meta name="description" content="How tokenized stocks are used as pair assets on launch platforms on Base: launches, swaps and volume per stock, from verified pools.">
+<meta property="og:title" content="keldrin onchain adoption">
+<meta property="og:description" content="How tokenized stocks are used as pair assets on launch platforms on Base: launches, swaps and volume per stock, from verified pools.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://keldrin.vercel.app/adoption">
+<meta property="og:image" content="https://keldrin.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: intelligence for programmable equities. The verified record for tokenized stocks on Base.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://keldrin.vercel.app/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap" id="main"><section><span class="label">Onchain adoption</span><p class="skeleton" style="margin:14px 0">reading verified launch-platform pools…</p></section></main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, getJson, nav, badge } from "/site.js";
+nav("Adoption");
+const main = $("#main");
+async function load() {
+  const ov = await getJson("/v1/pairs/overview?platform=clanker");
+  if (!ov.ok) { main.innerHTML = `<section><span class="label">Onchain adoption</span><p class="note" style="margin-top:12px">Adoption data is unavailable right now (${esc(ov.body?.error?.code || ov.status)}). Try again in a minute.</p></section>`; return; }
+  const m = ov.body.meta, t = m.totals, p = (m.platforms || [])[0] || {};
+  const rows = ov.body.data.map((r) => `<tr><td><a class="sym" href="/explorer?token=${encodeURIComponent(r.symbol)}">${badge(r.symbol, 26)}${esc(r.symbol)}</a></td><td>${Number(r.launches)}</td><td>${Number(r.pools_traded)}</td><td>${Number(r.swaps.all)}</td><td>${Number(r.swaps["7d"])}</td><td>${Number(r.swaps["24h"])}</td><td class="mono">${esc(r.stock_volume_gross.all)}</td><td>${r.has_verified_nav ? '<span class="pill good">NAV</span>' : '<span class="pill">no NAV</span>'}</td></tr>`).join("");
+  main.innerHTML = `<section class="rv"><span class="label">Onchain adoption · Clanker v5</span><h1>Which stocks builders pair with.</h1>
+    <p class="lead">Community tokens launched on Clanker v5 with a Coinbase tokenized stock as their pair, and the trading in those pools. Read from Base and independently verified, pool by pool.</p>
+    <div class="grid g4" style="margin-top:22px"><div class="panel"><span class="label">Stocks paired</span><h2>${Number(t.stocks)}</h2></div><div class="panel"><span class="label">Verified launches</span><h2>${Number(t.launches)}</h2></div><div class="panel"><span class="label">Pools traded</span><h2>${Number(t.pools_traded)}</h2></div><div class="panel"><span class="label">Swaps, all time</span><h2>${Number(t.swaps_all)}</h2></div></div></section>
+    <section style="padding-top:0"><div class="scroll"><table><thead><tr><th>Stock</th><th>Launches</th><th>Pools traded</th><th>Swaps</th><th>7d</th><th>24h</th><th>Stock volume (gross, in stock tokens)</th><th>Keldrin NAV</th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="note">No verified launches yet.</td></tr>'}</tbody></table></div>
+    <p class="note" style="margin-top:10px">Verified through block ${esc(p.verified_through_block ?? "—")}${p.verified_through_time ? ` (${esc(p.verified_through_time.replace("T", " ").slice(0, 16))} UTC)` : ""}; 24h and 7d end there. Sorted by swaps. A factual table, not a ranking or a recommendation.</p></section>
+    <section class="panel"><span class="label">How to read this</span><ul class="note" style="margin:8px 0 0 18px;line-height:1.7">
+      <li>These pools price the community token <b>in</b> the stock. They are not a price for the stock: for that, see the stock's DEX price in the Explorer.</li>
+      <li>Volume is the stock side of each swap. Gross = what traders paid or received, including Clanker's buy/sell tax; the tax alone is on each stock's page.</li>
+      <li>Only pools that pass an independent check are counted (pool id, Clanker's own hook and factory records, launch receipt and tax), and only blocks whose recount matched. No wash-trade filtering.</li>
+      <li>Dollar values appear on a stock's page only where keldrin has a verified Chainlink NAV, as an estimate.</li>
+      <li>API: <a href="/v1/pairs/overview?platform=clanker">/v1/pairs/overview</a> · <span class="mono">/v1/pairs?stock=0x…</span> · <span class="mono">/v1/assets/{contract}/adoption</span> · MCP tools get_adoption and list_stock_pairs.</li>
+      <li>${esc(m.disclaimer)}</li></ul></section>`;
+}
+load().catch((e) => (main.innerHTML = `<section><p class="note">Could not load live data right now. ${esc(e.message)}</p></section>`));
+</script>
+</body>
+</html>

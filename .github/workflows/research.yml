@@ -92,6 +92,16 @@ jobs:
           BASE_RPC_BEARER: ${{ secrets.BASE_RPC_BEARER }}
           KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+      - name: Launch platforms (Clanker v5 stock-paired pools) and their independent review
+        # approved 2026-11-28 (docs/ECOSYSTEM_INTEGRATIONS.md); incremental from the last finalized block scanned
+        if: ${{ !cancelled() }}
+        run: node src/cli.ts platforms-index --db=pg && node src/cli.ts platforms-verify --db=pg
+        env:
+          BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
+          BASE_RPC_BEARER: ${{ secrets.BASE_RPC_BEARER }}
+          KELDRIN_VERIFIER_URL: ${{ secrets.KELDRIN_VERIFIER_URL }}
+          KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
       # The run's evidence files are a private artifact for review; nothing is committed or published.
       - if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

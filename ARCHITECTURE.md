@@ -24,3 +24,16 @@ v0.3 (Phase 0, proposed): see PHASE0_PLAN.md §6.
 ## Note (2026-11-27, competitive review; no direction change)
 - Don't build a DEX price engine. If market context needs a live DEX price or premium, prefer integrating an existing evidenced source (Proof of Stock, MIT, onchain reads) after checking its terms, or reuse its approach with attribution.
 - Keldrin's market context stays anchored on what only Keldrin has: the Chainlink round history, which lets it tell "expected closed" from "unexpectedly stale" per feed, with the round id.
+
+## Proposed (2026-11-28, ecosystem integrations): NOT approved
+Detail: docs/ECOSYSTEM_INTEGRATIONS.md.
+- **Platform adapters, shared core.** Each launch platform (first Clanker v5) is one adapter that only knows its own
+  contracts and events. The core (finalized-block cursors, append-only store, identity matching against `assets`,
+  verifier framework and role, NAV valuation, API/MCP/Explorer) is shared and never coupled to a platform.
+- **Platform-neutral tables:** `platforms`, `platform_launches`, `platform_pools`, `pool_activity`, `pool_reviews`,
+  `platform_scans`. Platform is a column and an API filter, not a table or route per platform.
+- **Hooked pools are their own kind.** `hooks` and `liquidity_model` are stored explicitly; hooked pools never enter
+  the stock DEX price (`dex_pools` / `/v1/assets/{c}/dex`).
+- **Same verification rule for every platform:** served only after an independent CONFIRMED review; platform-specific
+  checks live in the adapter.
+- **One platform at a time:** Clanker v5 complete and verified before any other adapter.
