@@ -263,3 +263,14 @@ test("bankr verifier: a Bankr pool is CONFIRMED; another integrator, stock or ho
   assert.ok(judgeBankrPool({ ...p, tick_spacing: 60 }, assetData(BANKR.integrator), slot0).some((c) => c.verdict === "REJECTED" && /pool id/.test(c.claim)));
   assert.ok(judgeBankrPool(p, null, slot0).some((c) => c.verdict === "UNSURE"), "unreadable is UNSURE, never CONFIRMED");
 });
+
+test("adoption overview: sort=7d ranks by the last 7 days and reports launches_7d", async () => {
+  const { db } = await indexedAndReviewed();
+  try {
+    const ov = (await pairsOverview(db, new URLSearchParams({ sort: "7d" }))).body as any;
+    assert.equal(ov.data[0].symbol, "TESTc");
+    assert.equal(typeof ov.data[0].launches_7d, "number");
+  } finally {
+    await db.close();
+  }
+});

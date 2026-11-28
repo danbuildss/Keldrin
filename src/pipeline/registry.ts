@@ -19,6 +19,7 @@ export type AssetIdentity = {
   multiplier_wad: string | null;
   registry_multiplier_double: number | null;
   first_mint_date: string | null;
+  total_supply_raw?: string | null; // tokens in existence at observed_block ("0" = registered, none issued yet)
   observed_block: string;
   checks: { name: string; result: "pass" | "fail" | "unknown"; detail?: string }[];
   identity_state: "verified" | "mismatch" | "incomplete";
@@ -33,10 +34,11 @@ export async function verifyIdentities(tokens: RegistryToken[], block: bigint): 
     { address: a, fn: "decimals" as const },
     { address: a, fn: "extraMetadata" as const, args: ["isin"] },
     { address: a, fn: "multiplier" as const },
+    { address: a, fn: "totalSupply" as const },
   ]);
   const r = await readMany(calls, block);
   return tokens.map((t, i) => {
-    const [isB20, sym, dec, isin, mult] = r.slice(i * 5, i * 5 + 5) as [boolean | null, string | null, number | null, string | null, bigint | null];
+    const [isB20, sym, dec, isin, mult, supply] = r.slice(i * 6, i * 6 + 6) as [boolean | null, string | null, number | null, string | null, bigint | null, bigint | null];
     const checks: AssetIdentity["checks"] = [];
     const c = (name: string, ok: boolean | null, detail?: string) => checks.push({ name, result: ok === null ? "unknown" : ok ? "pass" : "fail", detail });
     c("factory_is_b20", isB20);
@@ -60,6 +62,7 @@ export async function verifyIdentities(tokens: RegistryToken[], block: bigint): 
       multiplier_wad: mult?.toString() ?? null,
       registry_multiplier_double: typeof t.multiplier === "number" ? t.multiplier : null,
       first_mint_date: t.first_mint_date ?? null,
+      total_supply_raw: supply === null ? null : supply.toString(),
       observed_block: block.toString(),
       checks,
       identity_state: state,

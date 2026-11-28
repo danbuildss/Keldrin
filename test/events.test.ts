@@ -132,3 +132,44 @@ test("a database failure returns a generic 500 without internal details", async 
     srv.close();
   }
 });
+
+// Bankr agent review fixes (2026-11-28): plain-English status, "coming up" filter, issued vs registered, leaderboard
+import { statusDescription } from "../src/api/events.ts";
+test("status_description says in plain English what each status means", () => {
+  assert.match(statusDescription({ status: "predicted", expected_adjustment_date: "2026-12-23" }), /expected to apply on or around 2026-12-23; not yet applied/);
+  assert.match(statusDescription({ status: "predicted" }), /date not yet known/);
+  assert.match(statusDescription({ status: "late", expected_adjustment_date: "2026-11-01" }), /^Overdue/);
+  assert.match(statusDescription({ status: "late", adjusted_at: "2026-11-06T00:00:00Z", payable_date: "2026-10-29" }), /more than a day after .*2026-10-29/);
+  assert.match(statusDescription({ status: "verified_matched", adjusted_at: "2026-09-14T18:29:45Z" }), /2026-09-14, matching/);
+  assert.match(statusDescription({ status: "unknown" }), /unknown/i);
+});
+
+test("bundled handler: within_days, supply_state, leaderboard sort and their validation", async () => {
+  const { db, srv, get } = await setup();
+  try {
+    const all = await get("/v1/events");
+    for (const e of all.body.data) assert.equal(typeof e.status_description, "string", e.ticker);
+    assert.equal((await get("/v1/events?within_days=abc")).body.error.code, "BAD_WITHIN_DAYS");
+    assert.equal((await get("/v1/events?within_days=400")).status, 400);
+    const w = await get("/v1/events?within_days=7");
+    assert.equal(w.status, 200);
+    assert.equal(w.body.meta.within_days, 7);
+    for (const e of w.body.data) assert.ok(!e.adjusted_at, "only not-yet-applied events: " + e.ticker);
+    const a = await get("/v1/assets");
+    assert.equal(a.status, 200);
+    for (const x of a.body.data) {
+      assert.ok(["issued", "registered_not_issued", "unknown"].includes(x.supply_state));
+      assert.equal(typeof x.missing_explained, "object");
+    }
+    assert.equal(typeof a.body.meta.supply_states, "object");
+    const lb = await get("/v1/adoption/leaderboard");
+    assert.equal(lb.status, 200);
+    assert.ok(Array.isArray(lb.body.data));
+    assert.equal((await get("/v1/adoption/leaderboard?sort=price")).body.error.code, "BAD_SORT");
+    assert.equal((await get("/v1/pairs/overview?sort=7d")).status, 200);
+    assert.equal((await get("/v1/pairs?sort=7d")).status, 400);
+  } finally {
+    srv.close();
+    await db.close();
+  }
+});

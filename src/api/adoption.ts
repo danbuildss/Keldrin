@@ -50,17 +50,18 @@ async function allVerified(db: PGlite, platform?: string | null): Promise<Verifi
   return out;
 }
 
-type Agg = { stock_token: string; symbol: string; decimals: number; coverage_nav: boolean; launches: number; pools_pending: number; pools_rejected: number; pools_traded: number; swaps_all: number; swaps_7d: number; swaps_24h: number; vol_all: string; vol_7d: string; vol_24h: string; tax_all: string; tax_7d: string; tax_24h: string; first_launch: string | null; last_trade_block: string | null; last_trade_time: string | null };
+type Agg = { stock_token: string; symbol: string; decimals: number; coverage_nav: boolean; launches: number; pools_pending: number; pools_rejected: number; pools_traded: number; swaps_all: number; swaps_7d: number; swaps_24h: number; vol_all: string; vol_7d: string; vol_24h: string; tax_all: string; tax_7d: string; tax_24h: string; first_launch: string | null; last_trade_block: string | null; last_trade_time: string | null; launches_7d: number };
 
 async function aggregate(db: PGlite, v: NonNullable<Verified>, stock?: string): Promise<Agg[]> {
   return (await db.query<Agg>(
-    `WITH ok AS (
-       SELECT l.* FROM platform_launches l
-        WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($6)" : ""}
-          AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'),
+    `WITH lr AS (
+       -- each pool's latest review, once (the newest checked_at wins, as before)
+       SELECT DISTINCT ON (pool_ref) pool_ref, verdict FROM platform_pool_reviews ORDER BY pool_ref, checked_at DESC),
      rev AS (
-       SELECT lower(l.stock_token) AS k, COALESCE((SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1), 'none') AS verdict
-         FROM platform_launches l WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4),
+       SELECT l.*, lower(l.stock_token) AS k, COALESCE(lr.verdict, 'none') AS verdict
+         FROM platform_launches l LEFT JOIN lr ON lr.pool_ref = l.pool_ref
+        WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($6)" : ""}),
+     ok AS (SELECT * FROM rev WHERE verdict = 'CONFIRMED'),
      -- per swap (Clanker v5, checked on mainnet): buys (stock paid in, delta < 0) log the stock AFTER tax, sells
      -- (delta > 0) log it BEFORE tax. gross = trade size including tax, net = excluding it, tax = the swap's own tax.
      sw AS (
@@ -68,28 +69,49 @@ async function aggregate(db: PGlite, v: NonNullable<Verified>, stock?: string): 
               CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw, 0) END AS v,
               COALESCE(s.tax_raw, 0) AS f, s.block_time AS bt
          FROM platform_swaps s JOIN ok o ON o.pool_ref = s.pool_ref WHERE s.block_number <= $4),
-     tx AS (SELECT k, f, bt FROM sw)
+     -- one pass per table (grouped), then joined: per-stock correlated subqueries over 100k+ swaps exceeded the
+     -- reader's 8 s statement timeout once Bankr was live
+     ls AS MATERIALIZED (SELECT lower(stock_token) AS k, count(*)::int AS launches, min(launch_time) AS first_launch,
+                   count(*) FILTER (WHERE launch_time > $5::timestamptz - interval '7 days')::int AS launches_7d
+              FROM ok GROUP BY 1),
+     rs AS MATERIALIZED (SELECT k, count(*) FILTER (WHERE verdict IN ('none','UNSURE'))::int AS pools_pending,
+                   count(*) FILTER (WHERE verdict = 'REJECTED')::int AS pools_rejected FROM rev GROUP BY 1),
+     ss AS MATERIALIZED (SELECT k, count(DISTINCT pool_ref)::int AS pools_traded, count(*)::int AS swaps_all,
+                   count(*) FILTER (WHERE block_time > $5::timestamptz - interval '7 days')::int AS swaps_7d,
+                   count(*) FILTER (WHERE block_time > $5::timestamptz - interval '24 hours')::int AS swaps_24h,
+                   sum(v) AS vol_all,
+                   sum(v) FILTER (WHERE block_time > $5::timestamptz - interval '7 days') AS vol_7d,
+                   sum(v) FILTER (WHERE block_time > $5::timestamptz - interval '24 hours') AS vol_24h,
+                   sum(f) AS tax_all,
+                   sum(f) FILTER (WHERE bt > $5::timestamptz - interval '7 days') AS tax_7d,
+                   sum(f) FILTER (WHERE bt > $5::timestamptz - interval '24 hours') AS tax_24h,
+                   max(block_number) AS last_trade_block, max(block_time) AS last_trade_time
+              FROM sw GROUP BY 1)
      SELECT a.contract_address AS stock_token, a.symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals,
             EXISTS (SELECT 1 FROM nav_feeds f WHERE lower(f.token_address)=lower(a.contract_address)) AS coverage_nav,
-            (SELECT count(*)::int FROM ok WHERE lower(ok.stock_token)=lower(a.contract_address)) AS launches,
-            (SELECT count(*)::int FROM rev WHERE rev.k=lower(a.contract_address) AND rev.verdict IN ('none','UNSURE')) AS pools_pending,
-            (SELECT count(*)::int FROM rev WHERE rev.k=lower(a.contract_address) AND rev.verdict = 'REJECTED') AS pools_rejected,
-            (SELECT count(DISTINCT pool_ref)::int FROM sw WHERE sw.k=lower(a.contract_address)) AS pools_traded,
-            (SELECT count(*)::int FROM sw WHERE sw.k=lower(a.contract_address)) AS swaps_all,
-            (SELECT count(*)::int FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '7 days') AS swaps_7d,
-            (SELECT count(*)::int FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '24 hours') AS swaps_24h,
-            (SELECT COALESCE(sum(v),0)::text FROM sw WHERE sw.k=lower(a.contract_address)) AS vol_all,
-            (SELECT COALESCE(sum(v),0)::text FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '7 days') AS vol_7d,
-            (SELECT COALESCE(sum(v),0)::text FROM sw WHERE sw.k=lower(a.contract_address) AND sw.block_time > $5::timestamptz - interval '24 hours') AS vol_24h,
-            (SELECT COALESCE(sum(f),0)::text FROM tx WHERE tx.k=lower(a.contract_address)) AS tax_all,
-            (SELECT COALESCE(sum(f),0)::text FROM tx WHERE tx.k=lower(a.contract_address) AND tx.bt > $5::timestamptz - interval '7 days') AS tax_7d,
-            (SELECT COALESCE(sum(f),0)::text FROM tx WHERE tx.k=lower(a.contract_address) AND tx.bt > $5::timestamptz - interval '24 hours') AS tax_24h,
-            (SELECT to_char(min(launch_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM ok WHERE lower(ok.stock_token)=lower(a.contract_address)) AS first_launch,
-            (SELECT max(block_number)::text FROM sw WHERE sw.k=lower(a.contract_address)) AS last_trade_block,
-            (SELECT to_char(max(block_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM sw WHERE sw.k=lower(a.contract_address)) AS last_trade_time
+            COALESCE(ls.launches, 0) AS launches,
+            COALESCE(rs.pools_pending, 0) AS pools_pending,
+            COALESCE(rs.pools_rejected, 0) AS pools_rejected,
+            COALESCE(ss.pools_traded, 0) AS pools_traded,
+            COALESCE(ss.swaps_all, 0) AS swaps_all,
+            COALESCE(ss.swaps_7d, 0) AS swaps_7d,
+            COALESCE(ss.swaps_24h, 0) AS swaps_24h,
+            COALESCE(ss.vol_all, 0)::text AS vol_all,
+            COALESCE(ss.vol_7d, 0)::text AS vol_7d,
+            COALESCE(ss.vol_24h, 0)::text AS vol_24h,
+            COALESCE(ss.tax_all, 0)::text AS tax_all,
+            COALESCE(ss.tax_7d, 0)::text AS tax_7d,
+            COALESCE(ss.tax_24h, 0)::text AS tax_24h,
+            to_char(ls.first_launch AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first_launch,
+            ss.last_trade_block::text AS last_trade_block,
+            to_char(ss.last_trade_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_trade_time,
+            COALESCE(ls.launches_7d, 0) AS launches_7d
        FROM assets a
+       LEFT JOIN ls ON ls.k = lower(a.contract_address)
+       LEFT JOIN rs ON rs.k = lower(a.contract_address)
+       LEFT JOIN ss ON ss.k = lower(a.contract_address)
       WHERE a.chain_id=$1 AND a.identity_state='verified' ${stock ? "AND lower(a.contract_address)=lower($6)" : ""}
-        AND (EXISTS (SELECT 1 FROM ok WHERE lower(ok.stock_token)=lower(a.contract_address)) ${stock ? "OR true" : ""})
+        AND (ls.k IS NOT NULL ${stock ? "OR true" : ""})
       ORDER BY 9 DESC, 5 DESC, 2`,
     stock ? [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time, stock] : [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time],
   )).rows;
@@ -117,7 +139,7 @@ function shape(r: Agg, v: NonNullable<Verified>, nav: { nav: number; round_id: s
   const taxKnown = !!a?.feeFilter; // Bankr: the hook's fee is not emitted as a stock amount, so only gross is served
   return {
     platform: v.platform, version: v.version, label: a?.label ?? v.platform,
-    launches: r.launches, pools_pending_verification: r.pools_pending, pools_rejected: r.pools_rejected, pools_traded: r.pools_traded,
+    launches: r.launches, launches_7d: r.launches_7d, pools_pending_verification: r.pools_pending, pools_rejected: r.pools_rejected, pools_traded: r.pools_traded,
     swaps: { all: r.swaps_all, "7d": r.swaps_7d, "24h": r.swaps_24h },
     stock_volume_net: taxKnown ? vol : null, platform_tax_in_stock: taxKnown ? tax : null, stock_volume_gross: gross,
     ...(taxKnown ? {} : { volume_note: "Gross stock volume only: the platform's fee is not emitted as a plain stock amount, so net and fee are not measured." }),
@@ -168,15 +190,19 @@ export async function pairsOverview(db: PGlite, q: URLSearchParams): Promise<Out
     if (!v) continue;
     for (const r of await aggregate(db, v)) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) });
   }
-  // one row per stock and platform, across platforms, sorted by swaps then launches
-  rows.sort((x, y) => ((y.swaps as Json).all as number) - ((x.swaps as Json).all as number) || (y.launches as number) - (x.launches as number));
+  // one row per stock and platform; sort=7d ranks by the last 7 days' builder activity (swaps, then launches)
+  const by7d = q.get("sort") === "7d";
+  const sw = (r: Json, k: string) => (r.swaps as Json)[k] as number;
+  rows.sort((x, y) => by7d
+    ? sw(y, "7d") - sw(x, "7d") || (y.launches_7d as number) - (x.launches_7d as number) || sw(y, "all") - sw(x, "all")
+    : sw(y, "all") - sw(x, "all") || (y.launches as number) - (x.launches as number));
   const sum = (k: string) => rows.reduce((n, r) => n + (r[k] as number), 0);
   const byPlatform: Record<string, { launches: number; swaps_all: number; stocks: number }> = {};
   for (const r of rows) {
     const b = (byPlatform[r.platform as string] ??= { launches: 0, swaps_all: 0, stocks: 0 });
     b.launches += r.launches as number; b.swaps_all += (r.swaps as Json).all as number; b.stocks += 1;
   }
-  return { status: 200, body: { data: rows, meta: metaFor(vs, { totals: { stocks: new Set(rows.map((r) => r.token)).size, launches: sum("launches"), pools_traded: sum("pools_traded"), swaps_all: rows.reduce((n, r) => n + ((r.swaps as Json).all as number), 0), by_platform: byPlatform }, note: "One row per stock and platform. Sorted by swaps, then launches. A factual table, not a ranking or a recommendation. Dollar values: per stock, GET /v1/assets/{contract}/adoption (NAV stocks only)." }) } };
+  return { status: 200, body: { data: rows, meta: metaFor(vs, { totals: { stocks: new Set(rows.map((r) => r.token)).size, launches: sum("launches"), pools_traded: sum("pools_traded"), swaps_all: rows.reduce((n, r) => n + ((r.swaps as Json).all as number), 0), by_platform: byPlatform }, sort: by7d ? "7d" : "all", note: "One row per stock and platform. Sorted by swaps, then launches (sort=7d: by the last 7 days). A factual table of onchain activity, not a recommendation. Dollar values: per stock, GET /v1/assets/{contract}/adoption (NAV stocks only)." }) } };
 }
 
 /** GET /v1/pairs?platform=&stock=&sort=launch|swaps&limit=&offset= : verified pools. */
@@ -188,27 +214,33 @@ export async function pairs(db: PGlite, q: URLSearchParams): Promise<Out> {
   const int = (v: string | null, d: number, lo: number, hi: number) => { const n = v === null ? d : Number(v); return Number.isSafeInteger(n) && n >= lo && n <= hi ? n : null; };
   const limit = int(q.get("limit"), 50, 1, 200), offset = int(q.get("offset"), 0, 0, 1_000_000);
   if (limit === null || offset === null) return { status: 400, body: { error: { code: "BAD_PAGE", message: "limit must be an integer 1..200 and offset an integer 0..1000000" } } };
-  const sort = q.get("sort") === "swaps" ? "swaps DESC, l.launch_block DESC" : "l.launch_block DESC";
+  const sort = q.get("sort") === "swaps" ? "swaps DESC, l.launch_block DESC, l.pool_ref" : "l.launch_block DESC, l.pool_ref";
   const vs = (await allVerified(db, platform)).filter(Boolean) as NonNullable<Verified>[];
   const out: Json[] = [];
   let total = 0;
   for (const v of vs) {
     const args: unknown[] = [CHAIN_ID, v.platform, v.version, v.through_block];
     if (stock) args.push(stock);
-    const where = `l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($5)" : ""}
-        AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'
-        AND EXISTS (SELECT 1 FROM assets av WHERE av.chain_id=l.chain_id AND lower(av.contract_address)=lower(l.stock_token) AND av.identity_state='verified')`;
-    total += (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM platform_launches l WHERE ${where}`, args)).rows[0].n;
+    // each pool's latest review and swap totals computed once and joined (per-row subqueries were too slow for Bankr)
+    const base = `WITH lr AS MATERIALIZED (SELECT DISTINCT ON (pool_ref) pool_ref, verdict FROM platform_pool_reviews ORDER BY pool_ref, checked_at DESC),
+      ok AS MATERIALIZED (
+        SELECT l.* FROM platform_launches l JOIN lr ON lr.pool_ref = l.pool_ref AND lr.verdict = 'CONFIRMED'
+         WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($5)" : ""}
+           AND EXISTS (SELECT 1 FROM assets av WHERE av.chain_id=l.chain_id AND lower(av.contract_address)=lower(l.stock_token) AND av.identity_state='verified'))`;
+    total += (await db.query<{ n: number }>(`${base} SELECT count(*)::int AS n FROM ok`, args)).rows[0].n;
     const rows = (await db.query<Json & { decimals: number; vol: string; tax: string }>(
-      `SELECT l.pool_ref, l.community_token, l.stock_token, a.symbol AS stock_symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals, l.creator, l.launch_block::text AS launch_block, l.launch_tx,
+      `${base},
+      ps AS MATERIALIZED (
+        SELECT s.pool_ref, count(*)::int AS swaps,
+               sum(CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw,0) END) AS vol,
+               sum(COALESCE(s.tax_raw,0)) AS tax, max(s.block_number) AS last_trade_block
+          FROM platform_swaps s JOIN ok ON ok.pool_ref = s.pool_ref WHERE s.block_number <= $4 GROUP BY 1)
+      SELECT l.pool_ref, l.community_token, l.stock_token, a.symbol AS stock_symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals, l.creator, l.launch_block::text AS launch_block, l.launch_tx,
               to_char(l.launch_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS launch_time, l.fee, l.tick_spacing, l.hooks, l.liquidity_model,
               l.config->'buy_tax_pct' AS buy_tax_pct, l.config->'sell_tax_pct' AS sell_tax_pct, l.config->'anti_snipe_enabled' AS anti_snipe_enabled,
-              (SELECT count(*)::int FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS swaps,
-              (SELECT COALESCE(sum(CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw,0) END),0)::text FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS vol,
-              (SELECT COALESCE(sum(COALESCE(s.tax_raw,0)),0)::text FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS tax,
-              (SELECT max(s.block_number)::text FROM platform_swaps s WHERE s.pool_ref=l.pool_ref AND s.block_number <= $4) AS last_trade_block
-         FROM platform_launches l JOIN assets a ON lower(a.contract_address)=lower(l.stock_token)
-        WHERE ${where} ORDER BY ${sort} LIMIT ${limit} OFFSET ${offset}`, args)).rows;
+              COALESCE(ps.swaps, 0) AS swaps, COALESCE(ps.vol, 0)::text AS vol, COALESCE(ps.tax, 0)::text AS tax, ps.last_trade_block::text AS last_trade_block
+         FROM ok l JOIN assets a ON lower(a.contract_address)=lower(l.stock_token) LEFT JOIN ps ON ps.pool_ref = l.pool_ref
+        ORDER BY ${sort} LIMIT ${limit} OFFSET ${offset}`, args)).rows;
     for (const r of rows) {
       const { decimals, vol, tax, ...rest } = r;
       const taxKnown = !!ADAPTERS[`${v.platform}:${v.version}`]?.feeFilter;

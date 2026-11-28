@@ -25,7 +25,7 @@ keldrin tells you what happened, what is coming and what a Coinbase tokenized st
 | REST API | `https://keldrin.vercel.app/v1/...` (below) | free, fair use |
 | Remote MCP | `claude mcp add --transport http keldrin https://keldrin.vercel.app/mcp` | free |
 | CLI | `npx -y keldrin@0.7.1 context NVDAc` (no dependencies, Node 20+) | free |
-| Snapshot / report on keldrin | `GET /v1/snapshot`, `GET /v1/report?token=NVDAc` | 3 free complete answers per client per day, then 402 |
+| Snapshot / report on keldrin | `GET /v1/snapshot`, `GET /v1/report?token=NVDAc` | 3 free complete answers a day per network address (shared by every agent or user calling from that address), then 402; paid calls have no daily limit and need no account |
 | Snapshot / report via x402 | `https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot` and `.../keldrin-report` (also `https://keldrin.vercel.app/api/snapshot` and `/api/report`, which forward to them) | $0.05 USDC on Base per call |
 
 Docs: `https://keldrin.vercel.app/llms.txt` · contract: `https://keldrin.vercel.app/openapi.json`.
@@ -94,4 +94,4 @@ Rules:
 
 ## Privacy
 
-keldrin's API stores no request content. The free-try counter keeps a salted hash of the client address per day (deleted after 2 days), never the address itself. Paid calls pass through Bankr x402 Cloud.
+keldrin's API stores no request content. The free-try counter keeps a salted hash of the caller's network address per day (so agents on one shared server share one allowance) (deleted after 2 days), never the address itself. Paid calls pass through Bankr x402 Cloud.

@@ -1,0 +1,151 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+/* keldrin launch video A, "By the numbers". 21 s. White stage (video C is dark). Counters are set by seek(t) so every
+   frame is exact. Every number is read from keldrin's live API on the day of rendering (see NUMBERS below). */
+:root{--blue:#0000FF;--ink:#0B0B0F;--paper:#FFFFFF;--mute:#8A8A96;--line:#E3E6EC;--u:min(1vw,1vh)}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font-family:"Inter","Inter Display",sans-serif;-webkit-font-smoothing:antialiased}
+.stage{position:absolute;inset:0;overflow:hidden}
+.cap{font-family:"JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase}
+.scene{position:absolute;inset:0;opacity:0}
+@keyframes show{from{opacity:0}to{opacity:1}}@keyframes hide{from{opacity:1}to{opacity:0}}
+@keyframes up{from{transform:translateY(110%)}to{transform:none}}
+.line{display:block;overflow:hidden;line-height:1.02;padding-bottom:.08em}.line>span{display:inline-block;transform:translateY(110%)}
+.blue{color:var(--blue)}
+.grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:calc(var(--u)*10) calc(var(--u)*10);opacity:.55}
+
+/* scene 1: the hook */
+.s1{animation:show .3s ease .1s both,hide .3s ease 3.05s forwards}
+.s1 .wrap{position:absolute;left:7%;right:7%;top:28%}
+.s1 .a{font-size:calc(var(--u)*8.6);font-weight:650;letter-spacing:-.045em}
+.s1 .l1>span{animation:up .6s cubic-bezier(.2,.8,.2,1) .25s forwards}
+.s1 .l2>span{animation:up .6s cubic-bezier(.2,.8,.2,1) .45s forwards}
+.s1 .l3>span{animation:up .6s cubic-bezier(.2,.8,.2,1) 1.55s forwards}
+.s1 .l3{color:var(--blue)}
+.uline{position:relative;display:inline-block}.uline::after{content:"";position:absolute;left:0;right:0;bottom:.04em;height:.07em;background:var(--blue);transform:scaleX(0);transform-origin:left;animation:barX .5s cubic-bezier(.6,0,.2,1) 2.15s forwards}
+@keyframes barX{to{transform:scaleX(1)}}
+
+/* scene 2: blue wipe with the mark */
+.wipe{position:absolute;inset:0;background:var(--blue);transform:translateX(-101%);animation:wipeIn .45s cubic-bezier(.7,0,.2,1) 3.0s forwards,wipeOut .45s cubic-bezier(.7,0,.2,1) 4.55s forwards}
+@keyframes wipeIn{to{transform:none}}@keyframes wipeOut{from{transform:none}to{transform:translateX(101%)}}
+.s2{animation:show .1s linear 3.3s both,hide .15s ease 4.55s forwards}
+.s2 .mark{position:absolute;left:50%;top:44%;width:calc(var(--u)*14);height:calc(var(--u)*14);translate:-50% -50%;fill:#fff;animation:pop .6s cubic-bezier(.2,1.4,.3,1) 3.35s both}
+@keyframes pop{from{scale:.3;rotate:14deg}to{scale:1;rotate:0}}
+.s2 .t{position:absolute;left:0;right:0;top:62%;text-align:center;color:#fff;font-size:calc(var(--u)*1.9)}
+
+/* counter scenes */
+.cnt .wrap{position:absolute;left:7%;right:7%;top:24%}
+.cnt .idx{display:flex;align-items:center;gap:calc(var(--u)*1.2);font-size:calc(var(--u)*1.6);color:var(--mute)}
+.cnt .idx::before{content:"";width:calc(var(--u)*1.1);height:calc(var(--u)*1.1);background:var(--blue)}
+.cnt .n{font-size:calc(var(--u)*24);font-weight:700;letter-spacing:-.065em;line-height:.95;font-variant-numeric:tabular-nums;margin-top:calc(var(--u)*1.6)}
+.cnt .lab{font-size:calc(var(--u)*4.4);font-weight:600;letter-spacing:-.03em;margin-top:calc(var(--u)*3.2)}
+.cnt .sub{font-size:calc(var(--u)*1.7);color:var(--mute);margin-top:calc(var(--u)*1.6)}
+.ruler{position:absolute;left:7%;right:7%;bottom:13%;height:calc(var(--u)*3);border-bottom:2px solid var(--ink)}
+.ruler i{position:absolute;bottom:0;width:1px;background:var(--ink)}
+.ruler b{position:absolute;left:0;bottom:-2px;height:4px;background:var(--blue);width:0}
+.s3{animation:show .2s ease 4.75s both,hide .25s ease 7.05s forwards}
+.s4{animation:show .2s ease 7.15s both,hide .25s ease 9.45s forwards}
+.s5{animation:show .2s ease 9.55s both,hide .25s ease 11.85s forwards}
+.s6{animation:show .2s ease 11.95s both,hide .25s ease 14.45s forwards}
+.cnt .lab>span{display:inline-block}
+.s3 .lab .line>span{animation:up .5s cubic-bezier(.2,.8,.2,1) 5.0s forwards}
+.s4 .lab .line>span{animation:up .5s cubic-bezier(.2,.8,.2,1) 7.4s forwards}
+.s5 .lab .line>span{animation:up .5s cubic-bezier(.2,.8,.2,1) 9.8s forwards}
+.s6 .lab .line>span{animation:up .5s cubic-bezier(.2,.8,.2,1) 12.2s forwards}
+.cnt .sub{opacity:0}
+.s3 .sub{animation:show .4s ease 6.0s forwards}.s4 .sub{animation:show .4s ease 8.4s forwards}.s5 .sub{animation:show .4s ease 10.8s forwards}.s6 .sub{animation:show .4s ease 13.2s forwards}
+.chips{display:flex;gap:calc(var(--u)*1.2);margin-top:calc(var(--u)*2.2)}
+.chip{font-size:calc(var(--u)*1.5);padding:calc(var(--u)*.6) calc(var(--u)*1.2);color:#fff;opacity:0}
+.chip.c{background:#111}.chip.b{background:var(--blue)}
+.s6 .chip.c{animation:show .25s ease 13.35s forwards}.s6 .chip.b{animation:show .25s ease 13.5s forwards}
+
+/* scene 7: proof lines */
+.s7{animation:show .2s ease 14.55s both,hide .25s ease 17.75s forwards}
+.s7 .wrap{position:absolute;left:7%;right:7%;top:24%}
+.s7 .p{font-size:calc(var(--u)*6.6);font-weight:650;letter-spacing:-.04em}
+.s7 .p1>span{animation:up .55s cubic-bezier(.2,.8,.2,1) 14.7s forwards}
+.s7 .p2>span{animation:up .55s cubic-bezier(.2,.8,.2,1) 15.55s forwards}
+.s7 .p3>span{animation:up .55s cubic-bezier(.2,.8,.2,1) 16.4s forwards}
+.s7 .p em{font-style:normal;color:var(--blue)}
+
+/* scene 8: end card */
+.s8{background:var(--blue);animation:show .12s linear 17.8s both}
+.s8 .mark{position:absolute;left:7%;top:9%;width:calc(var(--u)*7);height:calc(var(--u)*7);fill:#fff;animation:pop .6s cubic-bezier(.2,1.4,.3,1) 17.85s both}
+.s8 .wrap{position:absolute;left:7%;right:7%;top:36%}
+.s8 .w{font-size:calc(var(--u)*15);font-weight:700;letter-spacing:-.06em;color:#fff}
+.s8 .w>span{animation:up .7s cubic-bezier(.2,.8,.2,1) 18.0s forwards}
+.s8 .t{font-size:calc(var(--u)*2.6);color:#fff;opacity:0;margin-top:calc(var(--u)*1);animation:show .5s ease 18.55s forwards}
+.s8 .foot{position:absolute;left:7%;right:7%;bottom:8%;display:flex;justify-content:space-between;font-size:calc(var(--u)*1.8);color:rgba(255,255,255,.88);opacity:0;animation:show .5s ease 18.9s forwards}
+.fadeAll{position:absolute;inset:0;background:#fff;opacity:0;animation:show .5s ease 20.5s forwards}
+.bar{position:absolute;left:7%;right:7%;top:6%;display:flex;justify-content:space-between;font-size:calc(var(--u)*1.5);color:var(--mute);animation:show .5s ease .2s both,hide .3s ease 17.6s forwards}
+</style></head>
+<body><div class="stage">
+  <div class="grid"></div>
+  <div class="bar cap"><span>keldrin · by the numbers</span><span id="asof">read live · —</span></div>
+
+  <div class="scene s1"><div class="wrap">
+    <span class="line l1 a"><span>Every tokenized stock</span></span>
+    <span class="line l2 a"><span>has a story.</span></span>
+    <span class="line l3 a"><span>Few can <span class="uline">prove it.</span></span></span>
+  </div></div>
+  <div class="wipe"></div>
+  <div class="scene s2">
+    <svg class="mark" viewBox="0 0 32 32"><path fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>
+    <div class="t cap">intelligence for programmable equities</div>
+  </div>
+
+  <div class="scene cnt s3"><div class="wrap"><div class="idx cap">01 · tracked</div><div class="n" id="n1">0</div>
+    <div class="lab"><span class="line"><span>tokenized stocks on Base</span></span></div><div class="sub cap">identity checked onchain · corporate actions on every one</div></div>
+    <div class="ruler" id="r1"></div></div>
+  <div class="scene cnt s4"><div class="wrap"><div class="idx cap">02 · chainlink</div><div class="n" id="n2">0</div>
+    <div class="lab"><span class="line"><span>NAV rounds, each with its <span class="blue">round id</span></span></span></div><div class="sub cap">re-readable onchain with getRoundData</div></div>
+    <div class="ruler" id="r2"></div></div>
+  <div class="scene cnt s5"><div class="wrap"><div class="idx cap">03 · dex</div><div class="n" id="n3">0</div>
+    <div class="lab"><span class="line"><span>DEX pools, verified onchain</span></span></div><div class="sub cap" id="sub3">prices read at one block</div></div>
+    <div class="ruler" id="r3"></div></div>
+  <div class="scene cnt s6"><div class="wrap"><div class="idx cap">04 · onchain adoption</div><div class="n" id="n4">0</div>
+    <div class="lab"><span class="line"><span>tokens launched against stocks</span></span></div><div class="sub cap" id="sub4">—</div>
+    <div class="chips cap"><span class="chip c">clanker</span><span class="chip b">bankr</span></div></div>
+    <div class="ruler" id="r4"></div></div>
+
+  <div class="scene s7"><div class="wrap">
+    <span class="line p1 p"><span>Every NAV has a <em>round id.</em></span></span>
+    <span class="line p2 p"><span>Every dividend has a <em>filing.</em></span></span>
+    <span class="line p3 p"><span>Every price has a <em>block.</em></span></span>
+  </div></div>
+
+  <div class="scene s8">
+    <svg class="mark" viewBox="0 0 32 32"><path fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>
+    <div class="wrap"><span class="line w"><span>keldrin</span></span><div class="t">The verified record for tokenized stocks on Base.</div></div>
+    <div class="foot cap"><span>keldrin.vercel.app</span><span>@usekeldrin</span></div>
+  </div>
+  <div class="fadeAll"></div>
+</div>
+<script>
+// NUMBERS: read from https://keldrin.vercel.app (/v1/stats, /v1/pairs/overview) on the day of rendering; set by render.
+const NUMBERS = window.NUMBERS || { asof: "28 nov 2026", tracked: 435, rounds: 36696, pools: 758, poolsTokens: 82, launches: 0, trades: 0, stocksPaired: 0 };
+document.getElementById("asof").textContent = "read live · " + NUMBERS.asof;
+document.getElementById("sub3").textContent = `across ${NUMBERS.poolsTokens} stocks · prices read at one block`;
+document.getElementById("sub4").textContent = `${NUMBERS.trades.toLocaleString("en-US")} trades · ${NUMBERS.stocksPaired} stocks · every pool verified`;
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => (x < 1 ? 1 - Math.pow(2, -10 * x) : 1); // fast start, long settle: an odometer landing
+// [value, start, duration] — exported so the sound script can tick with the digits
+const COUNTS = [[NUMBERS.tracked, 4.85, 1.2], [NUMBERS.rounds, 7.25, 1.2], [NUMBERS.pools, 9.65, 1.2], [NUMBERS.launches, 12.05, 1.2]];
+window.COUNTS = COUNTS;
+for (let k = 1; k <= 4; k++) {
+  const r = document.getElementById("r" + k);
+  for (let i = 0; i <= 40; i++) { const tick = document.createElement("i"); tick.style.left = (i * 2.5) + "%"; tick.style.height = (i % 10 === 0 ? 100 : i % 5 === 0 ? 60 : 30) + "%"; r.appendChild(tick); }
+  r.appendChild(document.createElement("b"));
+}
+window.seek = (t) => {
+  for (const a of document.getAnimations()) { a.pause(); a.currentTime = t * 1000; }
+  COUNTS.forEach(([v, s, d], i) => {
+    const p = ease(clamp((t - s) / d));
+    document.getElementById("n" + (i + 1)).textContent = Math.round(v * p).toLocaleString("en-US");
+    document.querySelector(`#r${i + 1} b`).style.width = (p * 100).toFixed(2) + "%";
+  });
+};
+window.seek(0);
+</script>
+</body></html>
