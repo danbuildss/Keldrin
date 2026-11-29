@@ -13133,6 +13133,17 @@ async function walletKind(rpc, address, blockTag = "latest") {
 // src/api/stockid.ts
 var GENESIS = { launch_block: 49874556, launch_time: "2026-08-12T12:40:59Z", pioneer_days: 7, edition: "Genesis Edition" };
 var DAY2 = 864e5;
+var COLOURS = {
+  pioneer: "#1400FF",
+  builder: "#0B1E6E",
+  diversified: "#5A2BE6",
+  holder: "#2F45D8",
+  specialist: "#123A9C",
+  former: "#3B3550",
+  explorer: "#24242B",
+  contract: "#33333B",
+  burn: "#2A2A30"
+};
 var LABELS = {
   burn: { title: "BURN ADDRESS", rule: "A well-known address that tokens are sent to in order to destroy them. Nobody controls it.", line: "Tokens sent here are gone for good. Nobody holds this address." },
   contract: { title: "CONTRACT", rule: "The address is an app contract (exchange, router, vault or pool), not a wallet. Smart wallets (EIP-7702, ERC-4337 accounts such as Coinbase Smart Wallet, and Safe multisigs) count as wallets.", line: "This address is an app contract, not a personal wallet." },
@@ -13280,7 +13291,7 @@ function cardSvg(d) {
   const titleSize = d.title.length > 17 ? 58 : d.title.length > 14 ? 64 : 72;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
 <rect width="1200" height="630" fill="#000"/>
-<rect x="20" y="20" width="1160" height="590" rx="32" fill="#1400FF"/>
+<rect x="20" y="20" width="1160" height="590" rx="32" fill="${COLOURS[d.label] ?? "#1400FF"}"/>
 <defs><clipPath id="o"><rect x="700" y="20" width="480" height="590" rx="32"/></clipPath></defs>
 <g clip-path="url(#o)"><g transform="translate(948,300) scale(0.82)">${orbit(d.address, d.stocks_held, d.label === "explorer")}</g></g>
 <text x="72" y="92" font-family="JetBrains Mono" font-size="18" letter-spacing="2" fill="#fff" fill-opacity="0.85">STOCK ID \xB7 GENESIS EDITION</text>
