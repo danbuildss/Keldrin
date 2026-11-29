@@ -11,7 +11,7 @@ const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 const day = (iso: string) => { const d = new Date(iso); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** One colour per coverage level, shared with the homepage and Explorer. */
-export const COVERAGE_COLOURS: Record<string, string> = { full: "#0000FF", market: "#7A6CFF", identity: "#8E8E9C", unverified: "#B04A4A", unknown: "#8E8E9C" };
+export const COVERAGE_COLOURS: Record<string, string> = { full: "#0000FF", market: "#6B5CF5", identity: "#6E6E7E", unverified: "#B04A4A", unknown: "#6E6E7E" };
 
 export type StockCard = {
   symbol: string; name: string | null; contract: string; coverage: string;

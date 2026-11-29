@@ -13523,7 +13523,7 @@ var day = (iso3) => {
   return `${d.getUTCDate()} ${MON2[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
 var esc2 = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-var COVERAGE_COLOURS = { full: "#0000FF", market: "#7A6CFF", identity: "#8E8E9C", unverified: "#B04A4A", unknown: "#8E8E9C" };
+var COVERAGE_COLOURS = { full: "#0000FF", market: "#6B5CF5", identity: "#6E6E7E", unverified: "#B04A4A", unknown: "#6E6E7E" };
 async function resolveAsset(db2, token) {
   const q = ADDR5.test(token) ? "SELECT contract_address, symbol, name FROM assets WHERE lower(contract_address) = lower($1)" : "SELECT contract_address, symbol, name FROM assets WHERE symbol = $1";
   const rows = (await db2.query(q, [token])).rows;
@@ -13806,7 +13806,7 @@ async function handleRoute(db2, req, res) {
       if (out.status === 200) await stockIdEvent(db2, "generated", out.body.data.label, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=600" : "no-store");
     }
-    const sk = p.match(/^\/stocks\/([A-Za-z0-9.\-]{1,24}|0x[0-9a-fA-F]{40})(\.png)?$/);
+    const sk = p.match(/^\/stocks\/(0x[0-9a-fA-F]{40}|[A-Za-z0-9.\-]{1,24}?)(\.png)?$/);
     if (sk) {
       const card = await stockCardData(db2, decodeURIComponent(sk[1]));
       if (!card) return send(res, 404, err3("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), void 0, "no-store");
