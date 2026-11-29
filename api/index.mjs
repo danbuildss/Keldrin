@@ -13162,6 +13162,7 @@ async function stockId(db2, address, rpc = publicRpc) {
     steps.push({ id, text, result: result(v), ms: Date.now() - t });
     return v;
   };
+  const registered = (await db2.query("SELECT count(*)::int n FROM assets")).rows[0].n;
   const toks = (await db2.query(
     `SELECT a.contract_address c, a.symbol, a.multiplier_wad::text m, COALESCE((a.identity->>'decimals_onchain')::int, 8) dec,
             (SELECT r.answer::text FROM nav_feeds f JOIN nav_rounds r ON r.feed_address = f.feed_address WHERE lower(f.token_address) = lower(a.contract_address) ORDER BY r.updated_at DESC LIMIT 1) nav,
@@ -13226,6 +13227,7 @@ async function stockId(db2, address, rpc = publicRpc) {
         more_stocks_than_pct: rank?.more_stocks_than_pct ?? null,
         clanker_launches: launches,
         is_contract: contractFinal,
+        registry: { registered, issued_on_base: toks.length },
         as_of: { holdings_block: block.toString(), index_block: meta?.to_block ?? null, index_time: meta?.to_time ?? null },
         steps
       },
@@ -13261,7 +13263,7 @@ function orbit(seed, dot, empty) {
 }
 function cardSvg(d) {
   const n = (v) => typeof v === "number" ? v.toLocaleString("en-US") : "\u2014";
-  const stats2 = d.label === "explorer" ? [["435", "Stocks registered"], ["138", "Issued on Base"], ["0", "Held here"]] : d.label === "contract" || d.label === "burn" ? [[n(d.stocks_held), "Stocks held"], ["\u2014", "Not ranked"], ["\u2014", d.label === "burn" ? "Burn address" : "Contract"]] : d.label === "builder" ? [[n(d.clanker_launches), d.clanker_launches === 1 ? "Stock launched" : "Stocks launched"], [d.holder_rank ? "#" + n(d.holder_rank) : "\u2014", "Holder rank"], [n(d.stocks_held), "Stocks held"]] : [[d.holder_rank ? "#" + n(d.holder_rank) : "\u2014", d.holder_rank ? "Holder rank" : "Rank pending"], [d.day_joined ? "Day " + n(d.day_joined) : "\u2014", "Joined"], [n(d.stocks_held), "Stocks held"]];
+  const stats2 = d.label === "explorer" ? [[n(d.registry?.registered), "Stocks registered"], [n(d.registry?.issued_on_base), "Issued on Base"], ["0", "Held here"]] : d.label === "contract" || d.label === "burn" ? [[n(d.stocks_held), "Stocks held"], ["\u2014", "Not ranked"], ["\u2014", d.label === "burn" ? "Burn address" : "Contract"]] : d.label === "builder" ? [[n(d.clanker_launches), d.clanker_launches === 1 ? "Stock launched" : "Stocks launched"], [d.holder_rank ? "#" + n(d.holder_rank) : "\u2014", "Holder rank"], [n(d.stocks_held), "Stocks held"]] : [[d.holder_rank ? "#" + n(d.holder_rank) : "\u2014", d.holder_rank ? "Holder rank" : "Rank pending"], [d.day_joined ? "Day " + n(d.day_joined) : "\u2014", "Joined"], [n(d.stocks_held), "Stocks held"]];
   const extra = [d.top_holding ? `Top holding ${d.top_holding}` : null, typeof d.more_stocks_than_pct === "number" && d.stocks_held > 0 && d.more_stocks_than_pct >= 50 ? `More stocks than ${d.more_stocks_than_pct}% of holders` : null, d.first_held ? `First held ${fmtDate(d.first_held)}` : null].filter(Boolean).join("  \xB7  ");
   const line = String(d.line);
   const words = line.split(" ");
