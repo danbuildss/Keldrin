@@ -147,3 +147,13 @@ test("stock id stats over time: cards revealed per UTC hour (24) and day (30), z
     assert.match(v.days[29].t, /^\d{4}-\d\d-\d\d$/);
   } finally { await db.close(); }
 });
+
+test("stock id: each identity has its own card colour, and every colour keeps white text readable", async () => {
+  const { COLOURS, LABELS } = await import("../src/api/stockid.ts");
+  for (const label of Object.keys(LABELS)) assert.ok(COLOURS[label], `colour for ${label}`);
+  assert.equal(new Set(Object.values(COLOURS)).size, Object.keys(COLOURS).length, "colours are distinct");
+  const lum = (hex: string) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  for (const [k, hex] of Object.entries(COLOURS)) assert.ok(1.05 / (lum(hex) + 0.05) >= 4.5, `${k} ${hex}: white text contrast below 4.5:1`);
+  const svg = cardSvg({ address: W(1), address_short: "x", label: "diversified", title: "DIVERSIFIED HOLDER", line: "x", stocks_held: 6, as_of: { index_time: "2026-11-29T14:00:00Z" } });
+  assert.match(svg, new RegExp(`fill="${COLOURS.diversified}"`));
+});
