@@ -11,6 +11,8 @@ import { marketNow } from "../lib/marketSession.ts";
 import { liveDex } from "./dex.ts";
 import { handleMcp } from "./mcp.ts";
 import { assetCheck } from "./assetCheck.ts";
+import { cardPng, stockId } from "./stockid.ts";
+import { stockIdEvent } from "./usage.ts";
 import { clientKind, clientName, logRequest, routeTemplate, usageSummary } from "./usage.ts";
 import { submitContact, submitFeedback } from "./feedback.ts";
 import { overview, stats } from "./stats.ts";
@@ -28,6 +30,7 @@ const ADDR = /^0x[0-9a-fA-F]{40}$/;
 
 // Successful reads may be cached at the CDN briefly (data changes at most once per research run);
 // errors are never cached.
+const escHtml = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 function send(res: ServerResponse, status: number, body: Json | string, type = "application/json", cacheOverride?: string) {
   const cache = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
   res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS" });
@@ -86,6 +89,7 @@ Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app ser
 - GET /v1/pairs/overview?platform=clanker|bankr&sort=all|7d — totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
 - GET /v1/assets/{contract}/check — Asset Check: documented pre-execution checks in one call (identity, issuance, official NAV + freshness, market session, verified DEX price, NAV/DEX gap, measured liquidity, upcoming corporate actions, multiplier), each with a result, reason code, timestamp and evidence, plus a rule-based status (all_checks_passed / review_required / insufficient_information / verification_failed). Not advice; never says a trade is safe
 - GET /research/latest.json (or .md) — weekly \"State of Tokenized Equities on Base\" dataset from verified records, with sources, methodology and limits; /research/index.json lists editions
+- GET /v1/stockid/{address} — Stock ID (Genesis Edition): for any Base address, Coinbase tokenized stocks held (live), first held, day joined, holder rank by first receipt among wallets, and an identity label from documented rules; card image at /stockid/{address}.png. Public chain data; no amounts
 - GET /v1/adoption/leaderboard — stocks ranked by builder activity in the last 7 days (swaps, then launches) on Clanker and Bankr; sort=all for all time
 - GET /v1/events?within_days=7 — corporate actions expected to apply in the next N days across all stocks, plus overdue ones (each event carries status_description)
 - GET /v1/assets/{contract}/risk — NAV-based risk from official daily closes: 30- and 60-day annualized volatility, max drawdown (since the first official close and over the last 90 closes, with peak and trough round ids), 1/5/20-day and since-start returns. Verified feeds only; method risk-1; facts from history, not a forecast
@@ -161,8 +165,9 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     // Non-GET routes: the remote MCP endpoint (JSON-RPC over POST; every tool is read-only) and the website feedback form.
     const isMcp = p === "/mcp" && req.method === "POST";
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
+    const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
     // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     const retry = rateLimited(fwd || req.socket?.remoteAddress || "unknown");
     if (retry !== null) {
@@ -229,6 +234,43 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
 
+    // Stock ID: Genesis Edition (founder-approved campaign): JSON, card PNG, share page, counters, campaign stats
+    if (isStockEvent) {
+      const raw = await readBody(req, 1024);
+      let b: { kind?: unknown; label?: unknown } = {};
+      try { b = JSON.parse(raw ?? "{}"); } catch { /* ignore */ }
+      const kind = typeof b.kind === "string" && ["downloaded", "share_clicked", "page_view", "failed"].includes(b.kind) ? b.kind : null;
+      if (!kind) return send(res, 400, err("BAD_EVENT", "kind must be downloaded, share_clicked, page_view or failed"), undefined, "no-store");
+      await stockIdEvent(db as never, kind, typeof b.label === "string" ? b.label : null, fwd || req.socket?.remoteAddress || "unknown");
+      return send(res, 200, { data: { ok: true } }, undefined, "no-store");
+    }
+    if (p === "/v1/stockid/stats") {
+      const st = await db.query<{ s: Json | string }>("SELECT stockid_stats() AS s").then((r) => r.rows[0]?.s).catch(() => null);
+      const idx = (await db.query<Json>("SELECT to_block::text, to_char(to_time AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') to_time, transfers, addresses, wallets_ever, wallets_now, contracts FROM holder_index_runs ORDER BY to_block DESC LIMIT 1").catch(() => ({ rows: [] }))).rows[0] ?? null;
+      return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, holder_index: idx }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude contracts. An address is not a person." } }, undefined, "public, max-age=60, s-maxage=120");
+    }
+    const sj = p.match(/^\/v1\/stockid\/(0x[0-9a-fA-F]{40})$/);
+    if (sj) {
+      const out = await stockId(db, sj[1]);
+      if (out.status === 200) await stockIdEvent(db as never, "generated", (out.body as Json & { data: { label: string } }).data.label, fwd || req.socket?.remoteAddress || "unknown");
+      return send(res, out.status, out.body as Json, undefined, out.status === 200 ? "public, max-age=60, s-maxage=600" : "no-store");
+    }
+    const sp = p.match(/^\/stockid\/(0x[0-9a-fA-F]{40})(\.png)?$/);
+    if (sp) {
+      const out = await stockId(db, sp[1]);
+      if (out.status !== 200) return send(res, out.status, out.body as Json, undefined, "no-store");
+      const d = (out.body as { data: Json }).data;
+      if (sp[2]) {
+        const png = await cardPng(d);
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=300, s-maxage=600", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" });
+        return res.end(Buffer.from(png));
+      }
+      const a = String(d.address), title = `${d.title} · Stock ID by keldrin`, desc = `${d.address_short} on Base: ${d.line} See how it was calculated and get yours.`;
+      const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escHtml(title)}</title>
+<meta name="description" content="${escHtml(desc)}"><meta property="og:title" content="${escHtml(title)}"><meta property="og:description" content="${escHtml(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="https://usekeldrin.co/stockid/${a}"><meta property="og:image" content="https://usekeldrin.co/stockid/${a}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="1200"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://usekeldrin.co/stockid/${a}.png"><link rel="canonical" href="https://usekeldrin.co/stockid/${a}"><meta http-equiv="refresh" content="0; url=/stockid?address=${a}"></head>
+<body style="background:#000;color:#fff;font-family:system-ui;text-align:center;padding:40px"><p><a style="color:#fff" href="/stockid?address=${a}">See this Stock ID</a></p></body></html>`;
+      return send(res, 200, html, "text/html; charset=utf-8", "public, max-age=60, s-maxage=600");
+    }
     // Weekly "State of Tokenized Equities" dataset (strategy v2 Phase 5): stored editions, JSON or Markdown
     const rp = p.match(/^\/research\/(latest|index|\d{4}-\d{2}-\d{2})\.(json|md)$/);
     if (rp) {

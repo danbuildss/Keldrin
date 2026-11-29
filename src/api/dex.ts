@@ -53,7 +53,7 @@ const rpcOnce: Rpc = async (method, params) => {
   return j.result;
 };
 
-async function multicall(rpc: Rpc, calls: Call[], block: bigint): Promise<(string | null)[]> {
+export async function multicall(rpc: Rpc, calls: Call[], block: bigint): Promise<(string | null)[]> {
   const data = encodeFunctionData({ abi: ABI, functionName: "aggregate3", args: [calls.map((c) => ({ target: c.target as Hex, allowFailure: true, callData: encodeFunctionData({ abi: ABI, functionName: c.fn as never, args: (c.args ?? []) as never }) }))] });
   const raw = (await rpc("eth_call", [{ to: MULTICALL3, data }, "0x" + block.toString(16)])) as Hex;
   const res = decodeFunctionResult({ abi: ABI, functionName: "aggregate3", data: raw }) as readonly { success: boolean; returnData: Hex }[];

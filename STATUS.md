@@ -19,6 +19,12 @@ and Transparency, private /usage page behind KELDRIN_ADMIN_TOKEN (founder sets i
 **Phase 4 Asset Check built:** `/v1/assets/{contract}/check` + MCP `check_asset` (13 tools), ten documented checks,
 rule-based status, never "safe to trade" (docs/research/ASSET_CHECK.md).
 
+**Stock ID: Genesis Edition built (2026-11-29):** /stockid generator, card PNG at /stockid/{address}.png, share page
+with X preview, campaign counters and /v1/stockid/stats. Holder index (migrations 020–022 + grants 026–028 applied):
+25.5M Transfers since block 49,874,556 → 78,248 wallets have held a Coinbase tokenized stock, 40,636 hold now, 2,398 app
+contracts excluded (as of block 63,863,672). Smart wallets count as wallets (EIP-7702 / ERC-4337 entryPoint()). 7/7
+sampled first-held dates match Alchemy's transfer history. Daily robot step `holders-index` keeps it current.
+
 **Phase 5 weekly dataset built:** robot step `weekly-report` (first edition on the next robot run), served at
 /research/latest.json|.md (docs/research/WEEKLY_INTELLIGENCE_REPORT.md). Migrations 019/025 applied.
 

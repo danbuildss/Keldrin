@@ -22,13 +22,15 @@ function tls() {
 export const TRIAL_CONSUME_SQL = "SELECT trial_consume($1, $2::date) AS n";
 /** Private request log (strategy v2 Phase 3): route template, status, latency, client type, hashed address. */
 export const REQUEST_LOG_SQL = "SELECT request_log($1, $2, $3, $4, $5, $6, $7, $8, $9) AS n";
+/** Stock ID campaign counter (kind, label, hashed client): no address. */
+export const STOCKID_EVENT_SQL = "SELECT stockid_event($1, $2, $3) AS n";
 /** Give back a reserved free try when the answer could not be completed. */
 export const TRIAL_REFUND_SQL = "SELECT trial_refund($1, $2::date) AS n";
 /** The website feedback insert (rate limited inside the function). */
 export const FEEDBACK_SQL = "SELECT feedback_submit($1, $2, $3, $4) AS result";
 /** The website contact / partnership form (rate limited inside the function). */
 export const CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS result";
-const WRITE_ALLOWED = new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL]);
+const WRITE_ALLOWED = new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL]);
 
 export function openPg(connectionString: string): ReadDb {
   if (!connectionString) throw new Error("DATABASE_URL is not set");

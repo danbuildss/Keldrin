@@ -1,0 +1,175 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { multicall, publicRpc, type Rpc } from "./dex.ts";
+import { walletKind } from "../pipeline/walletKind.ts";
+
+// Stock ID: Genesis Edition (founder-approved campaign, 2026-11-29). A shareable card for any Base address, built only
+// from public chain data and keldrin's records:
+//   - stocks held now: balanceOf for every issued Coinbase tokenized stock, read live in one multicall;
+//   - first held, day joined, holder rank, diversity percentile: from holder_index (every Transfer since the first mint,
+//     contracts excluded from ranks), as of its indexed block;
+//   - stocks launched: verified Clanker v5 launches whose creator is this address.
+// No amounts are shown or stored; the address itself is not stored (only the usual hashed usage record).
+
+export const GENESIS = { launch_block: 49_874_556, launch_time: "2026-08-12T12:40:59Z", pioneer_days: 30, edition: "Genesis Edition" } as const;
+const DAY = 86_400_000;
+type J = Record<string, any>;
+export type Step = { id: string; text: string; result: string; ms: number };
+
+export const LABELS: Record<string, { title: string; rule: string; line: string }> = {
+  burn: { title: "BURN ADDRESS", rule: "A well-known address that tokens are sent to in order to destroy them. Nobody controls it.", line: "Tokens sent here are gone for good. Nobody holds this address." },
+  contract: { title: "CONTRACT", rule: "The address is an app contract (exchange, router, vault or pool), not a wallet. Smart wallets (EIP-7702 and ERC-4337 accounts such as Coinbase Smart Wallet) count as wallets.", line: "This address is an app contract, not a personal wallet." },
+  builder: { title: "STOCK BUILDER", rule: "Launched at least one stock-paired token on Clanker v5 (verified pools).", line: "Launched tokens paired with tokenized stocks on Base." },
+  pioneer: { title: "EQUITY PIONEER", rule: `First received a tokenized stock within ${GENESIS.pioneer_days} days of the first mint on Base (12 Aug 2026).`, line: "Among the first addresses to hold tokenized stocks on Base." },
+  diversified: { title: "DIVERSIFIED HOLDER", rule: "Holds 5 or more tokenized stocks now.", line: "Holds a portfolio of tokenized stocks on Base." },
+  holder: { title: "EQUITY HOLDER", rule: "Holds 2 to 4 tokenized stocks now.", line: "Part of the programmable equity economy on Base." },
+  specialist: { title: "EQUITY SPECIALIST", rule: "Holds exactly 1 tokenized stock now.", line: "Conviction in one stock, onchain." },
+  former: { title: "FORMER HOLDER", rule: "Received tokenized stocks before but holds none now.", line: "Was here early. The economy is still being built." },
+  explorer: { title: "EARLY EXPLORER", rule: "Has never received a tokenized stock in this address.", line: "No tokenized stocks in this address yet. The programmable equity economy is just getting started." },
+};
+
+const ADDR = /^0x[0-9a-fA-F]{40}$/;
+const BURN = new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
+const short = (a: string) => a.slice(0, 6) + "…" + a.slice(-4);
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+export async function stockId(db: PGlite, address: string, rpc: Rpc = publicRpc): Promise<{ status: number; body: J }> {
+  if (!ADDR.test(address)) return { status: 400, body: { error: { code: "BAD_ADDRESS", message: "paste a Base wallet address (0x followed by 40 hex characters)" } } };
+  const a = address.toLowerCase();
+  const steps: Step[] = [];
+  const step = async <T>(id: string, text: string, fn: () => Promise<T>, result: (v: T) => string) => { const t = Date.now(); const v = await fn(); steps.push({ id, text, result: result(v), ms: Date.now() - t }); return v; };
+
+  // tokens and the official NAV per token (only to pick the top holding; never shown)
+  const toks = (await db.query<{ c: string; symbol: string; m: string; dec: number; nav: string | null; ndec: number | null }>(
+    `SELECT a.contract_address c, a.symbol, a.multiplier_wad::text m, COALESCE((a.identity->>'decimals_onchain')::int, 8) dec,
+            (SELECT r.answer::text FROM nav_feeds f JOIN nav_rounds r ON r.feed_address = f.feed_address WHERE lower(f.token_address) = lower(a.contract_address) ORDER BY r.updated_at DESC LIMIT 1) nav,
+            (SELECT f.decimals FROM nav_feeds f WHERE lower(f.token_address) = lower(a.contract_address) LIMIT 1) ndec
+       FROM assets a WHERE COALESCE((a.identity->>'total_supply_raw')::numeric, 0) > 0 OR a.identity->>'total_supply_raw' IS NULL ORDER BY a.symbol`)).rows;
+
+  const block = BigInt(await rpc("eth_blockNumber", []));
+  const kind = await step("wallet", "Checking the address on Base", async () => walletKind(rpc, a, "0x" + block.toString(16)), (k) => (k === "contract" ? "a contract (app, vault or router)" : "a wallet"));
+  const isContract = kind === "contract";
+  const bals = await step("holdings", `Reading ${toks.length} tokenized stocks on Base`, async () => multicall(rpc, toks.map((t) => ({ target: t.c, fn: "balanceOf", args: [a] })), block), (r) => { const n = r.filter((x) => x && BigInt(x) > 0n).length; return n ? `found ${n}` : "none held"; });
+  const held = toks.map((t, i) => ({ ...t, bal: bals[i] ? BigInt(bals[i]!) : 0n })).filter((t) => t.bal > 0n);
+  // top holding: largest value at the official NAV among NAV-backed holdings; otherwise the largest token balance
+  const value = (t: (typeof held)[number]) => (t.nav && t.ndec !== null ? (Number(t.bal) / 10 ** t.dec) * (Number(BigInt(t.m) / 10n ** 12n) / 1e6) * (Number(t.nav) / 10 ** t.ndec) : null);
+  const priced = held.filter((t) => value(t) !== null).sort((x, y) => value(y)! - value(x)!);
+  const top = priced[0] ?? [...held].sort((x, y) => (y.bal > x.bal ? 1 : -1))[0] ?? null;
+
+  const idx = await step("history", "Checking history since 12 Aug 2026", async () => (await db.query<{ first_block: string; first_time: string; first_token: string; is_contract: boolean }>("SELECT first_block::text, to_char(first_time AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') first_time, first_token, is_contract FROM holder_index WHERE address = $1", [a])).rows[0] ?? null,
+    (r) => (r ? `first stock received ${fmtDate(r.first_time)}` : "no stock received before the index block"));
+  const meta = (await db.query<{ to_block: string; to_time: string; wallets_ever: number; wallets_now: number }>("SELECT to_block::text, to_char(to_time AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') to_time, wallets_ever, wallets_now FROM holder_index_runs ORDER BY to_block DESC LIMIT 1")).rows[0] ?? null;
+  const rank = await step("rank", `Ranking among ${meta ? meta.wallets_ever.toLocaleString("en-US") : "all"} wallets`, async () => {
+    if (!idx || idx.is_contract || BURN.has(a) || !meta) return null;
+    const r = (await db.query<{ n: number }>("SELECT count(*)::int n FROM holder_index WHERE NOT is_contract AND first_block < $1", [idx.first_block])).rows[0];
+    let pct: number | null = null;
+    if (held.length) {
+      const d = (await db.query<{ below: number; total: number }>("SELECT count(*) FILTER (WHERE stocks_now < $1)::int below, count(*)::int total FROM holder_index WHERE NOT is_contract AND stocks_now > 0", [held.length])).rows[0];
+      pct = d.total ? Math.floor((d.below / d.total) * 100) : null;
+    }
+    return { holder_rank: r.n + 1, of: meta.wallets_ever, more_stocks_than_pct: pct };
+  }, (r) => (r ? `Holder #${r.holder_rank.toLocaleString("en-US")}` : isContract ? "contracts are not ranked" : "not ranked (no stock received before the index block)"));
+  const launches = await step("builder", "Checking Clanker launches", async () => (await db.query<{ n: number }>(
+    "SELECT count(*)::int n FROM platform_launches l WHERE l.platform = 'clanker' AND lower(l.creator) = $1 AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'", [a])).rows[0].n, (n) => (n ? `${n} stock-paired launch${n === 1 ? "" : "es"}` : "none"));
+
+  // label: first rule that matches (documented in LABELS)
+  const firstMs = idx ? Date.parse(idx.first_time) : null;
+  // calendar days (UTC): the launch date (12 Aug 2026) is day 1
+  const dayJoined = firstMs ? Math.round((Date.parse(new Date(firstMs).toISOString().slice(0, 10)) - Date.parse(GENESIS.launch_time.slice(0, 10))) / DAY) + 1 : null;
+  // the index's wallet/contract verdict wins when the address is indexed, so the card and the rank always agree
+  const contractFinal = idx ? idx.is_contract : isContract;
+  const label = BURN.has(a) ? "burn" : contractFinal ? "contract" : launches > 0 ? "builder" : dayJoined !== null && dayJoined <= GENESIS.pioneer_days ? "pioneer" : held.length >= 5 ? "diversified" : held.length >= 2 ? "holder" : held.length === 1 ? "specialist" : idx ? "former" : "explorer";
+  steps.push({ id: "card", text: "Drawing your Stock ID", result: LABELS[label].title, ms: 0 });
+
+  return {
+    status: 200,
+    body: {
+      data: {
+        address: a, address_short: short(a), label, title: LABELS[label].title, line: LABELS[label].line, rule: LABELS[label].rule,
+        stocks_held: held.length, held: held.map((t) => t.symbol), top_holding: top?.symbol ?? null,
+        first_held: idx?.first_time ?? null, first_token_symbol: idx ? toks.find((t) => t.c.toLowerCase() === idx.first_token)?.symbol ?? null : null,
+        day_joined: dayJoined, holder_rank: rank?.holder_rank ?? null, ranked_wallets: rank?.of ?? null, more_stocks_than_pct: rank?.more_stocks_than_pct ?? null,
+        clanker_launches: launches, is_contract: contractFinal,
+        as_of: { holdings_block: block.toString(), index_block: meta?.to_block ?? null, index_time: meta?.to_time ?? null },
+        steps,
+      },
+      meta: {
+        edition: GENESIS.edition,
+        method: {
+          stocks_held: "balanceOf for every issued Coinbase tokenized stock on Base, one multicall at holdings_block (live).",
+          top_holding: "Largest value at the latest official Chainlink NAV among holdings that have one; otherwise the largest token balance. Amounts are never shown or stored.",
+          first_held: "Earliest block this address received any tokenized stock (value > 0), from every Transfer since the first mint (block 49,874,556).",
+          day_joined: "Calendar day (UTC) of first_held counted from the first tokenized-stock mint on Base: 12 Aug 2026 is day 1.",
+          holder_rank: "1 + the number of wallets that first received a tokenized stock in an earlier block. Wallets: no code, EIP-7702 accounts, or ERC-4337 smart accounts (answer entryPoint()); app contracts are excluded. Ties share a rank.",
+          more_stocks_than_pct: "Share of wallets holding at least one tokenized stock at index_block that hold fewer stocks than this address holds now.",
+          clanker_launches: "Verified Clanker v5 launches (CONFIRMED pools) whose creator is this address. Bankr does not record creators.",
+          labels: Object.fromEntries(Object.entries(LABELS).map(([k, v]) => [k, v.rule])),
+        },
+        context: "Base reported 100,000+ addresses holding tokenized stocks (Base, 28 Nov 2026). An address is not a person.",
+        privacy: "Public chain data only. No amounts shown or stored; the looked-up address is not stored.",
+        not_advice: "Facts from public chain data, not investment advice.",
+      },
+    },
+  };
+}
+
+// ── card image (1200 × 1200) ─────────────────────────────────────────────
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+function orbit(seed: string, dot: number, empty: boolean): string {
+  let h = 0; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const n = 10 + Math.floor(rnd() * 8), base = rnd() * 180, rx = 300 + rnd() * 80, ry = 70 + rnd() * 40;
+  let g = "";
+  for (let i = 0; i < n; i++) g += `<ellipse cx="0" cy="0" rx="${(rx - i * (rx - 120) / n).toFixed(1)}" ry="${(ry + i * 6).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity="${(0.35 + 0.6 * i / n).toFixed(2)}" stroke-width="2" transform="rotate(${(base + i * (160 / n)).toFixed(1)})"/>`;
+  g += empty ? `<circle r="38" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 8"/>` : `<circle r="${46 + Math.min(dot, 10) * 2}" fill="#fff"/>`;
+  return g;
+}
+export function cardSvg(d: J): string {
+  const n = (v: number | null | undefined) => (typeof v === "number" ? v.toLocaleString("en-US") : "—");
+  const stats: [string, string][] = d.label === "explorer" ? [["435", "Stocks registered"], ["138", "Issued on Base"], ["0", "Held here"]]
+    : d.label === "contract" || d.label === "burn" ? [[n(d.stocks_held), "Stocks held"], ["—", "Not ranked"], ["—", d.label === "burn" ? "Burn address" : "Contract"]]
+    : d.label === "builder" ? [[n(d.clanker_launches), "Stocks launched"], [d.holder_rank ? "#" + n(d.holder_rank) : "—", "Holder rank"], [n(d.stocks_held), "Stocks held"]]
+    : [[d.holder_rank ? "#" + n(d.holder_rank) : "—", d.holder_rank ? "Holder rank" : "Rank pending"], [d.day_joined ? "Day " + n(d.day_joined) : "—", "Joined"], [n(d.stocks_held), "Stocks held"]];
+  const extra = [d.top_holding ? `Top holding ${d.top_holding}` : null, typeof d.more_stocks_than_pct === "number" && d.stocks_held > 0 && d.more_stocks_than_pct >= 50 ? `More stocks than ${d.more_stocks_than_pct}% of holders` : null, d.first_held ? `First held ${fmtDate(d.first_held)}` : null].filter(Boolean).join("  ·  ");
+  const line = String(d.line);
+  const words = line.split(" "); const lines: string[] = []; let cur = "";
+  for (const w of words) { if ((cur + " " + w).trim().length > 52) { lines.push(cur.trim()); cur = w; } else cur += " " + w; }
+  if (cur.trim()) lines.push(cur.trim());
+  const asOf = d.as_of?.index_time ? fmtDate(d.as_of.index_time) : fmtDate(new Date().toISOString());
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+<rect width="1200" height="1200" fill="#000"/>
+<rect x="40" y="40" width="1120" height="1120" rx="48" fill="#1400FF"/>
+<text x="112" y="140" font-family="Inter" font-size="26" letter-spacing="1" fill="#fff">STOCK ID / GENESIS EDITION</text>
+<g transform="translate(1036,104) scale(2.2)" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M12 11v3a6 6 0 0 1-1 3.5"/><path d="M8.5 12a3.5 3.5 0 0 1 7 0v1.5a9 9 0 0 1-.8 3.7"/><path d="M5.5 9.5a7 7 0 0 1 13 3.5c0 1.6-.2 3.1-.6 4.5"/><path d="M5 13.5c0 1.3.2 2.6.6 3.8"/><path d="M7.5 4.8A9 9 0 0 1 20 9"/><path d="M4 8.5A9 9 0 0 1 5.6 6"/><path d="M8.6 15.5c-.1 1.4-.5 2.7-1.2 3.8"/></g>
+<defs><clipPath id="o"><rect x="150" y="172" width="900" height="332"/></clipPath></defs><g clip-path="url(#o)"><g transform="translate(600,338)">${orbit(d.address, d.stocks_held, d.label === "explorer")}</g></g>
+<text x="112" y="538" font-family="JetBrains Mono" font-size="24" fill="#fff" fill-opacity="0.75">${esc(d.address_short)}</text>
+<text x="112" y="648" font-family="Inter" font-weight="700" font-size="${d.title.length > 15 ? 80 : 96}" letter-spacing="-1" fill="#fff">${esc(d.title)}</text>
+${lines.slice(0, 2).map((l, i) => `<text x="112" y="${708 + i * 40}" font-family="Inter" font-size="30" fill="#fff" fill-opacity="0.92">${esc(l)}</text>`).join("")}
+<rect x="112" y="794" width="976" height="2" fill="#fff" fill-opacity="0.35"/>
+${stats.map(([v, l], i) => `<text x="${112 + i * 332}" y="896" font-family="Inter" font-weight="600" font-size="${v.length > 7 ? 54 : 68}" letter-spacing="-1" fill="#fff">${esc(v)}</text><text x="${112 + i * 332}" y="940" font-family="Inter" font-size="24" fill="#fff" fill-opacity="0.85">${esc(l)}</text>`).join("")}
+${extra ? `<text x="112" y="992" font-family="Inter" font-size="22" fill="#fff" fill-opacity="0.85">${esc(extra)}</text>` : ""}
+<rect x="112" y="1016" width="976" height="2" fill="#fff" fill-opacity="0.35"/>
+<text x="112" y="1078" font-family="Inter" font-weight="700" font-size="40" letter-spacing="-1" fill="#fff">keldrin</text>
+<text x="112" y="1110" font-family="JetBrains Mono" font-size="16" fill="#fff" fill-opacity="0.6">Base · as of ${esc(asOf)} · verify at usekeldrin.co/stockid</text>
+<text x="1088" y="1092" text-anchor="end" font-family="Inter" font-size="26" fill="#fff">usekeldrin.co/stockid</text>
+</svg>`;
+}
+
+// resvg (WebAssembly) with bundled fonts; assets ship in assets/stockid (vercel.json includeFiles)
+let ready: Promise<{ Resvg: any; fonts: Uint8Array[] }> | null = null;
+function assets() {
+  ready ??= (async () => {
+    const dir = join(process.cwd(), "assets", "stockid");
+    const mod = await import("@resvg/resvg-wasm");
+    await mod.initWasm(readFileSync(join(dir, "resvg.wasm")));
+    const fonts = ["Inter_400Regular.ttf", "Inter_600SemiBold.ttf", "Inter_700Bold.ttf", "JetBrainsMono_400Regular.ttf"].map((f) => new Uint8Array(readFileSync(join(dir, f))));
+    return { Resvg: mod.Resvg, fonts };
+  })();
+  return ready;
+}
+export async function cardPng(d: J): Promise<Uint8Array> {
+  const { Resvg, fonts } = await assets();
+  const r = new Resvg(cardSvg(d), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } });
+  return r.render().asPng();
+}

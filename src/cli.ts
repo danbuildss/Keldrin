@@ -437,6 +437,17 @@ async function weeklyReportCmd() {
   }
 }
 
+/** Stock ID: daily incremental update of the holder index (writer login), from the last indexed block. */
+async function holdersIndexCmd() {
+  const { updateHolders } = await import("./pipeline/holders.ts");
+  const db = await openDb(DB_DIR);
+  try {
+    console.log("holders-index:", JSON.stringify(await updateHolders(db as never, chainRpc as never, { maxBlocks: BigInt(flag("max-blocks") ?? "2000000") })));
+  } finally {
+    await db.close();
+  }
+}
+
 async function verifyFile() {
   const f = args[1];
   const doc = JSON.parse(readFileSync(f, "utf8"));
@@ -464,6 +475,7 @@ const commands: Record<string, () => Promise<void>> = {
   "platforms-index": platformsIndexCmd,
   "platforms-verify": platformsVerifyCmd,
   "weekly-report": weeklyReportCmd,
+  "holders-index": holdersIndexCmd,
   serve: async () => {
     const db = await openDb(DB_DIR);
     const port = Number(flag("port") ?? 8787);

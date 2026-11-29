@@ -5,7 +5,8 @@
   "outputDirectory": "public",
   "functions": {
     "api/index.mjs": {
-      "maxDuration": 15
+      "maxDuration": 15,
+      "includeFiles": "assets/stockid/**"
     }
   },
   "headers": [

@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 import type { PGlite } from "@electric-sql/pglite";
-import { REQUEST_LOG_SQL } from "../db/pg.ts";
+import { REQUEST_LOG_SQL, STOCKID_EVENT_SQL } from "../db/pg.ts";
 import { clientHash } from "./trial.ts";
 
 // Strategy v2 Phase 3: measure genuine external usage without accounts or keys. One row per request that reaches the
@@ -58,5 +58,17 @@ export async function usageSummary(db: LogDb, days: number, detail: boolean): Pr
     return typeof u === "string" ? JSON.parse(u) : (u ?? null);
   } catch {
     return null;
+  }
+}
+
+/** Stock ID campaign counter: kind + identity label + hashed client; never the looked-up address. Never throws. */
+export async function stockIdEvent(db: LogDb, kind: string, label: string | null, client: string): Promise<void> {
+  try {
+    const args = [kind, label && /^[a-z_]{1,40}$/.test(label) ? label : "", clientHash(client)];
+    const w = db.writeOne ? db.writeOne(STOCKID_EVENT_SQL, args) : db.query(STOCKID_EVENT_SQL, args);
+    let t: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([w, new Promise((r) => (t = setTimeout(r, 250)))]).finally(() => clearTimeout(t));
+  } catch {
+    // counters must never affect an answer
   }
 }

@@ -32,7 +32,7 @@ export function stalePill(state) {
   return `<span class="pill ${cls}">${esc(state || "unknown")}</span>`;
 }
 export function nav(active) {
-  const items = [["/explorer", "Explorer"], ["/adoption", "Adoption"], ["/agents", "Agents"], ["/docs", "Docs"], ["/playground", "Playground"], ["/transparency", "Transparency"], ["/contact", "Contact"], ["/#pricing", "Pricing"], ["/legal", "Privacy and terms", "only-sm"]];
+  const items = [["/explorer", "Explorer"], ["/adoption", "Adoption"], ["/stockid", "Stock ID"], ["/agents", "Agents"], ["/docs", "Docs"], ["/playground", "Playground"], ["/transparency", "Transparency"], ["/contact", "Contact"], ["/#pricing", "Pricing"], ["/legal", "Privacy and terms", "only-sm"]];
   const el = document.querySelector("#nav");
   el.innerHTML = `<div class="wrap"><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</a><div class="links" id="navlinks">${items.map(([h, t, c]) => `<a href="${h}" class="${c || ""} ${active === t ? "on" : ""}">${t}</a>`).join("")}</div><button class="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button></div>`;
   const btn = el.querySelector(".menu");
