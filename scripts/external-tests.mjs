@@ -1,7 +1,7 @@
 // keldrin external tests (Phase 13). Calls every publicly advertised route on production from outside the
 // development environment and records the HTTP status, time and a short result. No payments are made: paid x402
 // endpoints are only asked for their 402 terms. Usage: node scripts/external-tests.mjs > report.md
-const SITE = process.env.KELDRIN_SITE || "https://keldrin.vercel.app";
+const SITE = process.env.KELDRIN_SITE || "https://usekeldrin.co";
 const NV = "0xb20000000000000000000078ee7ce2fE4908108C";
 const AEO = "0xB2000000000000000000006064f8EC027f042294";
 const rows = [];
@@ -27,7 +27,7 @@ await t("agent guide", "/skill.md", (r, b) => [r.status === 200 && String(b).inc
 await t("agent guide (upper case)", "/SKILL.md", (r) => [r.status === 200, ""]);
 await t("developer quick start", "/start.md", (r, b) => [r.status === 200 && String(b).includes("0x04689a41629776563E6822F76f2e57D148d28513"), ""]);
 await t("llms.txt", "/llms.txt", (r, b) => [r.status === 200 && String(b).includes("/skill.md"), ""]);
-await t("openapi.json", "/openapi.json", (r, b) => [r.status === 200 && b.info?.version === "0.7.2" && !!b.paths?.["/api/snapshot"], `v${b.info?.version}`]);
+await t("openapi.json", "/openapi.json", (r, b) => [r.status === 200 && b.info?.version === "0.7.3" && !!b.paths?.["/api/snapshot"], `v${b.info?.version}`]);
 await t("API index", "/v1", (r, b) => [r.status === 200, ""]);
 await t("health", "/health", (r, b) => [r.status === 200 && b.data?.last_run?.outcome === "ok", `assets ${b.data?.assets}, last run ${b.data?.last_run?.finished_at}`]);
 await t("assets", "/v1/assets", (r, b) => [r.status === 200 && b.data?.length > 400, `${b.data?.length} tokens`]);

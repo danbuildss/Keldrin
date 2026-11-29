@@ -12,6 +12,11 @@ issued count shows on the site after its next run), `missing_explained`, `status
 (per network address), Bankr skill copy refreshed. 177 tests pass. Drafts for Bankr (fixes done, yes to the app with
 three conditions; skill-listing note) in docs/outreach/ADOPTION_LAUNCH_DRAFTS.md §6–7. Webhooks deferred.
 
+**Domain (2026-11-29): usekeldrin.co is live.** DNS on Namecheap; Vercel: apex = Production, www → 308 → apex,
+keldrin.vercel.app unchanged. All references moved to usekeldrin.co (PR); CLI 0.7.3 and MCP registry republish are founder
+clicks. **Vercel shows an overdue invoice (payment failed): the founder must pay it or both domains go offline.**
+SENTO research done (docs/research/SENTO.md); waiting on SENTO's reply.
+
 **Bankr built an app on keldrin's API (2026-11-28):** https://bankr.bot/apps/keldrin-adoption, a Tokenized Stock
 Adoption dashboard using /v1/adoption/leaderboard, /v1/pairs and /v1/events. It is the first outside product built on
 keldrin. Founder reviewed it against our data before it went public (volume labelled as stock tokens, gross; NAV-dot

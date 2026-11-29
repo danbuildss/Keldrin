@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 
 // src/npm/cli.ts
-var VERSION = "0.7.2";
+var VERSION = "0.7.3";
 var argv = process.argv.slice(2);
 var flags = new Map(argv.filter((a) => a.startsWith("--")).map((a) => {
   const [k, ...v] = a.slice(2).split("=");
   return [k, v.length ? v.join("=") : "true"];
 }));
 var pos = argv.filter((a) => !a.startsWith("--"));
-var API = (flags.get("api") ?? process.env.KELDRIN_API ?? "https://keldrin.vercel.app").replace(/\/+$/, "");
+var API = (flags.get("api") ?? process.env.KELDRIN_API ?? "https://usekeldrin.co").replace(/\/+$/, "");
 var RPC = flags.get("rpc") ?? process.env.BASE_RPC_URL ?? "https://mainnet.base.org";
 var JSON_OUT = flags.has("json");
 var ADDR = /^0x[0-9a-fA-F]{40}$/;

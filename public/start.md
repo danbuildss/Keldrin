@@ -2,17 +2,17 @@
 
 Stop rebuilding financial data infrastructure. Integrate keldrin: intelligence for programmable equities.
 
-Free, keyless, server-side friendly. Base URL: `https://keldrin.vercel.app`. Tokens are addressed by contract
-address (preferred) or exact symbol where noted. Full field guide: [/skill.md](https://keldrin.vercel.app/skill.md) ·
-contract: [/openapi.json](https://keldrin.vercel.app/openapi.json).
+Free, keyless, server-side friendly. Base URL: `https://usekeldrin.co`. Tokens are addressed by contract
+address (preferred) or exact symbol where noted. Full field guide: [/skill.md](https://usekeldrin.co/skill.md) ·
+contract: [/openapi.json](https://usekeldrin.co/openapi.json).
 
 ## 1. Historical Chainlink NAV, with feed and round id per point
 
 ```bash
 # one official close per NYSE trading day (last in-session round)
-curl "https://keldrin.vercel.app/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/nav/history?interval=daily&from=2026-11-01"
+curl "https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/nav/history?interval=daily&from=2026-11-01"
 # every official round (paged: meta.next_cursor)
-curl "https://keldrin.vercel.app/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/nav/history?interval=round&limit=100"
+curl "https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/nav/history?interval=round&limit=100"
 ```
 
 Each point (real, NVDAc's first official round):
@@ -56,7 +56,7 @@ and DEX prices cover these 13.
 ## 3. Corporate actions and B20 multipliers
 
 ```bash
-curl "https://keldrin.vercel.app/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/corporate-actions"
+curl "https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/corporate-actions"
 ```
 
 Per event: `status` (`verified_matched`, `confirmed_onchain`, `predicted`, `late`), `multiplier_before_wad` /
@@ -67,9 +67,9 @@ applied changes (`adjusted_at` set); `predicted` is announced, not applied.
 ## 4. Market session, freshness and NAV/DEX divergence
 
 ```bash
-curl "https://keldrin.vercel.app/v1/market/session"
-curl "https://keldrin.vercel.app/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context"
-curl "https://keldrin.vercel.app/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/dex"
+curl "https://usekeldrin.co/v1/market/session"
+curl "https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context"
+curl "https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/dex"
 ```
 
 - `market.session`: `open`, `pre`, `after`, `closed`, `weekend`, `holiday` (NYSE calendar 2026–2027, early closes
@@ -86,7 +86,7 @@ curl "https://keldrin.vercel.app/v1/assets/0xb20000000000000000000078ee7ce2fE490
   `/mcp` once enabled. Successful reads are CDN-cached up to 60 s; live routes are not cached.
 - One-call snapshot (`/v1/snapshot`) and report (`/v1/report?token=`): 3 free complete answers per client per day,
   then $0.05 USDC on Base via x402 (see /skill.md).
-- MCP: `claude mcp add --transport http keldrin https://keldrin.vercel.app/mcp`. CLI: `npx -y keldrin context NVDAc`.
+- MCP: `claude mcp add --transport http keldrin https://usekeldrin.co/mcp`. CLI: `npx -y keldrin context NVDAc`.
 
 ## 6. Known limitations
 

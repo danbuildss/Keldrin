@@ -3,10 +3,10 @@
 // Streamable HTTP), lists the tools, and calls the free ones an agent would use to answer
 // "Is NVDAc's price trustworthy right now, and is a dividend coming?".
 // Zero dependencies, Node 20+. Read-only: it never calls the paid tools and never pays.
-//   node scripts/mcp-demo.mjs                       # against https://keldrin.vercel.app/mcp
+//   node scripts/mcp-demo.mjs                       # against https://usekeldrin.co/mcp
 //   node scripts/mcp-demo.mjs http://localhost:8787/mcp
 // Exit code 0 = every step passed; 1 = a step failed (the failing step is printed).
-const URL_ = process.argv[2] || process.env.KELDRIN_MCP || "https://keldrin.vercel.app/mcp";
+const URL_ = process.argv[2] || process.env.KELDRIN_MCP || "https://usekeldrin.co/mcp";
 const TOKEN = "0xb20000000000000000000078ee7ce2fE4908108C"; // NVDAc (Coinbase tokenized NVIDIA on Base)
 let id = 0, failed = 0;
 

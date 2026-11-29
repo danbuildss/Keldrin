@@ -22,13 +22,13 @@ keldrin tells you what happened, what is coming and what a Coinbase tokenized st
 
 | Way | How | Cost |
 |---|---|---|
-| REST API | `https://keldrin.vercel.app/v1/...` (below) | free, fair use |
-| Remote MCP | `claude mcp add --transport http keldrin https://keldrin.vercel.app/mcp` | free |
-| CLI | `npx -y keldrin@0.7.2 context NVDAc` (no dependencies, Node 20+) | free |
+| REST API | `https://usekeldrin.co/v1/...` (below) | free, fair use |
+| Remote MCP | `claude mcp add --transport http keldrin https://usekeldrin.co/mcp` | free |
+| CLI | `npx -y keldrin@0.7.3 context NVDAc` (no dependencies, Node 20+) | free |
 | Snapshot / report on keldrin | `GET /v1/snapshot`, `GET /v1/report?token=NVDAc` | 3 free complete answers a day per network address (shared by every agent or user calling from that address), then 402; paid calls have no daily limit and need no account |
-| Snapshot / report via x402 | `https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot` and `.../keldrin-report` (also `https://keldrin.vercel.app/api/snapshot` and `/api/report`, which forward to them) | $0.05 USDC on Base per call |
+| Snapshot / report via x402 | `https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot` and `.../keldrin-report` (also `https://usekeldrin.co/api/snapshot` and `/api/report`, which forward to them) | $0.05 USDC on Base per call |
 
-Docs: `https://keldrin.vercel.app/llms.txt` · contract: `https://keldrin.vercel.app/openapi.json`.
+Docs: `https://usekeldrin.co/llms.txt` · contract: `https://usekeldrin.co/openapi.json`.
 
 ## When to use it
 
