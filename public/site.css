@@ -67,3 +67,4 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .cb pre{margin:0;background:#0b0b0b;border:1px solid #222;padding:14px 16px;padding-right:76px;font-family:var(--mono);font-size:12px;color:#e3e3e3;overflow-x:auto;line-height:1.65;white-space:pre}
 .cb .copy{position:absolute;top:8px;right:8px;font-family:var(--mono);font-size:11px;padding:4px 9px;border:1px solid #444;background:#151515;color:#ddd;cursor:pointer}
 .cb .copy:hover{border-color:var(--blue);color:#fff}
+.sharebar{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}

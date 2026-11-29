@@ -20,6 +20,7 @@ import { assetRisk } from "./risk.ts";
 import { assetEarnings } from "./earnings.ts";
 import { assetAdoption, pairs, pairsOverview } from "./adoption.ts";
 import { coverageMap, MISSING_REASONS, UNKNOWN_COVERAGE } from "./coverage.ts";
+import { stockCardData, stockCardPng } from "./stockCard.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
 
 // Read-only API. Serves ONLY records whose latest review CONFIRMED the exact payload hash
@@ -87,6 +88,7 @@ Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app ser
 - GET /v1/assets/{contract}/adoption — onchain adoption of the stock on launch platforms (Clanker v5 and Bankr): tokens launched with the stock as their pair, pools traded, swaps and stock-side volume (net of the platform tax, the tax, and gross) over 24h / 7d / all time, last trade; valued at the latest official NAV close for NAV stocks (an estimate). Verified pools and recounted windows only. These pools price the community token in the stock, never the stock itself
 - GET /v1/pairs?platform=clanker|bankr&stock=0x…&sort=launch|swaps&limit=&offset= — verified stock-paired pools (Clanker v5, and Bankr launches on Doppler): pool id, community token, stock, launch tx and time, tax settings, swaps, stock-side volume. Facts, not recommendations
 - GET /v1/pairs/overview?platform=clanker|bankr&sort=all|7d — totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
+- GET /stocks/{symbol} (share page) and /stocks/{symbol}.png (1200×630 link preview): a shareable card per stock with official NAV, DEX vs NAV and the next corporate action, each dated; not advice
 - GET /v1/assets/{contract}/check — Asset Check: documented pre-execution checks in one call (identity, issuance, official NAV + freshness, market session, verified DEX price, NAV/DEX gap, measured liquidity, upcoming corporate actions, multiplier), each with a result, reason code, timestamp and evidence, plus a rule-based status (all_checks_passed / review_required / insufficient_information / verification_failed). Not advice; never says a trade is safe
 - GET /research/latest.json (or .md) — weekly \"State of Tokenized Equities on Base\" dataset from verified records, with sources, methodology and limits; /research/index.json lists editions
 - GET /v1/stockid/{address} — Stock ID (Genesis Edition): for any Base address, Coinbase tokenized stocks held (live), first held, day joined, holder rank by first receipt among wallets, and an identity label from documented rules; card image at /stockid/{address}.png. Public chain data; no amounts
@@ -264,6 +266,24 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       const out = await stockId(db, sj[1]);
       if (out.status === 200) await stockIdEvent(db as never, "generated", (out.body as Json & { data: { label: string } }).data.label, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, out.status, out.body as Json, undefined, out.status === 200 ? "public, max-age=60, s-maxage=600" : "no-store");
+    }
+    // Shareable stock cards (main-site plan step 2): /stocks/{symbol|address}.png is the link preview, /stocks/{symbol} the share page
+    const sk = p.match(/^\/stocks\/([A-Za-z0-9.\-]{1,24}|0x[0-9a-fA-F]{40})(\.png)?$/);
+    if (sk) {
+      const card = await stockCardData(db, decodeURIComponent(sk[1]));
+      if (!card) return send(res, 404, err("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), undefined, "no-store");
+      if (sk[2]) {
+        const png = await stockCardPng(card);
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=300, s-maxage=900", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" });
+        return res.end(Buffer.from(png));
+      }
+      const sym = encodeURIComponent(card.symbol), title = `${card.symbol} · verified record · keldrin`;
+      const facts = [card.nav ? `official NAV $${Number(card.nav.value).toFixed(2)}` : null, card.next ? `next ${card.next.type} expected ${card.next.expected}` : null].filter(Boolean).join(", ");
+      const desc = `${card.symbol} (${card.name ?? "tokenized stock"}) on Base, ${card.coverage} coverage${facts ? ": " + facts : ""}. Facts with evidence, not advice.`;
+      const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escHtml(title)}</title>
+<meta name="description" content="${escHtml(desc)}"><meta property="og:title" content="${escHtml(title)}"><meta property="og:description" content="${escHtml(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="https://usekeldrin.co/stocks/${sym}"><meta property="og:image" content="https://usekeldrin.co/stocks/${sym}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://usekeldrin.co/stocks/${sym}.png"><link rel="canonical" href="https://usekeldrin.co/explorer?token=${sym}"><meta http-equiv="refresh" content="0; url=/explorer?token=${sym}"></head>
+<body style="font-family:system-ui;text-align:center;padding:40px"><p><a href="/explorer?token=${sym}">See ${escHtml(card.symbol)} on keldrin</a></p></body></html>`;
+      return send(res, 200, html, "text/html; charset=utf-8", "public, max-age=60, s-maxage=600");
     }
     if (p === "/stockid/og.png") {
       const png = await campaignPng();

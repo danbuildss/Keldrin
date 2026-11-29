@@ -175,6 +175,11 @@ function assets() {
   })();
   return ready;
 }
+/** Render any 1200-wide SVG with the bundled fonts (used by Stock ID and the stock share cards). */
+export async function svgToPng(svg: string): Promise<Uint8Array> {
+  const { Resvg, fonts } = await assets();
+  return new Resvg(svg, { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
+}
 export async function cardPng(d: J): Promise<Uint8Array> {
   const { Resvg, fonts } = await assets();
   const r = new Resvg(cardSvg(d), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } });

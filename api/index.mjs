@@ -3062,7 +3062,7 @@ var require_postgres_date = __commonJS({
         year = bcYearToNegativeYear(year);
       }
       var month = parseInt(matches[2], 10) - 1;
-      var day = matches[3];
+      var day2 = matches[3];
       var hour = parseInt(matches[4], 10);
       var minute = parseInt(matches[5], 10);
       var second = parseInt(matches[6], 10);
@@ -3071,7 +3071,7 @@ var require_postgres_date = __commonJS({
       var date;
       var offset = timeZoneOffset(isoDate);
       if (offset != null) {
-        date = new Date(Date.UTC(year, month, day, hour, minute, second, ms));
+        date = new Date(Date.UTC(year, month, day2, hour, minute, second, ms));
         if (is0To99(year)) {
           date.setUTCFullYear(year);
         }
@@ -3079,7 +3079,7 @@ var require_postgres_date = __commonJS({
           date.setTime(date.getTime() - offset);
         }
       } else {
-        date = new Date(year, month, day, hour, minute, second, ms);
+        date = new Date(year, month, day2, hour, minute, second, ms);
         if (is0To99(year)) {
           date.setFullYear(year);
         }
@@ -3097,8 +3097,8 @@ var require_postgres_date = __commonJS({
         year = bcYearToNegativeYear(year);
       }
       var month = parseInt(matches[2], 10) - 1;
-      var day = matches[3];
-      var date = new Date(year, month, day);
+      var day2 = matches[3];
+      var date = new Date(year, month, day2);
       if (is0To99(year)) {
         date.setFullYear(year);
       }
@@ -11148,16 +11148,16 @@ function classifyApplied(adjustedAt, decl, opts = {}) {
   return { status: "verified_matched", confidence: cap("high"), basis: `Token adjusted on ${adjustedAt.slice(0, 10)}, matching the declared payable date ${decl.payable_date}.` + (warnings.length ? " The size of the multiplier change is not explained by the declaration." : ""), warnings };
 }
 function statusDescription(e2) {
-  const day = (v) => v ? v.slice(0, 10) : null;
+  const day2 = (v) => v ? v.slice(0, 10) : null;
   switch (e2.status) {
     case "predicted":
-      return `Announced, expected to apply ${day(e2.expected_adjustment_date) ? "on or around " + day(e2.expected_adjustment_date) : "on a date not yet known"}; not yet applied onchain.`;
+      return `Announced, expected to apply ${day2(e2.expected_adjustment_date) ? "on or around " + day2(e2.expected_adjustment_date) : "on a date not yet known"}; not yet applied onchain.`;
     case "late":
-      return e2.adjusted_at ? `Applied onchain on ${day(e2.adjusted_at)}, more than a day after the declared payable date ${day(e2.payable_date) ?? "?"}.` : `Overdue: expected ${day(e2.expected_adjustment_date) ?? "earlier"} but not yet applied onchain. Prices derived from the current multiplier may be stale.`;
+      return e2.adjusted_at ? `Applied onchain on ${day2(e2.adjusted_at)}, more than a day after the declared payable date ${day2(e2.payable_date) ?? "?"}.` : `Overdue: expected ${day2(e2.expected_adjustment_date) ?? "earlier"} but not yet applied onchain. Prices derived from the current multiplier may be stale.`;
     case "verified_matched":
-      return `Applied onchain on ${day(e2.adjusted_at)}, matching the company's declared payable date.`;
+      return `Applied onchain on ${day2(e2.adjusted_at)}, matching the company's declared payable date.`;
     case "confirmed_onchain":
-      return `Applied onchain on ${day(e2.adjusted_at)} and independently verified; no dated company declaration was matched.`;
+      return `Applied onchain on ${day2(e2.adjusted_at)} and independently verified; no dated company declaration was matched.`;
     default:
       return "Status unknown: keldrin could not classify this event.";
   }
@@ -11320,10 +11320,10 @@ function dailyCloses(rows, from, to, nowSec = Math.floor(Date.now() / 1e3), inde
   const byDay = /* @__PURE__ */ new Map();
   for (const r of rows) {
     const t = Number(r.updated_unix);
-    const day = nyParts(t).date;
-    if (isTradingDay(day) !== true || t < sessionOpen(day) || t > sessionClose(day)) continue;
-    const prev = byDay.get(day);
-    if (!prev || Number(r.updated_unix) > Number(prev.updated_unix) || r.updated_unix === prev.updated_unix && BigInt(r.round_id) > BigInt(prev.round_id)) byDay.set(day, r);
+    const day2 = nyParts(t).date;
+    if (isTradingDay(day2) !== true || t < sessionOpen(day2) || t > sessionClose(day2)) continue;
+    const prev = byDay.get(day2);
+    if (!prev || Number(r.updated_unix) > Number(prev.updated_unix) || r.updated_unix === prev.updated_unix && BigInt(r.round_id) > BigInt(prev.round_id)) byDay.set(day2, r);
   }
   const closes = [];
   const missing_trading_days = [];
@@ -13318,6 +13318,10 @@ function assets() {
   })();
   return ready;
 }
+async function svgToPng(svg) {
+  const { Resvg: Resvg3, fonts } = await assets();
+  return new Resvg3(svg, { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
+}
 async function cardPng(d) {
   const { Resvg: Resvg3, fonts } = await assets();
   const r = new Resvg3(cardSvg(d), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } });
@@ -13511,8 +13515,76 @@ async function overview(db2) {
   return { status: 200, body: { data: b.data, meta: { ...b.meta ?? {}, freshness: "cached at the CDN and refreshed in the background: normally a few minutes old, at most about 30 minutes (market session included); the paid snapshot (x402) and the per-stock routes are read live" } } };
 }
 
-// src/api/server.ts
+// src/api/stockCard.ts
 var ADDR5 = /^0x[0-9a-fA-F]{40}$/;
+var MON2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var day = (iso3) => {
+  const d = new Date(iso3);
+  return `${d.getUTCDate()} ${MON2[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
+var esc2 = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+var COVERAGE_COLOURS = { full: "#0000FF", market: "#7A6CFF", identity: "#8E8E9C", unverified: "#B04A4A", unknown: "#8E8E9C" };
+async function resolveAsset(db2, token) {
+  const q = ADDR5.test(token) ? "SELECT contract_address, symbol, name FROM assets WHERE lower(contract_address) = lower($1)" : "SELECT contract_address, symbol, name FROM assets WHERE symbol = $1";
+  const rows = (await db2.query(q, [token])).rows;
+  return rows.length === 1 ? rows[0] : null;
+}
+async function stockCardData(db2, token, now = /* @__PURE__ */ new Date(), check2 = assetCheck) {
+  const a = await resolveAsset(db2, token);
+  if (!a) return null;
+  const out = await check2(db2, a.contract_address, now);
+  const d = out.status === 200 ? out.body.data : null;
+  const ev = (id) => d?.checks.find((c) => c.id === id)?.evidence ?? null;
+  const navE = ev("nav_freshness"), gapE = ev("nav_dex_gap"), dexE = ev("dex_price");
+  const today = now.toISOString().slice(0, 10);
+  const next = (await listEvents(db2, { contract: a.contract_address })).filter((e2) => !e2.adjusted_at && e2.expected_adjustment_date && e2.expected_adjustment_date >= today).sort((x, y) => String(x.expected_adjustment_date).localeCompare(String(y.expected_adjustment_date)))[0];
+  return {
+    symbol: a.symbol,
+    name: a.name,
+    contract: a.contract_address,
+    coverage: d?.coverage_level ?? "unknown",
+    nav: navE && typeof navE.nav === "string" && typeof navE.updated_at === "string" ? { value: navE.nav, updated_at: navE.updated_at } : null,
+    gap: gapE && typeof gapE.gap_pct === "number" ? { pct: gapE.gap_pct, threshold: Number(gapE.threshold_pct), market_closed: !!gapE.gap_reflects_market_closure } : null,
+    dex: dexE && typeof dexE.price_usd === "string" ? { price: dexE.price_usd, venue: String(dexE.venue ?? "DEX") } : null,
+    next: next ? { type: String(next.event_type), per_share: next.per_share ? String(next.per_share) : null, expected: String(next.expected_adjustment_date) } : null,
+    as_of: now.toISOString()
+  };
+}
+function stockCardSvg(c) {
+  const col = COVERAGE_COLOURS[c.coverage] ?? COVERAGE_COLOURS.unknown;
+  const chip = `${c.coverage.toUpperCase()} COVERAGE`;
+  const chipW = 40 + chip.length * 11;
+  const tile = (x, label, value, sub) => `<rect x="${x}" y="300" width="340" height="170" rx="20" fill="#F5F5F8"/>
+<text x="${x + 26}" y="342" font-family="JetBrains Mono" font-size="16" letter-spacing="1.5" fill="#6B6B73">${esc2(label)}</text>
+<text x="${x + 26}" y="404" font-family="Inter" font-weight="600" font-size="${value.length > 9 ? 40 : 50}" letter-spacing="-1.5" fill="#0B0B0F">${esc2(value)}</text>
+<text x="${x + 26}" y="444" font-family="Inter" font-size="${sub.length > 30 ? 15 : sub.length > 26 ? 17 : 19}" fill="#6B6B73">${esc2(sub)}</text>`;
+  const venue = (v) => v.replace(/_v\d+$/, "").replace(/^./, (x) => x.toUpperCase());
+  const first = c.nav ? ["OFFICIAL NAV", "$" + Number(c.nav.value).toFixed(2), "Chainlink \xB7 " + day(c.nav.updated_at)] : c.dex ? ["DEX PRICE", "$" + Number(c.dex.price).toFixed(2), `verified ${venue(c.dex.venue)} pool`] : ["OFFICIAL NAV", "\u2014", "no verified NAV feed yet"];
+  const over = c.gap ? Math.abs(c.gap.pct) > c.gap.threshold : false;
+  const gap = c.nav ? c.gap ? ["DEX VS NAV", (c.gap.pct >= 0 ? "+" : "") + c.gap.pct.toFixed(1) + "%", (over ? `above the ${c.gap.threshold}% threshold` : "verified pool") + (c.gap.market_closed ? " \xB7 market closed" : "")] : ["DEX VS NAV", "\u2014", "no verified gap"] : c.dex ? ["OFFICIAL NAV", "\u2014", "no verified NAV feed yet"] : ["DEX PRICE", "\u2014", "no verified price right now"];
+  const nd = c.next ? /* @__PURE__ */ new Date(c.next.expected + "T00:00:00Z") : null;
+  const next = c.next && nd ? [c.next.per_share ? "$" + Number(c.next.per_share).toFixed(2) : c.next.type, `${c.next.type} \xB7 expected ${nd.getUTCDate()} ${MON2[nd.getUTCMonth()]}`] : ["none", "none on keldrin's calendar"];
+  const sym = c.symbol.length > 9 ? 72 : 96;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#fff"/>
+<rect x="0" y="0" width="1200" height="10" fill="${col}"/>
+<path transform="translate(64,62) scale(1.3)" fill="#0000FF" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/>
+<text x="114" y="94" font-family="Inter" font-weight="700" font-size="32" letter-spacing="-1" fill="#0B0B0F">keldrin</text>
+<rect x="${1136 - chipW}" y="62" width="${chipW}" height="40" rx="20" fill="${col}"/>
+<text x="${1136 - chipW / 2}" y="89" text-anchor="middle" font-family="JetBrains Mono" font-size="16" letter-spacing="1.5" fill="#fff">${esc2(chip)}</text>
+<text x="64" y="210" font-family="Inter" font-weight="600" font-size="${sym}" letter-spacing="-4" fill="#0B0B0F">${esc2(c.symbol)}</text>
+<text x="66" y="256" font-family="Inter" font-size="24" fill="#55555D">${esc2((c.name ?? "Tokenized stock").slice(0, 48))} \xB7 Coinbase \xB7 Base</text>
+${tile(64, ...first)}
+${tile(430, ...gap)}
+${tile(796, "NEXT ACTION", next[0], next[1])}
+<text x="64" y="556" font-family="JetBrains Mono" font-size="18" fill="#6B6B73">usekeldrin.co/stocks/${esc2(c.symbol)} \xB7 as of ${day(c.as_of)}</text>
+<text x="1136" y="556" text-anchor="end" font-family="Inter" font-weight="600" font-size="20" fill="#0B0B0F">Facts with evidence. Not advice.</text>
+</svg>`;
+}
+var stockCardPng = (c) => svgToPng(stockCardSvg(c));
+
+// src/api/server.ts
+var ADDR6 = /^0x[0-9a-fA-F]{40}$/;
 var escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function send(res, status, body, type = "application/json", cacheOverride) {
   const cache3 = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
@@ -13566,6 +13638,7 @@ Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app ser
 - GET /v1/assets/{contract}/adoption \u2014 onchain adoption of the stock on launch platforms (Clanker v5 and Bankr): tokens launched with the stock as their pair, pools traded, swaps and stock-side volume (net of the platform tax, the tax, and gross) over 24h / 7d / all time, last trade; valued at the latest official NAV close for NAV stocks (an estimate). Verified pools and recounted windows only. These pools price the community token in the stock, never the stock itself
 - GET /v1/pairs?platform=clanker|bankr&stock=0x\u2026&sort=launch|swaps&limit=&offset= \u2014 verified stock-paired pools (Clanker v5, and Bankr launches on Doppler): pool id, community token, stock, launch tx and time, tax settings, swaps, stock-side volume. Facts, not recommendations
 - GET /v1/pairs/overview?platform=clanker|bankr&sort=all|7d \u2014 totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
+- GET /stocks/{symbol} (share page) and /stocks/{symbol}.png (1200\xD7630 link preview): a shareable card per stock with official NAV, DEX vs NAV and the next corporate action, each dated; not advice
 - GET /v1/assets/{contract}/check \u2014 Asset Check: documented pre-execution checks in one call (identity, issuance, official NAV + freshness, market session, verified DEX price, NAV/DEX gap, measured liquidity, upcoming corporate actions, multiplier), each with a result, reason code, timestamp and evidence, plus a rule-based status (all_checks_passed / review_required / insufficient_information / verification_failed). Not advice; never says a trade is safe
 - GET /research/latest.json (or .md) \u2014 weekly "State of Tokenized Equities on Base" dataset from verified records, with sources, methodology and limits; /research/index.json lists editions
 - GET /v1/stockid/{address} \u2014 Stock ID (Genesis Edition): for any Base address, Coinbase tokenized stocks held (live), first held, day joined, holder rank by first receipt among wallets, and an identity label from documented rules; card image at /stockid/{address}.png. Public chain data; no amounts
@@ -13682,7 +13755,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
-      if (contract && !ADDR5.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR6.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const status = url.searchParams.get("status");
       if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err3("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
       let since = null;
@@ -13732,6 +13805,23 @@ async function handleRoute(db2, req, res) {
       const out = await stockId(db2, sj[1]);
       if (out.status === 200) await stockIdEvent(db2, "generated", out.body.data.label, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=600" : "no-store");
+    }
+    const sk = p.match(/^\/stocks\/([A-Za-z0-9.\-]{1,24}|0x[0-9a-fA-F]{40})(\.png)?$/);
+    if (sk) {
+      const card = await stockCardData(db2, decodeURIComponent(sk[1]));
+      if (!card) return send(res, 404, err3("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), void 0, "no-store");
+      if (sk[2]) {
+        const png = await stockCardPng(card);
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=300, s-maxage=900", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" });
+        return res.end(Buffer.from(png));
+      }
+      const sym = encodeURIComponent(card.symbol), title = `${card.symbol} \xB7 verified record \xB7 keldrin`;
+      const facts = [card.nav ? `official NAV $${Number(card.nav.value).toFixed(2)}` : null, card.next ? `next ${card.next.type} expected ${card.next.expected}` : null].filter(Boolean).join(", ");
+      const desc = `${card.symbol} (${card.name ?? "tokenized stock"}) on Base, ${card.coverage} coverage${facts ? ": " + facts : ""}. Facts with evidence, not advice.`;
+      const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escHtml(title)}</title>
+<meta name="description" content="${escHtml(desc)}"><meta property="og:title" content="${escHtml(title)}"><meta property="og:description" content="${escHtml(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="https://usekeldrin.co/stocks/${sym}"><meta property="og:image" content="https://usekeldrin.co/stocks/${sym}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://usekeldrin.co/stocks/${sym}.png"><link rel="canonical" href="https://usekeldrin.co/explorer?token=${sym}"><meta http-equiv="refresh" content="0; url=/explorer?token=${sym}"></head>
+<body style="font-family:system-ui;text-align:center;padding:40px"><p><a href="/explorer?token=${sym}">See ${escHtml(card.symbol)} on keldrin</a></p></body></html>`;
+      return send(res, 200, html, "text/html; charset=utf-8", "public, max-age=60, s-maxage=600");
     }
     if (p === "/stockid/og.png") {
       const png = await campaignPng();
@@ -13817,7 +13907,7 @@ async function handleRoute(db2, req, res) {
     }
     if (p === "/v1/calendar") {
       const contract = url.searchParams.get("contract");
-      if (contract && !ADDR5.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR6.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const state = url.searchParams.get("state");
       if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err3("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
       const snap = (await db2.query("SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY 2 DESC LIMIT 1")).rows[0];
@@ -13861,32 +13951,32 @@ async function handleRoute(db2, req, res) {
     }
     const ck = p.match(/^\/v1\/assets\/([^/]+)\/check$/);
     if (ck) {
-      if (!ADDR5.test(ck[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(ck[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await assetCheck(db2, ck[1]);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, "no-store");
     }
     const dm = p.match(/^\/v1\/assets\/([^/]+)\/dex$/);
     if (dm) {
-      if (!ADDR5.test(dm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(dm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await liveDex(db2, dm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body, void 0, "no-store");
     }
     const cm = p.match(/^\/v1\/assets\/([^/]+)\/(market-context|corporate-actions)$/);
     if (cm) {
-      if (!ADDR5.test(cm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(cm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
       const out = cm[2] === "market-context" ? await marketContext(db2, cm[1]) : await assetCorporateActions(db2, cm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body, void 0, cm[2] === "market-context" ? "no-store" : void 0);
     }
     const em = p.match(/^\/v1\/assets\/([^/]+)\/earnings$/);
     if (em) {
-      if (!ADDR5.test(em[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(em[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await assetEarnings(db2, em[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const adm = p.match(/^\/v1\/assets\/([^/]+)\/adoption$/);
     if (adm) {
-      if (!ADDR5.test(adm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(adm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await assetAdoption(db2, adm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
@@ -13899,14 +13989,14 @@ async function handleRoute(db2, req, res) {
     }
     const rm = p.match(/^\/v1\/assets\/([^/]+)\/risk$/);
     if (rm) {
-      if (!ADDR5.test(rm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(rm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
       const out = await assetRisk(db2, rm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const nm = p.match(/^\/v1\/assets\/([^/]+)\/nav\/history$/);
     if (nm) {
-      if (!ADDR5.test(nm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(nm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
       const out = await navHistory(db2, nm[1], url.searchParams);
       const body = out.status === 200 ? { ...out.body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...out.body.meta } } : out.body;
@@ -13914,7 +14004,7 @@ async function handleRoute(db2, req, res) {
     }
     const am = p.match(/^\/v1\/assets\/([^/]+)$/);
     if (am) {
-      if (!ADDR5.test(am[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(am[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const row = (await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [am[1]])).rows[0];
       if (!row) return send(res, 404, err3("UNKNOWN_ASSET", `no tracked asset ${am[1]}`, "GET /v1/assets lists tracked tokens"));
       return send(res, 200, ok(row));
@@ -13922,7 +14012,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/v1/actions") {
       let contract = url.searchParams.get("contract");
       const symbol = url.searchParams.get("symbol");
-      if (contract && !ADDR5.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR6.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       if (!contract && symbol) {
         const m = (await db2.query("SELECT contract_address FROM assets WHERE symbol = $1", [symbol])).rows;
         if (m.length === 0) return send(res, 404, err3("UNKNOWN_SYMBOL", `no token with exact symbol ${symbol}`, "symbols are exact token symbols such as GOOGLc; prefer contract="));
