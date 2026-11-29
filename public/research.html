@@ -23,13 +23,12 @@
 <script defer src="/_vercel/insights/script.js"></script>
 <style>
 .eds{margin-top:30px;border-top:1px solid var(--line)}
-.ed{display:grid;grid-template-columns:140px minmax(0,1fr) auto;gap:20px;align-items:start;padding:24px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.ed{display:grid;grid-template-columns:140px minmax(0,1fr) auto;gap:20px;align-items:start;padding:18px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
 .ed:hover h3{color:var(--blue)}
 .ed .date{font-family:var(--mono);font-size:13px;color:var(--mute);padding-top:5px}
-.ed h3{font-size:21px;letter-spacing:-.02em;line-height:1.25;transition:color .2s}
+.ed h3{font-size:19px;letter-spacing:-.02em;line-height:1.25;transition:color .2s}
 .ed p{color:#555;font-size:14.5px;margin-top:6px;line-height:1.5}
 .ed .go{font-family:var(--mono);font-size:12px;color:var(--blue);white-space:nowrap}
-.ed img{width:100%;max-width:560px;border-radius:12px;border:1px solid var(--line);margin-top:14px;display:block}
 .how{margin-top:40px;font-size:13.5px;color:#555;line-height:1.6}
 @media(max-width:700px){.ed{grid-template-columns:minmax(0,1fr)}.ed .go{display:none}}
 </style>
@@ -54,7 +53,7 @@ const r = await getJson("/research/index.json");
 if (!r.ok) $("#eds").innerHTML = `<p class="note" style="padding:20px 0">Editions are unavailable right now. Try again in a minute.</p>`;
 else if (!r.body.data.length) $("#eds").innerHTML = `<p class="note" style="padding:20px 0">The first edition is on its way.</p>`;
 else $("#eds").innerHTML = r.body.data.map((e, i) => { const h = e.headline || {};
-  return `<a class="ed" href="${esc(e.page)}"><span class="date">${esc(day(e.period_end))}</span><div><h3>${esc(e.title)}</h3><p>Edition ${esc(e.report_id)} · ${fmt(h.issued)} of ${fmt(h.registered)} stocks issued · ${fmt(h.with_official_nav)} with an official NAV · ${fmt(h.corporate_actions_upcoming_30d)} dividends expected in 30 days</p>${i === 0 ? `<img src="${esc(e.card)}" alt="" width="1200" height="630" loading="lazy">` : ""}</div><span class="go">Read →</span></a>`; }).join("");
+  return `<a class="ed" href="${esc(e.page)}"><span class="date">${esc(day(e.period_end))}</span><div><h3>${esc(e.title)}</h3><p>Edition ${esc(e.report_id)} · ${fmt(h.issued)} of ${fmt(h.registered)} stocks issued · ${fmt(h.with_official_nav)} with an official NAV · ${fmt(h.corporate_actions_upcoming_30d)} dividends expected in 30 days</p></div><span class="go">Read →</span></a>`; }).join("");
 </script>
 </body>
 </html>
