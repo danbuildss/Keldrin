@@ -9,6 +9,7 @@ import { marketContext } from "./marketContext.ts";
 import { liveDex } from "./dex.ts";
 import { marketNow } from "../lib/marketSession.ts";
 import { PACKAGE_VERSION } from "../version.ts";
+import { assetCheck } from "./assetCheck.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
 
 // Remote MCP server (Phase 9): Streamable HTTP, stateless, JSON responses (no SSE). POST /mcp with one JSON-RPC
@@ -31,6 +32,7 @@ export const TOOLS = [
   { name: "get_dex_price", title: "Live DEX price on Base", description: "Live DEX price of one token read onchain at one block from keldrin's verified pools (Uniswap v3, Aerodrome, Slipstream, plain Uniswap v4 vs USDC/WETH/ETH): price per token in USD, estimated 2% depth, the main (deepest usable) pool and every pool's status.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_snapshot", title: "All verified stocks in one answer", description: "Every Coinbase tokenized stock on Base with a verified Chainlink NAV feed: latest NAV with round id, freshness, main DEX price with gap vs NAV, next corporate action, plus the US session. Uses the caller's 3 free snapshots/reports per day; after that it returns the paid x402 link ($0.05 USDC on Base) and never pays by itself.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_report", title: "Everything on one stock", description: "Corporate actions with evidence, market context (live NAV, freshness, DEX gap), 30 daily NAV closes with round ids and every verified DEX pool, for one token. Uses the caller's 3 free snapshots/reports per day; after that it returns the paid x402 link and never pays by itself.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
+  { name: "check_asset", title: "Asset Check before acting on a token", description: "One call before an app or agent interacts with a tokenized stock: documented checks on verified records, each with result (pass/review/fail/unknown/info), reason code, timestamp and evidence: identity, issuance (tokens exist), official Chainlink NAV and its freshness, US market session, verified DEX price, NAV vs DEX gap (2% threshold), measured liquidity (2% depth; you decide what is enough), corporate actions within 7 days, multiplier. Plus a rule-based status: all_checks_passed / review_required / insufficient_information / verification_failed. Not advice and never a statement that a trade is safe; 'unknown' never means fine.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_market_session", title: "US equity session now", description: "Whether the US stock market is open right now, with next open/close and last close (NYSE calendar 2026-2027; beyond it: calendar_not_covered).", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
 ];
 
@@ -142,6 +144,14 @@ async function callTool(db: PGlite, name: unknown, args: Record<string, unknown>
         const withMeta = { ...body, meta: { ...(body.meta ?? {}), free_tries_left_today: left, paid: PAID } };
         return toolResult({ status: 200, body: withMeta }, (b) => name === "get_snapshot" ? `${b.data.count} verified stocks; market ${b.data.market.session}. ${left} free snapshot/report tries left today.` : `${b.data.symbol}: ${b.data.corporate_actions.length} corporate action(s), ${b.data.nav_daily_30d ? b.data.nav_daily_30d.meta.count + " daily NAV closes" : "no NAV feed"}, ${b.data.dex_pools?.pools_total ?? 0} DEX pools. ${left} free tries left today.`);
       }
+      case "check_asset": {
+        const out = await assetCheck(db, await resolveToken(db, args.token));
+        return toolResult(out, (b) => {
+          const d = b.data;
+          const flagged = d.checks.filter((c: any) => c.result === "review" || c.result === "fail" || c.result === "unknown").map((c: any) => `${c.id}: ${c.code}`);
+          return `${d.symbol}: ${d.status} (${d.counts.pass} pass, ${d.counts.review} review, ${d.counts.fail} fail, ${d.counts.unknown} unknown)${flagged.length ? ". Flagged: " + flagged.join("; ") : ""}. Not advice; not a statement that a trade is safe.`;
+        });
+      }
       case "get_market_session": {
         const m = marketNow(Math.floor(Date.now() / 1000));
         return toolResult({ status: 200, body: { data: m } }, () => `US market: ${m.session} (${m.ny_date} ${m.ny_time} New York); next open ${m.next_open ?? "unknown"}.`);
@@ -171,7 +181,7 @@ export async function handleMcp(db: PGlite, raw: unknown, client = "mcp"): Promi
           protocolVersion: version,
           capabilities: { tools: {} },
           serverInfo: { name: "keldrin", title: "keldrin", version: PACKAGE_VERSION },
-          instructions: "keldrin (intelligence for programmable equities) is the verified record for Coinbase tokenized stocks on Base. Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5 and Bankr; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer.",
+          instructions: "keldrin (intelligence for programmable equities) is the verified record for Coinbase tokenized stocks on Base. Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5 and Bankr; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, check_asset for documented pre-execution checks in one call (never a 'safe to trade' verdict), get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer.",
         });
       }
       case "ping":

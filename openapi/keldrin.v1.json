@@ -1875,6 +1875,42 @@
         },
         "operationId": "adoptionLeaderboard"
       }
+    },
+    "/v1/assets/{contract}/check": {
+      "get": {
+        "operationId": "assetCheck",
+        "summary": "Asset Check: documented pre-execution checks in one call",
+        "description": "Ten checks composed from keldrin's verified answers (identity, issuance, official NAV feed and freshness, market session, verified DEX price, NAV vs DEX gap with a 2% threshold, measured 2% liquidity depth, corporate actions within 7 days, multiplier), each with result (pass/review/fail/unknown/info), reason code, observed_at and evidence; plus a rule-based status (all_checks_passed, review_required, insufficient_information, verification_failed). Not advice; never a statement that a trade is safe. Read live, not cached.",
+        "parameters": [
+          {
+            "name": "contract",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad address"
+          },
+          "404": {
+            "description": "Unknown asset"
+          }
+        }
+      }
     }
   },
   "components": {

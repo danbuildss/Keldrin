@@ -43,11 +43,12 @@ await t("DEX NVDAc", `/v1/assets/${NV}/dex`, (r, b) => [r.status === 200 && !!b.
 await t("bad address", "/v1/assets/0x123/dex", (r, b) => [r.status === 400 && b.error?.code === "BAD_ADDRESS", b.error?.code]);
 await t("free report NVDAc (uses 1 free try)", "/v1/report?token=NVDAc", (r, b) => [r.status === 200 || r.status === 402, r.status === 200 ? `tries left ${b.meta?.free_tries_left_today}` : b.error?.code]);
 await t("free report unknown token", "/v1/report?token=ZZZc", (r, b) => [r.status === 404 || r.status === 402, b.error?.code]);
-await t("MCP tools/list", "/mcp", (r, b) => [r.status === 200 && b.result?.tools?.length === 12, `${b.result?.tools?.length} tools`], mcp({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
+await t("MCP tools/list", "/mcp", (r, b) => [r.status === 200 && b.result?.tools?.length === 13, `${b.result?.tools?.length} tools`], mcp({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
 await t("MCP get_market_context", "/mcp", (r, b) => [r.status === 200 && b.result?.isError === false, b.result?.content?.[0]?.text?.slice(0, 90)], mcp({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_market_context", arguments: { token: "NVDAc" } } }));
 await t("MCP get_nav_history", "/mcp", (r, b) => [r.status === 200 && b.result?.isError === false, b.result?.content?.[0]?.text?.slice(0, 90)], mcp({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "get_nav_history", arguments: { token: "NVDAc", from: "2026-11-20" } } }));
 await t("developer docs page", "/docs", (r, b) => [r.status === 200 && /keldrin documentation/.test(String(b)), r.headers.get("content-type")]);
-await t("agent integration guide", "/agents", (r, b) => [r.status === 200 && /12 read-only tools/.test(String(b)) && /Agentic Stock Finance/.test(String(b)), r.headers.get("content-type")]);
+await t("asset check (NVDAc)", "/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/check", (r, b) => [r.status === 200 && ["all_checks_passed", "review_required", "insufficient_information", "verification_failed"].includes(b.data?.status) && b.data?.checks?.length === 10, `${b.data?.status} · ${b.data?.counts ? Object.entries(b.data.counts).map(([k, v]) => k + " " + v).join(", ") : ""}`]);
+await t("agent integration guide", "/agents", (r, b) => [r.status === 200 && /13 read-only tools/.test(String(b)) && /Agentic Stock Finance/.test(String(b)), r.headers.get("content-type")]);
 await t("reproducible MCP demo script", "/mcp-demo.mjs", (r, b) => [r.status === 200 && /keldrin MCP demo/.test(String(b)), `${String(b).length} bytes`]);
 await t("contact page", "/contact", (r, b) => [r.status === 200 && /Talk to keldrin/.test(String(b)), r.headers.get("content-type")]);
 await t("adoption page", "/adoption", (r, b) => [r.status === 200 && /Onchain adoption/.test(String(b)), r.headers.get("content-type")]);
