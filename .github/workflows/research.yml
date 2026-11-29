@@ -113,3 +113,11 @@ jobs:
             records/
             data/_last_nav_index.json
           retention-days: 14
+      - name: Weekly "State of Tokenized Equities" dataset (once every 7 days; skipped otherwise)
+        if: ${{ !cancelled() }}
+        run: node src/cli.ts weekly-report --db=pg >> "$GITHUB_STEP_SUMMARY"
+        env:
+          BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
+          BASE_RPC_BEARER: ${{ secrets.BASE_RPC_BEARER }}
+          KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}

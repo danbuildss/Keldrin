@@ -98,3 +98,4 @@ Phase 2 (2026-11-27): DONE — gate passed (BACKEND_PROOF.md). P2-01 SEC calenda
 | T079 | P0 | Strategy v2 Phases 2–7 (onboarding, usage measurement, Asset Check, weekly dataset, SENTO, demo) | APPROVED, queued | docs/STRATEGY_V2.md |
 | T080 | P0 | Phase 3 usage measurement: request log, public aggregates, private /usage, privacy page | BUILT 2026-11-29; founder sets KELDRIN_ADMIN_TOKEN | docs/research/ADOPTION_METRICS.md |
 | T081 | P0 | Phase 4 Asset Check: REST + MCP check_asset, docs, OpenAPI, skill.md, tests | BUILT 2026-11-29 | docs/research/ASSET_CHECK.md |
+| T082 | P0 | Phase 5 weekly dataset (robot step, storage, /research routes, docs) | BUILT 2026-11-29; first edition on next robot run | docs/research/WEEKLY_INTELLIGENCE_REPORT.md |

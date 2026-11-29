@@ -51,7 +51,7 @@
 <b>Start</b><a href="#intro">Introduction</a><a href="#start60">First request in 60 s</a><a href="#quickstart">Quickstart</a><a href="/agents">Agent integration guide</a><a href="#coverage">Data and coverage</a>
 <b>Interfaces</b><a href="#api">REST API reference</a><a href="#examples">Requests and responses</a><a href="#mcp">MCP server</a><a href="#cli">CLI</a><a href="#skill">Agent skill</a>
 <b>Data</b><a href="#asset-check">Asset Check</a><a href="#nav">Historical NAV</a><a href="#actions">Corporate actions</a><a href="#context">Market context</a><a href="#dex">DEX pricing and liquidity</a><a href="#earnings">Earnings releases</a><a href="#adoption">Onchain adoption</a>
-<b>Trust</b><a href="#verification">Verification</a><a href="#freshness">Freshness and sessions</a><a href="#errors">Errors and unknown states</a>
+<b>Trust</b><a href="#research">Weekly research dataset</a><a href="#verification">Verification</a><a href="#freshness">Freshness and sessions</a><a href="#errors">Errors and unknown states</a>
 <b>Using it</b><a href="#x402">x402 payments</a><a href="#limits">Pricing and rate limits</a><a href="#usage">Usage records</a><a href="#limitations">Known limitations</a><a href="#support">Support and contact</a>
 </aside>
 <article>
@@ -197,6 +197,19 @@ npx -y keldrin mcp</code></pre>
 
 <h2 id="adoption">Onchain adoption</h2>
 <p><code>GET /v1/assets/{contract}/adoption</code>, <code>GET /v1/pairs?platform=clanker|bankr&amp;stock=0x…</code>, <code>GET /v1/pairs/overview</code>. How a stock is used as the pair asset of community-token launches: launches, pools traded, swaps and stock-side volume for 24 h, 7 days and all time, from independently verified pools. Two platforms today: Clanker v5 and Bankr (Doppler launches whose onchain launch record names Bankr's integrator). These pools price the community token in the stock and are never a price for the stock. For Clanker, volume comes as net, tax and gross; for Bankr only gross is measured. Ranked by the last 7 days' builder activity: <code>GET /v1/adoption/leaderboard</code> (<code>sort=all</code> for all time). See the <a href="/adoption">Adoption page</a>.</p>
+
+<h2 id="research">Weekly research dataset</h2>
+<p><b>State of Tokenized Equities on Base</b> is a weekly dataset built by keldrin's research robot from its verified records. It covers:</p>
+<ul>
+<li>registered vs issued stocks, official NAV feeds, verified and priceable pools;</li>
+<li>launches and trades per platform, the most used stocks;</li>
+<li>liquidity concentration and NAV vs DEX gaps at the time of the snapshot;</li>
+<li>corporate actions applied and expected.</li>
+</ul>
+<p>Each edition states its period, sources, methodology and limits, is stored append-only with a SHA-256, and is compared with the previous edition.</p>
+<pre data-copy><code>curl BASE/research/latest.json
+curl BASE/research/latest.md
+curl BASE/research/index.json</code></pre>
 
 <h2 id="verification">Verification methodology</h2>
 <ul>
