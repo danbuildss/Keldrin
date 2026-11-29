@@ -13646,7 +13646,6 @@ h2{font-size:22px;letter-spacing:-.02em;margin-top:44px}.h2sub{color:var(--mute)
 .share{display:flex;gap:8px;margin-top:30px;flex-wrap:wrap}.share a,.share button{font:600 13px Inter,sans-serif;border:1px solid var(--ink);padding:9px 14px;border-radius:10px;text-decoration:none;background:#fff;color:var(--ink);cursor:pointer}
 footer{margin-top:60px;border-top:1px solid var(--line);padding:22px 0 40px;font-size:12.5px;color:var(--mute)}footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}footer a{color:var(--mute)}
 @media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}}`;
-var LOGO = `<svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><path fill="#0000FF" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>`;
 var SEC = /^https:\/\/(www\.)?sec\.gov\//;
 function renderEdition(p, o) {
   const titles = hookTitles(p), title = o.title || titles[0];
@@ -13669,7 +13668,7 @@ ${o.draft ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="can
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>${CSS}</style></head><body>
-<nav><div class="wrap"><a class="brand" href="/">${LOGO}keldrin</a><div class="links"><a href="/explorer">Explorer</a><a href="/docs">Docs</a><a class="on keep" href="/research">Research</a><a href="/stockid">Stock ID</a></div></div></nav>
+<nav id="nav"></nav><script type="module">import { nav } from "/site.js"; nav("Research");</script>
 ${o.draft ? `<div class="draft"><div class="wrap"><b>DRAFT \xB7 not published.</b> Private preview for review. Nothing here is public until the founder says "publish edition ${esc3(o.edition)}".<div class="alts">Hook title options (the founder may pick or reword one):<ul>${titles.slice(0, 4).map((t) => `<li>${esc3(t)}</li>`).join("")}</ul></div></div></div>` : ""}
 <main class="wrap" style="padding-top:44px">
   <span class="label">keldrin Research \xB7 Edition ${esc3(o.edition)}</span>

@@ -169,12 +169,7 @@ footer .socials .soc{display:inline-flex;line-height:1}
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="logo" viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></symbol></defs></svg>
-<nav><div class="wrap">
-  <a class="brand" href="/"><svg style="color:var(--blue)"><use href="#logo"/></svg>keldrin</a>
-  <div class="links" id="navlinks"><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/agents">Agents</a><a href="/docs">Docs</a><a href="/playground">Playground</a><a href="/transparency">Transparency</a><a href="/stockid">Stock ID</a><a href="/research">Research</a><a href="#doors">Pricing</a></div>
-  <a class="btn" href="/docs#start60">Start building</a>
-  <button class="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button>
-</div></nav>
+<nav id="nav"></nav>
 
 <header class="hero"><div class="wrap">
   <svg class="web" viewBox="-480 -270 960 540" id="web" aria-hidden="true"></svg>
@@ -286,15 +281,9 @@ footer .socials .soc{display:inline-flex;line-height:1}
   <div class="legal"><span>A product of <a href="https://somehowinternet.app/" target="_blank" rel="noopener">Somehow Internet</a>.</span><span>Facts with evidence, not investment advice. keldrin has no official token. Not affiliated with Base, Coinbase or Chainlink.</span></div>
 </div></footer>
 
-<script>
-// phone menu: the nav links fold into a Menu button below 860px wide
-(() => {
-  const nav = document.querySelector("nav"), btn = nav.querySelector(".menu");
-  const set = (open) => { nav.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open)); btn.textContent = open ? "Close" : "Menu"; };
-  btn.addEventListener("click", () => set(!nav.classList.contains("open")));
-  nav.querySelectorAll(".links a").forEach((a) => a.addEventListener("click", () => set(false)));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") set(false); });
-})();
+<script type="module">
+import { nav } from "/site.js";
+nav("");
 (() => {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (s) => document.querySelector(s);

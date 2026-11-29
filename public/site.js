@@ -37,15 +37,71 @@ export function stalePill(state) {
   const cls = { fresh: "good", expected_closed: "blue", unexpectedly_stale: "bad", unknown: "warn" }[state] || "warn";
   return `<span class="pill ${cls}">${esc(state || "unknown")}</span>`;
 }
+const FOOT = `<div class="wrap"><span>A product of <a href="https://somehowinternet.app/" target="_blank" rel="noopener">Somehow Internet</a>. · <a class="soc" href="https://x.com/usekeldrin" target="_blank" rel="noopener" aria-label="keldrin on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a> · <a class="soc" href="https://t.me/usekeldrin" target="_blank" rel="noopener" aria-label="keldrin community on Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg></a> · <a href="/docs">Docs</a> · <a href="/contact">Contact</a></span><span>Facts with provenance, not investment advice. Not affiliated with Base, Coinbase or Chainlink. <a href="/legal">Privacy and terms</a></span></div>`;
+/** Site menu (founder-approved 2026-11-29): Stock ID · Product ▾ · Developers ▾ · Research · Pricing, plus Start building. */
+const MENU = [
+  ["Product", [["/explorer", "Explorer", "Every verified tokenized stock"], ["/adoption", "Adoption", "Stock-paired launches on Clanker and Bankr"], ["/transparency", "Transparency", "Live counts and research runs"], ["/contact", "Contact", "Partnerships and support"]]],
+  ["Developers", [["/docs", "Docs", "Quickstart, API reference, examples"], ["/playground", "Playground", "Try every endpoint in your browser"], ["/agents", "Agents", "Connect an AI agent (MCP) in one command"], ["/health", "Status", "Live health of the API (JSON)"]]],
+];
+const NAV_CSS = `nav.kn{position:sticky;top:0;z-index:60;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid #E3E6EC;font-family:Inter,system-ui,sans-serif}
+nav.kn .kn-w{max-width:1200px;margin:0 auto;padding:0 20px;height:62px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+nav.kn .kn-brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:19px;letter-spacing:-.02em;text-decoration:none;color:#0B0B0F}
+nav.kn .kn-brand svg{width:22px;height:22px;color:#0000FF}
+nav.kn .kn-menu{display:flex;align-items:center;gap:4px;font-size:14px}
+nav.kn .kn-menu > a,nav.kn .kn-btn{background:none;border:0;font:inherit;color:#333;padding:8px 12px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+nav.kn .kn-menu > a:hover,nav.kn .kn-btn:hover,nav.kn .kn-dd.open .kn-btn{background:#F5F5F8;color:#0B0B0F}
+nav.kn .kn-menu > a.on,nav.kn .kn-btn.on{color:#0000FF}
+nav.kn .kn-menu > a.kn-sid{background:#0000FF;color:#fff;font-weight:600}nav.kn .kn-menu > a.kn-sid:hover{background:#0000cc;color:#fff}
+nav.kn .kn-chev{width:8px;height:8px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+nav.kn .kn-dd.open .kn-chev{transform:rotate(225deg) translateY(-1px)}
+nav.kn .kn-dd{position:relative}
+nav.kn .kn-panel{display:none;position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:330px;background:#fff;border:1px solid #E3E6EC;border-radius:16px;box-shadow:0 20px 50px rgba(11,11,15,.12);padding:8px}
+nav.kn .kn-dd.open .kn-panel{display:block}
+nav.kn .kn-panel a{display:block;padding:11px 14px;border-radius:10px;text-decoration:none;color:#0B0B0F}
+nav.kn .kn-panel a:hover,nav.kn .kn-panel a:focus-visible{background:#F5F5F8;outline:none}
+nav.kn .kn-panel a.on b{color:#0000FF}
+nav.kn .kn-panel b{display:block;font-size:14.5px;font-weight:600}nav.kn .kn-panel span{display:block;font-size:13px;color:#6B6B73;margin-top:2px}
+nav.kn .kn-cta{background:#0B0B0F;color:#fff;font-weight:600;font-size:14px;padding:9px 15px;border-radius:10px;text-decoration:none;white-space:nowrap}
+nav.kn .kn-more{display:none}
+nav.kn .kn-toggle{display:none;font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border:1px solid #E3E6EC;background:#fff;border-radius:8px;cursor:pointer;color:#0B0B0F}
+@media(max-width:900px){nav.kn .kn-menu,nav.kn .kn-cta{display:none}nav.kn .kn-toggle{display:inline-flex}
+  nav.kn.open .kn-menu{display:flex;flex-direction:column;align-items:stretch;gap:0;position:absolute;top:62px;left:0;right:0;background:#fff;border-bottom:1px solid #E3E6EC;box-shadow:0 12px 30px rgba(0,0,0,.08);padding:10px 20px 18px;max-height:calc(100vh - 62px);overflow:auto}
+  nav.kn.open .kn-menu > a{padding:13px 0;border-bottom:1px solid #E3E6EC;border-radius:0;font-size:16px;color:#0B0B0F;background:none}
+  nav.kn.open .kn-menu > a.kn-sid{background:#0000FF;color:#fff;border-radius:10px;padding:13px 14px;border:0;margin:4px 0 6px}
+  nav.kn.open .kn-btn{padding:16px 0 4px;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6B6B73;background:none;cursor:default}
+  nav.kn.open .kn-more{display:block;padding:16px 0 4px;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6B6B73}
+  nav.kn.open .kn-chev{display:none}
+  nav.kn.open .kn-panel{display:block;position:static;transform:none;width:auto;border:0;box-shadow:none;padding:0}
+  nav.kn.open .kn-panel a{padding:12px 0;border-bottom:1px solid #E3E6EC;border-radius:0}nav.kn.open .kn-panel span{display:none}nav.kn.open .kn-panel b{font-weight:400;font-size:16px}}`;
 export function nav(active) {
-  const items = [["/explorer", "Explorer"], ["/adoption", "Adoption"], ["/stockid", "Stock ID"], ["/research", "Research"], ["/agents", "Agents"], ["/docs", "Docs"], ["/playground", "Playground"], ["/transparency", "Transparency"], ["/contact", "Contact"], ["/#doors", "Pricing"], ["/legal", "Privacy and terms", "only-sm"]];
   const el = document.querySelector("#nav");
-  el.innerHTML = `<div class="wrap"><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</a><div class="links" id="navlinks">${items.map(([h, t, c]) => `<a href="${h}" class="${c || ""} ${active === t ? "on" : ""}">${t}</a>`).join("")}</div><button class="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button></div>`;
-  const btn = el.querySelector(".menu");
-  const set = (open) => { el.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open)); btn.textContent = open ? "Close" : "Menu"; };
-  btn.addEventListener("click", () => set(!el.classList.contains("open")));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") set(false); });
-  document.querySelector("#foot").innerHTML = `<div class="wrap"><span>A product of <a href="https://somehowinternet.app/" target="_blank" rel="noopener">Somehow Internet</a>. · <a class="soc" href="https://x.com/usekeldrin" target="_blank" rel="noopener" aria-label="keldrin on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a> · <a class="soc" href="https://t.me/usekeldrin" target="_blank" rel="noopener" aria-label="keldrin community on Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg></a> · <a href="/docs">Docs</a> · <a href="/contact">Contact</a></span><span>Facts with provenance, not investment advice. Not affiliated with Base, Coinbase or Chainlink. <a href="/legal">Privacy and terms</a></span></div>`;
+  if (!el) return;
+  if (!document.getElementById("kn-css")) { const st = document.createElement("style"); st.id = "kn-css"; st.textContent = NAV_CSS; document.head.appendChild(st); }
+  el.className = "kn";
+  const groups = MENU.map(([g, items], i) => {
+    const on = items.some(([, t]) => t === active);
+    return `<div class="kn-dd"><button class="kn-btn${on ? " on" : ""}" type="button" aria-expanded="false" aria-controls="kn-p${i}">${g} <i class="kn-chev" aria-hidden="true"></i></button><div class="kn-panel" id="kn-p${i}">${items.map(([h, t, d]) => `<a href="${h}" class="${active === t ? "on" : ""}"><b>${t}</b><span>${d}</span></a>`).join("")}</div></div>`;
+  }).join("");
+  el.innerHTML = `<div class="kn-w"><a class="kn-brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</a><div class="kn-menu" id="kn-menu"><a class="kn-sid" href="/stockid">Stock ID</a>${groups}<span class="kn-more">More</span><a href="/research" class="${active === "Research" ? "on" : ""}">Research</a><a href="/#doors" class="${active === "Pricing" ? "on" : ""}">Pricing</a></div><a class="kn-cta" href="/docs#start60">Start building</a><button class="kn-toggle" type="button" aria-expanded="false" aria-controls="kn-menu">Menu</button></div>`;
+  const dds = [...el.querySelectorAll(".kn-dd")], wide = () => matchMedia("(min-width: 901px)").matches;
+  const close = (except) => dds.forEach((d) => { if (d !== except) { d.classList.remove("open"); d.querySelector(".kn-btn").setAttribute("aria-expanded", "false"); } });
+  let openedAt = 0;
+  const open = (d) => { if (!d.classList.contains("open")) openedAt = Date.now(); close(d); d.classList.add("open"); d.querySelector(".kn-btn").setAttribute("aria-expanded", "true"); };
+  for (const d of dds) {
+    const b = d.querySelector(".kn-btn");
+    // a hover opens the menu just before the click lands: a click right after a hover keeps it open instead of closing it
+    b.addEventListener("click", () => { if (!wide()) return; if (d.classList.contains("open") && Date.now() - openedAt > 400) close(); else open(d); });
+    d.addEventListener("mouseenter", () => { if (wide() && matchMedia("(hover: hover)").matches) open(d); });
+    d.addEventListener("mouseleave", () => { if (wide() && matchMedia("(hover: hover)").matches) close(); });
+  }
+  const tog = el.querySelector(".kn-toggle");
+  const setMobile = (o) => { el.classList.toggle("open", o); tog.setAttribute("aria-expanded", String(o)); tog.textContent = o ? "Close" : "Menu"; };
+  tog.addEventListener("click", () => setMobile(!el.classList.contains("open")));
+  document.addEventListener("click", (e) => { if (!el.contains(e.target)) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { close(); setMobile(false); } });
+  el.querySelectorAll(".kn-menu a").forEach((a) => a.addEventListener("click", () => setMobile(false)));
+  const foot = document.querySelector("#foot");
+  if (foot) foot.innerHTML = FOOT;
 }
 /** Turns every <pre data-copy> into a code block with a copy button. */
 export function copyButtons(root = document) {
