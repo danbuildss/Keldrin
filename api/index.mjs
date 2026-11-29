@@ -13806,7 +13806,7 @@ async function handleRoute(db2, req, res) {
       if (out.status === 200) await stockIdEvent(db2, "generated", out.body.data.label, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=600" : "no-store");
     }
-    const sk = p.match(/^\/stocks\/([A-Za-z0-9.\-]{1,24}|0x[0-9a-fA-F]{40})(\.png)?$/);
+    const sk = p.match(/^\/stocks\/(0x[0-9a-fA-F]{40}|[A-Za-z0-9.\-]{1,24}?)(\.png)?$/);
     if (sk) {
       const card = await stockCardData(db2, decodeURIComponent(sk[1]));
       if (!card) return send(res, 404, err3("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), void 0, "no-store");

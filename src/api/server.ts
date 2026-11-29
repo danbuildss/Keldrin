@@ -268,7 +268,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       return send(res, out.status, out.body as Json, undefined, out.status === 200 ? "public, max-age=60, s-maxage=600" : "no-store");
     }
     // Shareable stock cards (main-site plan step 2): /stocks/{symbol|address}.png is the link preview, /stocks/{symbol} the share page
-    const sk = p.match(/^\/stocks\/([A-Za-z0-9.\-]{1,24}|0x[0-9a-fA-F]{40})(\.png)?$/);
+    const sk = p.match(/^\/stocks\/(0x[0-9a-fA-F]{40}|[A-Za-z0-9.\-]{1,24}?)(\.png)?$/);
     if (sk) {
       const card = await stockCardData(db, decodeURIComponent(sk[1]));
       if (!card) return send(res, 404, err("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), undefined, "no-store");

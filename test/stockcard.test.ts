@@ -79,6 +79,13 @@ test("stock card routes: unknown stock is 404; the share page carries the card a
   try {
     assert.equal((await fetch(base + "/stocks/NOPEc")).status, 404);
     assert.equal((await fetch(base + "/stocks/NOPEc.png")).status, 404);
+    // the card image itself (regression: "NVDAc.png" was read as the symbol and returned 404 in production)
+    const img = await fetch(base + "/stocks/NVDAc.png");
+    assert.equal(img.status, 200);
+    assert.equal(img.headers.get("content-type"), "image/png");
+    const bytes = new Uint8Array(await img.arrayBuffer());
+    assert.deepEqual([...bytes.slice(1, 4)].map((b) => String.fromCharCode(b)).join(""), "PNG");
+    assert.equal((await fetch(base + "/stocks/" + T + ".png")).status, 200, "by address too");
     const r = await fetch(base + "/stocks/NVDAc");
     assert.equal(r.status, 200);
     const html = await r.text();
