@@ -13624,7 +13624,7 @@ var LLMS_TXT = `# keldrin
 > Intelligence for programmable equities. The verified record for Coinbase tokenized stocks (B20) on Base (chain 8453): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
 Corporate-action records are derived from chain state and independently re-verified; values are exact integers (WAD = 1e18). NAV and DEX values are read onchain at request time from independently checked feeds and pools.
 Records state what is unknown instead of guessing. Informational only: not an oracle, not advice.
-Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app serves the same API). A product of Somehow Internet. X: https://x.com/usekeldrin \xB7 Telegram: https://t.me/usekeldrin
+Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app serves the same API). A product of Somehow Internet. X: https://x.com/usekeldrin \xB7 Telegram: https://t.me/usekeldrin. keldrin has no official token; Stock ID is not associated with any airdrop or financial reward.
 
 - GET /v1/events?status=predicted|verified_matched|late|confirmed_onchain&contract=0x... \u2014 one list of applied and upcoming corporate actions (ticker, event_type, status, confidence, expected_adjustment_date, multiplier_delta, sec_filing_url, quoted_text, onchain_tx)
 - GET /v1/changes?since=2026-11-27T00:00:00Z \u2014 events added or changed since a timestamp (poll this)
@@ -13793,7 +13793,7 @@ async function handleRoute(db2, req, res) {
       }
       const kind = typeof b.kind === "string" && ["downloaded", "share_clicked", "page_view", "failed"].includes(b.kind) ? b.kind : null;
       if (!kind) return send(res, 400, err3("BAD_EVENT", "kind must be downloaded, share_clicked, page_view or failed"), void 0, "no-store");
-      await stockIdEvent(db2, kind, typeof b.label === "string" ? b.label : null, fwd || req.socket?.remoteAddress || "unknown");
+      if (req.headers["x-keldrin-internal"] !== "1") await stockIdEvent(db2, kind, typeof b.label === "string" ? b.label : null, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, 200, { data: { ok: true } }, void 0, "no-store");
     }
     if (p === "/v1/stockid/stats") {
@@ -13808,12 +13808,12 @@ async function handleRoute(db2, req, res) {
           count(*) FILTER (WHERE NOT is_contract AND stocks_now = 0)::int former,
           (SELECT count(DISTINCT lower(l.creator))::int FROM platform_launches l WHERE l.platform = 'clanker' AND l.creator <> '' AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') builders
         FROM holder_index`).catch(() => ({ rows: [] }))).rows[0] ?? null;
-      return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, series: typeof se === "string" ? JSON.parse(se) : se, holder_index: idx, genesis_snapshot: snap }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude app contracts (smart wallets count). series: cards revealed per UTC hour (last 24) and per UTC day (last 30), zero-filled. genesis_snapshot applies the identity rules to every indexed wallet at the index block (pioneers: first held in the first 7 days; holdings-based groups overlap with pioneers). An address is not a person." } }, void 0, "public, max-age=60, s-maxage=120");
+      return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, series: typeof se === "string" ? JSON.parse(se) : se, holder_index: idx, genesis_snapshot: snap }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude app contracts (smart wallets count). launch: the same counters from the start of the public-launch reporting period (null until it starts; earlier history, including pre-launch testing, is kept and still counted in the all-time fields). series: cards revealed per UTC hour (last 24) and per UTC day (last 30), zero-filled. genesis_snapshot applies the identity rules to every indexed wallet at the index block (pioneers: first held in the first 7 days; holdings-based groups overlap with pioneers). An address is not a person." } }, void 0, "public, max-age=60, s-maxage=120");
     }
     const sj = p.match(/^\/v1\/stockid\/(0x[0-9a-fA-F]{40})$/);
     if (sj) {
       const out = await stockId(db2, sj[1]);
-      if (out.status === 200) await stockIdEvent(db2, "generated", out.body.data.label, fwd || req.socket?.remoteAddress || "unknown");
+      if (out.status === 200 && req.headers["x-keldrin-internal"] !== "1") await stockIdEvent(db2, "generated", out.body.data.label, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=600" : "no-store");
     }
     const sk = p.match(/^\/stocks\/(0x[0-9a-fA-F]{40}|[A-Za-z0-9.\-]{1,24}?)(\.png)?$/);
