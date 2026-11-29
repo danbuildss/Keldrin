@@ -43,7 +43,7 @@ const MENU = [
   ["Product", [["/explorer", "Explorer", "Every verified tokenized stock"], ["/adoption", "Adoption", "Stock-paired launches on Clanker and Bankr"], ["/transparency", "Transparency", "Live counts and research runs"], ["/contact", "Contact", "Partnerships and support"]]],
   ["Developers", [["/docs", "Docs", "Quickstart, API reference, examples"], ["/playground", "Playground", "Try every endpoint in your browser"], ["/agents", "Agents", "Connect an AI agent (MCP) in one command"], ["/health", "Status", "Live health of the API (JSON)"]]],
 ];
-const NAV_CSS = `nav.kn{position:sticky;top:0;z-index:60;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid #E3E6EC;font-family:Inter,system-ui,sans-serif}
+const NAV_CSS = `nav.kn{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1px solid #E3E6EC;font-family:Inter,system-ui,sans-serif}
 nav.kn .kn-w{max-width:1200px;margin:0 auto;padding:0 20px;height:62px;display:flex;align-items:center;justify-content:space-between;gap:16px}
 nav.kn .kn-brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:19px;letter-spacing:-.02em;text-decoration:none;color:#0B0B0F}
 nav.kn .kn-brand svg{width:22px;height:22px;color:#0000FF}
@@ -55,12 +55,12 @@ nav.kn .kn-menu > a.kn-sid{background:#0000FF;color:#fff;font-weight:600}nav.kn 
 nav.kn .kn-chev{width:8px;height:8px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
 nav.kn .kn-dd.open .kn-chev{transform:rotate(225deg) translateY(-1px)}
 nav.kn .kn-dd{position:relative}
-nav.kn .kn-panel{display:none;position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:330px;background:#fff;border:1px solid #E3E6EC;border-radius:16px;box-shadow:0 20px 50px rgba(11,11,15,.12);padding:8px}
+nav.kn .kn-panel{display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:180px;background:#fff;border:1px solid #E3E6EC;border-radius:12px;box-shadow:0 6px 16px rgba(11,11,15,.06);padding:6px}
 nav.kn .kn-dd.open .kn-panel{display:block}
-nav.kn .kn-panel a{display:block;padding:11px 14px;border-radius:10px;text-decoration:none;color:#0B0B0F}
+nav.kn .kn-panel a{display:block;padding:8px 12px;border-radius:8px;white-space:nowrap;text-decoration:none;color:#0B0B0F}
 nav.kn .kn-panel a:hover,nav.kn .kn-panel a:focus-visible{background:#F5F5F8;outline:none}
 nav.kn .kn-panel a.on b{color:#0000FF}
-nav.kn .kn-panel b{display:block;font-size:14.5px;font-weight:600}nav.kn .kn-panel span{display:block;font-size:13px;color:#6B6B73;margin-top:2px}
+nav.kn .kn-panel b{display:block;font-size:14px;font-weight:500}
 nav.kn .kn-cta{background:#0B0B0F;color:#fff;font-weight:600;font-size:14px;padding:9px 15px;border-radius:10px;text-decoration:none;white-space:nowrap}
 nav.kn .kn-more{display:none}
 nav.kn .kn-toggle{display:none;font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border:1px solid #E3E6EC;background:#fff;border-radius:8px;cursor:pointer;color:#0B0B0F}
@@ -72,7 +72,7 @@ nav.kn .kn-toggle{display:none;font:inherit;font-size:13px;font-weight:600;paddi
   nav.kn.open .kn-more{display:block;padding:16px 0 4px;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6B6B73}
   nav.kn.open .kn-chev{display:none}
   nav.kn.open .kn-panel{display:block;position:static;transform:none;width:auto;border:0;box-shadow:none;padding:0}
-  nav.kn.open .kn-panel a{padding:12px 0;border-bottom:1px solid #E3E6EC;border-radius:0}nav.kn.open .kn-panel span{display:none}nav.kn.open .kn-panel b{font-weight:400;font-size:16px}}`;
+  nav.kn.open .kn-panel a{padding:12px 0;border-bottom:1px solid #E3E6EC;border-radius:0}nav.kn.open .kn-panel b{font-weight:400;font-size:16px}}`;
 export function nav(active) {
   const el = document.querySelector("#nav");
   if (!el) return;
@@ -80,7 +80,7 @@ export function nav(active) {
   el.className = "kn";
   const groups = MENU.map(([g, items], i) => {
     const on = items.some(([, t]) => t === active);
-    return `<div class="kn-dd"><button class="kn-btn${on ? " on" : ""}" type="button" aria-expanded="false" aria-controls="kn-p${i}">${g} <i class="kn-chev" aria-hidden="true"></i></button><div class="kn-panel" id="kn-p${i}">${items.map(([h, t, d]) => `<a href="${h}" class="${active === t ? "on" : ""}"><b>${t}</b><span>${d}</span></a>`).join("")}</div></div>`;
+    return `<div class="kn-dd"><button class="kn-btn${on ? " on" : ""}" type="button" aria-expanded="false" aria-controls="kn-p${i}">${g} <i class="kn-chev" aria-hidden="true"></i></button><div class="kn-panel" id="kn-p${i}">${items.map(([h, t, d]) => `<a href="${h}" class="${active === t ? "on" : ""}" title="${d}"><b>${t}</b></a>`).join("")}</div></div>`;
   }).join("");
   el.innerHTML = `<div class="kn-w"><a class="kn-brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</a><div class="kn-menu" id="kn-menu"><a class="kn-sid" href="/stockid">Stock ID</a>${groups}<span class="kn-more">More</span><a href="/research" class="${active === "Research" ? "on" : ""}">Research</a><a href="/#doors" class="${active === "Pricing" ? "on" : ""}">Pricing</a></div><a class="kn-cta" href="/docs#start60">Start building</a><button class="kn-toggle" type="button" aria-expanded="false" aria-controls="kn-menu">Menu</button></div>`;
   const dds = [...el.querySelectorAll(".kn-dd")], wide = () => matchMedia("(min-width: 901px)").matches;
