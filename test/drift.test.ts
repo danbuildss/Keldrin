@@ -73,3 +73,11 @@ test("the Bankr skill package matches the live guide and Bankr's catalog rules",
   assert.equal(cat.install.repoPath, "keldrin");
   assert.match(skill, /^---\nname: keldrin\ndescription: /, "name + description frontmatter");
 });
+
+test("docs: the 60-second start and runnable examples for REST (curl, JS, Python), MCP and CLI are present", () => {
+  const docs = read("public/docs.html");
+  assert.match(docs, /id="start60"/);
+  const ids = [...docs.matchAll(/data-example="([^"]+)" data-run="(shell|node|python)" data-expect="[^"]+"/g)].map((m) => m[1]);
+  for (const need of ["rest-curl-first", "rest-js", "rest-python", "mcp-curl", "cli-context"]) assert.ok(ids.includes(need), need);
+  assert.match(read("public/index.html"), /href="\/docs#start60"/);
+});

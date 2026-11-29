@@ -36,6 +36,7 @@
 .dc td,.dc th{font-size:13px;vertical-align:top}
 .dc .note{max-width:780px}
 .dc .live b{color:var(--blue)}
+#start60 pre,.dc pre.wrap{white-space:pre-wrap;word-break:break-all}
 @media(max-width:900px){.dc{grid-template-columns:minmax(0,1fr);gap:0}.dc aside{position:static;max-height:none;border:1px solid var(--line);padding:12px 16px;margin-bottom:10px;display:grid;grid-template-columns:1fr 1fr;column-gap:16px}.dc aside b{grid-column:1/-1}}
 @media(max-width:520px){.dc aside{grid-template-columns:1fr}}
 </style>
@@ -47,7 +48,7 @@
 <p class="lead">Everything you need to use keldrin from code or from an agent (built for Agentic Stock Finance): the REST API, the MCP server, the CLI and the agent skill, how values are verified, what is covered and what is not. Free, keyless, read-only. Base URL <code>BASE</code> (the previous address, <code>https://keldrin.vercel.app</code>, serves the same API and stays available for existing integrations).</p></section>
 <div class="dc">
 <aside aria-label="Contents">
-<b>Start</b><a href="#intro">Introduction</a><a href="#quickstart">Quickstart</a><a href="/agents">Agent integration guide</a><a href="#coverage">Data and coverage</a>
+<b>Start</b><a href="#intro">Introduction</a><a href="#start60">First request in 60 s</a><a href="#quickstart">Quickstart</a><a href="/agents">Agent integration guide</a><a href="#coverage">Data and coverage</a>
 <b>Interfaces</b><a href="#api">REST API reference</a><a href="#examples">Requests and responses</a><a href="#mcp">MCP server</a><a href="#cli">CLI</a><a href="#skill">Agent skill</a>
 <b>Data</b><a href="#nav">Historical NAV</a><a href="#actions">Corporate actions</a><a href="#context">Market context</a><a href="#dex">DEX pricing and liquidity</a><a href="#earnings">Earnings releases</a><a href="#adoption">Onchain adoption</a>
 <b>Trust</b><a href="#verification">Verification</a><a href="#freshness">Freshness and sessions</a><a href="#errors">Errors and unknown states</a>
@@ -60,17 +61,53 @@
 <p>keldrin is informational. It is not an exchange, a trading agent, an adviser or an execution-critical price oracle, and it is not affiliated with Coinbase, Chainlink, Base, Clanker or Bankr.</p>
 
 <h2 id="quickstart">Quickstart</h2>
-<p>No account and no key. Three interfaces over the same verified data; choose the one that fits. MCP does not replace the REST API.</p>
-<h3>1. MCP, for AI agents</h3>
+<div class="panel" id="start60"><span class="label">First request in 60 seconds</span>
+<p style="margin-top:8px">No account, no key, nothing to install. Pick one and paste it:</p>
+<pre data-copy data-example="rest-curl-first" data-run="shell" data-expect="&quot;symbol&quot;: ?&quot;NVDAc&quot;"><code>curl BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context</code></pre>
+<p class="note" style="margin:4px 0 0">Agent: <code>claude mcp add --transport http keldrin BASE/mcp</code> · Terminal: <code>npx -y keldrin context NVDAc</code></p></div>
+<p>Three interfaces over the same verified data; choose the one that fits. MCP does not replace the REST API. The address used below is NVDAc; prefer contract addresses over symbols, because several tokens can share a symbol.</p>
+
+<h3>1. REST API, for apps and backends</h3>
+<p><b>curl</b>: list tokens, then ask about one.</p>
+<pre data-copy data-example="rest-curl-assets" data-run="shell" data-expect="&quot;contract_address&quot;"><code>curl -s BASE/v1/assets | head -c 600</code></pre>
+<pre data-copy data-example="rest-curl-actions" data-run="shell" data-expect="&quot;event_type&quot;"><code>curl -s BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/corporate-actions</code></pre>
+<p><b>JavaScript</b> (fetch):</p>
+<pre data-copy data-example="rest-js" data-run="node" data-expect="NVDAc NAV [0-9.]+ round [0-9]+"><code>// Node 18+, Deno, Bun or a browser: no install, no key
+const r = await fetch("BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context");
+const { data } = await r.json();
+console.log(data.symbol, "NAV", data.nav?.nav, "round", data.nav?.round_id, "state", data.staleness?.state);</code></pre>
+<p><b>Python</b> (standard library):</p>
+<pre data-copy data-example="rest-python" data-run="python" data-expect="NVDAc NAV [0-9.]+ round [0-9]+"><code># Python 3, standard library only: no install, no key
+import json, urllib.request
+url = "BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context"
+data = json.load(urllib.request.urlopen(url))["data"]
+print(data["symbol"], "NAV", data["nav"]["nav"], "round", data["nav"]["round_id"], "state", data["staleness"]["state"])</code></pre>
+<p><b>Building with an AI coding assistant?</b> Paste this prompt:</p>
+<pre data-copy><code>Read BASE/llms.txt and BASE/openapi.json. Build a function that, for a tokenized stock contract on Base, returns its latest Chainlink NAV with the round id, whether the NAV is fresh, and the next corporate action, using keldrin's free REST API. Treat "unknown" fields as unknown; never invent values.</code></pre>
+
+<h3>2. MCP, for AI agents</h3>
+<p><b>Claude Code</b>:</p>
 <pre data-copy><code>claude mcp add --transport http keldrin BASE/mcp</code></pre>
-<p>Then ask your agent, for example: "Is NVDAc's price trustworthy right now? Show the Chainlink round id." Other clients, all 12 tools, example prompts and a reproducible demo: <a href="/agents">agent integration guide</a>.</p>
-<h3>2. REST API, for apps and backends</h3>
-<pre data-copy><code>curl BASE/v1/assets | head -c 600</code></pre>
-<pre data-copy><code>curl BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/corporate-actions</code></pre>
-<pre data-copy><code>curl "BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/nav/history?interval=daily&amp;from=2026-11-01"</code></pre>
-<p>The address above is NVDAc. Prefer contract addresses over symbols: several tokens can share a symbol.</p>
+<p><b>Cursor and other clients with remote MCP</b> (Claude Desktop: run it locally with <code>npx -y keldrin mcp</code>, see the <a href="/agents#connect">agent guide</a>):</p>
+<pre data-copy><code>{
+  "mcpServers": {
+    "keldrin": { "url": "BASE/mcp" }
+  }
+}</code></pre>
+<p><b>Then ask your agent:</b></p>
+<pre data-copy><code>Is NVDAc's price on Base trustworthy right now? Show the Chainlink round id, how old the NAV is, and whether a dividend is coming.</code></pre>
+<p><b>No MCP client?</b> The same tool call over plain HTTP:</p>
+<pre data-copy data-example="mcp-curl" data-run="shell" data-expect="&quot;isError&quot;: ?false"><code>curl -s BASE/mcp -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_market_context","arguments":{"token":"0xb20000000000000000000078ee7ce2fE4908108C"}}}'</code></pre>
+<p>All 12 tools, more prompts, premium answers over x402 and a reproducible demo: <a href="/agents">agent integration guide</a>.</p>
+
 <h3>3. CLI, for terminals and scripts</h3>
-<pre data-copy><code>npx -y keldrin context NVDAc</code></pre>
+<pre data-copy data-example="cli-context" data-run="shell" data-expect="NVDAc: market"><code>npx -y keldrin context NVDAc</code></pre>
+<p>Machine-readable output for scripts and agents:</p>
+<pre data-copy data-example="cli-json" data-run="shell" data-expect="&quot;symbol&quot;: ?&quot;NVDAc&quot;"><code>npx -y keldrin actions NVDAc --json</code></pre>
+<p><b>Agent with a shell?</b> Paste this prompt:</p>
+<pre data-copy><code>Use the keldrin CLI (npx -y keldrin --help) to check NVDAc: market context, upcoming corporate actions, then run "npx -y keldrin verify-nav NVDAc" to re-check the NAV onchain. Report anything marked unknown as unknown.</code></pre>
+<p class="note">Every example marked on this page is run against the live API by keldrin's status checks (<code>scripts/docs-examples.mjs</code>), so a broken example is caught, not shipped.</p>
 
 <h2 id="coverage">Data and asset coverage</h2>
 <p class="live" id="cov">Reading live coverage…</p>
