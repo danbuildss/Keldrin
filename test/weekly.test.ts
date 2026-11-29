@@ -29,11 +29,38 @@ test("weekly: built from served records only, with period, sources, methodology 
     const payload = JSON.stringify(r);
     await db.query("INSERT INTO weekly_reports (report_id, period_start, period_end, generated_at, payload, payload_sha256, markdown) VALUES ($1,$2,$3,$4,$5,$6,$7)", [r.edition, r.period.start, r.period.end, r.generated_at, payload, sha256(payload), md]);
     await assert.rejects(db.query("UPDATE weekly_reports SET markdown = 'x'"), "editions are append-only");
+    // a new edition is a DRAFT: nothing public until the founder approves it
+    assert.equal((await fetch(`${base}/research/latest.json`)).status, 404, "draft is not served");
+    assert.equal((await (await fetch(`${base}/research/index.json`)).json()).meta.count, 0, "draft is not listed");
+    assert.equal((await fetch(`${base}/research/2026-11-30`)).status, 404, "draft has no public page");
+    assert.equal((await fetch(`${base}/research/2026-11-30.md`)).status, 404);
+    const token = "0123456789abcdef0123456789abcdef";
+    await db.query("INSERT INTO report_previews (report_id, token) VALUES ($1, $2)", [r.edition, token]);
+    const prev = await fetch(`${base}/research/preview/${token}`);
+    assert.equal(prev.status, 200);
+    assert.match(prev.headers.get("cache-control") ?? "", /no-store/);
+    const ph = await prev.text();
+    assert.match(ph, /DRAFT · not published/);
+    assert.match(ph, /name="robots" content="noindex/);
+    assert.doesNotMatch(ph, /og:image/, "a draft has no share card");
+    assert.equal((await fetch(`${base}/research/preview/ffffffffffffffffffffffffffffffff`)).status, 404);
+    // the founder approves: publication row (admin)
+    await db.query("INSERT INTO report_publications (report_id, approval, founder_note) VALUES ($1, 'Founder: \"publish edition 2026-11-30\"', 'My take: <b>early</b> days.')", [r.edition]);
+    const page = await (await fetch(`${base}/research/2026-11-30`)).text();
+    assert.match(page, /property="og:image" content="https:\/\/usekeldrin.co\/research\/2026-11-30.png"/);
+    assert.match(page, /FOUNDER'S NOTE · OPINION/);
+    assert.match(page, /My take: &lt;b&gt;early&lt;\/b&gt; days\./, "the note is escaped, never raw HTML");
+    assert.doesNotMatch(page, /DRAFT/);
+    const png = await fetch(`${base}/research/2026-11-30.png`);
+    assert.equal(png.headers.get("content-type"), "image/png");
     const j = await (await fetch(`${base}/research/latest.json`)).json();
     assert.equal(j.meta.edition, "2026-11-30");
+    assert.ok(j.meta.title.length > 10, "hook title present");
     assert.equal(j.meta.payload_sha256, sha256(payload));
     assert.match(await (await fetch(`${base}/research/2026-11-30.md`)).text(), /## Headline/);
-    assert.equal((await (await fetch(`${base}/research/index.json`)).json()).meta.count, 1);
+    const idx = (await (await fetch(`${base}/research/index.json`)).json());
+    assert.equal(idx.meta.count, 1);
+    assert.equal(idx.data[0].page, "/research/2026-11-30");
     // a second edition reports the change against the first
     const r2 = await buildWeekly(db as never, new Date("2026-12-07T00:00:00Z"), { live: false });
     assert.equal(r2.change_vs_previous.previous_edition, "2026-11-30");
@@ -42,4 +69,18 @@ test("weekly: built from served records only, with period, sources, methodology 
     srv.close();
     await db.close();
   }
+});
+
+
+test("research hook titles: strongest fact first, never trading language", async () => {
+  const { hookTitles } = await import("../src/api/research.ts");
+  const p = { headline: { issued: 138, registered: 435, with_official_nav: 13, corporate_actions_upcoming_30d: 9, stock_paired_launches: 8099, stocks_with_launches: 66 },
+    liquidity: { total_depth_2pct_usd: 27036, top: [{ symbol: "NVDAc", depth_2pct_usd: 10481 }] },
+    adoption: { by_platform: { Clanker: { swaps_7d: 1165 }, Bankr: { swaps_7d: 228 } }, most_used_stocks_7d: [{ symbol: "NVDAc", swaps_7d: 1069 }] },
+    period: { end: "2026-11-29T21:41:13Z" }, change_vs_previous: { note: "first edition" } };
+  const t = hookTitles(p);
+  assert.equal(t[0], "NVDAc took 77% of this week's stock-paired trades on Base");
+  assert.ok(t.includes("One stock holds 39% of all tokenized-stock liquidity on Base"));
+  assert.ok(t.includes("Only 13 of 138 issued tokenized stocks have an official price feed"));
+  for (const x of t) assert.doesNotMatch(x, /\b(buy|sell|pump|moon|10x|safe|guarantee)/i);
 });

@@ -430,8 +430,11 @@ async function weeklyReportCmd() {
     const payload = JSON.stringify(r);
     await db.query("INSERT INTO weekly_reports (report_id, period_start, period_end, generated_at, payload, payload_sha256, markdown) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (report_id) DO NOTHING",
       [r.edition, r.period.start, r.period.end, r.generated_at, payload, sha256(payload), md]);
-    console.log(`weekly-report: stored edition ${r.edition} (sha256 ${sha256(payload).slice(0, 12)})\n`);
-    console.log(md);
+    // A new edition is a DRAFT until the founder approves it. Its private preview token is stored, never printed:
+    // the repository and its run logs are public, so neither the token nor the draft's content goes to the log.
+    const { randomBytes } = await import("node:crypto");
+    await db.query("INSERT INTO report_previews (report_id, token) VALUES ($1, $2) ON CONFLICT (report_id) DO NOTHING", [r.edition, randomBytes(16).toString("hex")]);
+    console.log(`weekly-report: stored edition ${r.edition} as a DRAFT (sha256 ${sha256(payload).slice(0, 12)}). Not public until the founder approves it; the preview link is shared privately.`);
   } finally {
     await db.close();
   }
