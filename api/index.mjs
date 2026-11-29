@@ -26,6 +26,10 @@ var __commonJS = (cb, mod) => function __require2() {
     throw mod = 0, e2;
   }
 };
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
     for (let key of __getOwnPropNames(from))
@@ -3194,9 +3198,9 @@ var require_postgres_interval = __commonJS({
     var NUMBER = "([+-]?\\d+)";
     var YEAR = NUMBER + "\\s+years?";
     var MONTH = NUMBER + "\\s+mons?";
-    var DAY2 = NUMBER + "\\s+days?";
+    var DAY3 = NUMBER + "\\s+days?";
     var TIME = "([+-])?([\\d]*):(\\d\\d):(\\d\\d)\\.?(\\d{1,6})?";
-    var INTERVAL = new RegExp([YEAR, MONTH, DAY2, TIME].map(function(regexString) {
+    var INTERVAL = new RegExp([YEAR, MONTH, DAY3, TIME].map(function(regexString) {
       return "(" + regexString + ")?";
     }).join("\\s*"));
     var positions = {
@@ -8237,6 +8241,594 @@ var require_lib2 = __commonJS({
   }
 });
 
+// node_modules/@resvg/resvg-wasm/index.mjs
+var resvg_wasm_exports = {};
+__export(resvg_wasm_exports, {
+  Resvg: () => Resvg2,
+  initWasm: () => initWasm
+});
+function addHeapObject(obj) {
+  if (heap_next === heap.length)
+    heap.push(heap.length + 1);
+  const idx = heap_next;
+  heap_next = heap[idx];
+  heap[idx] = obj;
+  return idx;
+}
+function getObject(idx) {
+  return heap[idx];
+}
+function dropObject(idx) {
+  if (idx < 132)
+    return;
+  heap[idx] = heap_next;
+  heap_next = idx;
+}
+function takeObject(idx) {
+  const ret2 = getObject(idx);
+  dropObject(idx);
+  return ret2;
+}
+function getUint8Memory0() {
+  if (cachedUint8Memory0 === null || cachedUint8Memory0.byteLength === 0) {
+    cachedUint8Memory0 = new Uint8Array(wasm.memory.buffer);
+  }
+  return cachedUint8Memory0;
+}
+function passStringToWasm0(arg, malloc, realloc) {
+  if (realloc === void 0) {
+    const buf = cachedTextEncoder.encode(arg);
+    const ptr2 = malloc(buf.length, 1) >>> 0;
+    getUint8Memory0().subarray(ptr2, ptr2 + buf.length).set(buf);
+    WASM_VECTOR_LEN = buf.length;
+    return ptr2;
+  }
+  let len = arg.length;
+  let ptr = malloc(len, 1) >>> 0;
+  const mem = getUint8Memory0();
+  let offset = 0;
+  for (; offset < len; offset++) {
+    const code = arg.charCodeAt(offset);
+    if (code > 127)
+      break;
+    mem[ptr + offset] = code;
+  }
+  if (offset !== len) {
+    if (offset !== 0) {
+      arg = arg.slice(offset);
+    }
+    ptr = realloc(ptr, len, len = offset + arg.length * 3, 1) >>> 0;
+    const view = getUint8Memory0().subarray(ptr + offset, ptr + len);
+    const ret2 = encodeString2(arg, view);
+    offset += ret2.written;
+    ptr = realloc(ptr, len, offset, 1) >>> 0;
+  }
+  WASM_VECTOR_LEN = offset;
+  return ptr;
+}
+function isLikeNone(x) {
+  return x === void 0 || x === null;
+}
+function getInt32Memory0() {
+  if (cachedInt32Memory0 === null || cachedInt32Memory0.byteLength === 0) {
+    cachedInt32Memory0 = new Int32Array(wasm.memory.buffer);
+  }
+  return cachedInt32Memory0;
+}
+function getStringFromWasm0(ptr, len) {
+  ptr = ptr >>> 0;
+  return cachedTextDecoder.decode(getUint8Memory0().subarray(ptr, ptr + len));
+}
+function _assertClass(instance, klass) {
+  if (!(instance instanceof klass)) {
+    throw new Error(`expected instance of ${klass.name}`);
+  }
+  return instance.ptr;
+}
+function handleError(f, args) {
+  try {
+    return f.apply(this, args);
+  } catch (e2) {
+    wasm.__wbindgen_exn_store(addHeapObject(e2));
+  }
+}
+async function __wbg_load(module, imports) {
+  if (typeof Response === "function" && module instanceof Response) {
+    if (typeof WebAssembly.instantiateStreaming === "function") {
+      try {
+        return await WebAssembly.instantiateStreaming(module, imports);
+      } catch (e2) {
+        if (module.headers.get("Content-Type") != "application/wasm") {
+          console.warn("`WebAssembly.instantiateStreaming` failed because your server does not serve wasm with `application/wasm` MIME type. Falling back to `WebAssembly.instantiate` which is slower. Original error:\n", e2);
+        } else {
+          throw e2;
+        }
+      }
+    }
+    const bytes = await module.arrayBuffer();
+    return await WebAssembly.instantiate(bytes, imports);
+  } else {
+    const instance = await WebAssembly.instantiate(module, imports);
+    if (instance instanceof WebAssembly.Instance) {
+      return { instance, module };
+    } else {
+      return instance;
+    }
+  }
+}
+function __wbg_get_imports() {
+  const imports = {};
+  imports.wbg = {};
+  imports.wbg.__wbg_new_28c511d9baebfa89 = function(arg0, arg1) {
+    const ret2 = new Error(getStringFromWasm0(arg0, arg1));
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbindgen_memory = function() {
+    const ret2 = wasm.memory;
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbg_buffer_12d079cc21e14bdb = function(arg0) {
+    const ret2 = getObject(arg0).buffer;
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbg_newwithbyteoffsetandlength_aa4a17c33a06e5cb = function(arg0, arg1, arg2) {
+    const ret2 = new Uint8Array(getObject(arg0), arg1 >>> 0, arg2 >>> 0);
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbindgen_object_drop_ref = function(arg0) {
+    takeObject(arg0);
+  };
+  imports.wbg.__wbg_new_63b92bc8671ed464 = function(arg0) {
+    const ret2 = new Uint8Array(getObject(arg0));
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbg_values_839f3396d5aac002 = function(arg0) {
+    const ret2 = getObject(arg0).values();
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbg_next_196c84450b364254 = function() {
+    return handleError(function(arg0) {
+      const ret2 = getObject(arg0).next();
+      return addHeapObject(ret2);
+    }, arguments);
+  };
+  imports.wbg.__wbg_done_298b57d23c0fc80c = function(arg0) {
+    const ret2 = getObject(arg0).done;
+    return ret2;
+  };
+  imports.wbg.__wbg_value_d93c65011f51a456 = function(arg0) {
+    const ret2 = getObject(arg0).value;
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbg_instanceof_Uint8Array_2b3bbecd033d19f6 = function(arg0) {
+    let result;
+    try {
+      result = getObject(arg0) instanceof Uint8Array;
+    } catch (_) {
+      result = false;
+    }
+    const ret2 = result;
+    return ret2;
+  };
+  imports.wbg.__wbindgen_string_get = function(arg0, arg1) {
+    const obj = getObject(arg1);
+    const ret2 = typeof obj === "string" ? obj : void 0;
+    var ptr1 = isLikeNone(ret2) ? 0 : passStringToWasm0(ret2, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    getInt32Memory0()[arg0 / 4 + 1] = len1;
+    getInt32Memory0()[arg0 / 4 + 0] = ptr1;
+  };
+  imports.wbg.__wbg_new_16b304a2cfa7ff4a = function() {
+    const ret2 = new Array();
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbindgen_string_new = function(arg0, arg1) {
+    const ret2 = getStringFromWasm0(arg0, arg1);
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbg_push_a5b05aedc7234f9f = function(arg0, arg1) {
+    const ret2 = getObject(arg0).push(getObject(arg1));
+    return ret2;
+  };
+  imports.wbg.__wbg_length_c20a40f15020d68a = function(arg0) {
+    const ret2 = getObject(arg0).length;
+    return ret2;
+  };
+  imports.wbg.__wbg_set_a47bac70306a19a7 = function(arg0, arg1, arg2) {
+    getObject(arg0).set(getObject(arg1), arg2 >>> 0);
+  };
+  imports.wbg.__wbindgen_throw = function(arg0, arg1) {
+    throw new Error(getStringFromWasm0(arg0, arg1));
+  };
+  return imports;
+}
+function __wbg_init_memory(imports, maybe_memory) {
+}
+function __wbg_finalize_init(instance, module) {
+  wasm = instance.exports;
+  __wbg_init.__wbindgen_wasm_module = module;
+  cachedInt32Memory0 = null;
+  cachedUint8Memory0 = null;
+  return wasm;
+}
+async function __wbg_init(input) {
+  if (wasm !== void 0)
+    return wasm;
+  if (typeof input === "undefined") {
+    input = new URL("index_bg.wasm", void 0);
+  }
+  const imports = __wbg_get_imports();
+  if (typeof input === "string" || typeof Request === "function" && input instanceof Request || typeof URL === "function" && input instanceof URL) {
+    input = fetch(input);
+  }
+  __wbg_init_memory(imports);
+  const { instance, module } = await __wbg_load(await input, imports);
+  return __wbg_finalize_init(instance, module);
+}
+function isCustomFontsOptions(value) {
+  return Object.prototype.hasOwnProperty.call(value, "fontBuffers");
+}
+var wasm, heap, heap_next, WASM_VECTOR_LEN, cachedUint8Memory0, cachedTextEncoder, encodeString2, cachedInt32Memory0, cachedTextDecoder, BBoxFinalization, BBox, RenderedImageFinalization, RenderedImage, ResvgFinalization, Resvg, dist_default, initialized, initWasm, Resvg2;
+var init_resvg_wasm = __esm({
+  "node_modules/@resvg/resvg-wasm/index.mjs"() {
+    heap = new Array(128).fill(void 0);
+    heap.push(void 0, null, true, false);
+    heap_next = heap.length;
+    WASM_VECTOR_LEN = 0;
+    cachedUint8Memory0 = null;
+    cachedTextEncoder = typeof TextEncoder !== "undefined" ? new TextEncoder("utf-8") : { encode: () => {
+      throw Error("TextEncoder not available");
+    } };
+    encodeString2 = typeof cachedTextEncoder.encodeInto === "function" ? function(arg, view) {
+      return cachedTextEncoder.encodeInto(arg, view);
+    } : function(arg, view) {
+      const buf = cachedTextEncoder.encode(arg);
+      view.set(buf);
+      return {
+        read: arg.length,
+        written: buf.length
+      };
+    };
+    cachedInt32Memory0 = null;
+    cachedTextDecoder = typeof TextDecoder !== "undefined" ? new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }) : { decode: () => {
+      throw Error("TextDecoder not available");
+    } };
+    if (typeof TextDecoder !== "undefined") {
+      cachedTextDecoder.decode();
+    }
+    BBoxFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+    }, unregister: () => {
+    } } : new FinalizationRegistry((ptr) => wasm.__wbg_bbox_free(ptr >>> 0));
+    BBox = class _BBox {
+      static __wrap(ptr) {
+        ptr = ptr >>> 0;
+        const obj = Object.create(_BBox.prototype);
+        obj.__wbg_ptr = ptr;
+        BBoxFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+      }
+      __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        BBoxFinalization.unregister(this);
+        return ptr;
+      }
+      free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_bbox_free(ptr);
+      }
+      /**
+      * @returns {number}
+      */
+      get x() {
+        const ret2 = wasm.__wbg_get_bbox_x(this.__wbg_ptr);
+        return ret2;
+      }
+      /**
+      * @param {number} arg0
+      */
+      set x(arg0) {
+        wasm.__wbg_set_bbox_x(this.__wbg_ptr, arg0);
+      }
+      /**
+      * @returns {number}
+      */
+      get y() {
+        const ret2 = wasm.__wbg_get_bbox_y(this.__wbg_ptr);
+        return ret2;
+      }
+      /**
+      * @param {number} arg0
+      */
+      set y(arg0) {
+        wasm.__wbg_set_bbox_y(this.__wbg_ptr, arg0);
+      }
+      /**
+      * @returns {number}
+      */
+      get width() {
+        const ret2 = wasm.__wbg_get_bbox_width(this.__wbg_ptr);
+        return ret2;
+      }
+      /**
+      * @param {number} arg0
+      */
+      set width(arg0) {
+        wasm.__wbg_set_bbox_width(this.__wbg_ptr, arg0);
+      }
+      /**
+      * @returns {number}
+      */
+      get height() {
+        const ret2 = wasm.__wbg_get_bbox_height(this.__wbg_ptr);
+        return ret2;
+      }
+      /**
+      * @param {number} arg0
+      */
+      set height(arg0) {
+        wasm.__wbg_set_bbox_height(this.__wbg_ptr, arg0);
+      }
+    };
+    RenderedImageFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+    }, unregister: () => {
+    } } : new FinalizationRegistry((ptr) => wasm.__wbg_renderedimage_free(ptr >>> 0));
+    RenderedImage = class _RenderedImage {
+      static __wrap(ptr) {
+        ptr = ptr >>> 0;
+        const obj = Object.create(_RenderedImage.prototype);
+        obj.__wbg_ptr = ptr;
+        RenderedImageFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+      }
+      __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        RenderedImageFinalization.unregister(this);
+        return ptr;
+      }
+      free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_renderedimage_free(ptr);
+      }
+      /**
+      * Get the PNG width
+      * @returns {number}
+      */
+      get width() {
+        const ret2 = wasm.renderedimage_width(this.__wbg_ptr);
+        return ret2 >>> 0;
+      }
+      /**
+      * Get the PNG height
+      * @returns {number}
+      */
+      get height() {
+        const ret2 = wasm.renderedimage_height(this.__wbg_ptr);
+        return ret2 >>> 0;
+      }
+      /**
+      * Write the image data to Uint8Array
+      * @returns {Uint8Array}
+      */
+      asPng() {
+        try {
+          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+          wasm.renderedimage_asPng(retptr, this.__wbg_ptr);
+          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r1 = getInt32Memory0()[retptr / 4 + 1];
+          var r2 = getInt32Memory0()[retptr / 4 + 2];
+          if (r2) {
+            throw takeObject(r1);
+          }
+          return takeObject(r0);
+        } finally {
+          wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+      }
+      /**
+      * Get the RGBA pixels of the image
+      * @returns {Uint8Array}
+      */
+      get pixels() {
+        const ret2 = wasm.renderedimage_pixels(this.__wbg_ptr);
+        return takeObject(ret2);
+      }
+    };
+    ResvgFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+    }, unregister: () => {
+    } } : new FinalizationRegistry((ptr) => wasm.__wbg_resvg_free(ptr >>> 0));
+    Resvg = class {
+      __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ResvgFinalization.unregister(this);
+        return ptr;
+      }
+      free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_resvg_free(ptr);
+      }
+      /**
+      * @param {Uint8Array | string} svg
+      * @param {string | undefined} [options]
+      * @param {Array<any> | undefined} [custom_font_buffers]
+      */
+      constructor(svg, options, custom_font_buffers) {
+        try {
+          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+          var ptr0 = isLikeNone(options) ? 0 : passStringToWasm0(options, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+          var len0 = WASM_VECTOR_LEN;
+          wasm.resvg_new(retptr, addHeapObject(svg), ptr0, len0, isLikeNone(custom_font_buffers) ? 0 : addHeapObject(custom_font_buffers));
+          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r1 = getInt32Memory0()[retptr / 4 + 1];
+          var r2 = getInt32Memory0()[retptr / 4 + 2];
+          if (r2) {
+            throw takeObject(r1);
+          }
+          this.__wbg_ptr = r0 >>> 0;
+          return this;
+        } finally {
+          wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+      }
+      /**
+      * Get the SVG width
+      * @returns {number}
+      */
+      get width() {
+        const ret2 = wasm.resvg_width(this.__wbg_ptr);
+        return ret2;
+      }
+      /**
+      * Get the SVG height
+      * @returns {number}
+      */
+      get height() {
+        const ret2 = wasm.resvg_height(this.__wbg_ptr);
+        return ret2;
+      }
+      /**
+      * Renders an SVG in Wasm
+      * @returns {RenderedImage}
+      */
+      render() {
+        try {
+          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+          wasm.resvg_render(retptr, this.__wbg_ptr);
+          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r1 = getInt32Memory0()[retptr / 4 + 1];
+          var r2 = getInt32Memory0()[retptr / 4 + 2];
+          if (r2) {
+            throw takeObject(r1);
+          }
+          return RenderedImage.__wrap(r0);
+        } finally {
+          wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+      }
+      /**
+      * Output usvg-simplified SVG string
+      * @returns {string}
+      */
+      toString() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+          wasm.resvg_toString(retptr, this.__wbg_ptr);
+          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r1 = getInt32Memory0()[retptr / 4 + 1];
+          deferred1_0 = r0;
+          deferred1_1 = r1;
+          return getStringFromWasm0(r0, r1);
+        } finally {
+          wasm.__wbindgen_add_to_stack_pointer(16);
+          wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+      }
+      /**
+      * Calculate a maximum bounding box of all visible elements in this SVG.
+      *
+      * Note: path bounding box are approx values.
+      * @returns {BBox | undefined}
+      */
+      innerBBox() {
+        const ret2 = wasm.resvg_innerBBox(this.__wbg_ptr);
+        return ret2 === 0 ? void 0 : BBox.__wrap(ret2);
+      }
+      /**
+      * Calculate a maximum bounding box of all visible elements in this SVG.
+      * This will first apply transform.
+      * Similar to `SVGGraphicsElement.getBBox()` DOM API.
+      * @returns {BBox | undefined}
+      */
+      getBBox() {
+        const ret2 = wasm.resvg_getBBox(this.__wbg_ptr);
+        return ret2 === 0 ? void 0 : BBox.__wrap(ret2);
+      }
+      /**
+      * Use a given `BBox` to crop the svg. Currently this method simply changes
+      * the viewbox/size of the svg and do not move the elements for simplicity
+      * @param {BBox} bbox
+      */
+      cropByBBox(bbox) {
+        _assertClass(bbox, BBox);
+        wasm.resvg_cropByBBox(this.__wbg_ptr, bbox.__wbg_ptr);
+      }
+      /**
+      * @returns {Array<any>}
+      */
+      imagesToResolve() {
+        try {
+          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+          wasm.resvg_imagesToResolve(retptr, this.__wbg_ptr);
+          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r1 = getInt32Memory0()[retptr / 4 + 1];
+          var r2 = getInt32Memory0()[retptr / 4 + 2];
+          if (r2) {
+            throw takeObject(r1);
+          }
+          return takeObject(r0);
+        } finally {
+          wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+      }
+      /**
+      * @param {string} href
+      * @param {Uint8Array} buffer
+      */
+      resolveImage(href, buffer) {
+        try {
+          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+          const ptr0 = passStringToWasm0(href, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+          const len0 = WASM_VECTOR_LEN;
+          wasm.resvg_resolveImage(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(buffer));
+          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r1 = getInt32Memory0()[retptr / 4 + 1];
+          if (r1) {
+            throw takeObject(r0);
+          }
+        } finally {
+          wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+      }
+    };
+    dist_default = __wbg_init;
+    initialized = false;
+    initWasm = async (module_or_path) => {
+      if (initialized) {
+        throw new Error("Already initialized. The `initWasm()` function can be used only once.");
+      }
+      await dist_default(await module_or_path);
+      initialized = true;
+    };
+    Resvg2 = class extends Resvg {
+      /**
+       * @param {Uint8Array | string} svg
+       * @param {ResvgRenderOptions | undefined} options
+       */
+      constructor(svg, options) {
+        if (!initialized)
+          throw new Error("Wasm has not been initialized. Call `initWasm()` function.");
+        const font = options?.font;
+        if (!!font && isCustomFontsOptions(font)) {
+          const serializableOptions = {
+            ...options,
+            font: {
+              ...font,
+              fontBuffers: void 0
+            }
+          };
+          super(svg, JSON.stringify(serializableOptions), font.fontBuffers);
+        } else {
+          super(svg, JSON.stringify(options));
+        }
+      }
+    };
+  }
+});
+
 // src/api/server.ts
 import { timingSafeEqual } from "node:crypto";
 
@@ -11616,10 +12208,10 @@ function decodeAssetData(ret2) {
   if (!ret2 || ret2.length < 2 + 64 * 10) return null;
   return { numeraire: addrWord2(ret2, 0), liquidityMigrator: addrWord2(ret2, 3), poolInitializer: addrWord2(ret2, 4), pool: addrWord2(ret2, 5), migrationPool: addrWord2(ret2, 6), numTokensToSell: word3(ret2, 7), totalSupply: word3(ret2, 8), integrator: addrWord2(ret2, 9) };
 }
-async function assetDataMany(rpc, assets, block) {
+async function assetDataMany(rpc, assets2, block) {
   const out = [];
-  for (let i = 0; i < assets.length; i += 200) {
-    const chunk = assets.slice(i, i + 200);
+  for (let i = 0; i < assets2.length; i += 200) {
+    const chunk = assets2.slice(i, i + 200);
     const data = encodeFunctionData({ abi: MULTICALL, functionName: "aggregate3", args: [chunk.map((a) => ({ target: BANKR.airlock, allowFailure: true, callData: GET_ASSET_DATA + a.slice(2).toLowerCase().padStart(64, "0") }))] });
     const raw = await rpc("eth_call", [{ to: BANKR.multicall3, data }, "0x" + block.toString(16)]);
     const res = decodeFunctionResult({ abi: MULTICALL, functionName: "aggregate3", data: raw });
@@ -12162,10 +12754,11 @@ function tls() {
 }
 var TRIAL_CONSUME_SQL = "SELECT trial_consume($1, $2::date) AS n";
 var REQUEST_LOG_SQL = "SELECT request_log($1, $2, $3, $4, $5, $6, $7, $8, $9) AS n";
+var STOCKID_EVENT_SQL = "SELECT stockid_event($1, $2, $3) AS n";
 var TRIAL_REFUND_SQL = "SELECT trial_refund($1, $2::date) AS n";
 var FEEDBACK_SQL = "SELECT feedback_submit($1, $2, $3, $4) AS result";
 var CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS result";
-var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL]);
+var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL]);
 function openPg(connectionString) {
   if (!connectionString) throw new Error("DATABASE_URL is not set");
   const ssl = tls();
@@ -12509,11 +13102,209 @@ async function handleMcp(db2, raw, client = "mcp") {
   }
 }
 
+// src/api/stockid.ts
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+// src/pipeline/walletKind.ts
+var ENTRY_POINT_SELECTOR = "0xb0d691fe";
+function kindFromCode(code) {
+  if (!code || code === "0x") return "wallet";
+  if (code.toLowerCase().startsWith("0xef0100")) return "wallet";
+  return "check";
+}
+async function walletKind(rpc, address, blockTag = "latest") {
+  const k = kindFromCode(String(await rpc("eth_getCode", [address, blockTag])));
+  if (k !== "check") return k;
+  try {
+    const r = String(await rpc("eth_call", [{ to: address, data: ENTRY_POINT_SELECTOR }, blockTag]));
+    return /^0x0{24}[0-9a-fA-F]{40}$/.test(r) && !/^0x0+$/.test(r) ? "wallet" : "contract";
+  } catch {
+    return "contract";
+  }
+}
+
+// src/api/stockid.ts
+var GENESIS = { launch_block: 49874556, launch_time: "2026-08-12T12:40:59Z", pioneer_days: 30, edition: "Genesis Edition" };
+var DAY2 = 864e5;
+var LABELS = {
+  burn: { title: "BURN ADDRESS", rule: "A well-known address that tokens are sent to in order to destroy them. Nobody controls it.", line: "Tokens sent here are gone for good. Nobody holds this address." },
+  contract: { title: "CONTRACT", rule: "The address is an app contract (exchange, router, vault or pool), not a wallet. Smart wallets (EIP-7702 and ERC-4337 accounts such as Coinbase Smart Wallet) count as wallets.", line: "This address is an app contract, not a personal wallet." },
+  builder: { title: "STOCK BUILDER", rule: "Launched at least one stock-paired token on Clanker v5 (verified pools).", line: "Launched tokens paired with tokenized stocks on Base." },
+  pioneer: { title: "EQUITY PIONEER", rule: `First received a tokenized stock within ${GENESIS.pioneer_days} days of the first mint on Base (12 Aug 2026).`, line: "Among the first addresses to hold tokenized stocks on Base." },
+  diversified: { title: "DIVERSIFIED HOLDER", rule: "Holds 5 or more tokenized stocks now.", line: "Holds a portfolio of tokenized stocks on Base." },
+  holder: { title: "EQUITY HOLDER", rule: "Holds 2 to 4 tokenized stocks now.", line: "Part of the programmable equity economy on Base." },
+  specialist: { title: "EQUITY SPECIALIST", rule: "Holds exactly 1 tokenized stock now.", line: "Conviction in one stock, onchain." },
+  former: { title: "FORMER HOLDER", rule: "Received tokenized stocks before but holds none now.", line: "Was here early. The economy is still being built." },
+  explorer: { title: "EARLY EXPLORER", rule: "Has never received a tokenized stock in this address.", line: "No tokenized stocks in this address yet. The programmable equity economy is just getting started." }
+};
+var ADDR3 = /^0x[0-9a-fA-F]{40}$/;
+var BURN = /* @__PURE__ */ new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
+var short = (a) => a.slice(0, 6) + "\u2026" + a.slice(-4);
+var fmtDate = (iso3) => new Date(iso3).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+async function stockId(db2, address, rpc = publicRpc) {
+  if (!ADDR3.test(address)) return { status: 400, body: { error: { code: "BAD_ADDRESS", message: "paste a Base wallet address (0x followed by 40 hex characters)" } } };
+  const a = address.toLowerCase();
+  const steps = [];
+  const step = async (id, text, fn, result) => {
+    const t = Date.now();
+    const v = await fn();
+    steps.push({ id, text, result: result(v), ms: Date.now() - t });
+    return v;
+  };
+  const toks = (await db2.query(
+    `SELECT a.contract_address c, a.symbol, a.multiplier_wad::text m, COALESCE((a.identity->>'decimals_onchain')::int, 8) dec,
+            (SELECT r.answer::text FROM nav_feeds f JOIN nav_rounds r ON r.feed_address = f.feed_address WHERE lower(f.token_address) = lower(a.contract_address) ORDER BY r.updated_at DESC LIMIT 1) nav,
+            (SELECT f.decimals FROM nav_feeds f WHERE lower(f.token_address) = lower(a.contract_address) LIMIT 1) ndec
+       FROM assets a WHERE COALESCE((a.identity->>'total_supply_raw')::numeric, 0) > 0 OR a.identity->>'total_supply_raw' IS NULL ORDER BY a.symbol`
+  )).rows;
+  const block = BigInt(await rpc("eth_blockNumber", []));
+  const kind = await step("wallet", "Checking the address on Base", async () => walletKind(rpc, a, "0x" + block.toString(16)), (k) => k === "contract" ? "a contract (app, vault or router)" : "a wallet");
+  const isContract = kind === "contract";
+  const bals = await step("holdings", `Reading ${toks.length} tokenized stocks on Base`, async () => multicall(rpc, toks.map((t) => ({ target: t.c, fn: "balanceOf", args: [a] })), block), (r) => {
+    const n = r.filter((x) => x && BigInt(x) > 0n).length;
+    return n ? `found ${n}` : "none held";
+  });
+  const held = toks.map((t, i) => ({ ...t, bal: bals[i] ? BigInt(bals[i]) : 0n })).filter((t) => t.bal > 0n);
+  const value = (t) => t.nav && t.ndec !== null ? Number(t.bal) / 10 ** t.dec * (Number(BigInt(t.m) / 10n ** 12n) / 1e6) * (Number(t.nav) / 10 ** t.ndec) : null;
+  const priced = held.filter((t) => value(t) !== null).sort((x, y) => value(y) - value(x));
+  const top = priced[0] ?? [...held].sort((x, y) => y.bal > x.bal ? 1 : -1)[0] ?? null;
+  const idx = await step(
+    "history",
+    "Checking history since 12 Aug 2026",
+    async () => (await db2.query(`SELECT first_block::text, to_char(first_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') first_time, first_token, is_contract FROM holder_index WHERE address = $1`, [a])).rows[0] ?? null,
+    (r) => r ? `first stock received ${fmtDate(r.first_time)}` : "no stock received before the index block"
+  );
+  const meta = (await db2.query(`SELECT to_block::text, to_char(to_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') to_time, wallets_ever, wallets_now FROM holder_index_runs ORDER BY to_block DESC LIMIT 1`)).rows[0] ?? null;
+  const rank = await step("rank", `Ranking among ${meta ? meta.wallets_ever.toLocaleString("en-US") : "all"} wallets`, async () => {
+    if (!idx || idx.is_contract || BURN.has(a) || !meta) return null;
+    const r = (await db2.query("SELECT count(*)::int n FROM holder_index WHERE NOT is_contract AND first_block < $1", [idx.first_block])).rows[0];
+    let pct2 = null;
+    if (held.length) {
+      const d = (await db2.query("SELECT count(*) FILTER (WHERE stocks_now < $1)::int below, count(*)::int total FROM holder_index WHERE NOT is_contract AND stocks_now > 0", [held.length])).rows[0];
+      pct2 = d.total ? Math.floor(d.below / d.total * 100) : null;
+    }
+    return { holder_rank: r.n + 1, of: meta.wallets_ever, more_stocks_than_pct: pct2 };
+  }, (r) => r ? `Holder #${r.holder_rank.toLocaleString("en-US")}` : isContract ? "contracts are not ranked" : "not ranked (no stock received before the index block)");
+  const launches = await step("builder", "Checking Clanker launches", async () => (await db2.query(
+    "SELECT count(*)::int n FROM platform_launches l WHERE l.platform = 'clanker' AND lower(l.creator) = $1 AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'",
+    [a]
+  )).rows[0].n, (n) => n ? `${n} stock-paired launch${n === 1 ? "" : "es"}` : "none");
+  const firstMs = idx ? Date.parse(idx.first_time) : null;
+  const dayJoined = firstMs ? Math.round((Date.parse(new Date(firstMs).toISOString().slice(0, 10)) - Date.parse(GENESIS.launch_time.slice(0, 10))) / DAY2) + 1 : null;
+  const contractFinal = idx ? idx.is_contract : isContract;
+  const label = BURN.has(a) ? "burn" : contractFinal ? "contract" : launches > 0 ? "builder" : dayJoined !== null && dayJoined <= GENESIS.pioneer_days ? "pioneer" : held.length >= 5 ? "diversified" : held.length >= 2 ? "holder" : held.length === 1 ? "specialist" : idx ? "former" : "explorer";
+  steps.push({ id: "card", text: "Drawing your Stock ID", result: LABELS[label].title, ms: 0 });
+  return {
+    status: 200,
+    body: {
+      data: {
+        address: a,
+        address_short: short(a),
+        label,
+        title: LABELS[label].title,
+        line: LABELS[label].line,
+        rule: LABELS[label].rule,
+        stocks_held: held.length,
+        held: held.map((t) => t.symbol),
+        top_holding: top?.symbol ?? null,
+        first_held: idx?.first_time ?? null,
+        first_token_symbol: idx ? toks.find((t) => t.c.toLowerCase() === idx.first_token)?.symbol ?? null : null,
+        day_joined: dayJoined,
+        holder_rank: rank?.holder_rank ?? null,
+        ranked_wallets: rank?.of ?? null,
+        more_stocks_than_pct: rank?.more_stocks_than_pct ?? null,
+        clanker_launches: launches,
+        is_contract: contractFinal,
+        as_of: { holdings_block: block.toString(), index_block: meta?.to_block ?? null, index_time: meta?.to_time ?? null },
+        steps
+      },
+      meta: {
+        edition: GENESIS.edition,
+        method: {
+          stocks_held: "balanceOf for every issued Coinbase tokenized stock on Base, one multicall at holdings_block (live).",
+          top_holding: "Largest value at the latest official Chainlink NAV among holdings that have one; otherwise the largest token balance. Amounts are never shown or stored.",
+          first_held: "Earliest block this address received any tokenized stock (value > 0), from every Transfer since the first mint (block 49,874,556).",
+          day_joined: "Calendar day (UTC) of first_held counted from the first tokenized-stock mint on Base: 12 Aug 2026 is day 1.",
+          holder_rank: "1 + the number of wallets that first received a tokenized stock in an earlier block. Wallets: no code, EIP-7702 accounts, or ERC-4337 smart accounts (answer entryPoint()); app contracts are excluded. Ties share a rank.",
+          more_stocks_than_pct: "Share of wallets holding at least one tokenized stock at index_block that hold fewer stocks than this address holds now.",
+          clanker_launches: "Verified Clanker v5 launches (CONFIRMED pools) whose creator is this address. Bankr does not record creators.",
+          labels: Object.fromEntries(Object.entries(LABELS).map(([k, v]) => [k, v.rule]))
+        },
+        context: "Base reported 100,000+ addresses holding tokenized stocks (Base, 28 Nov 2026). An address is not a person.",
+        privacy: "Public chain data only. No amounts shown or stored; the looked-up address is not stored.",
+        not_advice: "Facts from public chain data, not investment advice."
+      }
+    }
+  };
+}
+var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function orbit(seed, dot, empty) {
+  let h = 0;
+  for (const ch of seed) h = h * 31 + ch.charCodeAt(0) >>> 0;
+  const rnd = () => (h = h * 1664525 + 1013904223 >>> 0) / 4294967296;
+  const n = 10 + Math.floor(rnd() * 8), base = rnd() * 180, rx = 300 + rnd() * 80, ry = 70 + rnd() * 40;
+  let g = "";
+  for (let i = 0; i < n; i++) g += `<ellipse cx="0" cy="0" rx="${(rx - i * (rx - 120) / n).toFixed(1)}" ry="${(ry + i * 6).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity="${(0.35 + 0.6 * i / n).toFixed(2)}" stroke-width="2" transform="rotate(${(base + i * (160 / n)).toFixed(1)})"/>`;
+  g += empty ? `<circle r="38" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 8"/>` : `<circle r="${46 + Math.min(dot, 10) * 2}" fill="#fff"/>`;
+  return g;
+}
+function cardSvg(d) {
+  const n = (v) => typeof v === "number" ? v.toLocaleString("en-US") : "\u2014";
+  const stats2 = d.label === "explorer" ? [["435", "Stocks registered"], ["138", "Issued on Base"], ["0", "Held here"]] : d.label === "contract" || d.label === "burn" ? [[n(d.stocks_held), "Stocks held"], ["\u2014", "Not ranked"], ["\u2014", d.label === "burn" ? "Burn address" : "Contract"]] : d.label === "builder" ? [[n(d.clanker_launches), "Stocks launched"], [d.holder_rank ? "#" + n(d.holder_rank) : "\u2014", "Holder rank"], [n(d.stocks_held), "Stocks held"]] : [[d.holder_rank ? "#" + n(d.holder_rank) : "\u2014", d.holder_rank ? "Holder rank" : "Rank pending"], [d.day_joined ? "Day " + n(d.day_joined) : "\u2014", "Joined"], [n(d.stocks_held), "Stocks held"]];
+  const extra = [d.top_holding ? `Top holding ${d.top_holding}` : null, typeof d.more_stocks_than_pct === "number" && d.stocks_held > 0 && d.more_stocks_than_pct >= 50 ? `More stocks than ${d.more_stocks_than_pct}% of holders` : null, d.first_held ? `First held ${fmtDate(d.first_held)}` : null].filter(Boolean).join("  \xB7  ");
+  const line = String(d.line);
+  const words = line.split(" ");
+  const lines = [];
+  let cur = "";
+  for (const w of words) {
+    if ((cur + " " + w).trim().length > 52) {
+      lines.push(cur.trim());
+      cur = w;
+    } else cur += " " + w;
+  }
+  if (cur.trim()) lines.push(cur.trim());
+  const asOf = d.as_of?.index_time ? fmtDate(d.as_of.index_time) : fmtDate((/* @__PURE__ */ new Date()).toISOString());
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+<rect width="1200" height="1200" fill="#000"/>
+<rect x="40" y="40" width="1120" height="1120" rx="48" fill="#1400FF"/>
+<text x="112" y="140" font-family="Inter" font-size="26" letter-spacing="1" fill="#fff">STOCK ID / GENESIS EDITION</text>
+<g transform="translate(1036,104) scale(2.2)" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M12 11v3a6 6 0 0 1-1 3.5"/><path d="M8.5 12a3.5 3.5 0 0 1 7 0v1.5a9 9 0 0 1-.8 3.7"/><path d="M5.5 9.5a7 7 0 0 1 13 3.5c0 1.6-.2 3.1-.6 4.5"/><path d="M5 13.5c0 1.3.2 2.6.6 3.8"/><path d="M7.5 4.8A9 9 0 0 1 20 9"/><path d="M4 8.5A9 9 0 0 1 5.6 6"/><path d="M8.6 15.5c-.1 1.4-.5 2.7-1.2 3.8"/></g>
+<defs><clipPath id="o"><rect x="150" y="172" width="900" height="332"/></clipPath></defs><g clip-path="url(#o)"><g transform="translate(600,338)">${orbit(d.address, d.stocks_held, d.label === "explorer")}</g></g>
+<text x="112" y="538" font-family="JetBrains Mono" font-size="24" fill="#fff" fill-opacity="0.75">${esc(d.address_short)}</text>
+<text x="112" y="648" font-family="Inter" font-weight="700" font-size="${d.title.length > 15 ? 80 : 96}" letter-spacing="-1" fill="#fff">${esc(d.title)}</text>
+${lines.slice(0, 2).map((l, i) => `<text x="112" y="${708 + i * 40}" font-family="Inter" font-size="30" fill="#fff" fill-opacity="0.92">${esc(l)}</text>`).join("")}
+<rect x="112" y="794" width="976" height="2" fill="#fff" fill-opacity="0.35"/>
+${stats2.map(([v, l], i) => `<text x="${112 + i * 332}" y="896" font-family="Inter" font-weight="600" font-size="${v.length > 7 ? 54 : 68}" letter-spacing="-1" fill="#fff">${esc(v)}</text><text x="${112 + i * 332}" y="940" font-family="Inter" font-size="24" fill="#fff" fill-opacity="0.85">${esc(l)}</text>`).join("")}
+${extra ? `<text x="112" y="992" font-family="Inter" font-size="22" fill="#fff" fill-opacity="0.85">${esc(extra)}</text>` : ""}
+<rect x="112" y="1016" width="976" height="2" fill="#fff" fill-opacity="0.35"/>
+<text x="112" y="1078" font-family="Inter" font-weight="700" font-size="40" letter-spacing="-1" fill="#fff">keldrin</text>
+<text x="112" y="1110" font-family="JetBrains Mono" font-size="16" fill="#fff" fill-opacity="0.6">Base \xB7 as of ${esc(asOf)} \xB7 verify at usekeldrin.co/stockid</text>
+<text x="1088" y="1092" text-anchor="end" font-family="Inter" font-size="26" fill="#fff">usekeldrin.co/stockid</text>
+</svg>`;
+}
+var ready = null;
+function assets() {
+  ready ??= (async () => {
+    const dir = join(process.cwd(), "assets", "stockid");
+    const mod = await Promise.resolve().then(() => (init_resvg_wasm(), resvg_wasm_exports));
+    await mod.initWasm(readFileSync(join(dir, "resvg.wasm")));
+    const fonts = ["Inter_400Regular.ttf", "Inter_600SemiBold.ttf", "Inter_700Bold.ttf", "JetBrainsMono_400Regular.ttf"].map((f) => new Uint8Array(readFileSync(join(dir, f))));
+    return { Resvg: mod.Resvg, fonts };
+  })();
+  return ready;
+}
+async function cardPng(d) {
+  const { Resvg: Resvg3, fonts } = await assets();
+  const r = new Resvg3(cardSvg(d), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } });
+  return r.render().asPng();
+}
+
 // src/api/usage.ts
-var ADDR3 = /0x[0-9a-fA-F]{40}/g;
+var ADDR4 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
 function routeTemplate(path, status) {
-  const t = path.replace(ADDR3, "{contract}").slice(0, 120);
+  const t = path.replace(ADDR4, "{contract}").slice(0, 120);
   if (status === 404 && !/^\/v1\/(assets|actions)\/\{contract\}/.test(t) && !/^\/v1\/actions\/[A-Za-z0-9:_.-]+$/.test(t)) return "(not found)";
   return /^\/v1\/actions\/[^/]+$/.test(t) ? "/v1/actions/{record_id}" : t;
 }
@@ -12546,6 +13337,15 @@ async function usageSummary(db2, days, detail) {
     return typeof u === "string" ? JSON.parse(u) : u ?? null;
   } catch {
     return null;
+  }
+}
+async function stockIdEvent(db2, kind, label, client) {
+  try {
+    const args = [kind, label && /^[a-z_]{1,40}$/.test(label) ? label : "", clientHash(client)];
+    const w = db2.writeOne ? db2.writeOne(STOCKID_EVENT_SQL, args) : db2.query(STOCKID_EVENT_SQL, args);
+    let t;
+    await Promise.race([w, new Promise((r) => t = setTimeout(r, 250))]).finally(() => clearTimeout(t));
+  } catch {
   }
 }
 
@@ -12610,7 +13410,7 @@ function internalWallets(env = process.env.KELDRIN_INTERNAL_WALLETS ?? "") {
 }
 async function stats(db2) {
   const one = async (sql, params = []) => (await db2.query(sql, params)).rows[0];
-  const [assets, feeds, rounds, records, calendar, pools, runs] = await Promise.all([
+  const [assets2, feeds, rounds, records, calendar, pools, runs] = await Promise.all([
     one("SELECT count(*)::int AS n, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric > 0)::int AS issued, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric = 0)::int AS not_issued FROM assets"),
     one("SELECT count(*)::int AS n, count(*) FILTER (WHERE v.verdict = 'CONFIRMED')::int AS confirmed FROM nav_feeds f LEFT JOIN LATERAL (SELECT verdict FROM nav_reviews r WHERE r.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) v ON true WHERE f.chain_id = $1", [CHAIN_ID]),
     one(`SELECT count(*)::int AS n, to_char(min(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first, to_char(max(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last FROM nav_rounds`),
@@ -12640,17 +13440,17 @@ async function stats(db2) {
     body: {
       data: {
         usage: usage ? { ...usage, note: "Requests that reached keldrin's API in the last 7 days, from its private request log (since " + String(usage.since ?? "logging start") + "). External excludes keldrin's own checks and requests made by keldrin's website. Answers served from the CDN cache are not counted, so the busiest routes are undercounted. 'clients' are hashed network addresses, not people: shared servers and changing IPs make them approximate." } : null,
-        assets_tracked: assets.n,
+        assets_tracked: assets2.n,
         // null unless every token's supply has been read: a partial count would understate issued tokens
-        assets_issued: assets.n > 0 && assets.issued + assets.not_issued === assets.n ? assets.issued : null,
-        assets_registered_not_issued: assets.n > 0 && assets.issued + assets.not_issued === assets.n ? assets.not_issued : null,
+        assets_issued: assets2.n > 0 && assets2.issued + assets2.not_issued === assets2.n ? assets2.issued : null,
+        assets_registered_not_issued: assets2.n > 0 && assets2.issued + assets2.not_issued === assets2.n ? assets2.not_issued : null,
         nav_feeds: { total: feeds.n, independently_confirmed: feeds.confirmed },
         nav_rounds_indexed: { count: rounds.n, first: rounds.first, last: rounds.last },
         corporate_action_records_confirmed: records.n,
         corporate_actions_applied_confirmed: records.applied,
         tokens_with_confirmed_corporate_actions: records.tokens,
         tokens_with_applied_corporate_actions: records.applied_tokens,
-        tokens_monitored_for_corporate_actions: assets.n,
+        tokens_monitored_for_corporate_actions: assets2.n,
         calendar_entries: calendar.n,
         dex_pools_verified: { count: pools.n, tokens: pools.tokens, discovered: pools.discovered },
         research_runs: { total: runs.n, ok: runs.ok, last_finished_at: runs.last_at, last_outcome: runs.last_outcome },
@@ -12670,7 +13470,8 @@ async function overview(db2) {
 }
 
 // src/api/server.ts
-var ADDR4 = /^0x[0-9a-fA-F]{40}$/;
+var ADDR5 = /^0x[0-9a-fA-F]{40}$/;
+var escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function send(res, status, body, type = "application/json", cacheOverride) {
   const cache3 = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
   res.writeHead(status, { "content-type": type, "cache-control": cache3, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS" });
@@ -12725,6 +13526,7 @@ Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app ser
 - GET /v1/pairs/overview?platform=clanker|bankr&sort=all|7d \u2014 totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
 - GET /v1/assets/{contract}/check \u2014 Asset Check: documented pre-execution checks in one call (identity, issuance, official NAV + freshness, market session, verified DEX price, NAV/DEX gap, measured liquidity, upcoming corporate actions, multiplier), each with a result, reason code, timestamp and evidence, plus a rule-based status (all_checks_passed / review_required / insufficient_information / verification_failed). Not advice; never says a trade is safe
 - GET /research/latest.json (or .md) \u2014 weekly "State of Tokenized Equities on Base" dataset from verified records, with sources, methodology and limits; /research/index.json lists editions
+- GET /v1/stockid/{address} \u2014 Stock ID (Genesis Edition): for any Base address, Coinbase tokenized stocks held (live), first held, day joined, holder rank by first receipt among wallets, and an identity label from documented rules; card image at /stockid/{address}.png. Public chain data; no amounts
 - GET /v1/adoption/leaderboard \u2014 stocks ranked by builder activity in the last 7 days (swaps, then launches) on Clanker and Bankr; sort=all for all time
 - GET /v1/events?within_days=7 \u2014 corporate actions expected to apply in the next N days across all stocks, plus overdue ones (each event carries status_description)
 - GET /v1/assets/{contract}/risk \u2014 NAV-based risk from official daily closes: 30- and 60-day annualized volatility, max drawdown (since the first official close and over the last 90 closes, with peak and trough round ids), 1/5/20-day and since-start returns. Verified feeds only; method risk-1; facts from history, not a forecast
@@ -12797,7 +13599,8 @@ async function handleRoute(db2, req, res) {
     const p = url.pathname.replace(/\/+$/, "") || "/";
     const isMcp = p === "/mcp" && req.method === "POST";
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     const retry = rateLimited(fwd || req.socket?.remoteAddress || "unknown");
     if (retry !== null) {
@@ -12837,7 +13640,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
-      if (contract && !ADDR4.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR5.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const status = url.searchParams.get("status");
       if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err3("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
       let since = null;
@@ -12856,6 +13659,45 @@ async function handleRoute(db2, req, res) {
     }
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
+    if (isStockEvent) {
+      const raw = await readBody(req, 1024);
+      let b = {};
+      try {
+        b = JSON.parse(raw ?? "{}");
+      } catch {
+      }
+      const kind = typeof b.kind === "string" && ["downloaded", "share_clicked", "page_view", "failed"].includes(b.kind) ? b.kind : null;
+      if (!kind) return send(res, 400, err3("BAD_EVENT", "kind must be downloaded, share_clicked, page_view or failed"), void 0, "no-store");
+      await stockIdEvent(db2, kind, typeof b.label === "string" ? b.label : null, fwd || req.socket?.remoteAddress || "unknown");
+      return send(res, 200, { data: { ok: true } }, void 0, "no-store");
+    }
+    if (p === "/v1/stockid/stats") {
+      const st = await db2.query("SELECT stockid_stats() AS s").then((r) => r.rows[0]?.s).catch(() => null);
+      const idx = (await db2.query(`SELECT to_block::text, to_char(to_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') to_time, transfers, addresses, wallets_ever, wallets_now, contracts FROM holder_index_runs ORDER BY to_block DESC LIMIT 1`).catch(() => ({ rows: [] }))).rows[0] ?? null;
+      return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, holder_index: idx }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude contracts. An address is not a person." } }, void 0, "public, max-age=60, s-maxage=120");
+    }
+    const sj = p.match(/^\/v1\/stockid\/(0x[0-9a-fA-F]{40})$/);
+    if (sj) {
+      const out = await stockId(db2, sj[1]);
+      if (out.status === 200) await stockIdEvent(db2, "generated", out.body.data.label, fwd || req.socket?.remoteAddress || "unknown");
+      return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=600" : "no-store");
+    }
+    const sp = p.match(/^\/stockid\/(0x[0-9a-fA-F]{40})(\.png)?$/);
+    if (sp) {
+      const out = await stockId(db2, sp[1]);
+      if (out.status !== 200) return send(res, out.status, out.body, void 0, "no-store");
+      const d = out.body.data;
+      if (sp[2]) {
+        const png = await cardPng(d);
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=300, s-maxage=600", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" });
+        return res.end(Buffer.from(png));
+      }
+      const a = String(d.address), title = `${d.title} \xB7 Stock ID by keldrin`, desc = `${d.address_short} on Base: ${d.line} See how it was calculated and get yours.`;
+      const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escHtml(title)}</title>
+<meta name="description" content="${escHtml(desc)}"><meta property="og:title" content="${escHtml(title)}"><meta property="og:description" content="${escHtml(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="https://usekeldrin.co/stockid/${a}"><meta property="og:image" content="https://usekeldrin.co/stockid/${a}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="1200"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://usekeldrin.co/stockid/${a}.png"><link rel="canonical" href="https://usekeldrin.co/stockid/${a}"><meta http-equiv="refresh" content="0; url=/stockid?address=${a}"></head>
+<body style="background:#000;color:#fff;font-family:system-ui;text-align:center;padding:40px"><p><a style="color:#fff" href="/stockid?address=${a}">See this Stock ID</a></p></body></html>`;
+      return send(res, 200, html, "text/html; charset=utf-8", "public, max-age=60, s-maxage=600");
+    }
     const rp = p.match(/^\/research\/(latest|index|\d{4}-\d{2}-\d{2})\.(json|md)$/);
     if (rp) {
       if (rp[1] === "index") {
@@ -12919,7 +13761,7 @@ async function handleRoute(db2, req, res) {
     }
     if (p === "/v1/calendar") {
       const contract = url.searchParams.get("contract");
-      if (contract && !ADDR4.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR5.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const state = url.searchParams.get("state");
       if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err3("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
       const snap = (await db2.query("SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY 2 DESC LIMIT 1")).rows[0];
@@ -12963,32 +13805,32 @@ async function handleRoute(db2, req, res) {
     }
     const ck = p.match(/^\/v1\/assets\/([^/]+)\/check$/);
     if (ck) {
-      if (!ADDR4.test(ck[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR5.test(ck[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await assetCheck(db2, ck[1]);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, "no-store");
     }
     const dm = p.match(/^\/v1\/assets\/([^/]+)\/dex$/);
     if (dm) {
-      if (!ADDR4.test(dm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR5.test(dm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await liveDex(db2, dm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body, void 0, "no-store");
     }
     const cm = p.match(/^\/v1\/assets\/([^/]+)\/(market-context|corporate-actions)$/);
     if (cm) {
-      if (!ADDR4.test(cm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR5.test(cm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
       const out = cm[2] === "market-context" ? await marketContext(db2, cm[1]) : await assetCorporateActions(db2, cm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body, void 0, cm[2] === "market-context" ? "no-store" : void 0);
     }
     const em = p.match(/^\/v1\/assets\/([^/]+)\/earnings$/);
     if (em) {
-      if (!ADDR4.test(em[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR5.test(em[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await assetEarnings(db2, em[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const adm = p.match(/^\/v1\/assets\/([^/]+)\/adoption$/);
     if (adm) {
-      if (!ADDR4.test(adm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR5.test(adm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await assetAdoption(db2, adm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
@@ -13001,14 +13843,14 @@ async function handleRoute(db2, req, res) {
     }
     const rm = p.match(/^\/v1\/assets\/([^/]+)\/risk$/);
     if (rm) {
-      if (!ADDR4.test(rm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR5.test(rm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
       const out = await assetRisk(db2, rm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const nm = p.match(/^\/v1\/assets\/([^/]+)\/nav\/history$/);
     if (nm) {
-      if (!ADDR4.test(nm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR5.test(nm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
       const out = await navHistory(db2, nm[1], url.searchParams);
       const body = out.status === 200 ? { ...out.body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...out.body.meta } } : out.body;
@@ -13016,7 +13858,7 @@ async function handleRoute(db2, req, res) {
     }
     const am = p.match(/^\/v1\/assets\/([^/]+)$/);
     if (am) {
-      if (!ADDR4.test(am[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR5.test(am[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const row = (await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [am[1]])).rows[0];
       if (!row) return send(res, 404, err3("UNKNOWN_ASSET", `no tracked asset ${am[1]}`, "GET /v1/assets lists tracked tokens"));
       return send(res, 200, ok(row));
@@ -13024,7 +13866,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/v1/actions") {
       let contract = url.searchParams.get("contract");
       const symbol = url.searchParams.get("symbol");
-      if (contract && !ADDR4.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR5.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       if (!contract && symbol) {
         const m = (await db2.query("SELECT contract_address FROM assets WHERE symbol = $1", [symbol])).rows;
         if (m.length === 0) return send(res, 404, err3("UNKNOWN_SYMBOL", `no token with exact symbol ${symbol}`, "symbols are exact token symbols such as GOOGLc; prefer contract="));
