@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>keldrin · intelligence for programmable equities</title>
-<meta name="description" content="The verified record for tokenized stocks on Base: historical NAV, corporate actions, market intelligence and verifiable financial data through one integration. Free API, MCP, CLI; x402 snapshots.">
+<meta name="description" content="The verified record for tokenized stocks on Base: official NAV, corporate actions and verified DEX prices through one integration, every answer with its evidence. Free API, MCP, CLI; x402 snapshots.">
 <link rel="canonical" href="https://usekeldrin.co/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://usekeldrin.co/">
@@ -22,375 +22,270 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--blue:#0000FF;--ink:#111111;--paper:#FFFFFF;--soft:#F8F8F8;--line:#DDE3E9;--mute:#787878;--tint:#D1D7FF;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:root{--blue:#0000FF;--ink:#0B0B0F;--paper:#fff;--soft:#F5F5F8;--line:#E3E6EC;--mute:#6B6B73;--text:#44444C;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --cov-full:#0000FF;--cov-market:#7A6CFF;--cov-identity:#B9B9C6;--cov-other:#E1E1E8}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit;text-decoration:none}
-.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
-.label{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);display:inline-flex;align-items:center;gap:8px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+.label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);display:inline-flex;align-items:center;gap:8px}
 .label::before{content:"";width:7px;height:7px;background:var(--blue);display:inline-block}
-.dark .label{color:#9a9a9a}
-.btn{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:11px 16px;border:1px solid var(--ink);transition:transform .2s,background .2s,color .2s}
+.btn{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px;padding:13px 19px;border-radius:12px;border:1px solid var(--ink);transition:transform .2s,background .2s,color .2s}
 .btn:hover{transform:translateY(-2px)}
-.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
-.btn.primary:hover{background:#0000cc}
-.btn.ghost:hover{background:var(--ink);color:#fff}
-.dark .btn.ghost{border-color:#fff;color:#fff}.dark .btn.ghost:hover{background:#fff;color:var(--ink)}
+.btn.p{background:var(--blue);border-color:var(--blue);color:#fff}.btn.p:hover{background:#0000cc}
+.btn.g:hover{background:var(--ink);color:#fff}
 /* nav */
-nav{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+nav{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:62px}
 .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:19px;letter-spacing:-.02em}
 .brand svg{width:22px;height:22px}
-.links{display:flex;gap:26px;font-size:13px;color:#444}
-.links a:hover{color:var(--blue)}
-.only-sm{display:none}nav.open .only-sm{display:block}
-.menu{display:none;font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border:1px solid var(--line);background:#fff;cursor:pointer;color:#111}
-@media(max-width:760px){.links{display:none}.menu{display:inline-flex}nav .btn.primary{display:none}
-nav.open .links{display:flex;flex-direction:column;gap:0;position:absolute;top:60px;left:0;right:0;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,.06)}
-nav.open .links a{padding:14px 24px;border-top:1px solid var(--line);font-size:15px;color:#111}}
+.links{display:flex;gap:24px;font-size:14px;color:#333}.links a:hover{color:var(--blue)}
+nav .btn{font-size:14px;padding:9px 15px;border-radius:10px;background:var(--ink);color:#fff;border-color:var(--ink)}
+.menu{display:none;font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border:1px solid var(--line);background:#fff;cursor:pointer;color:#111;border-radius:8px}
+@media(max-width:860px){.links{display:none}.menu{display:inline-flex}nav .btn{display:none}
+  nav.open .links{display:flex;flex-direction:column;gap:0;position:absolute;top:62px;left:0;right:0;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,.06)}
+  nav.open .links a{padding:14px 20px;border-top:1px solid var(--line);font-size:15px;color:#111}}
 /* hero */
-.hero{padding:72px 0 56px}
-.hero .grid{display:grid;grid-template-columns:1.5fr 1fr;gap:40px;align-items:end}
-.hero h1{font-size:clamp(40px,6vw,92px);line-height:.95;letter-spacing:-.045em;font-weight:600;margin-top:22px}
-.hero h1 .w{display:inline-block;opacity:0;transform:translateY(40px);animation:rise .9s cubic-bezier(.2,.7,.2,1) forwards}
-.hero h1 em{font-style:normal;color:var(--blue)}
-.hero h1 .ln{display:block;white-space:nowrap}
-.hero p{font-size:15px;line-height:1.55;color:#333;max-width:340px}
-.hero .cta{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
-.status{font-family:var(--mono);font-size:11px;color:var(--mute);margin-bottom:18px;display:flex;align-items:center;gap:8px}
+.hero{position:relative;padding:64px 0 0;overflow:hidden;isolation:isolate}
+.hero .web{position:absolute;right:-220px;top:-160px;width:980px;opacity:.09;z-index:-1;pointer-events:none}
+.hero .grid{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center}
+h1{font-size:clamp(44px,6vw,78px);font-weight:600;letter-spacing:-.045em;line-height:.98;margin-top:16px}
+h1 span{color:var(--blue)}
+.lede{font-size:19px;color:var(--text);line-height:1.5;margin-top:20px;max-width:520px}
+.btns{display:flex;gap:10px;margin-top:28px;flex-wrap:wrap}
+.status{font-family:var(--mono);font-size:11.5px;color:var(--mute);margin-top:22px;display:flex;align-items:center;gap:8px}
 .pulse{width:8px;height:8px;border-radius:50%;background:#1db954;box-shadow:0 0 0 0 rgba(29,185,84,.6);animation:pulse 2s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 10px rgba(29,185,84,0)}100%{box-shadow:0 0 0 0 rgba(29,185,84,0)}}
-@keyframes rise{to{opacity:1;transform:none}}
-@media(max-width:860px){.hero .grid{grid-template-columns:1fr}}
-/* ticker */
-.ticker{border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden;white-space:nowrap;font-family:var(--mono);font-size:12px;background:var(--soft)}
-.ticker .track{display:inline-flex;gap:40px;padding:12px 0;animation:marquee 40s linear infinite}
-.ticker span b{color:var(--blue);font-weight:500}
-@keyframes marquee{to{transform:translateX(-50%)}}
-/* halftone bands */
-.band{position:relative;background:var(--blue);height:360px;overflow:hidden}
-.band canvas{position:absolute;inset:0;width:100%;height:100%}
-.band .mark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;text-align:center}
-.band .mark svg{width:64px;height:64px;filter:drop-shadow(0 0 30px rgba(255,255,255,.4));animation:float 6s ease-in-out infinite}
-.band .word{font-family:var(--mono);letter-spacing:.6em;font-size:18px;color:#fff;margin-top:14px}
-.band .tick{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:space-between;padding:0 24px;font-family:var(--mono);font-size:10px;color:rgba(255,255,255,.7)}
-@keyframes float{50%{transform:translateY(-10px)}}
-/* flow */
-.flow{padding:72px 0}
-.flow svg{width:100%;height:auto;display:block}
-.flow .node rect{fill:#fff;stroke:var(--ink);stroke-width:1}
-.flow .node.k rect{fill:var(--blue);stroke:var(--blue)}
-.flow .node text{font-family:Inter,sans-serif;font-size:14px;font-weight:600;fill:var(--ink)}
-.flow .node.k text{fill:#fff}
-.flow .node .sub{font-family:var(--mono);font-size:9px;font-weight:400;fill:var(--mute)}
-.flow .node.k .sub{fill:var(--tint)}
-.flow path.wire{fill:none;stroke:var(--line);stroke-width:1.5}
-.flow path.pulse{fill:none;stroke:var(--blue);stroke-width:2;stroke-dasharray:6 220;animation:dash 3s linear infinite}
-@keyframes dash{to{stroke-dashoffset:-226}}
-.pillars{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
-.pillars div{padding:18px 0;font-size:22px;letter-spacing:-.02em;font-weight:500}
-.pillars small{font-family:var(--mono);font-size:10px;color:var(--blue);margin-right:6px}
-@media(max-width:700px){.pillars{grid-template-columns:1fr}}
-/* stats */
-.problem{padding:80px 0;border-bottom:1px solid var(--line)}
-.problem h2{font-size:clamp(28px,4vw,44px);letter-spacing:-.03em;font-weight:600;max-width:760px;margin-top:10px}
-.probs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:40px;border-top:1px solid var(--line);padding-top:26px}
-.probs small{font-family:var(--mono);font-size:10px;color:var(--blue)}
-.probs h3{font-size:18px;letter-spacing:-.01em;margin:8px 0 8px;font-weight:600}
-.probs p{font-size:14px;color:#555;line-height:1.55}
-.problem .answer{margin-top:36px;font-size:18px;line-height:1.5;max-width:760px;color:var(--ink)}
-.problem .answer b{color:var(--blue)}
-@media(max-width:700px){.problem{padding:56px 0}.probs{grid-template-columns:1fr;gap:20px}}
-.stats{padding:80px 0;text-align:center}
-.stats h2{font-size:clamp(28px,4vw,44px);letter-spacing:-.03em;font-weight:600}
-.stats p.lead{color:#444;margin:14px auto 0;max-width:560px;line-height:1.55}
-.nums{display:grid;grid-template-columns:repeat(5,1fr);margin-top:44px;border:1px solid var(--line)}
-.nums div{padding:26px 10px;border-right:1px solid var(--line)}
-.nums div:last-child{border-right:0}
-.nums b{display:block;font-size:40px;font-weight:600;letter-spacing:-.03em;color:var(--blue);font-variant-numeric:tabular-nums}
-.nums span{font-family:var(--mono);font-size:11px;color:var(--mute);text-transform:uppercase;display:block;line-height:1.4;padding:0 6px}
-@media(max-width:900px){.nums{grid-template-columns:1fr 1fr}.nums div{border-right:0;border-bottom:1px solid var(--line)}.nums div:nth-child(odd){border-right:1px solid var(--line)}.nums div:last-child{grid-column:1/-1;border-right:0;border-bottom:0}}
-.live{margin:28px auto 0;max-width:760px;border:1px solid var(--ink);text-align:left;font-family:var(--mono);font-size:12px}
-.live .bar{display:flex;justify-content:space-between;padding:8px 12px;background:var(--ink);color:#fff}
-.live .rows{padding:6px 12px}
-.live .row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line);gap:12px}
-.live .row:last-child{border-bottom:0}
-.live .row span:first-child{color:var(--mute)}
-/* dark list */
-.dark{background:var(--ink);color:#fff}
-.platform{padding:84px 0}
-.platform h2{font-size:clamp(30px,4.4vw,48px);letter-spacing:-.03em;font-weight:600;line-height:1.05;max-width:620px;margin-top:18px}
-.list{margin-top:46px;border-top:1px solid #2a2a2a}
-.item{display:grid;grid-template-columns:1fr auto;align-items:center;padding:14px 0;border-bottom:1px solid #2a2a2a;position:relative;cursor:default}
-.item .name{font-size:clamp(38px,6vw,64px);letter-spacing:-.04em;font-weight:500;color:#707070;transition:color .35s}
-.item .desc{font-family:var(--mono);font-size:12px;color:#a3a3a3;text-align:right;max-width:260px;transition:color .35s}
-.item::after{content:"";position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--blue);transition:width .6s cubic-bezier(.2,.7,.2,1)}
-.item.on .name,.item:hover .name{color:#fff}.item.on .desc,.item:hover .desc{color:#cfcfcf}
-.item.on::after,.item:hover::after{width:100%}
-/* proof cards */
-.proof{padding:84px 0}
-.proof h2{font-size:clamp(30px,4.4vw,48px);letter-spacing:-.03em;font-weight:600;line-height:1.05;margin-top:18px}
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
-.card{border:1px solid var(--line);padding:22px;transition:border-color .3s,transform .3s}
-.card:hover{border-color:var(--blue);transform:translateY(-4px)}
-.card .ic{width:26px;height:26px;border:1px solid var(--blue);display:grid;place-items:center;color:var(--blue);font-family:var(--mono);font-size:11px}
-.card h3{font-size:18px;margin:18px 0 8px;letter-spacing:-.01em}
-.card p{font-size:13px;line-height:1.55;color:#555}
-.card code{display:block;margin-top:14px;font-family:var(--mono);font-size:11px;background:var(--soft);padding:8px;border-left:2px solid var(--blue);overflow-x:auto;white-space:nowrap}
-@media(max-width:860px){.cards{grid-template-columns:1fr}}
-/* steps */
-.agents{padding:84px 0}
-.agents .top{display:grid;grid-template-columns:1.4fr 1fr;gap:40px;align-items:end}
-.agents h2{font-size:clamp(30px,4.4vw,48px);letter-spacing:-.03em;font-weight:600;line-height:1.05;margin-top:18px}
-.agents .top p{font-size:14px;line-height:1.55;color:#444}
-.steps{position:relative;display:grid;grid-template-columns:repeat(4,1fr);margin-top:56px}
-.steps::before{content:"";position:absolute;left:12.5%;right:12.5%;top:13px;height:1px;background:var(--line)}
-.steps .prog{position:absolute;left:12.5%;top:13px;height:2px;background:var(--blue);width:0;transition:width 2.4s ease}
-.steps.go .prog{width:75%}
-.step{text-align:center;position:relative}
-.step .dot{width:26px;height:26px;margin:0 auto;background:#fff;border:1px solid var(--ink);display:grid;place-items:center;font-family:var(--mono);font-size:10px;transition:background .3s,color .3s,border-color .3s}
-.step.lit .dot{background:var(--blue);border-color:var(--blue);color:#fff}
-.step b{display:block;margin-top:12px;font-family:var(--mono);font-size:12px;letter-spacing:.08em}
-.step span{display:block;font-size:12px;color:var(--mute);margin-top:4px}
-.qs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:34px}
-.qs .tag{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--blue)}
-.qs pre.qsc{white-space:pre-wrap!important;word-break:break-all;margin-top:8px}
-.qs .codewrap .copy{top:16px}
-.qs-more{margin-top:14px;font-size:14px}.qs-more a{font-weight:600}
-@media(max-width:900px){.qs{grid-template-columns:minmax(0,1fr)}}
-.feat{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:56px;border-top:1px solid var(--line);padding-top:26px}
-.feat h4{font-size:14px;margin:10px 0 6px}.feat p{font-size:12.5px;color:#555;line-height:1.5}
-.feat small{font-family:var(--mono);font-size:10px;color:var(--blue)}
-@media(max-width:860px){.agents .top{grid-template-columns:1fr}.feat{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr 1fr;row-gap:30px}.steps::before,.steps .prog{display:none}}
-/* cta */
-.cta-sec{padding:90px 0}
-.cta-sec h2{font-size:clamp(34px,5.4vw,60px);letter-spacing:-.04em;font-weight:600;line-height:1}
-.cta-sec p{color:#aaa;margin-top:16px;max-width:520px;line-height:1.55;font-size:14px}
-.cta-sec .row{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap}
-.price{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:44px}
-.price div{border:1px solid #2a2a2a;padding:22px}
-.price b{font-size:28px;letter-spacing:-.02em}.price small{font-family:var(--mono);color:#9a9a9a;font-size:11px;display:block;margin-top:4px}
-.price ul{list-style:none;margin-top:14px;font-size:13px;color:#cfcfcf;line-height:1.9}
-.price li::before{content:"→ ";color:var(--blue)}
-@media(max-width:700px){.price{grid-template-columns:1fr}}
-pre.code{margin-top:22px;background:#000;border:1px solid #2a2a2a;padding:16px;font-family:var(--mono);font-size:12px;color:#d6d6d6;overflow-x:auto;line-height:1.7}
-pre.code i{color:#6f7cff;font-style:normal}
-/* mobile: tighter rhythm, readable diagram, full-width form */
-.flow-m{display:none}
-.flow-m .src{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.flow-m .box{border:1px solid var(--ink);padding:10px 12px;font-weight:600;font-size:14px}
-.flow-m .box small{display:block;font-family:var(--mono);font-size:10px;font-weight:400;color:var(--mute);margin-top:2px}
-.flow-m .box.k{background:var(--blue);border-color:var(--blue);color:#fff}.flow-m .box.k small{color:var(--tint)}
-.flow-m .arr{text-align:center;color:var(--blue);font-size:20px;line-height:1;margin:8px 0}
-pre.code{padding-top:40px!important}
-.codewrap{position:relative}
-.codewrap .copy{position:absolute;top:30px;right:8px;font-family:var(--mono);font-size:11px;padding:3px 9px;border:1px solid #444;background:#151515;color:#ddd;cursor:pointer;z-index:1}
-@media(max-width:700px){
-  .flow svg{display:none}.flow-m{display:block;margin-top:16px}
-  .hero{padding:44px 0 36px}.flow,.stats,.platform,.proof,.agents{padding:48px 0}.cta-sec{padding:56px 0}
-  .band{height:190px!important}
-  .nums{margin-top:28px}.list{margin-top:28px}
-  footer{padding-top:40px}footer .cols>div:last-child{grid-column:1/-1}
-  .fb input,.fb textarea,.fb button{width:100%;box-sizing:border-box}
-  .item .desc{max-width:150px}
-}
+/* try it */
+.try{background:var(--ink);color:#fff;border-radius:22px;padding:22px;box-shadow:0 30px 80px rgba(0,0,255,.16);min-width:0}
+.try .head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.try .head .label{color:rgba(255,255,255,.65)}
+.try .nokey{font-family:var(--mono);font-size:11.5px;color:rgba(255,255,255,.5)}
+.pick{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.pick button,.pick a{font-family:var(--mono);font-size:13px;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:7px 12px;color:rgba(255,255,255,.8);background:none;cursor:pointer}
+.pick button.on{background:#fff;color:#000;border-color:#fff}
+.pick button:focus-visible,.pick a:focus-visible{outline:2px solid #9C94FF;outline-offset:2px}
+.steps{list-style:none;margin-top:14px;font-family:var(--mono);font-size:13px;min-height:205px}
+.steps li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08);opacity:0;transform:translateY(4px);transition:opacity .3s,transform .3s}
+.steps li.on{opacity:1;transform:none}
+.steps li .r{margin-left:auto;color:#9C94FF;text-align:right}
+.steps .pass{color:#3DDC84}.steps .review{color:#FFB547}.steps .fail{color:#FF5C5C}.steps .unknown,.steps .info{color:#9C94FF}
+.answer{margin-top:14px;background:#141418;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;opacity:0;transition:opacity .5s}
+.answer.on{opacity:1}
+.answer span{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:rgba(255,255,255,.55);text-transform:uppercase}
+.answer b{display:block;font-size:20px;font-weight:600;margin-top:6px}
+.answer small{display:block;font-size:11.5px;color:rgba(255,255,255,.55);margin-top:3px;line-height:1.35}
+.try .foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:rgba(255,255,255,.55)}
+.try .foot a{color:#fff;text-decoration:underline}
+/* live numbers */
+.nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:60px}
+.nums div{padding:24px 18px;border-right:1px solid var(--line)}.nums div:last-child{border-right:0}
+.nums b{display:block;font-size:34px;font-weight:600;letter-spacing:-.03em;color:var(--blue)}
+.nums span{font-size:13.5px;color:var(--mute);line-height:1.4;display:block;margin-top:2px}
+/* sections */
+section.s{padding:96px 0}
+h2{font-size:clamp(32px,4.4vw,52px);font-weight:600;letter-spacing:-.035em;line-height:1.03;margin-top:12px}
+.sub{color:var(--text);font-size:17px;line-height:1.55;margin-top:14px;max-width:640px}
+/* doors */
+.doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:36px}
+.door{border:1px solid var(--line);border-radius:20px;padding:26px;display:flex;flex-direction:column;min-height:310px;min-width:0}
+.door .label::before{display:none}
+.door h3{font-size:24px;font-weight:600;letter-spacing:-.02em;margin-top:10px}
+.door p{color:var(--text);font-size:15px;line-height:1.5;margin-top:8px}
+.door .cmd{position:relative;margin-top:auto}
+.door code{display:block;background:var(--ink);color:#fff;font-family:var(--mono);font-size:12.5px;padding:14px 64px 14px 14px;border-radius:12px;line-height:1.5;word-break:break-all}
+.door .copy{position:absolute;top:9px;right:9px;font-family:var(--mono);font-size:11px;padding:4px 9px;border:1px solid #444;background:#1b1b20;color:#ddd;cursor:pointer;border-radius:6px}
+.door .go{margin-top:14px;font-weight:600;font-size:14px;color:var(--blue)}
+.door.hl{background:var(--blue);border-color:var(--blue);color:#fff}.door.hl p{color:rgba(255,255,255,.88)}.door.hl .label{color:rgba(255,255,255,.75)}.door.hl .go{color:#fff}.door.hl code{background:rgba(0,0,0,.35)}.door.hl .copy{background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.3)}
+.free{margin-top:18px;font-size:14px;color:var(--mute)}.free b{color:var(--ink)}
+/* proof */
+.proof{background:var(--soft)}
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:center;margin-top:36px}
+.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px}
+.box b{font-size:15px}.box p{font-size:13.5px;color:var(--mute);margin-top:4px;line-height:1.45}
+.box.v{background:var(--blue);color:#fff;border-color:var(--blue)}.box.v p{color:rgba(255,255,255,.82)}
+.arrow{font-family:var(--mono);color:var(--mute);font-size:20px;text-align:center}
+.more{margin-top:26px}
+.more summary{cursor:pointer;display:inline-block;border:1px solid var(--ink);border-radius:999px;padding:10px 18px;font-weight:600;font-size:14px;list-style:none;background:#fff}
+.more summary::-webkit-details-marker{display:none}
+.more .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+.more .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px}
+.more .card h3{font-size:16px}.more .card p{font-size:13.5px;color:var(--text);line-height:1.5;margin-top:6px}
+.more .card code{display:block;margin-top:10px;font-family:var(--mono);font-size:11.5px;background:var(--soft);padding:8px;border-left:2px solid var(--blue);overflow-x:auto;white-space:nowrap}
+.more .notes{margin-top:14px;font-size:13.5px;color:var(--text);line-height:1.6}
+/* coverage */
+.bar{display:flex;height:14px;border-radius:999px;overflow:hidden;margin-top:28px;gap:2px;background:var(--soft)}
+.bar i{display:block;min-width:4px;transition:flex-grow 1s ease}
+.cov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.cv{border:1px solid var(--line);border-radius:18px;padding:22px}
+.cv .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+.cv .label::before{display:none}
+.cv b{display:block;font-size:40px;font-weight:600;letter-spacing:-.03em;margin-top:14px}
+.cv p{color:var(--text);font-size:14px;line-height:1.5;margin-top:6px}
+.cov-note{font-size:13px;color:var(--mute);margin-top:14px}
+/* portal */
+.portal{position:relative;overflow:hidden;text-align:center;padding:130px 0 120px;background:var(--ink);color:#fff;isolation:isolate}
+.portal .light{position:absolute;left:50%;top:46%;width:900px;height:900px;transform:translate(-50%,-50%);z-index:-1;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.95) 0,rgba(160,150,255,.75) 6%,rgba(0,0,255,.55) 18%,rgba(0,0,255,.18) 38%,transparent 62%)}
+.portal .rays{position:absolute;left:50%;top:46%;width:1400px;height:1400px;transform:translate(-50%,-50%);z-index:-1;pointer-events:none;opacity:.3;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.22) 0deg 1.2deg,transparent 1.2deg 9deg);-webkit-mask-image:radial-gradient(circle,#000 0,transparent 55%);mask-image:radial-gradient(circle,#000 0,transparent 55%);animation:turn 120s linear infinite}
+@keyframes turn{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.portal::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,var(--ink) 0%,transparent 22%,transparent 80%,var(--ink) 100%)}
+.portal h2{font-size:clamp(40px,6vw,76px);text-shadow:0 2px 40px rgba(0,0,255,.9);margin-top:0}
+.portal .go{display:inline-block;margin-top:28px;background:#fff;color:var(--ink);font-weight:700;font-size:17px;padding:17px 30px;border-radius:14px;box-shadow:0 0 60px rgba(160,150,255,.6)}
+.portal .go:hover{background:#f0efff}
+.portal .cmdline{display:inline-flex;align-items:center;gap:10px;margin-top:18px;font-family:var(--mono);font-size:13.5px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);padding:8px 8px 8px 14px;border-radius:10px}
+.portal .cmdline button{font-family:var(--mono);font-size:11px;padding:4px 9px;border:1px solid rgba(255,255,255,.3);background:none;color:#ddd;cursor:pointer;border-radius:6px}
 /* footer */
-footer{padding:64px 0 0;border-top:1px solid var(--line);overflow:hidden}
+footer{position:relative;overflow:hidden;background:var(--ink);color:rgba(255,255,255,.7);padding:100px 0 0;isolation:isolate;font-size:14px}
+footer .glow{position:absolute;left:50%;bottom:-38%;width:max(1100px,120vw);transform:translateX(-50%);z-index:-2;filter:blur(26px) saturate(1.2);opacity:.85;pointer-events:none}
+footer::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(11,11,15,.55) 1px,transparent 1px),linear-gradient(90deg,rgba(11,11,15,.55) 1px,transparent 1px);background-size:6px 6px}
+footer::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,var(--ink) 0%,rgba(11,11,15,.55) 55%,rgba(11,11,15,.25) 100%)}
 footer .cols{display:grid;grid-template-columns:1.4fr repeat(3,1fr) 1.6fr;gap:28px}
-footer h5{font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--mute);text-transform:uppercase;margin-bottom:12px}
-footer .cols a{display:block;font-size:13px;color:#333;line-height:2}
-footer .cols a:hover{color:var(--blue)}
+footer h5{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:rgba(255,255,255,.5);text-transform:uppercase;margin-bottom:12px}
+footer .cols a{display:block;font-size:13.5px;color:rgba(255,255,255,.78);line-height:2}
+footer .cols a:hover{color:#fff}
+footer .brand{color:#fff}
 form.fb{display:grid;gap:8px}
-form.fb input,form.fb textarea{font:inherit;font-size:13px;padding:10px;border:1px solid var(--line);background:var(--soft);outline:none;transition:border-color .2s}
-form.fb input:focus,form.fb textarea:focus{border-color:var(--blue)}
+form.fb input,form.fb textarea{font:inherit;font-size:13px;padding:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;outline:none;border-radius:8px}
+form.fb input::placeholder,form.fb textarea::placeholder{color:rgba(255,255,255,.45)}
+form.fb input:focus,form.fb textarea:focus{border-color:#9C94FF}
 form.fb .hp{position:absolute;left:-9999px}
-form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
-.fbmsg{font-family:var(--mono);font-size:11px;min-height:16px}
-@media(max-width:900px){footer .cols{grid-template-columns:1fr 1fr}}
-.giant{font-weight:700;letter-spacing:-.08em;font-size:clamp(110px,27vw,400px);line-height:.78;color:var(--blue);margin-top:50px;display:flex;user-select:none;overflow:hidden;padding-bottom:.04em}
-.giant span{display:inline-block;transform:translateY(110%);transition:transform 1s cubic-bezier(.2,.7,.2,1)}
-.giant.in span{transform:none}
-.legal{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--mute);padding:16px 0 22px;border-top:1px solid var(--line)}
-/* reveal */
-.rv{opacity:0;transform:translateY(26px);transition:opacity .9s ease,transform .9s cubic-bezier(.2,.7,.2,1)}
+form.fb button{font:inherit;font-weight:600;font-size:14px;padding:10px;border-radius:8px;border:0;background:var(--blue);color:#fff;cursor:pointer}
+form.fb small{font-size:11px;color:rgba(255,255,255,.5);line-height:1.45}
+form.fb small a{display:inline;line-height:inherit;text-decoration:underline}
+.fbmsg{font-family:var(--mono);font-size:11px;min-height:16px;color:#fff}
+.legal{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:11.5px;color:rgba(255,255,255,.55);padding:22px 0 26px;border-top:1px solid rgba(255,255,255,.12);margin-top:60px}
+.legal a{text-decoration:underline}
+/* reveal on scroll */
+.rv{opacity:0;transform:translateY(22px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
 .rv.in{opacity:1;transform:none}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv,.hero h1 .w,.giant span{opacity:1!important;transform:none!important}}
+@media(max-width:900px){.hero .grid{grid-template-columns:minmax(0,1fr)}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}.nums div{border-right:0;border-bottom:1px solid var(--line)}.nums div:nth-child(odd){border-right:1px solid var(--line)}.nums div:last-child{grid-column:1/-1;border-bottom:0;border-right:0}
+  .doors,.cov,.more .cards{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg)}footer .cols{grid-template-columns:1fr 1fr}footer .cols>div:last-child{grid-column:1/-1}}
+@media(max-width:560px){section.s{padding:64px 0}.hero{padding-top:40px}.answer{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.answer div:last-child{grid-column:1/-1}.portal{padding:96px 0 90px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv,.steps li,.answer{opacity:1!important;transform:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="logo" viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></symbol></defs></svg>
-
 <nav><div class="wrap">
   <a class="brand" href="/"><svg style="color:var(--blue)"><use href="#logo"/></svg>keldrin</a>
-  <div class="links" id="navlinks"><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/agents">Agents</a><a href="/docs">Docs</a><a href="/playground">Playground</a><a href="/transparency">Transparency</a><a href="/contact">Contact</a><a href="#pricing">Pricing</a><a href="/legal" class="only-sm">Privacy and terms</a></div>
-  <a class="btn primary" href="#pricing">Try it free ▸</a>
+  <div class="links" id="navlinks"><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/agents">Agents</a><a href="/docs">Docs</a><a href="/playground">Playground</a><a href="/transparency">Transparency</a><a href="/stockid">Stock ID</a><a href="#doors">Pricing</a></div>
+  <a class="btn" href="/docs#start60">Start building</a>
   <button class="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button>
 </div></nav>
 
-<header class="hero"><div class="wrap grid">
-  <div>
-    <span class="label">The verified record for tokenized stocks on Base</span>
-    <h1><span class="ln"><span class="w" style="animation-delay:.05s">Intelligence</span> <span class="w" style="animation-delay:.15s">for</span></span><span class="ln"><span class="w" style="animation-delay:.25s">programmable</span></span><span class="ln"><em class="w" style="animation-delay:.35s">equities.</em></span></h1>
+<header class="hero"><div class="wrap">
+  <svg class="web" viewBox="-480 -270 960 540" id="web" aria-hidden="true"></svg>
+  <div class="grid">
+    <div>
+      <span class="label">The verified record for tokenized stocks on Base</span>
+      <h1>Intelligence for <span>programmable equities.</span></h1>
+      <p class="lede">One integration for official NAV, corporate actions and verified DEX prices on Coinbase tokenized stocks. Every answer carries its evidence.</p>
+      <div class="btns"><a class="btn p" href="/docs#start60">Start building ▸</a><a class="btn g" href="/explorer">Explore the record</a></div>
+      <div class="status"><span class="pulse"></span><span id="st-run">checking live status…</span></div>
+    </div>
+    <div class="try" aria-live="polite">
+      <div class="head"><span class="label">Try it · live</span><span class="nokey">no key needed</span></div>
+      <div class="pick" id="pick">
+        <button type="button" class="on" data-c="0xb20000000000000000000078ee7ce2fE4908108C">NVDAc</button>
+        <button type="button" data-c="0xb200000000000000000000C2e324d24d7eEcd1fb">AAPLc</button>
+        <button type="button" data-c="0xb2000000000000000000001e800a7f5189430cD0">TSLAc</button>
+        <a href="/explorer">+ any stock</a>
+      </div>
+      <ul class="steps" id="steps"></ul>
+      <div class="answer" id="answer">
+        <div><span>Official NAV</span><b id="a-nav">—</b><small id="a-nav-s">&nbsp;</small></div>
+        <div><span>DEX vs NAV</span><b id="a-gap">—</b><small id="a-gap-s">&nbsp;</small></div>
+        <div><span>Next action</span><b id="a-next">—</b><small id="a-next-s">&nbsp;</small></div>
+      </div>
+      <div class="foot"><span id="a-sum">Reading the chain…</span><a id="a-ev" href="/explorer">See the evidence →</a></div>
+    </div>
   </div>
-  <div>
-    <div class="status"><span class="pulse"></span><span id="st-run">checking live status…</span></div>
-    <p>Build with tokenized stocks without building the data layer behind them. keldrin gives your app or agent NAV history, corporate actions, market context and live prices for Coinbase tokenized stocks on Base through one integration, every value checked independently and linked to its source. When something can't be verified, we say so instead of guessing.</p>
-    <div class="cta"><a class="btn primary" href="/explorer">Explore stocks ▸</a><a class="btn ghost" href="/docs#start60">Start in 60 seconds</a><a class="btn ghost" href="/transparency">See the proof</a></div>
+  <div class="nums rv">
+    <div><b data-n id="n-tracked">—</b><span>tokenized stocks tracked</span></div>
+    <div><b data-n id="n-issued">—</b><span>issued on Base</span></div>
+    <div><b data-n id="n-feeds">—</b><span>NAV feeds independently verified</span></div>
+    <div><b data-n id="n-pools">—</b><span>DEX pools verified</span></div>
+    <div><b data-n id="n-rounds">—</b><span>NAV rounds indexed</span></div>
   </div>
 </div></header>
 
-<div class="ticker" aria-hidden="true"><div class="track" id="ticker"><span>loading live record…</span></div></div>
-
-<section class="problem" id="problem"><div class="wrap">
-  <span class="label">The problem</span>
-  <h2 class="rv">Financial data is fragmented. Building with it shouldn't be.</h2>
-  <div class="probs">
-    <div><small>01</small><h3>Scattered across sources</h3><p>A tokenized stock's NAV lives in Chainlink, its dividends and splits in SEC filings, its multiplier in the token contract and its price in DEX pools. Every app has to stitch them together.</p></div>
-    <div><small>02</small><h3>Hard to trust</h3><p>Values go stale, feeds pause when markets close and multipliers change on corporate actions. Without a second check you can't tell a correct number from an outdated one.</p></div>
-    <div><small>03</small><h3>Rebuilt by every team</h3><p>Each builder writes the same collectors, checks and maintenance for the same data, instead of working on their product.</p></div>
+<section class="s" id="doors"><div class="wrap">
+  <span class="label">Three ways in</span>
+  <h2 class="rv">Pick your door.</h2>
+  <div class="doors">
+    <div class="door rv"><span class="label">For developers</span><h3>REST API</h3><p>Free reads of every verified record, one stock at a time. JSON with its proof.</p>
+      <div class="cmd"><code>curl https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/check</code></div><a class="go" href="/docs#start60">Start in 60 seconds →</a></div>
+    <div class="door hl rv"><span class="label">For AI agents</span><h3>MCP</h3><p>A remote MCP server with 13 read-only tools. Agents get a checked answer, or a clear "unknown" with the reason.</p>
+      <div class="cmd"><code>claude mcp add --transport http keldrin https://usekeldrin.co/mcp</code></div><a class="go" href="/agents">Agent guide →</a></div>
+    <div class="door rv"><span class="label">Pay per answer</span><h3>x402</h3><p>Every verified stock, or everything on one stock, in a single call for $0.05 USDC on Base. No account, no key.</p>
+      <div class="cmd"><code>curl https://usekeldrin.co/v1/snapshot</code></div><a class="go" href="/docs#x402">How x402 works →</a></div>
   </div>
-  <p class="answer"><b>keldrin</b> is one integration for unified, independently verified financial intelligence on tokenized stocks: researched once, checked by a separate verifier, served to every app and agent with its source.</p>
+  <p class="free"><b>Free:</b> REST API, MCP and CLI, plus 3 snapshots or reports a day. <b>Paid:</b> $0.05 per call after that, charged only on a complete answer.</p>
 </div></section>
 
-<section class="band" aria-hidden="true"><canvas data-halftone="chart"></canvas>
-  <div class="mark"><svg><use href="#logo"/></svg></div>
-  <div class="tick"><span>CH. 8453 · BASE MAINNET</span><span id="band-block">BLOCK —</span></div>
-</section>
-
-<section class="flow"><div class="wrap">
-  <span class="label">How keldrin works</span>
-  <svg viewBox="0 0 1000 300" role="img" aria-label="Sources flow into keldrin's verification, then to your app or agent">
-    <path class="wire" id="w1" d="M190 50 C 330 50, 330 150, 420 150"/>
-    <path class="wire" id="w2" d="M190 117 C 330 117, 330 150, 420 150"/>
-    <path class="wire" id="w3" d="M190 183 C 330 183, 330 150, 420 150"/>
-    <path class="wire" id="w4" d="M190 250 C 330 250, 330 150, 420 150"/>
-    <path class="wire" id="w5" d="M600 150 L 790 150"/>
-    <path class="pulse" d="M190 50 C 330 50, 330 150, 420 150"/>
-    <path class="pulse" style="animation-delay:-.7s" d="M190 117 C 330 117, 330 150, 420 150"/>
-    <path class="pulse" style="animation-delay:-1.4s" d="M190 183 C 330 183, 330 150, 420 150"/>
-    <path class="pulse" style="animation-delay:-2.1s" d="M190 250 C 330 250, 330 150, 420 150"/>
-    <path class="pulse" style="animation-duration:1.6s" d="M600 150 L 790 150"/>
-    <g class="node"><rect x="20" y="30" width="170" height="40"/><text x="34" y="55">Chainlink NAV</text><text class="sub" x="34" y="66">round ids</text></g>
-    <g class="node"><rect x="20" y="97" width="170" height="40"/><text x="34" y="122">SEC filings</text><text class="sub" x="34" y="133">EDGAR</text></g>
-    <g class="node"><rect x="20" y="163" width="170" height="40"/><text x="34" y="188">Coinbase tokens</text><text class="sub" x="34" y="199">multipliers onchain</text></g>
-    <g class="node"><rect x="20" y="230" width="170" height="40"/><text x="34" y="255">DEX pools</text><text class="sub" x="34" y="266">Uniswap · Aerodrome</text></g>
-    <g class="node k"><rect x="420" y="120" width="180" height="60"/><text x="440" y="148">keldrin verify</text><text class="sub" x="440" y="166">independent 2nd check</text></g>
-    <g class="node"><rect x="790" y="125" width="190" height="50"/><text x="808" y="150">Your app / agent</text><text class="sub" x="808" y="164">API · MCP · CLI</text></g>
-  </svg>
-  <div class="flow-m" aria-hidden="true">
-    <div class="src"><div class="box">Chainlink NAV<small>round ids</small></div><div class="box">SEC filings<small>EDGAR</small></div><div class="box">Coinbase tokens<small>multipliers onchain</small></div><div class="box">DEX pools<small>Uniswap · Aerodrome</small></div></div>
-    <div class="arr">↓</div><div class="box k">keldrin verify<small>independent 2nd check</small></div>
-    <div class="arr">↓</div><div class="box">Your app / agent<small>API · MCP · CLI</small></div>
-  </div>
-  <div class="pillars"><div><small>01</small>Corporate actions</div><div><small>02</small>Chainlink NAV</div><div><small>03</small>DEX prices</div></div>
-</div></section>
-
-<section class="band" aria-hidden="true" style="height:300px"><canvas data-halftone="wave"></canvas>
-  <div class="mark"><div class="word">P R O O F</div></div>
-</section>
-
-<section class="stats"><div class="wrap rv">
-  <span class="label">Live from the record</span>
-  <h2>Research once. Verify independently. Serve many.</h2>
-  <p class="lead">These numbers are read live from keldrin's API as this page loads. Nothing here is typed by hand. Every tracked token is monitored for corporate actions; full financial intelligence (NAV history, risk, market context) exists only where a verified NAV feed exists.</p>
-  <div class="nums">
-    <div><b data-count id="n-assets">—</b><span id="n-assets-l">tokenized stocks tracked, identity verified</span></div>
-    <div><b data-count id="n-feeds">—</b><span>with a verified Chainlink NAV feed</span></div>
-    <div><b data-count id="n-dex">—</b><span>with verified DEX pools</span></div>
-    <div><b data-count id="n-ca">—</b><span>with a confirmed corporate action on record</span></div>
-    <div><b id="n-session">—</b><span>US market now</span></div>
-  </div>
-  <div class="live" id="live"><div class="bar"><span>GET /v1/assets/NVDAc/market-context</span><span id="live-time">—</span></div>
-    <div class="rows"><div class="row"><span>loading…</span><span></span></div></div></div>
-</div></section>
-
-<section class="dark platform" id="platform"><div class="wrap">
-  <span class="label">The keldrin platform</span>
-  <h2 class="rv">Stop rebuilding financial data infrastructure. Integrate keldrin.</h2>
-  <div class="list" id="list">
-    <div class="item on"><span class="name">API</span><span class="desc">Free · one stock at a time · JSON with proof</span></div>
-    <div class="item"><span class="name">MCP</span><span class="desc">For AI agents · claude mcp add keldrin</span></div>
-    <div class="item"><span class="name">CLI</span><span class="desc">npx keldrin · re-checks answers onchain</span></div>
-    <div class="item"><span class="name">Snapshot</span><span class="desc">All verified stocks in one answer</span></div>
-    <div class="item"><span class="name">Report</span><span class="desc">Everything on one stock in one answer</span></div>
-    <div class="item"><span class="name">Verify</span><span class="desc">Don't trust us: re-read the chain yourself</span></div>
-  </div>
-</div></section>
-
-<section class="proof" id="proof"><div class="wrap">
+<section class="s proof" id="proof"><div class="wrap">
   <span class="label">The proof behind every answer</span>
   <h2 class="rv">Don't just trust the data. Verify it.</h2>
-  <div class="cards">
-    <div class="card rv"><div class="ic">01</div><h3>Chainlink round ids</h3><p>Each NAV point carries its feed, phase, aggregator and round id, so anyone can re-read it with getRoundData.</p><code>npx keldrin verify-nav NVDAc</code></div>
-    <div class="card rv"><div class="ic">02</div><h3>SEC filings linked</h3><p>Dividends and splits are matched to the issuer's filing and the onchain multiplier change before they are served.</p><code>GET /v1/assets/{token}/corporate-actions</code></div>
-    <div class="card rv"><div class="ic">03</div><h3>Onchain, at one block</h3><p>DEX prices are read at a single pinned block from verified pools, with depth capped by what each pool really holds.</p><code>npx keldrin verify-dex NVDAc</code></div>
+  <div class="flow rv">
+    <div class="box"><b>Public sources</b><p>Chainlink NAV, SEC filings, the Coinbase token list and DEX pools</p></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box v"><b>Independent verifier</b><p>A separate check re-reads the evidence before anything is served</p></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box"><b>Your app or agent</b><p>An answer with its evidence, or "unknown". Never a guess.</p></div>
   </div>
+  <details class="more"><summary>Read how we verify</summary>
+    <div class="cards">
+      <div class="card"><h3>Chainlink round ids</h3><p>Each NAV point carries its feed, phase and round id, so anyone can re-read it.</p><code>npx keldrin verify-nav NVDAc</code></div>
+      <div class="card"><h3>SEC filings linked</h3><p>Dividends and splits are matched to the issuer's filing and the onchain multiplier change.</p><code>GET /v1/assets/{token}/corporate-actions</code></div>
+      <div class="card"><h3>One block, verified pools</h3><p>DEX prices are read at a single pinned block, from independently verified pools.</p><code>npx keldrin verify-dex NVDAc</code></div>
+    </div>
+    <p class="notes">Fail closed: mismatched identity, stale data or a failed read means no value is served. keldrin is not an exchange, trading agent, adviser or execution-critical price oracle. See the <a href="/transparency" style="text-decoration:underline">transparency page</a> for every count and run.</p>
+  </details>
 </div></section>
 
-<section class="band" aria-hidden="true" style="height:220px"><canvas data-halftone="grid"></canvas></section>
-
-<section class="agents"><div class="wrap">
-  <div class="top"><div><span class="label">For agents · Agentic Stock Finance</span><h2 class="rv">Verified financial intelligence, accessible to autonomous agents.</h2></div>
-  <p>keldrin already runs a remote MCP server with 13 read-only tools. Agents connect in one command and get a complete, checked answer, or a clear "unknown" with the reason. Never a made-up number.</p></div>
-  <div class="qs">
-    <div><span class="tag">MCP · for agents</span><pre class="code qsc">claude mcp add --transport http keldrin https://usekeldrin.co/mcp</pre></div>
-    <div><span class="tag">REST API · for apps</span><pre class="code qsc">curl https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context</pre></div>
-    <div><span class="tag">CLI · for terminals</span><pre class="code qsc">npx -y keldrin context NVDAc</pre></div>
+<section class="s" id="coverage"><div class="wrap">
+  <span class="label">Coverage, honestly</span>
+  <h2 class="rv">Every stock, at its true depth.</h2>
+  <p class="sub">Not every tokenized stock has the same data yet. keldrin says exactly how deep each one goes.</p>
+  <div class="bar" id="covbar" role="img" aria-label="Coverage split"></div>
+  <div class="cov">
+    <div class="cv rv"><span class="dot" style="background:var(--cov-full)"></span><span class="label">Full</span><b data-n id="c-full">—</b><p>Verified NAV, risk, market context and corporate actions.</p></div>
+    <div class="cv rv"><span class="dot" style="background:var(--cov-market)"></span><span class="label">Market</span><b data-n id="c-market">—</b><p>Issued and trading, with verified DEX pools.</p></div>
+    <div class="cv rv"><span class="dot" style="background:var(--cov-identity)"></span><span class="label">Identity</span><b data-n id="c-identity">—</b><p>Contract checked against Coinbase's registry.</p></div>
   </div>
-  <p class="qs-more"><a href="/agents">Agent integration guide ▸</a> tools, example prompts, premium answers over x402 and a reproducible MCP demo.</p>
-  <div class="steps" id="steps"><div class="prog"></div>
-    <div class="step"><div class="dot">01</div><b>ASK</b><span>symbol or address</span></div>
-    <div class="step"><div class="dot">02</div><b>FETCH</b><span>chain, SEC, Chainlink</span></div>
-    <div class="step"><div class="dot">03</div><b>VERIFY</b><span>independent 2nd check</span></div>
-    <div class="step"><div class="dot">04</div><b>ANSWER</b><span>with provenance</span></div>
-  </div>
-  <div class="feat">
-    <div><small>01</small><h4>Freshness built in</h4><p>Is the NAV fresh, closed for the weekend, or late? Judged against the feed's own rhythm and the NYSE calendar.</p></div>
-    <div><small>02</small><h4>Fail closed</h4><p>Mismatched identity, stale data or a failed read: no value is served. Unknown beats wrong.</p></div>
-    <div><small>03</small><h4>Pay only for complete</h4><p>Paid calls settle only on a complete answer. Errors are free.</p></div>
-    <div><small>04</small><h4>What keldrin is not</h4><p>Not an exchange, trading agent, portfolio manager, lending protocol, adviser or execution-critical price oracle. Not affiliated with Coinbase, Chainlink or Base.</p></div>
-  </div>
+  <p class="cov-note" id="cov-note"></p>
 </div></section>
 
-<section class="dark cta-sec" id="pricing"><div class="wrap">
-  <span class="label">Pricing</span>
-  <h2 class="rv">Build on verified data.</h2>
-  <p>Start free. Pay per call only for the one-shot answers, with x402 on Base. No account, no API key.</p>
-  <div class="price">
-    <div><b>Free</b><small>no key · fair use</small><ul><li>REST API, one stock at a time</li><li>MCP server for agents</li><li>CLI: npx keldrin</li><li>3 free snapshots or reports a day</li></ul></div>
-    <div style="border-color:var(--blue)"><b>$0.05</b><small>per call · USDC on Base · x402</small><ul><li>Snapshot: every verified stock, one call</li><li>Report: everything on one stock</li><li>Charged only on a complete answer</li><li>Pay from any x402 wallet or agent</li></ul></div>
-  </div>
-<pre class="code"><i>$</i> curl https://usekeldrin.co/v1/snapshot
-<i>$</i> npx keldrin context NVDAc
-<i>$</i> claude mcp add --transport http keldrin https://usekeldrin.co/mcp</pre>
-  <div class="row"><a class="btn primary" href="/v1/snapshot">Try a free snapshot ▸</a><a class="btn ghost" href="https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot">Pay per call (x402) ▸</a></div>
-</div></section>
+<section class="portal"><div class="rays"></div><div class="light"></div>
+  <div class="wrap"><h2>Build on verified data.</h2><a class="go" href="/docs#start60">Start building</a><br>
+    <span class="cmdline"><span id="pcmd">npx keldrin context NVDAc</span><button type="button" data-copy="pcmd">Copy</button></span></div>
+</section>
 
-<footer><div class="wrap">
+<footer><svg class="glow" viewBox="-480 -270 960 540" aria-hidden="true"><ellipse rx="300" ry="200" fill="#0000FF"/><g id="fg"></g></svg>
+<div class="wrap">
   <div class="cols">
-    <div><a class="brand" href="/"><svg style="color:var(--blue)"><use href="#logo"/></svg>keldrin</a><p style="font-size:12px;color:var(--mute);margin-top:10px;line-height:1.5">Intelligence for programmable equities. The verified record for tokenized stocks on Base.</p></div>
-    <div><h5>Product</h5><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/agents">MCP for agents</a><a href="https://www.npmjs.com/package/keldrin" target="_blank" rel="noopener">CLI on npm</a><a href="#pricing">Pricing</a></div>
+    <div><a class="brand" href="/"><svg style="color:#fff"><use href="#logo"/></svg>keldrin</a><p style="font-size:12.5px;margin-top:10px;line-height:1.5">Intelligence for programmable equities. The verified record for tokenized stocks on Base.</p></div>
+    <div><h5>Product</h5><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/agents">MCP for agents</a><a href="/stockid">Stock ID</a><a href="https://www.npmjs.com/package/keldrin" target="_blank" rel="noopener">CLI on npm</a></div>
     <div><h5>Developers</h5><a href="/docs">Documentation</a><a href="/docs#api">API reference</a><a href="/openapi.json">OpenAPI</a><a href="/llms.txt">llms.txt (for agents)</a><a href="/health">Status</a></div>
-    <div><h5>Company</h5><a href="/contact">Contact and partnerships</a><a href="https://x.com/usekeldrin" target="_blank" rel="noopener">X @usekeldrin</a><a href="/transparency">Transparency</a><a href="#proof">How we verify</a></div>
+    <div><h5>Company</h5><a href="/contact">Contact and partnerships</a><a href="https://x.com/usekeldrin" target="_blank" rel="noopener">X @usekeldrin</a><a href="/transparency">Transparency</a><a href="/legal">Privacy and terms</a></div>
     <div><h5>Feedback</h5>
       <form class="fb" id="fb" novalidate>
-        <input name="email" type="email" placeholder="Email" required maxlength="200" autocomplete="email">
-        <input name="x" type="text" placeholder="X handle (optional)" maxlength="40">
-        <textarea name="message" rows="2" placeholder="What should keldrin do next? (optional)" maxlength="1000"></textarea>
+        <input name="email" type="email" placeholder="Email" required maxlength="200" autocomplete="email" aria-label="Email">
+        <input name="x" type="text" placeholder="X handle (optional)" maxlength="40" aria-label="X handle">
+        <textarea name="message" rows="2" placeholder="What should keldrin do next? (optional)" maxlength="1000" aria-label="Message"></textarea>
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button class="btn primary" type="submit">Send ▸</button>
+        <button type="submit">Send ▸</button>
         <div class="fbmsg" id="fbmsg" role="status"></div>
         <small>We use your email and X handle only to reply about keldrin. Never sold or shared. Ask in the form to have it deleted. <a href="/legal#privacy">Privacy</a></small>
       </form>
     </div>
   </div>
-  <div class="giant" id="giant" aria-label="keldrin"></div>
-  <div class="legal"><span>A product of <a href="https://somehowinternet.app/" target="_blank" rel="noopener">Somehow Internet</a>.</span><span>Facts with provenance, not investment advice. Not affiliated with Base, Coinbase or Chainlink. <a href="/legal">Privacy and terms</a></span></div>
+  <div class="legal"><span>A product of <a href="https://somehowinternet.app/" target="_blank" rel="noopener">Somehow Internet</a>.</span><span>Facts with evidence, not investment advice. Not affiliated with Base, Coinbase or Chainlink.</span></div>
 </div></footer>
 
 <script>
-// phone menu: the nav links fold into a Menu button below 760px wide
+// phone menu: the nav links fold into a Menu button below 860px wide
 (() => {
   const nav = document.querySelector("nav"), btn = nav.querySelector(".menu");
   const set = (open) => { nav.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open)); btn.textContent = open ? "Close" : "Menu"; };
@@ -402,99 +297,134 @@ form.fb small{font-size:11px;color:var(--mute);line-height:1.45}
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n) => (typeof n === "number" && isFinite(n) ? n.toLocaleString("en-US") : "—");
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const day = (iso) => { const d = new Date(iso); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
+  const getJson = (u, init) => fetch(u, init).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
 
-  // giant wordmark, letter by letter
-  const g = $("#giant");
-  "keldrin".split("").forEach((ch, i) => { const s = document.createElement("span"); s.textContent = ch; s.style.transitionDelay = i * 0.06 + "s"; g.appendChild(s); });
+  // generative web (same family as Stock ID): hero backdrop and footer glow
+  function orbit(seed, rx0, ry0, n0, sw, col) {
+    let h = 0; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const n = n0 + Math.floor(rnd() * 6), base = rnd() * 180, rx = rx0 + rnd() * 40, ry = ry0 + rnd() * 30; let g = "";
+    for (let i = 0; i < n; i++) g += `<ellipse rx="${(rx - i * (rx - rx0 * 0.38) / n).toFixed(1)}" ry="${(ry + i * 5).toFixed(1)}" fill="none" stroke="${col}" stroke-opacity="${(0.3 + 0.65 * i / n).toFixed(2)}" stroke-width="${sw}" transform="rotate(${(base + i * (160 / n)).toFixed(1)})"/>`;
+    return g;
+  }
+  $("#web").innerHTML = orbit("keldrin-home", 420, 110, 18, 2, "#0000FF");
+  $("#fg").innerHTML = orbit("keldrin-foot", 380, 120, 20, 5, "#fff");
+  if (!reduce) {
+    const rings = [...document.querySelectorAll("#web ellipse")].map((el, i) => ({ el, base: parseFloat(el.getAttribute("transform").slice(7)), speed: (i % 2 ? -1 : 1) * (2 + ((i * 37) % 7)) }));
+    const tick = (t) => { if (!document.hidden) for (const r of rings) r.el.setAttribute("transform", `rotate(${(r.base + t / 1000 * r.speed).toFixed(2)})`); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+
+  // count-up when a number scrolls into view; always ends on the exact value
+  function countUp(el, to) {
+    if (reduce || !(to > 0)) { el.textContent = fmt(to); return; }
+    const t0 = performance.now();
+    const f = (t) => { const p = Math.min(1, (t - t0) / 1400); el.textContent = fmt(Math.round(to * (1 - Math.pow(1 - p, 4)))); if (p < 1) requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  }
+  const counter = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && e.target.dataset.v) { counter.unobserve(e.target); countUp(e.target, +e.target.dataset.v); } }), { threshold: 0.4 });
+  const setNum = (id, v) => { const el = $(id); if (typeof v !== "number") { el.textContent = "—"; return; } el.dataset.v = v; if (reduce) el.textContent = fmt(v); else counter.observe(el); };
 
   // scroll reveals
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in", "go"); io.unobserve(e.target); } }), { threshold: 0.2 });
-  document.querySelectorAll(".rv, #giant, #steps").forEach((el) => io.observe(el));
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.15 });
+  document.querySelectorAll(".rv").forEach((el) => io.observe(el));
 
-  // agent steps light up in order
-  const steps = [...document.querySelectorAll(".step")];
-  new IntersectionObserver((es, o) => es.forEach((e) => { if (e.isIntersecting) { steps.forEach((s, i) => setTimeout(() => s.classList.add("lit"), reduce ? 0 : i * 600)); o.disconnect(); } }), { threshold: 0.4 }).observe($("#steps"));
-
-  // platform list cycles
-  const items = [...document.querySelectorAll(".item")];
-  let cur = 0, hover = false;
-  items.forEach((it) => { it.addEventListener("mouseenter", () => { hover = true; items.forEach((x) => x.classList.remove("on")); }); it.addEventListener("mouseleave", () => (hover = false)); });
-  if (!reduce) setInterval(() => { if (hover) return; items[cur].classList.remove("on"); cur = (cur + 1) % items.length; items[cur].classList.add("on"); }, 2200);
-
-  // halftone bands
-  document.querySelectorAll("canvas[data-halftone]").forEach((cv) => {
-    const kind = cv.dataset.halftone, ctx = cv.getContext("2d");
-    let w, h, dpr;
-    const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); w = cv.clientWidth; h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
-    size(); addEventListener("resize", size);
-    const step = 11;
-    const chart = (x) => h * 0.62 - Math.sin(x / w * 7) * h * 0.12 - (x / w) * h * 0.28 - Math.sin(x / w * 23) * h * 0.04;
-    const draw = (t) => {
-      ctx.clearRect(0, 0, w, h);
-      for (let y = step / 2; y < h; y += step) for (let x = step / 2; x < w; x += step) {
-        let v;
-        if (kind === "chart") { const d = Math.abs(y - chart(x)); v = Math.max(0, 1 - d / (h * 0.22)) * 0.85 + 0.12 * Math.sin(x * 0.02 + y * 0.03 - t * 0.0012); }
-        else if (kind === "wave") { v = 0.5 + 0.5 * Math.sin(Math.hypot(x - w / 2, y - h / 2) * 0.03 - t * 0.002); v *= 0.75; }
-        else { v = 0.35 + 0.35 * Math.sin(x * 0.015 + t * 0.0015) * Math.cos(y * 0.05 - t * 0.001); }
-        const r = Math.max(0, Math.min(1, v)) * step * 0.48;
-        if (r < 0.4) continue;
-        ctx.fillStyle = "rgba(255,255,255," + (0.25 + v * 0.55) + ")";
-        ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
-      }
-      if (!reduce && !document.hidden) requestAnimationFrame(draw);
-    };
-    const vis = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) requestAnimationFrame(draw); }));
-    vis.observe(cv); draw(0);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) requestAnimationFrame(draw); });
-  });
-
-  // count-up
-  const countTo = (el, n) => { if (reduce) { el.textContent = n.toLocaleString(); return; } const t0 = performance.now(); const f = (t) => { const p = Math.min(1, (t - t0) / 1400); el.textContent = Math.round(n * (1 - Math.pow(1 - p, 3))).toLocaleString(); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+  // live status
   const ago = (iso) => { const s = (Date.now() - Date.parse(iso)) / 1000; return s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; };
-  const getJson = (u, init) => fetch(u, init).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
-
-  // live data (free routes only; never the metered snapshot)
   getJson("/health").then((h) => {
     const d = h.data;
-    if (!window.__issuedShown) countTo($("#n-assets"), d.assets_identity_verified ?? d.assets);
-    if (d.last_run) { $("#st-run").textContent = "record live · last research run " + ago(d.last_run.finished_at) + " · " + d.last_run.outcome; $("#band-block").textContent = "BLOCK " + Number(d.last_run.head_block).toLocaleString(); }
+    if (d.last_run) $("#st-run").textContent = "record live · last research run " + ago(d.last_run.finished_at) + " · " + d.last_run.outcome;
   }).catch(() => ($("#st-run").textContent = "status unavailable right now"));
-  getJson("/v1/market/session").then((m) => ($("#n-session").textContent = m.data.session)).catch(() => {});
-  getJson("/v1/stats").then((st) => {
-    // issued = tokens exist onchain; the rest are registered by Coinbase with no tokens issued yet
-    if (typeof st.data.assets_issued === "number") { window.__issuedShown = true; countTo($("#n-assets"), st.data.assets_issued); $("#n-assets-l").textContent = "issued tokenized stocks, of " + st.data.assets_tracked + " registered by Coinbase"; }
-    countTo($("#n-feeds"), st.data.nav_feeds.independently_confirmed); countTo($("#n-dex"), st.data.dex_pools_verified.tokens); countTo($("#n-ca"), st.data.tokens_with_confirmed_corporate_actions ?? 0); }).catch(() => { for (const k of ["#n-feeds", "#n-dex", "#n-ca"]) $(k).textContent = "—"; });
-  getJson("/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_assets", arguments: { with_nav_only: true } } }) }).then((j) => {
-    const list = j.result.structuredContent.data;
-    const parts = list.map((a) => "<span><b>" + esc(a.symbol) + "</b> " + esc(a.contract_address.slice(0, 6) + "…" + a.contract_address.slice(-4)) + " · multiplier " + esc((Number(a.multiplier_wad) / 1e18).toFixed(4)) + "</span>").join("");
-    $("#ticker").innerHTML = parts + parts;
-    const nv = list.find((a) => a.symbol === "NVDAc");
-    if (!nv) return;
-    return getJson("/v1/assets/" + nv.contract_address + "/market-context").then((mc) => {
-      const d = mc.data, rows = [];
-      $("#live-time").textContent = new Date().toISOString().slice(11, 19) + " UTC";
-      if (d.nav) rows.push(["Chainlink NAV", "$" + Number(d.nav.nav).toFixed(2) + " · round " + d.nav.round_id.slice(-6)], ["NAV age", Math.round(d.nav.age_s / 60) + " min · " + d.staleness.state]);
-      else rows.push(["Chainlink NAV", "unknown · " + d.nav_unavailable_reason]);
-      if (d.dex && d.dex.price_usd) rows.push(["DEX price", "$" + Number(d.dex.price_usd).toFixed(2) + " · " + d.dex.venue + " · block " + d.dex.block], ["Gap vs NAV", d.dex.nav_premium_pct === null ? "withheld · " + (d.dex.premium_unavailable_reason || "") : (d.dex.nav_premium_pct >= 0 ? "+" : "") + d.dex.nav_premium_pct + "%"]);
-      rows.push(["Market", d.market.session]);
-      $("#live .rows").innerHTML = rows.map((r) => '<div class="row"><span>' + esc(r[0]) + "</span><span>" + esc(r[1]) + "</span></div>").join("");
-    });
-  }).catch(() => ($("#live .rows").innerHTML = '<div class="row"><span>live read unavailable right now</span><span></span></div>'));
 
-  // copy buttons on command blocks
-  document.querySelectorAll("pre.code").forEach((pre) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "copy"; b.textContent = "Copy"; b.setAttribute("aria-label", "Copy commands");
-    b.addEventListener("click", async () => {
-      const text = pre.textContent.split("\n").map((l) => l.replace(/^\$\s?/, "")).filter(Boolean).join("\n");
-      try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; } catch { b.textContent = "Select and copy"; }
-      setTimeout(() => (b.textContent = "Copy"), 1600);
-    });
-    const wrap = document.createElement("div");
-    wrap.className = "codewrap";
-    pre.replaceWith(wrap);
-    wrap.append(pre, b);
+  // live numbers (free routes only; the page never spends a visitor's paid tries)
+  getJson("/v1/stats").then((st) => {
+    const d = st.data;
+    setNum("#n-tracked", d.assets_tracked); setNum("#n-issued", d.assets_issued);
+    setNum("#n-feeds", d.nav_feeds?.independently_confirmed); setNum("#n-pools", d.dex_pools_verified?.count); setNum("#n-rounds", d.nav_rounds_indexed?.count);
+  }).catch(() => {});
+
+  // coverage split, from the asset list
+  getJson("/v1/assets").then((j) => {
+    const c = {}; for (const a of j.data) c[a.coverage_level] = (c[a.coverage_level] ?? 0) + 1;
+    setNum("#c-full", c.full ?? 0); setNum("#c-market", c.market ?? 0); setNum("#c-identity", c.identity ?? 0);
+    const other = Object.entries(c).filter(([k]) => !["full", "market", "identity"].includes(k)).reduce((s, [, v]) => s + v, 0);
+    const col = { full: "var(--cov-full)", market: "var(--cov-market)", identity: "var(--cov-identity)" };
+    $("#covbar").innerHTML = ["full", "market", "identity"].map((k) => `<i style="flex-grow:${c[k] ?? 0};background:${col[k]}" title="${k}: ${c[k] ?? 0}"></i>`).join("") + (other ? `<i style="flex-grow:${other};background:var(--cov-other)" title="other: ${other}"></i>` : "");
+    $("#covbar").setAttribute("aria-label", `Coverage: full ${c.full ?? 0}, market ${c.market ?? 0}, identity ${c.identity ?? 0}${other ? ", other " + other : ""}`);
+    $("#cov-note").textContent = `${fmt(j.data.length)} tokenized stocks in Coinbase's registry, read live.${other ? ` ${fmt(other)} not yet verified.` : ""}`;
+  }).catch(() => {});
+
+  // Try it: a real Asset Check, shown step by step like the Stock ID reveal
+  const STEP = { identity: "Checking identity against Coinbase", issuance: "Confirming tokens exist onchain", nav_feed: "Finding the official Chainlink NAV feed", nav_freshness: "Reading the NAV and its freshness", market_session: "Checking the US market session",
+    dex_price: "Verifying the DEX pool price", nav_dex_gap: "Comparing DEX price with NAV", liquidity: "Measuring pool liquidity", corporate_action: "Looking for corporate actions", multiplier: "Reading the onchain multiplier" };
+  const MARK = { pass: "✓", review: "!", fail: "×", unknown: "?", info: "i" };
+  const SHOW = ["identity", "nav_feed", "nav_freshness", "dex_price", "market_session", "corporate_action"];
+  const short = (c) => {
+    const e = c.evidence ?? {};
+    if (c.id === "nav_freshness" && e.nav) return "$" + Number(e.nav).toFixed(2);
+    if (c.id === "dex_price" && e.price_usd) return "$" + Number(e.price_usd).toFixed(2);
+    if (c.id === "market_session" && e.session) return String(e.session).replace(/_/g, " ");
+    if (c.id === "corporate_action") return c.code === "no_corporate_action_soon" ? `none in ${e.window_days ?? 7} days` : c.result === "pass" ? "none soon" : "upcoming";
+    if ((c.id === "identity" || c.id === "nav_feed") && c.result === "pass") return "verified";
+    return c.result === "pass" ? "ok" : c.result;
+  };
+  let run = 0;
+  async function tryIt(contract, symbol) {
+    const me = ++run;
+    $("#answer").classList.remove("on");
+    $("#a-sum").textContent = "Reading the chain…";
+    $("#a-ev").href = "/explorer?token=" + encodeURIComponent(symbol);
+    // show the checks running straight away; results fill in when the live answer arrives
+    $("#steps").innerHTML = SHOW.map((id) => `<li data-id="${id}"><span class="info">·</span>${esc(STEP[id])}<span class="r">…</span></li>`).join("");
+    const lis = [...$("#steps").querySelectorAll("li")];
+    const shown = (async () => { for (const li of lis) { if (me !== run) return; li.classList.add("on"); await sleep(320); } })();
+    let ck, next;
+    try {
+      [ck, next] = await Promise.all([
+        getJson(`/v1/assets/${contract}/check`).then((j) => j.data ?? j),
+        getJson(`/v1/events?contract=${contract}`).then((j) => (j.data ?? []).filter((e) => e.expected_adjustment_date && e.expected_adjustment_date >= new Date().toISOString().slice(0, 10) && !e.adjusted_at).sort((a, b) => a.expected_adjustment_date.localeCompare(b.expected_adjustment_date))[0]).catch(() => undefined),
+      ]);
+    } catch {
+      if (me === run) { $("#steps").innerHTML = `<li class="on"><span class="fail">×</span>Live check unavailable right now. Try again in a minute.<span class="r"></span></li>`; $("#a-sum").textContent = ""; }
+      return;
+    }
+    await shown;
+    if (me !== run) return;
+    const by = Object.fromEntries(ck.checks.map((c) => [c.id, c]));
+    for (const li of lis) {
+      const c = by[li.dataset.id];
+      if (!c) { li.remove(); continue; }
+      li.firstElementChild.className = c.result; li.firstElementChild.textContent = MARK[c.result] ?? "·";
+      li.lastElementChild.textContent = short(c);
+      await sleep(140); if (me !== run) return;
+    }
+    const nav = by.nav_freshness?.evidence, gap = by.nav_dex_gap?.evidence;
+    $("#a-nav").textContent = nav?.nav ? "$" + Number(nav.nav).toFixed(2) : "unknown";
+    $("#a-nav-s").textContent = nav?.updated_at ? `Chainlink · ${day(nav.updated_at)}` : (by.nav_feed?.code ?? "").replace(/_/g, " ");
+    $("#a-gap").textContent = typeof gap?.gap_pct === "number" ? (gap.gap_pct >= 0 ? "+" : "") + gap.gap_pct.toFixed(1) + "%" : "—";
+    $("#a-gap-s").textContent = typeof gap?.gap_pct === "number" ? `threshold ${gap.threshold_pct}%${gap.gap_reflects_market_closure ? " · market closed" : ""}` : "no verified gap";
+    $("#a-next").textContent = next ? (next.per_share ? "$" + Number(next.per_share).toFixed(2) : next.event_type) : "none";
+    $("#a-next-s").textContent = next ? `${next.event_type} · expected ${day(next.expected_adjustment_date + "T00:00:00Z")}` : "nothing scheduled";
+    $("#answer").classList.add("on");
+    const k = ck.counts ?? {}, when = by.dex_price?.observed_at ?? by.nav_freshness?.observed_at;
+    $("#a-sum").textContent = `${symbol} · ${k.pass ?? 0} pass · ${k.review ?? 0} review · ${k.fail ?? 0} fail${when ? " · " + new Date(when).toISOString().slice(11, 16) + " UTC" : ""}`;
+  }
+  const pick = [...document.querySelectorAll("#pick button")];
+  pick.forEach((b) => b.addEventListener("click", () => { pick.forEach((x) => x.classList.toggle("on", x === b)); tryIt(b.dataset.c, b.textContent); }));
+  // start the first check once the panel is on screen
+  new IntersectionObserver((es, o) => es.forEach((e) => { if (e.isIntersecting) { o.disconnect(); tryIt(pick[0].dataset.c, pick[0].textContent); } }), { threshold: 0.3 }).observe($(".try"));
+
+  // copy buttons
+  document.querySelectorAll(".door .cmd").forEach((w) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "copy"; b.textContent = "Copy";
+    b.addEventListener("click", async () => { try { await navigator.clipboard.writeText(w.querySelector("code").textContent); b.textContent = "Copied"; } catch { b.textContent = "Select"; } setTimeout(() => (b.textContent = "Copy"), 1600); });
+    w.appendChild(b);
   });
+  document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => { try { await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent); b.textContent = "Copied"; } catch { b.textContent = "Select"; } setTimeout(() => (b.textContent = "Copy"), 1600); }));
 
   // feedback form
   $("#fb").addEventListener("submit", (e) => {
