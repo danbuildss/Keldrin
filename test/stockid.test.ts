@@ -80,6 +80,16 @@ test("stock id: the Early Explorer card shows the live registry counts, not fixe
   assert.doesNotMatch(svg, />435</);
 });
 
+test("stock id: every identity's line fits on the card in full (nothing cut off)", async () => {
+  const { LABELS } = await import("../src/api/stockid.ts");
+  for (const [label, v] of Object.entries(LABELS) as [string, { title: string; line: string }][]) {
+    const svg = cardSvg({ address: W(9), address_short: "0x0000…0009", label, title: v.title, line: v.line, stocks_held: 0, registry: { registered: 1, issued_on_base: 1 }, as_of: { index_time: "2026-11-29T14:00:00Z" } });
+    const shown = [...svg.matchAll(/font-size="24" fill="#fff" fill-opacity="0.9">([^<]*)</g)].map((m) => m[1]).join(" ");
+    assert.equal(shown, v.line.replace(/&/g, "&amp;"), label);
+    assert.ok(v.line.length <= 92, `${label}: keep the card line to two lines`);
+  }
+});
+
 import { updateHolders } from "../src/pipeline/holders.ts";
 test("holder index daily update: adds first receipts, applies net balances, updates stocks held, records the run", async () => {
   const db = await seeded();
