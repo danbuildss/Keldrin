@@ -87,7 +87,7 @@ ${o.draft ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="can
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>${CSS}</style></head><body>
-<nav><div class="wrap"><a class="brand" href="/">${LOGO}keldrin</a><div class="links"><a href="/explorer">Explorer</a><a href="/docs">Docs</a><a class="on keep" href="/research">Research</a><a href="/stockid">Stock ID</a></div></div></nav>
+<nav id="nav"></nav><script type="module">import { nav } from "/site.js"; nav("Research");</script>
 ${o.draft ? `<div class="draft"><div class="wrap"><b>DRAFT · not published.</b> Private preview for review. Nothing here is public until the founder says "publish edition ${esc(o.edition)}".<div class="alts">Hook title options (the founder may pick or reword one):<ul>${titles.slice(0, 4).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div></div></div>` : ""}
 <main class="wrap" style="padding-top:44px">
   <span class="label">keldrin Research · Edition ${esc(o.edition)}</span>

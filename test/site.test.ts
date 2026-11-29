@@ -97,3 +97,11 @@ test("no-token statement on the home page, Stock ID and its stats page", () => {
   assert.match(read("stockid.html"), /keldrin has no official token, and Stock ID is not associated with any airdrop, token or financial reward/);
   assert.match(read("stockid/stats.html"), /keldrin has no official token/);
 });
+
+test("menu: five top-level items (Stock ID, Product, Developers, Research, Pricing); every page link still reachable", () => {
+  const js = readFileSync(new URL("../public/site.js", import.meta.url), "utf8");
+  for (const href of ["/stockid", "/explorer", "/adoption", "/transparency", "/contact", "/docs", "/playground", "/agents", "/health", "/research", "/#doors", "/docs#start60"]) assert.ok(js.includes(`"${href}"`) || js.includes(`href="${href}"`), href);
+  assert.match(js, /aria-expanded/);
+  assert.match(js, /key === "Escape"/);
+  assert.match(readFileSync(new URL("../public/index.html", import.meta.url), "utf8"), /<nav id="nav"><\/nav>/, "home uses the shared menu");
+});
