@@ -68,7 +68,8 @@ Platform is a filter, not a route prefix, so new platforms don't need new endpoi
 |---|---|---|---|
 | Clanker v5 | Stock-paired token launches and trades | Built 2026-11-28 (docs/research/CLANKER_V5.md) | **Live on the Adoption page, labelled Clanker** |
 | Bankr | Stock-paired token launches on Doppler (by Bankr's onchain integrator); B20 trading | Built 2026-11-28 (docs/research/BANKR.md) | **Live on the Adoption page, labelled Bankr** |
-| Feel.cash, Sento, o1 Exchange, BaseStonk | Unknown | Named as Stocks Maxxing partners | Not investigated; no contact |
+| SENTO | Stock-paired launches (to confirm) | SENTO asked to be included (CD-009); docs unreadable from our servers (Cloudflare); onchain survey found ~7,000 stock-paired v4 pools behind unidentified launchers (docs/research/SENTO.md) | **Research; awaiting SENTO contract addresses and docs** |
+| Feel.cash, o1 Exchange, BaseStonk | Unknown | Named as Stocks Maxxing partners | Not investigated; no contact |
 
 ## Order of work
 1. Founder approves the Clanker v5 build (CLANKER_V5.md §3, STOCK_PAIR_INTELLIGENCE.md).
