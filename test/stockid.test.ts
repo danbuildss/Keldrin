@@ -67,7 +67,9 @@ test("stock id: the card shows the rank, day joined and stocks held, credits not
   assert.match(svg, />#1</);
   assert.match(svg, />Day 3</);
   assert.match(svg, /Top holding NVDAc/);
-  assert.match(svg, /STOCK ID \/ GENESIS EDITION/);
+  assert.match(svg, /STOCK ID · GENESIS EDITION/);
+  assert.match(svg, /width="1200" height="630"/); // horizontal: the shape X shows for link previews
+  assert.match(svg, /First held 14 Aug 2026/); // fixed date format, no locale variants such as "Sept"
   assert.equal(GENESIS.launch_block, 49_874_556);
 });
 

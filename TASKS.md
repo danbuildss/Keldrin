@@ -100,3 +100,4 @@ Phase 2 (2026-11-27): DONE — gate passed (BACKEND_PROOF.md). P2-01 SEC calenda
 | T081 | P0 | Phase 4 Asset Check: REST + MCP check_asset, docs, OpenAPI, skill.md, tests | BUILT 2026-11-29 | docs/research/ASSET_CHECK.md |
 | T082 | P0 | Phase 5 weekly dataset (robot step, storage, /research routes, docs) | BUILT 2026-11-29; first edition on next robot run | docs/research/WEEKLY_INTELLIGENCE_REPORT.md |
 | T083 | P0 | Stock ID: Genesis Edition (generator, cards, share pages, holder index + daily update, counters) | BUILT 2026-11-29; launch after founder check | DECISIONS 2026-11-29 |
+| T084 | P0 | Stock ID landing page redesign: standalone campaign microsite (own header/footer, hero, identity collection, reveal overlay, Genesis snapshot, methodology for Base 100k vs keldrin count), campaign OG image /stockid/og.png, Pioneer = first 7 days | BUILT 2026-11-29; founder to review PR | founder brief 2026-11-29 |

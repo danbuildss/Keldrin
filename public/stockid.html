@@ -2,93 +2,308 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stock ID: Genesis Edition · keldrin</title>
-<meta name="description" content="100,000+ addresses hold tokenized stocks on Base. Are you one of them? Paste a Base address and get your Stock ID: first held, holder rank, stocks held. Public chain data, no wallet connection.">
-<meta property="og:title" content="Stock ID: Genesis Edition">
-<meta property="og:description" content="100,000+ addresses hold tokenized stocks on Base. Are you one of them? Get your Stock ID, powered by keldrin.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>STOCK ID: Genesis Edition · powered by keldrin</title>
+<meta name="description" content="100,000+ addresses hold tokenized stocks on Base. Are you one of them? Reveal your Stock ID: holder rank, the day you joined, your identity. Public chain data, no wallet connection.">
+<meta property="og:title" content="STOCK ID: Genesis Edition">
+<meta property="og:description" content="100,000+ addresses hold tokenized stocks on Base. Are you one of them? Reveal your Stock ID, powered by keldrin.">
 <link rel="canonical" href="https://usekeldrin.co/stockid">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://usekeldrin.co/stockid">
-<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image" content="https://usekeldrin.co/stockid/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<meta name="twitter:image" content="https://usekeldrin.co/stockid/og.png">
+<meta name="theme-color" content="#1400FF">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css">
 <script defer src="/_vercel/insights/script.js"></script>
 <style>
-.sid{max-width:760px;margin:0 auto;padding:36px 16px 60px}
-.sid .hero{background:#1400FF;color:#fff;border-radius:28px;padding:34px 30px;margin-top:10px}
-.sid .hero .k{font-size:13px;letter-spacing:.06em;opacity:.9}
-.sid .hero h1{color:#fff;font-size:clamp(40px,8vw,64px);margin:14px 0 6px}
-.sid .hero .big{font-size:clamp(34px,7vw,52px);font-weight:700;letter-spacing:-.02em;margin-top:6px}
-.sid .hero p{opacity:.92;line-height:1.5;margin-top:8px}
-.sid .hero .src{font-family:var(--mono);font-size:11px;opacity:.7;margin-top:10px}
-.sid form{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
-.sid input{flex:1 1 320px;min-width:0;font:inherit;font-family:var(--mono);font-size:14px;padding:14px;border:2px solid #fff;border-radius:12px;background:rgba(255,255,255,.08);color:#fff}
-.sid input::placeholder{color:rgba(255,255,255,.65)}
-.sid button.go{font:600 16px Inter,sans-serif;padding:14px 22px;border-radius:12px;border:0;background:#fff;color:#1400FF;cursor:pointer}
-.sid .steps{margin:26px 0 0;padding:0;list-style:none;font-family:var(--mono);font-size:14px}
-.sid .steps li{padding:9px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;opacity:.35;transition:opacity .3s}
-.sid .steps li.on{opacity:1}.sid .steps li .r{margin-left:auto;color:var(--blue);text-align:right}
-.sid .card img{width:100%;height:auto;display:block;border-radius:22px;margin-top:22px;box-shadow:0 20px 60px rgba(20,0,255,.25)}
-.sid .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-.sid .acts .btn{flex:1 1 180px;text-align:center}
-.sid .how{margin-top:22px;font-size:14px;line-height:1.6}
-.sid .how td{font-size:13px;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--line)}
-.sid .err{color:#c00;margin-top:12px;font-size:14px}
+:root{--blue:#1400FF;--ink:#0B0B0F;--carbon:#141418;--white:#fff;--dim:rgba(255,255,255,.72);--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-variant-numeric:tabular-nums;background:var(--ink);color:var(--white);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+.mono{font-family:var(--mono)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+/* header */
+header{position:absolute;top:0;left:0;right:0;z-index:5}
+header .wrap{display:flex;justify-content:space-between;align-items:center;height:68px}
+.wm{font-weight:700;letter-spacing:-.02em;font-size:18px;text-decoration:none}
+.pw{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;opacity:.85}
+.pw:hover{opacity:1}
+/* hero */
+.hero{background:var(--blue);min-height:100svh;display:flex;align-items:center;position:relative;overflow:hidden;padding:96px 0 56px}
+.hero .wrap{position:relative;z-index:2;width:100%;text-align:center}
+.edition{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.orbit{transform-style:preserve-3d;perspective:800px;width:min(560px,92vw);height:auto;display:block;margin:22px auto 6px}
+.orbit ellipse,.ex ellipse{will-change:transform}
+@media(prefers-reduced-motion:no-preference){.orbit ellipse{opacity:0}}
+.big{font-size:clamp(48px,10vw,112px);font-weight:600;letter-spacing:-.04em;line-height:.95}
+.q{font-size:clamp(30px,5.5vw,60px);font-weight:700;letter-spacing:-.03em;margin-top:10px}
+.lede{font-size:clamp(16px,2vw,20px);color:var(--dim);max-width:620px;margin:18px auto 0;line-height:1.5}
+.form{max-width:560px;margin:28px auto 0;background:#fff;border-radius:16px;padding:10px;display:flex;gap:8px;flex-wrap:wrap}
+.form input{flex:1 1 280px;min-width:0;border:0;outline:0;font:inherit;font-family:var(--mono);font-size:15px;color:#111;padding:14px 12px;background:transparent}
+.form button{flex:1 1 180px;border:0;border-radius:10px;background:#0B0B0F;color:#fff;font:700 16px Inter,sans-serif;padding:15px 22px;cursor:pointer}
+.form button:hover{background:#000}
+.fine{font-size:13px;color:var(--dim);margin-top:14px}
+.src{font-family:var(--mono);font-size:11px;color:rgba(255,255,255,.62);margin-top:10px;line-height:1.5}
+.err{color:#fff;background:rgba(0,0,0,.35);display:inline-block;padding:8px 12px;border-radius:8px;margin-top:12px;font-size:14px}
+/* sections */
+section.s{padding:84px 0}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+h2{font-size:clamp(32px,5vw,56px);font-weight:600;letter-spacing:-.03em;margin-top:10px;line-height:1.02}
+.sub{color:var(--dim);font-size:17px;line-height:1.55;max-width:640px;margin-top:14px}
+/* collection */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:34px}
+.ex{border-radius:20px;padding:22px;min-height:320px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.ex .n{font-family:var(--mono);font-size:12px;letter-spacing:.1em}
+.ex svg{width:100%;height:150px;margin:14px 0}
+.ex h3{font-size:22px;font-weight:600;letter-spacing:-.01em;margin-top:auto}
+.ex p{font-size:13.5px;line-height:1.45;opacity:.85;margin-top:8px}
+.ex .rule{font-family:var(--mono);font-size:11px;opacity:.7;margin-top:12px;border-top:1px solid rgba(255,255,255,.22);padding-top:10px}
+.ex .tag{position:absolute;top:18px;right:18px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:3px 8px}
+/* snapshot */
+.snap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.12);margin-top:34px;border-radius:18px;overflow:hidden}
+.snap div{background:var(--carbon);padding:24px}
+.snap b{display:block;font-size:clamp(28px,4vw,40px);font-weight:600;letter-spacing:-.02em}
+.snap span{color:var(--dim);font-size:14px}
+/* story */
+.story{background:var(--blue)}
+.story .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:30px}
+.story .cols div{border-top:1px solid rgba(255,255,255,.35);padding-top:14px}
+.story .cols b{font-size:18px}
+.story .cols p{color:var(--dim);font-size:15px;line-height:1.5;margin-top:6px}
+/* numbers */
+table{width:100%;border-collapse:collapse;margin-top:26px}
+td,th{text-align:left;padding:12px 10px;border-bottom:1px solid rgba(255,255,255,.12);font-size:14px;vertical-align:top}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;font-weight:500}
+td b{font-size:18px}
+/* reveal overlay */
+.reveal{position:fixed;inset:0;z-index:20;background:rgba(11,11,15,.97);display:none;overflow-y:auto}
+.reveal.on{display:block}
+.reveal .inner{max-width:780px;margin:0 auto;padding:24px 20px 60px}
+.reveal .top{display:flex;justify-content:space-between;align-items:center;height:48px}
+.reveal .close{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:8px 14px;font:500 13px Inter;cursor:pointer}
+.steps{list-style:none;margin-top:40px;font-family:var(--mono);font-size:14px}
+.steps li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.1);opacity:.25;transition:opacity .35s}
+.steps li.on{opacity:1}
+.steps li .r{margin-left:auto;color:#8f87ff;text-align:right}
+.result{display:none;margin-top:26px}
+.result.on{display:block;animation:pop .7s cubic-bezier(.2,.9,.2,1) both}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+.result .you{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);text-align:center}
+.result h3{text-align:center;font-size:clamp(34px,7vw,52px);font-weight:600;letter-spacing:-.03em;margin-top:6px}
+.result .means{text-align:center;color:var(--dim);margin-top:8px;line-height:1.5}
+.result img{width:100%;height:auto;display:block;border-radius:18px;margin-top:22px;box-shadow:0 30px 80px rgba(20,0,255,.35)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.btn{display:block;text-align:center;text-decoration:none;font:700 15px Inter,sans-serif;border-radius:12px;padding:15px;cursor:pointer;border:0}
+.btn.p{background:var(--blue);color:#fff;grid-column:1/-1}
+.btn.g{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35)}
+.facts{margin-top:22px}
+.facts td{font-size:13.5px}
+.facts td:first-child{color:var(--dim);white-space:nowrap;width:1%}
+/* footer */
+footer{padding:46px 0 60px;border-top:1px solid rgba(255,255,255,.1)}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+footer .l b{font-weight:700;letter-spacing:-.02em}
+footer .l p{color:var(--dim);font-size:14px;margin-top:6px}
+footer nav{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}
+footer nav a{text-decoration:none;color:var(--dim)}footer nav a:hover{color:#fff}
+.note{color:var(--dim);font-size:12.5px;line-height:1.55;margin-top:14px}
+@media(max-width:860px){.grid,.snap,.story .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:560px){.grid,.story .cols{grid-template-columns:minmax(0,1fr)}.snap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero{padding-top:84px}section.s{padding:64px 0}}
+@media(prefers-reduced-motion:reduce){.result.on{animation:none}.steps li{transition:none}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<nav id="nav"></nav>
-<main class="sid">
+<header><div class="wrap"><a class="wm" href="/stockid">STOCK ID</a><a class="pw" href="/">Powered by keldrin ↗</a></div></header>
+
+<main>
 <section class="hero">
-  <div class="k">KELDRIN PRESENTS · STOCK ID / GENESIS EDITION</div>
-  <div class="big">100,000+</div>
-  <p style="margin-top:2px">addresses hold tokenized stocks on Base. <b>Are you one of them?</b></p>
-  <p class="src">"100,000+" is Base's reported figure (28 Nov 2026). <span id="ours"></span> An address is not a person.</p>
-  <form id="f" autocomplete="off">
-    <input id="addr" placeholder="Paste a Base address (0x…)" spellcheck="false" aria-label="Base address">
-    <button class="go" type="submit">Get my Stock ID</button>
-  </form>
-  <p class="src">No wallet connection, no signup. Public chain data only. Amounts are never shown.</p>
+  <div class="wrap">
+    <div class="edition">Base mainnet · Genesis Edition · 2026</div>
+    <svg class="orbit" viewBox="-310 -185 620 370" aria-hidden="true"><g id="o1"></g><g id="o2"></g>
+      <circle r="42" fill="#fff"/><path transform="translate(-16,-18) scale(1.15)" fill="#1400FF" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>
+    <div class="big"><span id="hundred">100,000</span><span id="plus">+</span> addresses.</div>
+    <div class="q">Are you one of them?</div>
+    <p class="lede">Every emerging economy has its pioneers. Discover your place in the programmable equity economy.</p>
+    <form class="form" id="f" autocomplete="off">
+      <input id="addr" placeholder="Enter your Base wallet address" spellcheck="false" aria-label="Base wallet address" inputmode="text">
+      <button type="submit">Reveal my Stock ID</button>
+    </form>
+    <div id="err" role="alert"></div>
+    <p class="fine">No connection. No signup. Just your onchain story.</p>
+    <p class="src">"100,000+" is a milestone reported by Base (28 Nov 2026), not a keldrin measurement. <a href="#numbers">See keldrin's own count and why they differ ↓</a></p>
+  </div>
 </section>
-<ul class="steps" id="steps" hidden></ul>
-<div class="err" id="err" role="alert"></div>
-<div class="card" id="card" hidden>
-  <img id="img" alt="Your Stock ID card">
-  <div class="acts">
-    <a class="btn primary" id="share" target="_blank" rel="noopener">Share on X</a>
-    <a class="btn ghost" id="dl" download>Download PNG</a>
-    <a class="btn ghost" id="link" href="#">Copy link</a>
+
+<section class="s" id="identities"><div class="wrap">
+  <div class="kicker">Genesis Edition collection</div>
+  <h2>What's your identity?</h2>
+  <p class="sub">Your onchain activity decides your Stock ID, by fixed public rules. The first rule that matches is yours. The cards below are examples, not real wallets.</p>
+  <div class="grid" id="grid"></div>
+</div></section>
+
+<section class="s" style="padding-top:0" id="snapshot"><div class="wrap">
+  <div class="kicker">The Genesis snapshot</div>
+  <h2>78,000 wallets. Where do you fit?</h2>
+  <p class="sub" id="snapsub">Every wallet that has ever held a Coinbase tokenized stock on Base, sorted by the same rules your card uses.</p>
+  <div class="snap" id="snap"><div><b>—</b><span>loading…</span></div></div>
+  <p class="note" id="community"></p>
+</div></section>
+
+<section class="s story"><div class="wrap">
+  <div class="kicker" style="color:rgba(255,255,255,.8)">Why Genesis</div>
+  <h2>Be part of the beginning.</h2>
+  <p class="sub" style="color:rgba(255,255,255,.85)">Tokenized stocks are becoming programmable financial building blocks on Base. Genesis Edition is a snapshot of the people holding, building and exploring them in the first months.</p>
+  <div class="cols">
+    <div><b>Earned, not assigned</b><p>Your identity, rank and the day you joined come from public onchain records, not from a form or a quiz.</p></div>
+    <div><b>Verifiable</b><p>Every number names its source and its block. Paste any address and get the same answer.</p></div>
+    <div><b>Just a card</b><p>A digital social card. Not an NFT, not a financial asset, not a promise of future rewards.</p></div>
+  </div>
+</div></section>
+
+<section class="s" id="numbers"><div class="wrap">
+  <div class="kicker">Methodology</div>
+  <h2>The numbers, honestly.</h2>
+  <p class="sub">Base reported 100,000+ addresses holding tokenized stocks. keldrin counted from every transfer of Coinbase's tokenized stocks since the first one was minted. The two numbers answer different questions.</p>
+  <div style="overflow-x:auto"><table><thead><tr><th>Figure</th><th>Source</th><th>What it counts</th></tr></thead><tbody id="nums">
+    <tr><td><b>100,000+</b></td><td>Base, 28 Nov 2026</td><td>Addresses holding tokenized stocks on Base, as reported. Method not published by keldrin; may include other issuers' tokenized stocks and app contracts.</td></tr>
+  </tbody></table></div>
+  <p class="note">keldrin's scope: the issued Coinbase tokenized stocks on Base only; every Transfer since block 49,874,556 (12 Aug 2026). Wallets include ordinary wallets, EIP-7702 accounts, ERC-4337 smart wallets (such as Coinbase Smart Wallet) and Safe multisigs; app contracts are excluded. Stocks held inside the Coinbase app (not in a Base wallet) are not visible onchain. An address is not a person. Full rules: <a href="/v1/stockid/stats">live counts (JSON)</a> · <a href="/legal#privacy">privacy</a>.</p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <div class="l"><b>STOCK ID</b> <span class="mono" style="font-size:12px;opacity:.7">GENESIS EDITION</span><p>Powered by keldrin. Intelligence for programmable equities.</p></div>
+  <nav><a href="#numbers">Methodology</a><a href="/legal#privacy">Privacy</a><a href="https://x.com/usekeldrin" target="_blank" rel="noopener">X @usekeldrin</a><a href="/">keldrin ↗</a></nav>
+</div><div class="wrap"><p class="note">Facts from public chain data, not investment advice. Not affiliated with Base, Coinbase or Chainlink. A product of Somehow Internet.</p></div></footer>
+
+<div class="reveal" id="rv" role="dialog" aria-modal="true" aria-label="Your Stock ID">
+  <div class="inner">
+    <div class="top"><span class="wm">STOCK ID</span><button class="close" id="close" type="button">Close</button></div>
+    <ul class="steps" id="steps"></ul>
+    <div class="result" id="result">
+      <div class="you" id="you"></div>
+      <h3 id="title"></h3>
+      <p class="means" id="means"></p>
+      <img id="img" alt="Your Stock ID card">
+      <div class="acts">
+        <a class="btn p" id="share" target="_blank" rel="noopener">Share on X</a>
+        <a class="btn g" id="dl" download>Download</a>
+        <a class="btn g" id="copy" href="#">Copy link</a>
+        <a class="btn g" id="again" href="#">Reveal another</a>
+        <a class="btn g" id="verify" target="_blank" rel="noopener">Verify onchain ↗</a>
+      </div>
+      <div style="overflow-x:auto"><table class="facts"><tbody id="facts"></tbody></table></div>
+      <p class="note" id="asof"></p>
+    </div>
   </div>
 </div>
-<section class="how" id="how" hidden>
-  <h2 style="font-size:22px;margin-top:30px">How your Stock ID was calculated</h2>
-  <div class="scroll"><table><tbody id="howrows"></tbody></table></div>
-  <p class="note" id="asof"></p>
-  <p class="note">Facts from public chain data, not investment advice. Build with this data: <a href="/docs#start60">keldrin API in 60 seconds</a> · <a href="/explorer">Explorer</a> · <a href="/agents">for AI agents</a>.</p>
-</section>
-</main>
-<footer id="foot"></footer>
+
 <script type="module">
-import { $, esc, nav } from "/site.js";
-nav("Stock ID");
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => (typeof n === "number" ? n.toLocaleString("en-US") : "—");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
 const ev = (kind, label) => { try { fetch("/v1/stockid/event", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, label }) }); } catch {} };
 ev("page_view");
-fetch("/v1/stockid/stats").then((r) => r.json()).then((j) => { const h = j.data?.holder_index; if (h) $("#ours").textContent = `keldrin's own count from every transfer since the first mint: ${h.wallets_ever.toLocaleString("en-US")} wallets have held a Coinbase tokenized stock; ${h.wallets_now.toLocaleString("en-US")} held one at block ${Number(h.to_block).toLocaleString("en-US")}.`; }).catch(() => {});
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function run(address) {
-  $("#err").textContent = ""; $("#card").hidden = true; $("#how").hidden = true;
-  if (!ADDR.test(address)) { $("#err").textContent = "Paste a Base wallet address: 0x followed by 40 characters."; return; }
+
+// generative orbit (seeded), shared by hero and example cards
+function orbit(seed, rx0 = 260, ry0 = 70, n0 = 14) {
+  let h = 0; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const n = n0 + Math.floor(rnd() * 6), base = rnd() * 180, rx = rx0 + rnd() * 40, ry = ry0 + rnd() * 30;
+  let g = "";
+  for (let i = 0; i < n; i++) g += `<ellipse rx="${(rx - i * (rx - rx0 * 0.38) / n).toFixed(1)}" ry="${(ry + i * 5).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity="${(0.3 + 0.65 * i / n).toFixed(2)}" stroke-width="1.6" transform="rotate(${(base + i * (160 / n)).toFixed(1)})"/>`;
+  return g;
+}
+$("#o1").innerHTML = orbit("genesis-hero");
+$("#o2").innerHTML = orbit("genesis-hero-2", 200, 60, 8);
+
+// collection: the identities a wallet can actually earn (rules match the server)
+const IDS = [
+  ["01", "EQUITY PIONEER", "#1400FF", "First held a tokenized stock in the first 7 days on Base.", "First held by 18 Aug 2026"],
+  ["02", "STOCK BUILDER", "#26262C", "Launched a token paired with a tokenized stock on Clanker.", "Verified Clanker v5 launch"],
+  ["03", "DIVERSIFIED HOLDER", "#4B3FD6", "Holds a portfolio of tokenized stocks.", "Holds 5+ stocks now"],
+  ["04", "EQUITY HOLDER", "#1E1A5E", "Part of the programmable equity economy.", "Holds 2–4 stocks now"],
+  ["05", "EQUITY SPECIALIST", "#0F0F7A", "Conviction in one stock, onchain.", "Holds exactly 1 stock now"],
+  ["06", "EARLY EXPLORER", "#2E2E36", "Hasn't held a tokenized stock yet. The economy is just getting started.", "No stock in this address yet"],
+];
+$("#grid").innerHTML = IDS.map(([n, t, c, d, r]) => `<div class="ex" style="background:${c}"><span class="n">GENESIS / ${n}</span><span class="tag">EXAMPLE</span>
+  <svg viewBox="-300 -150 600 300" aria-hidden="true">${orbit(t, 240, 60, 10)}<circle r="${t === "EARLY EXPLORER" ? 26 : 30}" fill="${t === "EARLY EXPLORER" ? "none" : "#fff"}" stroke="#fff" stroke-width="3" ${t === "EARLY EXPLORER" ? 'stroke-dasharray="6 7"' : ""}/></svg>
+  <h3>${t}</h3><p>${d}</p><div class="rule">${r}</div></div>`).join("");
+
+// count-up: numbers run up to their real value once (ease-out), ending on the exact figure; static when motion is reduced
+function countUp(el, to, ms = 1600, done) {
+  if (reduce || !(to > 0)) { el.textContent = fmt(to); done?.(); return; }
+  const t0 = performance.now();
+  const step = (t) => { const p = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - p, 4);
+    el.textContent = fmt(Math.round(to * e)); if (p < 1) requestAnimationFrame(step); else done?.(); };
+  requestAnimationFrame(step);
+}
+// the "+" (Base's milestone wording) appears only when the count lands, so no in-between number reads as a claim
+if (!reduce) $("#plus").style.opacity = 0;
+countUp($("#hundred"), 100000, 2400, () => { const pl = $("#plus"); pl.style.transition = "opacity .35s"; pl.style.opacity = 1; });
+const seen = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { seen.unobserve(e.target); countUp(e.target, +e.target.dataset.to); } }, { threshold: 0.4 });
+
+// living web: every ring turns at its own speed and breathes; the whole web leans toward the pointer or phone tilt
+const rings = [...document.querySelectorAll(".orbit ellipse, .ex ellipse")].map((el, i) => ({
+  el, base: parseFloat((el.getAttribute("transform") || "rotate(0)").slice(7)) || 0, rx: +el.getAttribute("rx"), ry: +el.getAttribute("ry"),
+  speed: (i % 2 ? -1 : 1) * (4 + ((i * 37) % 11)), phase: i * 0.7, delay: 0.1 + (i % 24) * 0.05,
+}));
+let tx = 0, ty = 0, cx = 0, cy = 0;
+addEventListener("pointermove", (e) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; }, { passive: true });
+addEventListener("deviceorientation", (e) => { if (e.gamma != null) { tx = Math.max(-0.5, Math.min(0.5, e.gamma / 60)); ty = Math.max(-0.5, Math.min(0.5, (e.beta - 40) / 60)); } }, { passive: true });
+const hero = $(".orbit");
+function frame(t) {
+  const s = t / 1000;
+  cx += (tx - cx) * 0.05; cy += (ty - cy) * 0.05;
+  hero.style.transform = `translate(${cx * 24}px, ${cy * 16}px) rotateX(${cy * -14}deg) rotateY(${cx * 18}deg)`;
+  for (const r of rings) {
+    const k = 1 + 0.035 * Math.sin(s * 0.8 + r.phase);
+    const g = Math.min(1, Math.max(0, (s - r.delay) / 1.1)), grow = 1 - Math.pow(1 - g, 3);
+    r.el.setAttribute("rx", (r.rx * k * grow).toFixed(1)); r.el.setAttribute("ry", (r.ry * (2 - k) * grow).toFixed(1));
+    r.el.style.opacity = grow;
+    r.el.setAttribute("transform", `rotate(${(r.base + s * r.speed).toFixed(2)})`);
+  }
+  requestAnimationFrame(frame);
+}
+if (!reduce) requestAnimationFrame(frame);
+
+// snapshot + methodology numbers + community counters (real, from keldrin's API)
+fetch("/v1/stockid/stats").then((r) => r.json()).then((j) => {
+  const h = j.data?.holder_index, s = j.data?.genesis_snapshot, c = j.data?.campaign;
+  if (s) {
+    $("#snap").innerHTML = [
+      [s.wallets_ever, "wallets have held a Coinbase tokenized stock"], [s.pioneers, "Equity Pioneers (first 7 days)"], [s.builders, "Stock Builders on Clanker"],
+      [s.diversified, "hold 5+ stocks now"], [s.holders, "hold 2–4 stocks"], [s.specialists, "hold exactly 1 stock"],
+    ].map(([v, l]) => `<div><b data-to="${Number(v)}">${reduce ? fmt(v) : "0"}</b><span>${esc(l)}</span></div>`).join("");
+    for (const b of $("#snap").querySelectorAll("b[data-to]")) seen.observe(b);
+    $("#snapsub").textContent = `Every wallet that has ever held a Coinbase tokenized stock on Base, sorted by the same rules your card uses. As of block ${fmt(Number(h?.to_block))}; updated daily. Groups overlap: a pioneer can also be a diversified holder.`;
+  }
+  if (h) $("#nums").insertAdjacentHTML("beforeend", `<tr><td><b>${fmt(h.wallets_ever)}</b></td><td>keldrin, block ${fmt(Number(h.to_block))}</td><td>Wallets that have ever received a Coinbase tokenized stock on Base (app contracts excluded).</td></tr>
+    <tr><td><b>${fmt(h.wallets_now)}</b></td><td>keldrin, same block</td><td>Wallets holding at least one Coinbase tokenized stock at that block.</td></tr>
+    <tr><td><b>${fmt(h.addresses)}</b></td><td>keldrin</td><td>All addresses that have ever received one, including ${fmt(h.contracts)} app contracts. Still below 100,000, so Base's figure likely covers more than Coinbase's tokenized stocks or counts differently.</td></tr>`);
+  if (c && c.cards_generated >= 50) $("#community").textContent = `${fmt(c.cards_generated)} Stock IDs revealed so far. Counted on keldrin's server, no addresses kept.`;
+}).catch(() => {});
+
+// reveal
+const sleep = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+function open() { $("#rv").classList.add("on"); document.body.style.overflow = "hidden"; }
+function close() { $("#rv").classList.remove("on"); document.body.style.overflow = ""; history.replaceState(null, "", "/stockid"); }
+$("#close").onclick = close;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+async function reveal(address) {
+  $("#err").innerHTML = "";
+  if (!ADDR.test(address)) { $("#err").innerHTML = `<span class="err">Paste a Base wallet address: 0x followed by 40 characters.</span>`; return; }
   history.replaceState(null, "", "/stockid?address=" + address);
-  const steps = $("#steps"); steps.hidden = false;
-  steps.innerHTML = `<li class="on"><span>›</span><span>Connecting to Base…</span><span class="r"></span></li>`;
+  open(); $("#result").classList.remove("on");
+  $("#steps").innerHTML = `<li class="on"><span>›</span><span>Connecting to Base…</span><span class="r"></span></li>`;
   let d;
   try {
     const r = await fetch("/v1/stockid/" + address);
@@ -96,37 +311,41 @@ async function run(address) {
     if (!r.ok) throw new Error(j.error?.message || "unavailable");
     d = j.data;
   } catch (e) {
-    ev("failed"); steps.hidden = true; $("#err").textContent = "Couldn't build this Stock ID right now: " + e.message + ". Please try again in a minute."; return;
+    ev("failed");
+    $("#steps").innerHTML = `<li class="on"><span>×</span><span>Couldn't reveal this Stock ID right now: ${esc(e.message)}. Try again in a minute.</span></li>`;
+    return;
   }
-  // reveal the real steps one by one (results are the actual ones; pacing is only for reading)
-  steps.innerHTML = d.steps.map((s) => `<li><span>✓</span><span>${esc(s.text)}…</span><span class="r">${esc(s.result)}</span></li>`).join("");
-  for (const li of steps.querySelectorAll("li")) { await sleep(650); li.classList.add("on"); }
+  $("#steps").innerHTML = d.steps.map((s) => `<li><span>✓</span><span>${esc(s.text)}…</span><span class="r">${esc(s.result)}</span></li>`).join("");
+  for (const li of $("#steps").querySelectorAll("li")) { await sleep(600); li.classList.add("on"); }
   const png = `/stockid/${d.address}.png`;
-  $("#img").src = png; $("#dl").href = png; $("#dl").setAttribute("download", `stock-id-${d.address_short.replace("…", "-")}.png`);
+  await new Promise((res) => { const im = $("#img"); im.onload = res; im.onerror = res; im.src = png; });
+  $("#you").textContent = d.label === "contract" || d.label === "burn" ? "This address is" : "Your Stock ID";
+  $("#title").textContent = d.title;
+  $("#means").textContent = d.rule;
+  $("#dl").href = png; $("#dl").setAttribute("download", `stock-id-${d.address.slice(2, 8)}.png`);
   const page = `https://usekeldrin.co/stockid/${d.address}`;
-  const brag = d.holder_rank ? `I'm Holder #${d.holder_rank.toLocaleString("en-US")} of tokenized stocks on Base.` : d.label === "explorer" ? "No tokenized stocks in my address yet." : `My Stock ID: ${d.title}.`;
-  const text = `${brag}\n\nMy Stock ID: ${d.title}${d.day_joined ? `, joined on day ${d.day_joined}` : ""}.\n\n100,000+ addresses hold tokenized stocks on @base. Are you one of them?\n\nGet yours, powered by @usekeldrin #StockID`;
+  const brag = d.holder_rank ? `I'm Holder #${fmt(d.holder_rank)} of tokenized stocks on Base${d.day_joined ? `, joined on day ${d.day_joined}` : ""}.` : d.label === "explorer" ? "No tokenized stocks in this address yet. Early Explorer." : `My Stock ID: ${d.title}.`;
+  const text = `${brag}\n\nMy Stock ID: ${d.title}.\n\n100,000+ addresses hold tokenized stocks on @base. Are you one of them?\n\n#StockID by @usekeldrin`;
   $("#share").href = "https://x.com/intent/post?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(page);
   $("#share").onclick = () => ev("share_clicked", d.label); $("#dl").onclick = () => ev("downloaded", d.label);
-  $("#link").onclick = async (e) => { e.preventDefault(); try { await navigator.clipboard.writeText(page); $("#link").textContent = "Copied"; } catch { $("#link").textContent = page; } };
-  $("#card").hidden = false;
-  const m = d.held ? d : {};
+  $("#copy").onclick = async (e) => { e.preventDefault(); try { await navigator.clipboard.writeText(page); $("#copy").textContent = "Copied ✓"; } catch { prompt("Copy this link", page); } };
+  $("#again").onclick = (e) => { e.preventDefault(); close(); $("#addr").value = ""; $("#addr").focus(); };
+  $("#verify").href = `https://basescan.org/address/${d.address}#tokentxns`;
   const rows = [
-    ["Identity", `${d.title}: ${d.rule}`],
-    ["Stocks held", `${d.stocks_held}${d.held?.length ? " (" + d.held.join(", ") + ")" : ""}, read live from Base at block ${d.as_of.holdings_block}.`],
-    ["Top holding", d.top_holding ? `${d.top_holding}: the largest by value at the latest official NAV (amount not shown).` : "none"],
-    ["First held", d.first_held ? `${new Date(d.first_held).toUTCString().slice(5, 16)}${d.first_token_symbol ? " (" + d.first_token_symbol + ")" : ""}: day ${d.day_joined} since the first tokenized-stock mint on Base (12 Aug 2026).` : "no tokenized stock received before the index block"],
-    ["Holder rank", d.holder_rank ? `#${d.holder_rank.toLocaleString("en-US")} of ${d.ranked_wallets.toLocaleString("en-US")} wallets, by first receipt (contracts excluded; ties share a rank).` : "not ranked"],
-    ["Diversity", typeof d.more_stocks_than_pct === "number" ? `Holds more stocks than ${d.more_stocks_than_pct}% of wallets holding tokenized stocks.` : "n/a"],
-    ["Stocks launched", d.clanker_launches ? `${d.clanker_launches} verified Clanker v5 launch(es) paired with a tokenized stock.` : "none on Clanker v5 (Bankr does not record creators)"],
+    ["Holder rank", d.holder_rank ? `#${fmt(d.holder_rank)} of ${fmt(d.ranked_wallets)} wallets, by first receipt` : "not ranked"],
+    ["Joined", d.day_joined ? `day ${d.day_joined} · first held ${new Date(d.first_held).toUTCString().slice(5, 16)}${d.first_token_symbol ? " (" + d.first_token_symbol + ")" : ""}` : "no tokenized stock received yet"],
+    ["Stocks held", `${d.stocks_held}${d.held?.length ? " · " + d.held.join(", ") : ""} (live)`],
+    ["Top holding", d.top_holding ?? "—"],
+    ["Diversity", typeof d.more_stocks_than_pct === "number" ? `more stocks than ${d.more_stocks_than_pct}% of holders` : "—"],
+    ["Clanker launches", d.clanker_launches ? String(d.clanker_launches) : "none"],
   ];
-  $("#howrows").innerHTML = rows.map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join("");
-  $("#asof").textContent = `History and ranks as of block ${d.as_of.index_block ?? "—"} (${d.as_of.index_time ? new Date(d.as_of.index_time).toUTCString().slice(5, 22) + " UTC" : "—"}); updated daily. Holdings are live. Many people hold tokenized stocks inside the Coinbase app rather than a Base wallet; those holdings don't appear here.`;
-  $("#how").hidden = false;
+  $("#facts").innerHTML = rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("");
+  $("#asof").textContent = `Holdings read live at block ${fmt(Number(d.as_of.holdings_block))}. History and ranks as of block ${fmt(Number(d.as_of.index_block))}, updated daily. Public chain data, no amounts shown. Stocks held inside the Coinbase app don't appear onchain.`;
+  $("#result").classList.add("on");
 }
-$("#f").addEventListener("submit", (e) => { e.preventDefault(); run($("#addr").value.trim()); });
+$("#f").addEventListener("submit", (e) => { e.preventDefault(); reveal($("#addr").value.trim()); });
 const q = new URLSearchParams(location.search).get("address");
-if (q) { $("#addr").value = q; run(q); }
+if (q) { $("#addr").value = q; reveal(q); }
 </script>
 </body>
 </html>
