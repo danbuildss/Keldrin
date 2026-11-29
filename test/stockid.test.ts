@@ -131,3 +131,19 @@ test("wallet kind: plain wallets, EIP-7702, ERC-4337 smart accounts and Safes ar
   assert.equal(await walletKind(mk("0x6080", no, word(2n)), W(1)), "wallet", "Safe with threshold 2");
   assert.equal(await walletKind(mk("0x6080", no, no), W(1)), "contract");
 });
+
+test("stock id stats over time: cards revealed per UTC hour (24) and day (30), zero-filled, only 'generated' counted", async () => {
+  const db = await openDb();
+  try {
+    await db.query("INSERT INTO stockid_events (kind, label, client_hash, at) VALUES ('generated','pioneer','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', now() - interval '10 minutes'), ('generated','builder','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', now() - interval '10 minutes'), ('generated','pioneer','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', now() - interval '3 days'), ('page_view',NULL,'cccccccccccccccccccccccccccccccc', now() - interval '10 minutes'), ('generated','pioneer','dddddddddddddddddddddddddddddddd', now() - interval '40 days')");
+    const s = (await db.query<{ s: any }>("SELECT stockid_series() AS s")).rows[0].s;
+    const v = typeof s === "string" ? JSON.parse(s) : s;
+    assert.equal(v.hours.length, 24);
+    assert.equal(v.days.length, 30);
+    const sum = (a: { n: number }[]) => a.reduce((x, p) => x + Number(p.n), 0);
+    assert.equal(sum(v.hours), 2); // the two recent reveals; the page view and older ones are not counted
+    assert.equal(sum(v.days), 3); // the 40-day-old reveal is outside the window
+    assert.match(v.hours[23].t, /^\d{4}-\d\d-\d\dT\d\d:00:00Z$/);
+    assert.match(v.days[29].t, /^\d{4}-\d\d-\d\d$/);
+  } finally { await db.close(); }
+});
