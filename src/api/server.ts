@@ -271,17 +271,20 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     const sk = p.match(/^\/stocks\/(0x[0-9a-fA-F]{40}|[A-Za-z0-9.\-]{1,24}?)(\.png)?$/);
     if (sk) {
       const card = await stockCardData(db, decodeURIComponent(sk[1]));
-      if (!card) return send(res, 404, err("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), undefined, "no-store");
+      if (!card) {
+        if (sk[2]) return send(res, 404, err("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), undefined, "no-store");
+        return send(res, 404, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stock not found · keldrin</title></head><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:0 20px"><h1>No tracked stock "${escHtml(sk[1].slice(0, 42))}"</h1><p>keldrin tracks the tokenized stocks in Coinbase's registry on Base. <a href="/explorer">Search the Explorer</a>.</p></body></html>`, "text/html; charset=utf-8", "no-store");
+      }
       if (sk[2]) {
         const png = await stockCardPng(card);
-        res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=300, s-maxage=900", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" });
+        res.writeHead(200, { "content-type": "image/png", "cache-control": card.degraded ? "public, max-age=30, s-maxage=60" : "public, max-age=300, s-maxage=900", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" });
         return res.end(Buffer.from(png));
       }
       const sym = encodeURIComponent(card.symbol), title = `${card.symbol} · verified record · keldrin`;
       const facts = [card.nav ? `official NAV $${Number(card.nav.value).toFixed(2)}` : null, card.next ? `next ${card.next.type} expected ${card.next.expected}` : null].filter(Boolean).join(", ");
       const desc = `${card.symbol} (${card.name ?? "tokenized stock"}) on Base, ${card.coverage} coverage${facts ? ": " + facts : ""}. Facts with evidence, not advice.`;
       const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escHtml(title)}</title>
-<meta name="description" content="${escHtml(desc)}"><meta property="og:title" content="${escHtml(title)}"><meta property="og:description" content="${escHtml(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="https://usekeldrin.co/stocks/${sym}"><meta property="og:image" content="https://usekeldrin.co/stocks/${sym}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://usekeldrin.co/stocks/${sym}.png"><link rel="canonical" href="https://usekeldrin.co/explorer?token=${sym}"><meta http-equiv="refresh" content="0; url=/explorer?token=${sym}"></head>
+<meta name="description" content="${escHtml(desc)}"><meta property="og:title" content="${escHtml(title)}"><meta property="og:description" content="${escHtml(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="https://usekeldrin.co/stocks/${sym}"><meta property="og:image" content="https://usekeldrin.co/stocks/${sym}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://usekeldrin.co/stocks/${sym}.png"><link rel="canonical" href="https://usekeldrin.co/stocks/${sym}"><meta http-equiv="refresh" content="0; url=/explorer?token=${sym}"></head>
 <body style="font-family:system-ui;text-align:center;padding:40px"><p><a href="/explorer?token=${sym}">See ${escHtml(card.symbol)} on keldrin</a></p></body></html>`;
       return send(res, 200, html, "text/html; charset=utf-8", "public, max-age=60, s-maxage=600");
     }

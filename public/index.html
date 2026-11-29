@@ -251,7 +251,7 @@ form.fb small a{display:inline;line-height:inherit;text-decoration:underline}
   <div class="bar" id="covbar" role="img" aria-label="Coverage split"></div>
   <div class="cov">
     <div class="cv rv"><span class="dot" style="background:var(--cov-full)"></span><span class="label">Full</span><b data-n id="c-full">—</b><p>Verified NAV, risk, market context and corporate actions.</p></div>
-    <div class="cv rv"><span class="dot" style="background:var(--cov-market)"></span><span class="label">Market</span><b data-n id="c-market">—</b><p>Issued and trading, with verified DEX pools.</p></div>
+    <div class="cv rv"><span class="dot" style="background:var(--cov-market)"></span><span class="label">Market</span><b data-n id="c-market">—</b><p>Issued and trading, with verified DEX pools; a price when pool depth allows.</p></div>
     <div class="cv rv"><span class="dot" style="background:var(--cov-identity)"></span><span class="label">Identity</span><b data-n id="c-identity">—</b><p>Contract checked against Coinbase's registry.</p></div>
   </div>
   <p class="cov-note" id="cov-note"></p>
@@ -368,7 +368,9 @@ form.fb small a{display:inline;line-height:inherit;text-decoration:underline}
     if (c.id === "nav_freshness" && e.nav) return "$" + Number(e.nav).toFixed(2);
     if (c.id === "dex_price" && e.price_usd) return "$" + Number(e.price_usd).toFixed(2);
     if (c.id === "market_session" && e.session) return String(e.session).replace(/_/g, " ");
-    if (c.id === "corporate_action") return c.code === "no_corporate_action_soon" ? `none in ${e.window_days ?? 7} days` : c.result === "pass" ? "none soon" : "upcoming";
+    if (c.result === "unknown") return "unknown";
+    if (c.id === "corporate_action") return /overdue/.test(c.code) ? "overdue" : c.code === "no_corporate_action_soon" ? `none in ${e.window_days ?? 7} days` : "upcoming";
+    if (c.id === "nav_freshness" && c.result !== "pass" && e.nav) return "$" + Number(e.nav).toFixed(2) + " · stale";
     if ((c.id === "identity" || c.id === "nav_feed") && c.result === "pass") return "verified";
     return c.result === "pass" ? "ok" : c.result;
   };
@@ -386,7 +388,7 @@ form.fb small a{display:inline;line-height:inherit;text-decoration:underline}
     try {
       [ck, next] = await Promise.all([
         getJson(`/v1/assets/${contract}/check`).then((j) => j.data ?? j),
-        getJson(`/v1/events?contract=${contract}`).then((j) => (j.data ?? []).filter((e) => e.expected_adjustment_date && e.expected_adjustment_date >= new Date().toISOString().slice(0, 10) && !e.adjusted_at).sort((a, b) => a.expected_adjustment_date.localeCompare(b.expected_adjustment_date))[0]).catch(() => undefined),
+        getJson(`/v1/events?contract=${contract}`).then((j) => (j.data ?? []).filter((e) => e.expected_adjustment_date && !e.adjusted_at).sort((a, b) => a.expected_adjustment_date.localeCompare(b.expected_adjustment_date))[0] ?? null).catch(() => undefined),
       ]);
     } catch {
       if (me === run) { $("#steps").innerHTML = `<li class="on"><span class="fail">×</span>Live check unavailable right now. Try again in a minute.<span class="r"></span></li>`; $("#a-sum").textContent = ""; }
@@ -404,14 +406,16 @@ form.fb small a{display:inline;line-height:inherit;text-decoration:underline}
     }
     const nav = by.nav_freshness?.evidence, gap = by.nav_dex_gap?.evidence;
     $("#a-nav").textContent = nav?.nav ? "$" + Number(nav.nav).toFixed(2) : "unknown";
-    $("#a-nav-s").textContent = nav?.updated_at ? `Chainlink · ${day(nav.updated_at)}` : (by.nav_feed?.code ?? "").replace(/_/g, " ");
+    const stale = by.nav_freshness && by.nav_freshness.result !== "pass" && nav?.nav;
+    $("#a-nav-s").textContent = nav?.updated_at ? `Chainlink · ${day(nav.updated_at)}${stale ? " · stale" : ""}` : by.nav_feed?.code === "no_nav_feed" ? "no verified NAV feed yet" : "unavailable right now";
     $("#a-gap").textContent = typeof gap?.gap_pct === "number" ? (gap.gap_pct >= 0 ? "+" : "") + gap.gap_pct.toFixed(1) + "%" : "—";
     $("#a-gap-s").textContent = typeof gap?.gap_pct === "number" ? `threshold ${gap.threshold_pct}%${gap.gap_reflects_market_closure ? " · market closed" : ""}` : "no verified gap";
-    $("#a-next").textContent = next ? (next.per_share ? "$" + Number(next.per_share).toFixed(2) : next.event_type) : "none";
-    $("#a-next-s").textContent = next ? `${next.event_type} · expected ${day(next.expected_adjustment_date + "T00:00:00Z")}` : "nothing scheduled";
+    const overdue = next && next.expected_adjustment_date < new Date().toISOString().slice(0, 10);
+    $("#a-next").textContent = next === undefined ? "unknown" : next ? (next.per_share ? "$" + Number(next.per_share).toFixed(2) : next.event_type) : "none";
+    $("#a-next-s").textContent = next === undefined ? "calendar unavailable right now" : next ? `${next.event_type} · ${overdue ? "overdue since" : "expected"} ${day(next.expected_adjustment_date + "T00:00:00Z")}` : "none on keldrin's calendar";
     $("#answer").classList.add("on");
     const k = ck.counts ?? {}, when = by.dex_price?.observed_at ?? by.nav_freshness?.observed_at;
-    $("#a-sum").textContent = `${symbol} · ${k.pass ?? 0} pass · ${k.review ?? 0} review · ${k.fail ?? 0} fail${when ? " · " + new Date(when).toISOString().slice(11, 16) + " UTC" : ""}`;
+    $("#a-sum").textContent = `${symbol} · ${k.pass ?? 0} pass · ${k.review ?? 0} review · ${k.fail ?? 0} fail${k.unknown ? ` · ${k.unknown} unknown` : ""} · ${String(ck.status ?? "").replace(/_/g, " ")}${when ? " · " + new Date(when).toISOString().slice(11, 16) + " UTC" : ""}`;
   }
   const pick = [...document.querySelectorAll("#pick button")];
   pick.forEach((b) => b.addEventListener("click", () => { pick.forEach((x) => x.classList.toggle("on", x === b)); tryIt(b.dataset.c, b.textContent); }));
