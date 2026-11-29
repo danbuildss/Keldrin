@@ -27,6 +27,12 @@ export async function getJson(path, init) {
 export const money = (v, d = 2) => (v === null || v === undefined || v === "" ? "—" : "$" + Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
 export const pct = (v) => (typeof v === "number" ? `<span class="${v >= 0 ? "up" : "down"}">${v >= 0 ? "+" : ""}${v.toFixed(2)}%</span>` : "—");
 export const ago = (iso) => { const s = (Date.now() - Date.parse(iso)) / 1000; return s < 3600 ? Math.round(s / 60) + " min ago" : s < 172800 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " d ago"; };
+/** Coverage level pill, one colour per level (same palette as the home page and the share cards). */
+export const COVERAGE = { full: "verified NAV, risk, market context and corporate actions", market: "verified DEX pools, no verified NAV yet", identity: "identity and corporate actions", unverified: "identity not verified", unknown: "coverage unknown" };
+export function covPill(level, count) {
+  const k = Object.hasOwn(COVERAGE, level) ? level : "unknown";
+  return `<span class="cov ${k}" title="${esc(COVERAGE[k])}">${esc(k)}${count === undefined ? "" : " " + Number(count).toLocaleString("en-US")}</span>`;
+}
 export function stalePill(state) {
   const cls = { fresh: "good", expected_closed: "blue", unexpectedly_stale: "bad", unknown: "warn" }[state] || "warn";
   return `<span class="pill ${cls}">${esc(state || "unknown")}</span>`;

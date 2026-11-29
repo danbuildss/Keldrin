@@ -1,5 +1,5 @@
 /* Shared styles for keldrin's product pages (Explorer, Playground, Transparency). Same brand as the home page. */
-:root{--blue:#0000FF;--ink:#111111;--paper:#FFFFFF;--soft:#F8F8F8;--line:#DDE3E9;--mute:#787878;--tint:#D1D7FF;--good:#16a34a;--warn:#b45309;--bad:#b91c1c;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:root{--cov-full:#0000FF;--cov-market:#6B5CF5;--cov-identity:#6E6E7E;--cov-unverified:#B04A4A;--blue:#0000FF;--ink:#111111;--paper:#FFFFFF;--soft:#F8F8F8;--line:#DDE3E9;--mute:#787878;--tint:#D1D7FF;--good:#16a34a;--warn:#b45309;--bad:#b91c1c;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit}
@@ -68,3 +68,6 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .cb .copy{position:absolute;top:8px;right:8px;font-family:var(--mono);font-size:11px;padding:4px 9px;border:1px solid #444;background:#151515;color:#ddd;cursor:pointer}
 .cb .copy:hover{border-color:var(--blue);color:#fff}
 .sharebar{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.cov{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;color:#fff;background:var(--cov-identity);white-space:nowrap;vertical-align:middle}
+.cov.full{background:var(--cov-full)}.cov.market{background:var(--cov-market)}.cov.identity{background:var(--cov-identity)}.cov.unverified{background:var(--cov-unverified)}
+.covbar{display:flex;height:12px;border-radius:999px;overflow:hidden;gap:2px;margin-top:12px;background:var(--soft)}.covbar i{display:block;min-width:4px}

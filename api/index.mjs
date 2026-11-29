@@ -13523,7 +13523,7 @@ var day = (iso3) => {
   return `${d.getUTCDate()} ${MON2[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
 var esc2 = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-var COVERAGE_COLOURS = { full: "#0000FF", market: "#7A6CFF", identity: "#8E8E9C", unverified: "#B04A4A", unknown: "#8E8E9C" };
+var COVERAGE_COLOURS = { full: "#0000FF", market: "#6B5CF5", identity: "#6E6E7E", unverified: "#B04A4A", unknown: "#6E6E7E" };
 async function resolveAsset(db2, token) {
   const q = ADDR5.test(token) ? "SELECT contract_address, symbol, name FROM assets WHERE lower(contract_address) = lower($1)" : "SELECT contract_address, symbol, name FROM assets WHERE symbol = $1";
   const rows = (await db2.query(q, [token])).rows;

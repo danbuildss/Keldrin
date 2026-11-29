@@ -94,3 +94,17 @@ test("stock card routes: unknown stock is 404; the share page carries the card a
     assert.match(html, /not advice/);
   } finally { srv.close(); await db.close(); }
 });
+
+test("coverage colours: one palette across the product pages, the home page and the share cards; white text stays readable", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../public/site.css", import.meta.url), "utf8");
+  const home = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const lum = (hex: string) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  for (const k of ["full", "market", "identity", "unverified"]) {
+    const v = COVERAGE_COLOURS[k];
+    assert.match(css, new RegExp(`--cov-${k}:${v}`, "i"), `site.css ${k}`);
+    if (k !== "unverified") assert.match(home, new RegExp(`--cov-${k}:${v}`, "i"), `home ${k}`);
+    assert.ok(1.05 / (lum(v) + 0.05) >= 4.5, `${k} ${v}: white text contrast below 4.5:1`);
+  }
+  assert.match(readFileSync(new URL("../public/explorer.html", import.meta.url), "utf8"), /covPill\(a\.coverage_level\)/, "the stock page uses the shared pill");
+});
