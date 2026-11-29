@@ -47,7 +47,7 @@ test("stock card: symbol or address resolves; values come from the check; dated;
 test("stock card: missing NAV and gap are shown as unknown, not filled in", async () => {
   const db = await seeded();
   try {
-    const none = async () => ({ status: 200, body: { data: { coverage_level: "identity", checks: [] } } });
+    const none = async () => ({ status: 200, body: { data: { coverage_level: "identity", checks: [{ id: "nav_feed", result: "unknown", code: "no_nav_feed", evidence: null }] } } });
     const c = await stockCardData(db, "NVDAc", new Date("2026-11-29T20:00:00Z"), none as never);
     const svg = stockCardSvg(c!);
     assert.match(svg, /no verified NAV feed yet/);
@@ -107,4 +107,44 @@ test("coverage colours: one palette across the product pages, the home page and 
     assert.ok(1.05 / (lum(v) + 0.05) >= 4.5, `${k} ${v}: white text contrast below 4.5:1`);
   }
   assert.match(readFileSync(new URL("../public/explorer.html", import.meta.url), "utf8"), /covPill\(a\.coverage_level\)/, "the stock page uses the shared pill");
+});
+
+
+test("review fixes: overdue actions, stale NAV and failed reads are said plainly, never shown as 'none' or as fine", async () => {
+  const db = await seeded();
+  try {
+    const base = { symbol: "NVDAc", name: "NVIDIA", contract: T, coverage: "full", gap: null, dex: null, as_of: "2026-11-29T20:00:00Z", nav_feed_missing: false };
+    // an action whose expected date has passed but is not applied onchain yet
+    const overdue = stockCardSvg({ ...base, nav: { value: "149.61", updated_at: "2026-11-27T18:35:16Z" }, nav_stale: false, degraded: false, next: { type: "dividend", per_share: "0.25", expected: "2026-11-20", overdue: true } });
+    assert.match(overdue, /dividend · overdue since 20 Nov/);
+    // a stale official NAV is marked stale
+    const stale = stockCardSvg({ ...base, nav: { value: "149.61", updated_at: "2026-11-20T18:35:16Z" }, nav_stale: true, degraded: false, next: null });
+    assert.match(stale, /Chainlink · 20 Nov 2026 · stale/);
+    // a failed Asset Check: the card says unavailable, not "no NAV feed" and not "none"
+    const down = async () => ({ status: 503, body: { error: { code: "UNAVAILABLE" } } });
+    const c = (await stockCardData(db, "NVDAc", new Date("2026-11-29T20:00:00Z"), down as never))!;
+    assert.equal(c.degraded, true);
+    const svg = stockCardSvg(c);
+    assert.match(svg, /NAV unavailable right now/);
+    assert.doesNotMatch(svg, /no verified NAV feed yet/);
+    // a symbol typed in another case still finds the one stock
+    assert.equal((await stockCardData(db, "nvdac", new Date(), fakeCheck as never))?.symbol, "NVDAc");
+  } finally { await db.close(); }
+});
+
+test("review fixes: people get an HTML 404 page; the card image of an unknown stock stays a JSON 404", async () => {
+  const db = await seeded();
+  const srv = createServer((req, res) => void handle(db, req, res));
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+  try {
+    const page = await fetch(base + "/stocks/NOPEc");
+    assert.equal(page.status, 404);
+    assert.match(page.headers.get("content-type") ?? "", /text\/html/);
+    assert.match(await page.text(), /Search the Explorer/);
+    const xss = await fetch(base + "/stocks/a.b-c");
+    assert.doesNotMatch(await xss.text(), /<script/);
+    const ok = await (await fetch(base + "/stocks/NVDAc")).text();
+    assert.match(ok, /rel="canonical" href="https:\/\/usekeldrin.co\/stocks\/NVDAc"/);
+  } finally { srv.close(); await db.close(); }
 });
