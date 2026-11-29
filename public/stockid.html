@@ -121,6 +121,10 @@ td b{font-size:18px}
 .facts{margin-top:22px}
 .facts td{font-size:13.5px}
 .facts td:first-child{color:var(--dim);white-space:nowrap;width:1%}
+.soc{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:inherit;vertical-align:middle}.soc svg{width:16px;height:16px;flex:none}.socials{display:flex;gap:14px;margin-top:14px}.socials .soc svg{width:18px;height:18px}.socials .soc{opacity:.8}.socials .soc:hover{opacity:1}
+footer nav{align-items:center}footer nav .soc svg{width:14px;height:14px}
+.community{margin-top:18px;padding:14px 16px;border:1px solid rgba(255,255,255,.14);border-radius:14px;font-size:14px;color:var(--dim);display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.community .soc{color:#fff;font-weight:600}.community span{flex-basis:100%;font-size:12px;color:rgba(255,255,255,.5)}
 /* footer */
 footer{position:relative;overflow:hidden;isolation:isolate;padding:120px 0 60px;border-top:1px solid rgba(255,255,255,.1)}
 footer .glow{position:absolute;left:50%;bottom:-38%;width:max(1100px,120vw);transform:translateX(-50%);z-index:-2;filter:blur(26px) saturate(1.2);opacity:.85;pointer-events:none}
@@ -210,7 +214,7 @@ footer nav a{text-decoration:none;color:var(--dim)}footer nav a:hover{color:#fff
 
 <footer><svg class="glow" viewBox="-480 -270 960 540" aria-hidden="true"><rect x="-480" y="-270" width="960" height="540" fill="none"/><ellipse rx="300" ry="200" fill="#1400FF"/><g id="fg"></g></svg><div class="wrap">
   <div class="l"><b>STOCK ID</b> <span class="mono" style="font-size:12px;opacity:.7">GENESIS EDITION</span><p>Powered by keldrin. Intelligence for programmable equities.</p></div>
-  <nav><a href="#numbers">Methodology</a><a href="/legal#privacy">Privacy</a><a href="https://x.com/usekeldrin" target="_blank" rel="noopener">X @usekeldrin</a><a href="/">keldrin ↗</a></nav>
+  <nav><a href="#numbers">Methodology</a><a href="/legal#privacy">Privacy</a><a class="soc" href="https://x.com/usekeldrin" target="_blank" rel="noopener" aria-label="keldrin on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a class="soc" href="https://t.me/usekeldrin" target="_blank" rel="noopener" aria-label="keldrin community on Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg></a><a href="/">keldrin ↗</a></nav>
 </div><div class="wrap"><p class="note">Facts from public chain data, not investment advice. Not affiliated with Base, Coinbase or Chainlink. A product of Somehow Internet.</p></div></footer>
 
 <div class="reveal" id="rv" role="dialog" aria-modal="true" aria-label="Your Stock ID">
@@ -231,6 +235,7 @@ footer nav a{text-decoration:none;color:var(--dim)}footer nav a:hover{color:#fff
       </div>
       <div style="overflow-x:auto"><table class="facts"><tbody id="facts"></tbody></table></div>
       <p class="note" id="asof"></p>
+      <p class="community">Want to talk tokenized stocks? Join the keldrin community <a class="soc" href="https://t.me/usekeldrin" target="_blank" rel="noopener" aria-label="keldrin community on Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg> Telegram</a> <a class="soc" href="https://x.com/usekeldrin" target="_blank" rel="noopener" aria-label="keldrin on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>@usekeldrin</a> <span>Optional. Your Stock ID never depends on it.</span></p>
     </div>
   </div>
 </div>

@@ -72,3 +72,5 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .cov.full{background:var(--cov-full)}.cov.market{background:var(--cov-market)}.cov.identity{background:var(--cov-identity)}.cov.unverified{background:var(--cov-unverified)}
 .covbar{display:flex;height:12px;border-radius:999px;overflow:hidden;gap:2px;margin-top:12px;background:var(--soft)}.covbar i{display:block;min-width:4px}
 p code,li code,td code{overflow-wrap:anywhere}
+.soc{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:inherit;vertical-align:middle}.soc svg{width:16px;height:16px;flex:none}.socials{display:flex;gap:14px;margin-top:14px}.socials .soc svg{width:18px;height:18px}.socials .soc{opacity:.8}.socials .soc:hover{opacity:1}
+footer .soc svg{width:12px;height:12px}

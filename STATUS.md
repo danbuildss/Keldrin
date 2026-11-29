@@ -19,6 +19,10 @@ and Transparency, private /usage page behind KELDRIN_ADMIN_TOKEN (founder sets i
 **Phase 4 Asset Check built:** `/v1/assets/{contract}/check` + MCP `check_asset` (13 tools), ten documented checks,
 rule-based status, never "safe to trade" (docs/research/ASSET_CHECK.md).
 
+**Community links (2026-11-29):** official Telegram community https://t.me/usekeldrin added with X (https://x.com/usekeldrin) using the official X mark and Telegram paper-plane SVGs (monochrome, currentColor): homepage footer (icons + Company column), shared product-page footer (site.js), Stock ID footer and stats footer, contact and docs support lines, llms.txt, README (Community section incl. 'keldrin has no token'). Optional community line after a Stock ID reveal ('Optional. Your Stock ID never depends on it.'). Fixed the product-page menu 'Pricing' link (/#pricing → /#doors after the homepage redesign). t.me and x.com can't be fetched from the build environment; founder to confirm both links open.
+
+**Long-term plan drafted (2026-11-29):** docs/FUTURE_PLAN.md captures the founder's post-hackathon thinking (prize as non-dilutive capital, technical partner via paid trial, Builder and Contributor programmes, monitoring/events direction, moat and dependency test, customer discovery, 90-day targets, YC later, no token) with Claude's review notes. DRAFT, not approved; nothing in it is a decision.
+
 **Stock ID hero background (2026-11-29, founder-approved after Alex's feedback that the line web glitched and looked low-res):** replaced the SVG web (≈35 rings updated per frame under a mask) with a canvas pixel field: dark violet base, drifting blue/violet/white light, cursor spotlight, lean toward pointer/tilt, brighter glow while the address box has focus; drawn one pixel per 8px cell and scaled without smoothing; ~30 fps, paused off-screen, static for reduced motion.
 
 **Main site redesign step 4 (2026-11-29):** phone pass on 14 live pages × 3 phones (iPhone SE, iPhone 13, Pixel 7): only real defect was /docs scrolling sideways on iPhone SE (long inline addresses), fixed with overflow-wrap. Independent review (separate context, read-only, re-fetched live JSON) found no security or blocking bug; fixed its honesty edge cases: overdue corporate actions shown as 'overdue since' (not 'none'); unknown checks print 'unknown'; failed reads say 'unavailable right now' and degraded cards cache 60 s; stale NAV marked; hero summary adds unknowns and the rule-based status; case-insensitive /stocks lookup; HTML 404 for people; canonical = og:url; market coverage wording. Not changed: hard-coded '13 read-only tools', '$0.05', '3 a day' (static copy, MCP test enforces the tool count).
@@ -49,7 +53,7 @@ sampled first-held dates match Alchemy's transfer history. Daily robot step `hol
 **Domain (2026-11-29): usekeldrin.co is live.** DNS on Namecheap; Vercel: apex = Production, www → 308 → apex,
 keldrin.vercel.app unchanged. All references moved to usekeldrin.co (PR); CLI 0.7.3 and MCP registry republish are founder
 clicks. **Vercel shows an overdue invoice (payment failed): the founder must pay it or both domains go offline.**
-SENTO research done (docs/research/SENTO.md); waiting on SENTO's reply.
+SENTO research done (docs/research/SENTO.md); SENTO replied 2026-11-29 (own contracts from block 55,114,700, stock quote assets since 12 Nov, events-only history; recorded in section 9, unverified). Phase 6 stays on hold (founder, 2026-11-29: focus on the Stock ID campaign and launch).
 
 **keldrin-powered app on Bankr's platform (2026-11-28, corrected 2026-11-29):** https://bankr.bot/apps/keldrin-adoption
 was built by the founder through the founder's own Bankr account. It proves the API can power an external app; it is
