@@ -19,6 +19,8 @@ and Transparency, private /usage page behind KELDRIN_ADMIN_TOKEN (founder sets i
 **Phase 4 Asset Check built:** `/v1/assets/{contract}/check` + MCP `check_asset` (13 tools), ten documented checks,
 rule-based status, never "safe to trade" (docs/research/ASSET_CHECK.md).
 
+**Stock ID landing page redesigned (2026-11-29):** /stockid is now a standalone campaign page (no site nav): full-screen hero with Base's 100,000+ credited to Base, example identity collection, step-by-step reveal overlay, Genesis snapshot from /v1/stockid/stats (genesis_snapshot, index block), methodology table separating Base's figure from keldrin's Coinbase-only count, campaign OG image /stockid/og.png. Card is now horizontal 1200×630 (X link-preview shape) with fixed date format and tabular numbers; page fonts match the main site (Inter 400–700, JetBrains Mono); hero web animates (rings turn and breathe, lean toward pointer/phone tilt; off for reduced motion). Pioneer window changed 30 → 7 days (727 wallets); revertible in GENESIS.pioneer_days. Waiting on founder review.
+
 **Stock ID: Genesis Edition built (2026-11-29):** /stockid generator, card PNG at /stockid/{address}.png, share page
 with X preview, campaign counters and /v1/stockid/stats. Holder index (migrations 020–022 + grants 026–028 applied):
 25.5M Transfers since block 49,874,556 → 78,248 wallets have held a Coinbase tokenized stock, 40,636 hold now, 2,398 app

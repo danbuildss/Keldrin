@@ -12,7 +12,7 @@ import { walletKind } from "../pipeline/walletKind.ts";
 //   - stocks launched: verified Clanker v5 launches whose creator is this address.
 // No amounts are shown or stored; the address itself is not stored (only the usual hashed usage record).
 
-export const GENESIS = { launch_block: 49_874_556, launch_time: "2026-08-12T12:40:59Z", pioneer_days: 30, edition: "Genesis Edition" } as const;
+export const GENESIS = { launch_block: 49_874_556, launch_time: "2026-08-12T12:40:59Z", pioneer_days: 7, edition: "Genesis Edition" } as const;
 const DAY = 86_400_000;
 type J = Record<string, any>;
 export type Step = { id: string; text: string; result: string; ms: number };
@@ -32,7 +32,8 @@ export const LABELS: Record<string, { title: string; rule: string; line: string 
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
 const BURN = new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
 const short = (a: string) => a.slice(0, 6) + "…" + a.slice(-4);
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const fmtDate = (iso: string) => { const t = new Date(iso); return `${t.getUTCDate()} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}`; }; // fixed format, independent of locale data
 
 export async function stockId(db: PGlite, address: string, rpc: Rpc = publicRpc): Promise<{ status: number; body: J }> {
   if (!ADDR.test(address)) return { status: 400, body: { error: { code: "BAD_ADDRESS", message: "paste a Base wallet address (0x followed by 40 hex characters)" } } };
@@ -129,30 +130,29 @@ export function cardSvg(d: J): string {
   const n = (v: number | null | undefined) => (typeof v === "number" ? v.toLocaleString("en-US") : "—");
   const stats: [string, string][] = d.label === "explorer" ? [["435", "Stocks registered"], ["138", "Issued on Base"], ["0", "Held here"]]
     : d.label === "contract" || d.label === "burn" ? [[n(d.stocks_held), "Stocks held"], ["—", "Not ranked"], ["—", d.label === "burn" ? "Burn address" : "Contract"]]
-    : d.label === "builder" ? [[n(d.clanker_launches), "Stocks launched"], [d.holder_rank ? "#" + n(d.holder_rank) : "—", "Holder rank"], [n(d.stocks_held), "Stocks held"]]
+    : d.label === "builder" ? [[n(d.clanker_launches), d.clanker_launches === 1 ? "Stock launched" : "Stocks launched"], [d.holder_rank ? "#" + n(d.holder_rank) : "—", "Holder rank"], [n(d.stocks_held), "Stocks held"]]
     : [[d.holder_rank ? "#" + n(d.holder_rank) : "—", d.holder_rank ? "Holder rank" : "Rank pending"], [d.day_joined ? "Day " + n(d.day_joined) : "—", "Joined"], [n(d.stocks_held), "Stocks held"]];
   const extra = [d.top_holding ? `Top holding ${d.top_holding}` : null, typeof d.more_stocks_than_pct === "number" && d.stocks_held > 0 && d.more_stocks_than_pct >= 50 ? `More stocks than ${d.more_stocks_than_pct}% of holders` : null, d.first_held ? `First held ${fmtDate(d.first_held)}` : null].filter(Boolean).join("  ·  ");
   const line = String(d.line);
   const words = line.split(" "); const lines: string[] = []; let cur = "";
-  for (const w of words) { if ((cur + " " + w).trim().length > 52) { lines.push(cur.trim()); cur = w; } else cur += " " + w; }
+  for (const w of words) { if ((cur + " " + w).trim().length > 46) { lines.push(cur.trim()); cur = w; } else cur += " " + w; }
   if (cur.trim()) lines.push(cur.trim());
   const asOf = d.as_of?.index_time ? fmtDate(d.as_of.index_time) : fmtDate(new Date().toISOString());
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
-<rect width="1200" height="1200" fill="#000"/>
-<rect x="40" y="40" width="1120" height="1120" rx="48" fill="#1400FF"/>
-<text x="112" y="140" font-family="Inter" font-size="26" letter-spacing="1" fill="#fff">STOCK ID / GENESIS EDITION</text>
-<g transform="translate(1036,104) scale(2.2)" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M12 11v3a6 6 0 0 1-1 3.5"/><path d="M8.5 12a3.5 3.5 0 0 1 7 0v1.5a9 9 0 0 1-.8 3.7"/><path d="M5.5 9.5a7 7 0 0 1 13 3.5c0 1.6-.2 3.1-.6 4.5"/><path d="M5 13.5c0 1.3.2 2.6.6 3.8"/><path d="M7.5 4.8A9 9 0 0 1 20 9"/><path d="M4 8.5A9 9 0 0 1 5.6 6"/><path d="M8.6 15.5c-.1 1.4-.5 2.7-1.2 3.8"/></g>
-<defs><clipPath id="o"><rect x="150" y="172" width="900" height="332"/></clipPath></defs><g clip-path="url(#o)"><g transform="translate(600,338)">${orbit(d.address, d.stocks_held, d.label === "explorer")}</g></g>
-<text x="112" y="538" font-family="JetBrains Mono" font-size="24" fill="#fff" fill-opacity="0.75">${esc(d.address_short)}</text>
-<text x="112" y="648" font-family="Inter" font-weight="700" font-size="${d.title.length > 15 ? 80 : 96}" letter-spacing="-1" fill="#fff">${esc(d.title)}</text>
-${lines.slice(0, 2).map((l, i) => `<text x="112" y="${708 + i * 40}" font-family="Inter" font-size="30" fill="#fff" fill-opacity="0.92">${esc(l)}</text>`).join("")}
-<rect x="112" y="794" width="976" height="2" fill="#fff" fill-opacity="0.35"/>
-${stats.map(([v, l], i) => `<text x="${112 + i * 332}" y="896" font-family="Inter" font-weight="600" font-size="${v.length > 7 ? 54 : 68}" letter-spacing="-1" fill="#fff">${esc(v)}</text><text x="${112 + i * 332}" y="940" font-family="Inter" font-size="24" fill="#fff" fill-opacity="0.85">${esc(l)}</text>`).join("")}
-${extra ? `<text x="112" y="992" font-family="Inter" font-size="22" fill="#fff" fill-opacity="0.85">${esc(extra)}</text>` : ""}
-<rect x="112" y="1016" width="976" height="2" fill="#fff" fill-opacity="0.35"/>
-<text x="112" y="1078" font-family="Inter" font-weight="700" font-size="40" letter-spacing="-1" fill="#fff">keldrin</text>
-<text x="112" y="1110" font-family="JetBrains Mono" font-size="16" fill="#fff" fill-opacity="0.6">Base · as of ${esc(asOf)} · verify at usekeldrin.co/stockid</text>
-<text x="1088" y="1092" text-anchor="end" font-family="Inter" font-size="26" fill="#fff">usekeldrin.co/stockid</text>
+  // 1200×630 (1.91:1): the shape X shows for link previews and wide images, so nothing is cropped
+  const titleSize = d.title.length > 17 ? 58 : d.title.length > 14 ? 64 : 72;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#000"/>
+<rect x="20" y="20" width="1160" height="590" rx="32" fill="#1400FF"/>
+<defs><clipPath id="o"><rect x="700" y="20" width="480" height="590" rx="32"/></clipPath></defs>
+<g clip-path="url(#o)"><g transform="translate(948,300) scale(0.82)">${orbit(d.address, d.stocks_held, d.label === "explorer")}</g></g>
+<text x="72" y="92" font-family="JetBrains Mono" font-size="18" letter-spacing="2" fill="#fff" fill-opacity="0.85">STOCK ID · GENESIS EDITION</text>
+<text x="72" y="134" font-family="JetBrains Mono" font-size="20" fill="#fff" fill-opacity="0.7">${esc(d.address_short)}</text>
+<text x="70" y="${134 + titleSize + 18}" font-family="Inter" font-weight="700" font-size="${titleSize}" letter-spacing="-2" fill="#fff">${esc(d.title)}</text>
+${lines.slice(0, 2).map((l, i) => `<text x="72" y="${134 + titleSize + 62 + i * 32}" font-family="Inter" font-size="24" fill="#fff" fill-opacity="0.9">${esc(l)}</text>`).join("")}
+${stats.map(([v, l], i) => { const x = 72 + i * 202; return `<rect x="${x}" y="356" width="190" height="104" rx="14" fill="#fff" fill-opacity="0.1" stroke="#fff" stroke-opacity="0.22"/><text x="${x + 20}" y="388" font-family="JetBrains Mono" font-size="13" letter-spacing="1.5" fill="#fff" fill-opacity="0.75">${esc(l.toUpperCase())}</text><text x="${x + 20}" y="436" font-family="Inter" font-weight="600" font-size="${v.length > 6 ? 30 : 34}" letter-spacing="-0.5" fill="#fff">${esc(v)}</text>`; }).join("")}
+${extra ? `<text x="72" y="500" font-family="Inter" font-size="16" fill="#fff" fill-opacity="0.8">${esc(extra)}</text>` : ""}
+<text x="72" y="566" font-family="Inter" font-weight="600" font-size="26" letter-spacing="-0.8" fill="#fff">keldrin</text>
+<text x="180" y="566" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.6">Base · as of ${esc(asOf)} · usekeldrin.co/stockid</text>
 </svg>`;
 }
 
@@ -172,4 +172,24 @@ export async function cardPng(d: J): Promise<Uint8Array> {
   const { Resvg, fonts } = await assets();
   const r = new Resvg(cardSvg(d), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } });
   return r.render().asPng();
+}
+
+/** Campaign preview image for shared /stockid links (1200 × 630, X summary_large_image). */
+export function campaignSvg(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#1400FF"/>
+<g transform="translate(985,315) scale(0.86)">${orbit("stock-id-genesis-edition", 4, false)}</g>
+<text x="72" y="92" font-family="Inter" font-weight="700" font-size="30" letter-spacing="2" fill="#fff">STOCK ID</text>
+<text x="72" y="126" font-family="JetBrains Mono" font-size="18" fill="#fff" fill-opacity="0.8">GENESIS EDITION · BASE · 2026</text>
+<text x="72" y="300" font-family="Inter" font-weight="700" font-size="84" letter-spacing="-2" fill="#fff">100,000+</text>
+<text x="72" y="356" font-family="Inter" font-size="34" fill="#fff">addresses hold tokenized stocks on Base.</text>
+<text x="72" y="440" font-family="Inter" font-weight="700" font-size="54" letter-spacing="-1" fill="#fff">Are you one of them?</text>
+<text x="72" y="560" font-family="Inter" font-weight="700" font-size="30" fill="#fff">keldrin</text>
+<text x="210" y="560" font-family="Inter" font-size="22" fill="#fff" fill-opacity="0.85">usekeldrin.co/stockid</text>
+<text x="72" y="596" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.6">"100,000+" as reported by Base (28 Nov 2026). Public chain data. Not investment advice.</text>
+</svg>`;
+}
+export async function campaignPng(): Promise<Uint8Array> {
+  const { Resvg, fonts } = await assets();
+  return new Resvg(campaignSvg(), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
 }

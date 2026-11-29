@@ -11,7 +11,7 @@ import { marketNow } from "../lib/marketSession.ts";
 import { liveDex } from "./dex.ts";
 import { handleMcp } from "./mcp.ts";
 import { assetCheck } from "./assetCheck.ts";
-import { cardPng, stockId } from "./stockid.ts";
+import { campaignPng, cardPng, stockId } from "./stockid.ts";
 import { stockIdEvent } from "./usage.ts";
 import { clientKind, clientName, logRequest, routeTemplate, usageSummary } from "./usage.ts";
 import { submitContact, submitFeedback } from "./feedback.ts";
@@ -247,13 +247,27 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (p === "/v1/stockid/stats") {
       const st = await db.query<{ s: Json | string }>("SELECT stockid_stats() AS s").then((r) => r.rows[0]?.s).catch(() => null);
       const idx = (await db.query<Json>("SELECT to_block::text, to_char(to_time AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') to_time, transfers, addresses, wallets_ever, wallets_now, contracts FROM holder_index_runs ORDER BY to_block DESC LIMIT 1").catch(() => ({ rows: [] }))).rows[0] ?? null;
-      return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, holder_index: idx }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude contracts. An address is not a person." } }, undefined, "public, max-age=60, s-maxage=120");
+      // the Genesis snapshot: how all indexed wallets split across the identity rules (index block, not live)
+      const snap = (await db.query<Json>(`SELECT count(*) FILTER (WHERE NOT is_contract)::int wallets_ever,
+          count(*) FILTER (WHERE NOT is_contract AND first_time < '2026-08-12'::date + 7)::int pioneers,
+          count(*) FILTER (WHERE NOT is_contract AND stocks_now >= 5)::int diversified,
+          count(*) FILTER (WHERE NOT is_contract AND stocks_now BETWEEN 2 AND 4)::int holders,
+          count(*) FILTER (WHERE NOT is_contract AND stocks_now = 1)::int specialists,
+          count(*) FILTER (WHERE NOT is_contract AND stocks_now = 0)::int former,
+          (SELECT count(DISTINCT lower(l.creator))::int FROM platform_launches l WHERE l.platform = 'clanker' AND l.creator <> '' AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') builders
+        FROM holder_index`).catch(() => ({ rows: [] }))).rows[0] ?? null;
+      return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, holder_index: idx, genesis_snapshot: snap }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude app contracts (smart wallets count). genesis_snapshot applies the identity rules to every indexed wallet at the index block (pioneers: first held in the first 7 days; holdings-based groups overlap with pioneers). An address is not a person." } }, undefined, "public, max-age=60, s-maxage=120");
     }
     const sj = p.match(/^\/v1\/stockid\/(0x[0-9a-fA-F]{40})$/);
     if (sj) {
       const out = await stockId(db, sj[1]);
       if (out.status === 200) await stockIdEvent(db as never, "generated", (out.body as Json & { data: { label: string } }).data.label, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, out.status, out.body as Json, undefined, out.status === 200 ? "public, max-age=60, s-maxage=600" : "no-store");
+    }
+    if (p === "/stockid/og.png") {
+      const png = await campaignPng();
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=3600, s-maxage=86400", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" });
+      return res.end(Buffer.from(png));
     }
     const sp = p.match(/^\/stockid\/(0x[0-9a-fA-F]{40})(\.png)?$/);
     if (sp) {
@@ -267,7 +281,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       }
       const a = String(d.address), title = `${d.title} · Stock ID by keldrin`, desc = `${d.address_short} on Base: ${d.line} See how it was calculated and get yours.`;
       const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escHtml(title)}</title>
-<meta name="description" content="${escHtml(desc)}"><meta property="og:title" content="${escHtml(title)}"><meta property="og:description" content="${escHtml(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="https://usekeldrin.co/stockid/${a}"><meta property="og:image" content="https://usekeldrin.co/stockid/${a}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="1200"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://usekeldrin.co/stockid/${a}.png"><link rel="canonical" href="https://usekeldrin.co/stockid/${a}"><meta http-equiv="refresh" content="0; url=/stockid?address=${a}"></head>
+<meta name="description" content="${escHtml(desc)}"><meta property="og:title" content="${escHtml(title)}"><meta property="og:description" content="${escHtml(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="https://usekeldrin.co/stockid/${a}"><meta property="og:image" content="https://usekeldrin.co/stockid/${a}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://usekeldrin.co/stockid/${a}.png"><link rel="canonical" href="https://usekeldrin.co/stockid/${a}"><meta http-equiv="refresh" content="0; url=/stockid?address=${a}"></head>
 <body style="background:#000;color:#fff;font-family:system-ui;text-align:center;padding:40px"><p><a style="color:#fff" href="/stockid?address=${a}">See this Stock ID</a></p></body></html>`;
       return send(res, 200, html, "text/html; charset=utf-8", "public, max-age=60, s-maxage=600");
     }
