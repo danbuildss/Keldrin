@@ -12,6 +12,12 @@ type Out = { status: number; body: unknown };
 export const CONFIRMED_INTEGRATIONS: { name: string; since: string; evidence: string }[] = [];
 import { PAYOUT } from "../pipeline/payments.ts";
 
+/** keldrin's own wallets: the payout wallet plus any founder/test wallets listed in KELDRIN_INTERNAL_WALLETS
+ *  (comma-separated). Payments from these are internal tests, never external revenue (strategy v2). */
+export function internalWallets(env = process.env.KELDRIN_INTERNAL_WALLETS ?? ""): Set<string> {
+  return new Set([PAYOUT.toLowerCase(), ...env.split(",").map((w) => w.trim().toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w))]);
+}
+
 export async function stats(db: PGlite): Promise<Out> {
   const one = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0];
   const [assets, feeds, rounds, records, calendar, pools, runs] = await Promise.all([
@@ -33,7 +39,8 @@ export async function stats(db: PGlite): Promise<Out> {
     else {
       const rows = (await db.query<{ tx_hash: string; payer: string }>("SELECT tx_hash, payer FROM x402_payments WHERE chain_id = $1 ORDER BY block_number", [CHAIN_ID])).rows;
       const wallets = new Set(rows.map((r) => r.payer.toLowerCase()));
-      payments = { payments: rows.length, paying_wallets: wallets.size, external_paying_wallets: [...wallets].filter((w) => w !== PAYOUT).length, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
+      const internal = internalWallets();
+      payments = { payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
     }
   } catch {
     payments_unavailable_reason = "payment records unavailable right now";
@@ -60,7 +67,7 @@ export async function stats(db: PGlite): Promise<Out> {
         ...(payments_unavailable_reason ? { x402_payments_unavailable_reason: payments_unavailable_reason } : {}),
         confirmed_external_integrations: CONFIRMED_INTEGRATIONS,
       },
-      meta: { note: "Counts read from keldrin's database at request time (cached up to about 20 min); x402 payments are counted onchain from USDC transfers by keldrin's research robot every 8 h and stored (to_block and counted_at say how far). `external_paying_wallets` excludes only keldrin's payout wallet (which made the first test payment); a payment from any other wallet counts as external. `dex_pools_verified.count` is the pools served (latest CONFIRMED review); `discovered` is every pool found." },
+      meta: { note: "Counts read from keldrin's database at request time (cached up to about 20 min); x402 payments are counted onchain from USDC transfers by keldrin's research robot every 8 h and stored (to_block and counted_at say how far). `external_paying_wallets` excludes keldrin's own wallets (the payout wallet and listed founder/test wallets); payments from those are internal tests (`internal_test_payments`), not revenue. `dex_pools_verified.count` is the pools served (latest CONFIRMED review); `discovered` is every pool found." },
     },
   };
 }

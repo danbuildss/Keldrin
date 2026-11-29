@@ -63,14 +63,14 @@ if (!s.ok) {
     card(n(d.tokens_with_confirmed_corporate_actions ?? null), "with a confirmed corporate action on record", `${n(d.corporate_action_records_confirmed)} confirmed records (${n(d.corporate_actions_applied_confirmed ?? null)} applied onchain, the rest scheduled), plus ${n(d.calendar_entries)} announced calendar entries`),
     card(`${n(d.research_runs.ok)}/${n(d.research_runs.total)}`, "research runs ok", d.research_runs.last_finished_at ? `last ${esc(ago(d.research_runs.last_finished_at))} · ${esc(d.research_runs.last_outcome || "")}` : ""),
     // payments are shown only when the onchain count is available (no "unavailable" placeholder card)
-    ...(d.x402_payments ? [card(n(d.x402_payments.external_paying_wallets), "external paying wallets", "wallets other than keldrin's payout wallet that paid for an answer")] : []),
+    ...(d.x402_payments ? [card(n(d.x402_payments.external_paying_wallets), "external paying wallets", "wallets other than keldrin's own (payout and founder test wallets) that paid for an answer")] : []),
     card(n(d.confirmed_external_integrations.length), "confirmed integrations", d.confirmed_external_integrations.length ? d.confirmed_external_integrations.map((i) => esc(i.name)).join(", ") : "none confirmed yet"),
   ].join("");
   $("#asof").textContent = `Read ${s.body.meta?.as_of ? new Date(s.body.meta.as_of).toUTCString() : "now"} · ${s.body.meta?.note || ""}`;
   const p = d.x402_payments;
   if (p) $("#paysec").hidden = false;
   $("#pay").innerHTML = p
-    ? `<b>${n(p.payments)}</b> payment(s) of $0.05 USDC on Base, from <b>${n(p.paying_wallets)}</b> wallet(s), <b>${n(p.external_paying_wallets)}</b> external. ${p.transactions.map((t) => `<a class="mono" href="${basescan("tx", esc(t))}" target="_blank" rel="noopener">${esc(short(t))} ↗</a>`).join(" · ")}<br><span class="note">Payments by keldrin's payout wallet are tests, not adoption. Counted up to block ${esc(p.to_block)}.</span>`
+    ? `<b>${n(p.payments)}</b> payment(s) of $0.05 USDC on Base, from <b>${n(p.paying_wallets)}</b> wallet(s), <b>${n(p.external_paying_wallets)}</b> external. ${typeof p.internal_test_payments === "number" ? `${n(p.internal_test_payments)} internal test payment(s) from keldrin's own wallets, not revenue.` : ""} ${p.transactions.map((t) => `<a class="mono" href="${basescan("tx", esc(t))}" target="_blank" rel="noopener">${esc(short(t))} ↗</a>`).join(" · ")}<br><span class="note">Payments by keldrin's payout wallet are tests, not adoption. Counted up to block ${esc(p.to_block)}.</span>`
     : `Unavailable right now: ${esc(d.x402_payments_unavailable_reason || "onchain read failed")}. Nothing is shown rather than a guess.`;
 }
 </script>

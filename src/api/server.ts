@@ -15,7 +15,7 @@ import { assetRisk } from "./risk.ts";
 import { assetEarnings } from "./earnings.ts";
 import { assetAdoption, pairs, pairsOverview } from "./adoption.ts";
 import { coverageMap, MISSING_REASONS, UNKNOWN_COVERAGE } from "./coverage.ts";
-import { PAID, report, snapshot, triesLeft, trialUnavailable, trialUsedUp, useTry } from "./trial.ts";
+import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
 
 // Read-only API. Serves ONLY records whose latest review CONFIRMED the exact payload hash
 // (view `confirmed_records`). Phase 1: localhost only; deployment needs founder approval.
@@ -134,7 +134,8 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
     // Non-GET routes: the remote MCP endpoint (JSON-RPC over POST; every tool is read-only) and the website feedback form.
     const isMcp = p === "/mcp" && req.method === "POST";
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
-    if (req.method !== "GET" && !isMcp && !isFeedback) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     const retry = rateLimited(fwd || req.socket?.remoteAddress || "unknown");
     if (retry !== null) {
@@ -204,6 +205,8 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
       return send(res, out.status, out.status === 200 ? withMeta(out.body as Json) : (out.body as Json), undefined, out.status !== 200 ? "no-store" : (out.body as { data?: { x402_payments?: unknown } }).data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
     }
     if (p === "/v1/overview") {
+      // one cache key: a client query string would make the CDN rebuild the whole overview live on every call
+      if (url.search) { res.writeHead(308, { location: "/v1/overview", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" }); return res.end(); }
       let out = await overview(db);
       if (out.status === 200) lastOverview = { at: Date.now(), body: out.body as Json };
       else if (lastOverview && Date.now() - lastOverview.at < 30 * 60_000) {
@@ -234,7 +237,7 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
         records: r.rows[0].n,
         records_confirmed: c.rows[0].n,
         last_run: run.rows[0] ?? null,
-        limitations: ["Local Phase 1 build; data is as fresh as the last run.", "Announcements without a multiplier effect are only covered when the issuer record lists them."],
+        limitations: ["Data is as fresh as the last research run (daily; see last_run); NAV and DEX values are read live per request.", "Announcements without a multiplier effect are only covered when the issuer record lists them."],
       }));
     }
 
@@ -274,11 +277,12 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
     // Snapshot and report: 3 free complete answers per client per day, then 402 with the paid x402 links.
     if (p === "/v1/snapshot" || p === "/v1/report") {
       const client = fwd || req.socket?.remoteAddress || "unknown";
-      let left = await triesLeft(db as never, client);
-      if (left === -1) return send(res, 503, trialUnavailable().body as Json, undefined, "no-store");
-      if (left === 0) return send(res, 402, trialUsedUp().body as Json, undefined, "no-store");
+      // reserve the try first (atomic, refuses past the limit), give it back if the answer is incomplete
+      const left = await reserveTry(db as never, client);
+      if (left === "unavailable") return send(res, 503, trialUnavailable().body as Json, undefined, "no-store");
+      if (left === "used") return send(res, 402, trialUsedUp().body as Json, undefined, "no-store");
       const out = p === "/v1/snapshot" ? await snapshot(db) : await report(db, url.searchParams.get("token") ?? "");
-      if (out.status === 200) left = await useTry(db as never, client);
+      if (out.status !== 200) await refundTry(db as never, client);
       if (out.status === 200) res.setHeader("x-keldrin-free-tries-left", String(left));
       const b = out.body as Json;
       const body = out.status === 200 ? { ...b, meta: { as_of: new Date().toISOString(), schema_version: SCHEMA_VERSION, ...((b.meta as Json) ?? {}), free_tries_left_today: left, paid: PAID } } : b;

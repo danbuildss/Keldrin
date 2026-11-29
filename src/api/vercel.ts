@@ -15,6 +15,11 @@ export function normalisePath(url: string | undefined): string {
   const original = u.searchParams.get("__path");
   if (original !== null) {
     u.searchParams.delete("__path");
+    // Vercel also passes the rewrite's named segment (:path*) as a "path" query parameter; it is internal, not the
+    // client's (it made /v1/overview redirect to itself in #44). Dropped only when it repeats the rewritten path.
+    // Robust to the parameter's name: any parameter whose value just repeats the rewritten path is internal.
+    const bare = original.replace(/^\/+/, "").replace(/\/+$/, "");
+    for (const [k, v] of [...u.searchParams]) if (v.replace(/^\/+/, "").replace(/\/+$/, "") === bare) u.searchParams.delete(k);
     const qs = u.searchParams.toString();
     const path = ("/" + original.replace(/^\/+/, "")).replace(/\/+$/, "") || "/";
     return path + (qs ? "?" + qs : "");

@@ -9,7 +9,7 @@ import { marketContext } from "./marketContext.ts";
 import { liveDex } from "./dex.ts";
 import { marketNow } from "../lib/marketSession.ts";
 import { PACKAGE_VERSION } from "../version.ts";
-import { PAID, report, snapshot, triesLeft, trialUnavailable, trialUsedUp, useTry } from "./trial.ts";
+import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
 
 // Remote MCP server (Phase 9): Streamable HTTP, stateless, JSON responses (no SSE). POST /mcp with one JSON-RPC
 // message. Read-only tools that call the same functions as the REST API, so an agent gets exactly what the API
@@ -126,15 +126,18 @@ async function callTool(db: PGlite, name: unknown, args: Record<string, unknown>
       }
       case "get_snapshot":
       case "get_report": {
-        const before = await triesLeft(db as never, client);
-        if (before === -1) return { content: [{ type: "text", text: `FREE_TRIES_UNAVAILABLE: free tries can't be counted right now, so none are given. Paid (${PAID.price}, x402, ask the user first): ${name === "get_snapshot" ? PAID.snapshot : PAID.report}` }], structuredContent: trialUnavailable().body, isError: true };
-        if (before === 0) {
+        // reserve first (atomic), refund if the answer is incomplete: parallel calls can't exceed 3 a day
+        const left = await reserveTry(db as never, client);
+        if (left === "unavailable") return { content: [{ type: "text", text: `FREE_TRIES_UNAVAILABLE: free tries can't be counted right now, so none are given. Paid (${PAID.price}, x402, ask the user first): ${name === "get_snapshot" ? PAID.snapshot : PAID.report}` }], structuredContent: trialUnavailable().body, isError: true };
+        if (left === "used") {
           const used = trialUsedUp();
           return { content: [{ type: "text", text: `FREE_TRIES_USED: today's 3 free snapshots/reports are used. Each further answer is ${PAID.price} via x402: ${name === "get_snapshot" ? PAID.snapshot : PAID.report}${name === "get_report" ? "?token=<token>" : ""}. Ask the user before paying; never pay automatically.` }], structuredContent: used.body, isError: true };
         }
         const out = name === "get_snapshot" ? await snapshot(db) : await report(db, typeof args.token === "string" ? args.token : "");
-        if (out.status !== 200) return toolResult(out, () => "");
-        const left = await useTry(db as never, client);
+        if (out.status !== 200) {
+          await refundTry(db as never, client);
+          return toolResult(out, () => "");
+        }
         const body = out.body as { data: any; meta?: Record<string, unknown> };
         const withMeta = { ...body, meta: { ...(body.meta ?? {}), free_tries_left_today: left, paid: PAID } };
         return toolResult({ status: 200, body: withMeta }, (b) => name === "get_snapshot" ? `${b.data.count} verified stocks; market ${b.data.market.session}. ${left} free snapshot/report tries left today.` : `${b.data.symbol}: ${b.data.corporate_actions.length} corporate action(s), ${b.data.nav_daily_30d ? b.data.nav_daily_30d.meta.count + " daily NAV closes" : "no NAV feed"}, ${b.data.dex_pools?.pools_total ?? 0} DEX pools. ${left} free tries left today.`);

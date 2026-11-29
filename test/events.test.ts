@@ -37,6 +37,11 @@ test("event type and status classification", () => {
   assert.equal(dbFailureReason({ code: "ENOTFOUND", message: "getaddrinfo ENOTFOUND host" }), "dns_failed");
   assert.equal(dbFailureReason(new Error("DATABASE_URL is not set")), "not_configured");
   assert.equal(normalisePath("/apiary"), "/apiary");
+  // Vercel's rewrite also appends the named segment as ?path=… (internal): it must not look like a client query
+  assert.equal(normalisePath("/api/index?__path=/v1/overview&path=v1/overview"), "/v1/overview");
+  assert.equal(normalisePath("/api/index?__path=/v1/overview&path=v1%2Foverview"), "/v1/overview");
+  assert.equal(normalisePath("/api/index?__path=/v1/overview&path=v1/overview&x=1"), "/v1/overview?x=1");
+  assert.equal(normalisePath("/api/index?__path=/v1/pairs&path=other"), "/v1/pairs?path=other", "a client's own path= stays");
 });
 
 async function setup() {
@@ -174,3 +179,18 @@ test("bundled handler: within_days, supply_state, leaderboard sort and their val
   }
 });
 
+test("bundled handler: /v1/overview keeps one cache key; Vercel's internal path= never triggers the redirect", async () => {
+  const { db, srv } = await setup();
+  try {
+    const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    const r = await fetch(`${base}/v1/overview?x=${Math.random()}`, { redirect: "manual" });
+    assert.equal(r.status, 308);
+    assert.equal(r.headers.get("location"), "/v1/overview");
+    // exactly what Vercel sends for a plain /v1/overview: must NOT redirect (the #44 loop)
+    const v = await fetch(`${base}/api/index?__path=/v1/overview&path=v1/overview`, { redirect: "manual" });
+    assert.notEqual(v.status, 308);
+  } finally {
+    srv.close();
+    await db.close();
+  }
+});

@@ -1,6 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { createHash } from "node:crypto";
-import { TRIAL_CONSUME_SQL } from "../db/pg.ts";
+import { TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL } from "../db/pg.ts";
 import { assetCorporateActions } from "./assetActions.ts";
 import { listEvents, type ConsumerEvent } from "./events.ts";
 import { navHistory } from "./nav.ts";
@@ -34,7 +34,8 @@ const incomplete = (why: string) => err(503, "INCOMPLETE", `could not build a co
 // Shared across server instances: one row per (hashed client, UTC day) in Postgres, via trial_used / trial_consume
 // (which refuses past the limit). The client is the request IP, hashed with a secret salt; the raw IP is never stored.
 // Fail closed: if the counter can't be read, no free answer is given (FREE_TRIES_UNAVAILABLE), never unlimited ones.
-// Two parallel calls with the last try left can both be answered; that is bounded by the rate limit and accepted.
+// A try is reserved atomically BEFORE the answer is built (trial_consume refuses past the limit), and given back if the
+// answer is incomplete, so parallel calls can never get more than 3 complete answers a day.
 type CounterDb = { query: PGlite["query"]; writeOne?: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 const dayOf = (now: Date) => now.toISOString().slice(0, 10);
 /** Secret salt: TRIAL_SALT, else derived from the (secret) database URL. On Vercel with neither, hashing refuses. */
@@ -67,6 +68,28 @@ export async function useTry(db: CounterDb, client: string, now = new Date()): P
   } catch (e) {
     console.warn("free-try counter write failed:", (e as Error).message);
     return 0;
+  }
+}
+/** Reserve one free try before building an answer: tries left after this one, "used" (limit reached) or "unavailable". */
+export async function reserveTry(db: CounterDb, client: string, now = new Date()): Promise<number | "used" | "unavailable"> {
+  try {
+    const args = [clientHash(client), dayOf(now)];
+    const r = db.writeOne ? await db.writeOne(TRIAL_CONSUME_SQL, args) : await db.query<{ n: number }>(TRIAL_CONSUME_SQL, args);
+    const n = (r.rows[0] as { n?: number | null })?.n;
+    return n === null || n === undefined ? "used" : Math.max(0, FREE_TRIES_PER_DAY - Number(n));
+  } catch (e) {
+    console.warn("free-try counter unavailable (failing closed):", (e as Error).message);
+    return "unavailable";
+  }
+}
+/** Give back a reserved try (the answer was incomplete). Best effort: a failed refund only costs the caller one try. */
+export async function refundTry(db: CounterDb, client: string, now = new Date()): Promise<void> {
+  try {
+    const args = [clientHash(client), dayOf(now)];
+    if (db.writeOne) await db.writeOne(TRIAL_REFUND_SQL, args);
+    else await db.query(TRIAL_REFUND_SQL, args);
+  } catch (e) {
+    console.warn("free-try refund failed:", (e as Error).message);
   }
 }
 /** Kept for tests; the counter has no in-memory state any more. */

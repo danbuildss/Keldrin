@@ -11922,7 +11922,7 @@ async function pairs(db2, q) {
               l.config->'buy_tax_pct' AS buy_tax_pct, l.config->'sell_tax_pct' AS sell_tax_pct, l.config->'anti_snipe_enabled' AS anti_snipe_enabled,
               COALESCE(ps.swaps, 0) AS swaps, COALESCE(ps.vol, 0)::text AS vol, COALESCE(ps.tax, 0)::text AS tax, ps.last_trade_block::text AS last_trade_block
          FROM ok l JOIN assets a ON lower(a.contract_address)=lower(l.stock_token) LEFT JOIN ps ON ps.pool_ref = l.pool_ref
-        ORDER BY ${sort} LIMIT ${limit} OFFSET ${offset}`,
+        ORDER BY ${sort} LIMIT ${vs.length > 1 ? limit + offset : limit} OFFSET ${vs.length > 1 ? 0 : offset}`,
       args
     )).rows;
     for (const r of rows) {
@@ -11931,7 +11931,8 @@ async function pairs(db2, q) {
       out.push({ platform: v.platform, version: v.version, label: ADAPTERS[`${v.platform}:${v.version}`]?.label ?? v.platform, ...rest, creator: rest.creator || null, stock_volume_net: taxKnown ? amount(vol2, decimals) : null, platform_tax_in_stock: taxKnown ? amount(tax, decimals) : null, stock_volume_gross: amount((BigInt(vol2) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
     }
   }
-  return { status: 200, body: { data: out, meta: metaFor(vs, { total, limit, offset, note: "Community tokens are listed as facts about the stock's use, not as recommendations. keldrin does not rank, review or endorse community tokens." }) } };
+  const page = vs.length > 1 ? out.sort((a, b) => (q.get("sort") === "swaps" ? b.swaps - a.swaps : 0) || Number(BigInt(b.launch_block) - BigInt(a.launch_block)) || String(a.pool_ref).localeCompare(String(b.pool_ref))).slice(offset, offset + limit) : out;
+  return { status: 200, body: { data: page, meta: metaFor(vs, { total, limit, offset, note: "Community tokens are listed as facts about the stock's use, not as recommendations. keldrin does not rank, review or endorse community tokens." }) } };
 }
 
 // src/api/coverage.ts
@@ -12026,9 +12027,10 @@ function tls() {
   return process.env.PGSSL_NO_VERIFY === "1" ? { rejectUnauthorized: false } : { rejectUnauthorized: true, ...process.env.DATABASE_CA_CERT ? { ca: process.env.DATABASE_CA_CERT } : {} };
 }
 var TRIAL_CONSUME_SQL = "SELECT trial_consume($1, $2::date) AS n";
+var TRIAL_REFUND_SQL = "SELECT trial_refund($1, $2::date) AS n";
 var FEEDBACK_SQL = "SELECT feedback_submit($1, $2, $3, $4) AS result";
 var CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS result";
-var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, FEEDBACK_SQL, CONTACT_SQL]);
+var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL]);
 function openPg(connectionString) {
   if (!connectionString) throw new Error("DATABASE_URL is not set");
   const ssl = tls();
@@ -12089,24 +12091,24 @@ function salt() {
 function clientHash(client) {
   return createHash("sha256").update(salt() + "|" + client).digest("hex").slice(0, 32);
 }
-async function triesLeft(db2, client, now = /* @__PURE__ */ new Date()) {
-  try {
-    const r = await db2.query("SELECT trial_used($1, $2::date) AS n", [clientHash(client), dayOf(now)]);
-    return Math.max(0, FREE_TRIES_PER_DAY - Number(r.rows[0]?.n ?? 0));
-  } catch (e2) {
-    console.warn("free-try counter unavailable (failing closed):", e2.message);
-    return -1;
-  }
-}
-async function useTry(db2, client, now = /* @__PURE__ */ new Date()) {
+async function reserveTry(db2, client, now = /* @__PURE__ */ new Date()) {
   try {
     const args = [clientHash(client), dayOf(now)];
     const r = db2.writeOne ? await db2.writeOne(TRIAL_CONSUME_SQL, args) : await db2.query(TRIAL_CONSUME_SQL, args);
-    const n = Number(r.rows[0]?.n ?? FREE_TRIES_PER_DAY + 1);
-    return Math.max(0, FREE_TRIES_PER_DAY - n);
+    const n = r.rows[0]?.n;
+    return n === null || n === void 0 ? "used" : Math.max(0, FREE_TRIES_PER_DAY - Number(n));
   } catch (e2) {
-    console.warn("free-try counter write failed:", e2.message);
-    return 0;
+    console.warn("free-try counter unavailable (failing closed):", e2.message);
+    return "unavailable";
+  }
+}
+async function refundTry(db2, client, now = /* @__PURE__ */ new Date()) {
+  try {
+    const args = [clientHash(client), dayOf(now)];
+    if (db2.writeOne) await db2.writeOne(TRIAL_REFUND_SQL, args);
+    else await db2.query(TRIAL_REFUND_SQL, args);
+  } catch (e2) {
+    console.warn("free-try refund failed:", e2.message);
   }
 }
 var trialUnavailable = () => ({
@@ -12300,15 +12302,17 @@ async function callTool(db2, name, args, client) {
       }
       case "get_snapshot":
       case "get_report": {
-        const before = await triesLeft(db2, client);
-        if (before === -1) return { content: [{ type: "text", text: `FREE_TRIES_UNAVAILABLE: free tries can't be counted right now, so none are given. Paid (${PAID.price}, x402, ask the user first): ${name === "get_snapshot" ? PAID.snapshot : PAID.report}` }], structuredContent: trialUnavailable().body, isError: true };
-        if (before === 0) {
+        const left = await reserveTry(db2, client);
+        if (left === "unavailable") return { content: [{ type: "text", text: `FREE_TRIES_UNAVAILABLE: free tries can't be counted right now, so none are given. Paid (${PAID.price}, x402, ask the user first): ${name === "get_snapshot" ? PAID.snapshot : PAID.report}` }], structuredContent: trialUnavailable().body, isError: true };
+        if (left === "used") {
           const used = trialUsedUp();
           return { content: [{ type: "text", text: `FREE_TRIES_USED: today's 3 free snapshots/reports are used. Each further answer is ${PAID.price} via x402: ${name === "get_snapshot" ? PAID.snapshot : PAID.report}${name === "get_report" ? "?token=<token>" : ""}. Ask the user before paying; never pay automatically.` }], structuredContent: used.body, isError: true };
         }
         const out = name === "get_snapshot" ? await snapshot(db2) : await report(db2, typeof args.token === "string" ? args.token : "");
-        if (out.status !== 200) return toolResult(out, () => "");
-        const left = await useTry(db2, client);
+        if (out.status !== 200) {
+          await refundTry(db2, client);
+          return toolResult(out, () => "");
+        }
         const body = out.body;
         const withMeta2 = { ...body, meta: { ...body.meta ?? {}, free_tries_left_today: left, paid: PAID } };
         return toolResult({ status: 200, body: withMeta2 }, (b) => name === "get_snapshot" ? `${b.data.count} verified stocks; market ${b.data.market.session}. ${left} free snapshot/report tries left today.` : `${b.data.symbol}: ${b.data.corporate_actions.length} corporate action(s), ${b.data.nav_daily_30d ? b.data.nav_daily_30d.meta.count + " daily NAV closes" : "no NAV feed"}, ${b.data.dex_pools?.pools_total ?? 0} DEX pools. ${left} free tries left today.`);
@@ -12417,6 +12421,9 @@ var PAYOUT = "0xb98f0de777eea8c481b64e33d3e0066cea38fa91";
 
 // src/api/stats.ts
 var CONFIRMED_INTEGRATIONS = [];
+function internalWallets(env = process.env.KELDRIN_INTERNAL_WALLETS ?? "") {
+  return /* @__PURE__ */ new Set([PAYOUT.toLowerCase(), ...env.split(",").map((w) => w.trim().toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w))]);
+}
 async function stats(db2) {
   const one = async (sql, params = []) => (await db2.query(sql, params)).rows[0];
   const [assets, feeds, rounds, records, calendar, pools, runs] = await Promise.all([
@@ -12437,7 +12444,8 @@ async function stats(db2) {
     else {
       const rows = (await db2.query("SELECT tx_hash, payer FROM x402_payments WHERE chain_id = $1 ORDER BY block_number", [CHAIN_ID])).rows;
       const wallets = new Set(rows.map((r) => r.payer.toLowerCase()));
-      payments = { payments: rows.length, paying_wallets: wallets.size, external_paying_wallets: [...wallets].filter((w) => w !== PAYOUT).length, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
+      const internal = internalWallets();
+      payments = { payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
     }
   } catch {
     payments_unavailable_reason = "payment records unavailable right now";
@@ -12464,7 +12472,7 @@ async function stats(db2) {
         ...payments_unavailable_reason ? { x402_payments_unavailable_reason: payments_unavailable_reason } : {},
         confirmed_external_integrations: CONFIRMED_INTEGRATIONS
       },
-      meta: { note: "Counts read from keldrin's database at request time (cached up to about 20 min); x402 payments are counted onchain from USDC transfers by keldrin's research robot every 8 h and stored (to_block and counted_at say how far). `external_paying_wallets` excludes only keldrin's payout wallet (which made the first test payment); a payment from any other wallet counts as external. `dex_pools_verified.count` is the pools served (latest CONFIRMED review); `discovered` is every pool found." }
+      meta: { note: "Counts read from keldrin's database at request time (cached up to about 20 min); x402 payments are counted onchain from USDC transfers by keldrin's research robot every 8 h and stored (to_block and counted_at say how far). `external_paying_wallets` excludes keldrin's own wallets (the payout wallet and listed founder/test wallets); payments from those are internal tests (`internal_test_payments`), not revenue. `dex_pools_verified.count` is the pools served (latest CONFIRMED review); `discovered` is every pool found." }
     }
   };
 }
@@ -12576,7 +12584,7 @@ async function handle(db2, req, res) {
     const p = url.pathname.replace(/\/+$/, "") || "/";
     const isMcp = p === "/mcp" && req.method === "POST";
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
-    if (req.method !== "GET" && !isMcp && !isFeedback) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     const retry = rateLimited(fwd || req.socket?.remoteAddress || "unknown");
     if (retry !== null) {
@@ -12638,6 +12646,10 @@ async function handle(db2, req, res) {
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, out.status !== 200 ? "no-store" : out.body.data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
     }
     if (p === "/v1/overview") {
+      if (url.search) {
+        res.writeHead(308, { location: "/v1/overview", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" });
+        return res.end();
+      }
       let out = await overview(db2);
       if (out.status === 200) lastOverview = { at: Date.now(), body: out.body };
       else if (lastOverview && Date.now() - lastOverview.at < 30 * 6e4) {
@@ -12667,7 +12679,7 @@ async function handle(db2, req, res) {
         records: r.rows[0].n,
         records_confirmed: c.rows[0].n,
         last_run: run.rows[0] ?? null,
-        limitations: ["Local Phase 1 build; data is as fresh as the last run.", "Announcements without a multiplier effect are only covered when the issuer record lists them."]
+        limitations: ["Data is as fresh as the last research run (daily; see last_run); NAV and DEX values are read live per request.", "Announcements without a multiplier effect are only covered when the issuer record lists them."]
       }));
     }
     if (p === "/v1/calendar") {
@@ -12704,11 +12716,11 @@ async function handle(db2, req, res) {
     if (p === "/v1/market/session") return send(res, 200, meta({ data: marketNow(Math.floor(Date.now() / 1e3)) }), void 0, "no-store");
     if (p === "/v1/snapshot" || p === "/v1/report") {
       const client = fwd || req.socket?.remoteAddress || "unknown";
-      let left = await triesLeft(db2, client);
-      if (left === -1) return send(res, 503, trialUnavailable().body, void 0, "no-store");
-      if (left === 0) return send(res, 402, trialUsedUp().body, void 0, "no-store");
+      const left = await reserveTry(db2, client);
+      if (left === "unavailable") return send(res, 503, trialUnavailable().body, void 0, "no-store");
+      if (left === "used") return send(res, 402, trialUsedUp().body, void 0, "no-store");
       const out = p === "/v1/snapshot" ? await snapshot(db2) : await report(db2, url.searchParams.get("token") ?? "");
-      if (out.status === 200) left = await useTry(db2, client);
+      if (out.status !== 200) await refundTry(db2, client);
       if (out.status === 200) res.setHeader("x-keldrin-free-tries-left", String(left));
       const b = out.body;
       const body = out.status === 200 ? { ...b, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...b.meta ?? {}, free_tries_left_today: left, paid: PAID } } : b;
@@ -12837,6 +12849,8 @@ function normalisePath(url) {
   const original = u.searchParams.get("__path");
   if (original !== null) {
     u.searchParams.delete("__path");
+    const bare = original.replace(/^\/+/, "").replace(/\/+$/, "");
+    for (const [k, v] of [...u.searchParams]) if (v.replace(/^\/+/, "").replace(/\/+$/, "") === bare) u.searchParams.delete(k);
     const qs = u.searchParams.toString();
     const path = ("/" + original.replace(/^\/+/, "")).replace(/\/+$/, "") || "/";
     return path + (qs ? "?" + qs : "");
