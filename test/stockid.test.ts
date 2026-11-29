@@ -97,3 +97,18 @@ test("holder index daily update: adds first receipts, applies net balances, upda
     assert.equal(((await updateHolders(db, rpc, { lag: 30n })) as any).skipped, "up to date");
   } finally { await db.close(); }
 });
+
+import { walletKind } from "../src/pipeline/walletKind.ts";
+test("wallet kind: plain wallets, EIP-7702, ERC-4337 smart accounts and Safes are wallets; other contracts are not", async () => {
+  const mk = (code: string, ep: string | Error, thr: string | Error) => async (m: string, p: any[]) => {
+    if (m === "eth_getCode") return code;
+    const r = p[0].data === "0xb0d691fe" ? ep : thr;
+    if (r instanceof Error) throw r; return r;
+  };
+  const no = new Error("revert");
+  assert.equal(await walletKind(mk("0x", no, no), W(1)), "wallet");
+  assert.equal(await walletKind(mk("0xef0100" + "ab".repeat(20), no, no), W(1)), "wallet");
+  assert.equal(await walletKind(mk("0x363d", "0x0000000000000000000000005ff137d4b0fdcd49dca30c7cf57e578a026d2789", no), W(1)), "wallet");
+  assert.equal(await walletKind(mk("0x6080", no, word(2n)), W(1)), "wallet", "Safe with threshold 2");
+  assert.equal(await walletKind(mk("0x6080", no, no), W(1)), "contract");
+});
