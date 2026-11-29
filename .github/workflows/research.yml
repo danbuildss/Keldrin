@@ -33,13 +33,14 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npm test
-      - name: Discover, verify and store (Supabase, writer role)
+      - name: Discover and store (writer role); independent review (verifier role)
         run: node src/cli.ts discover --db=pg ${SYMBOLS:+--symbols=$SYMBOLS}
         env:
           SYMBOLS: ${{ inputs.symbols }}
           BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
           BASE_RPC_BEARER: ${{ secrets.BASE_RPC_BEARER }}
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
+          KELDRIN_VERIFIER_URL: ${{ secrets.KELDRIN_VERIFIER_URL }}
           KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
       - name: Reconcile with SEC and build the calendar

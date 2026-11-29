@@ -63,6 +63,9 @@ async function run() {
     if (ea !== null && ea > head.timestamp) work.push({ contract: a.contract_address, cp: null });
   });
   console.log(`pending scheduled updates: ${work.filter((w) => !w.cp).length}`);
+  // the independent review is read and written through the verifier's own login (strategy v2, audit M2); locally the
+  // same database file is used (a second PGlite handle on one directory is unsafe)
+  const vdb = DB_DIR === "pg" ? await openVerifierDb() : db;
   for (const w of work) {
     const asset = assets.find((a) => a.contract_address === w.contract)!;
     const ev = await gatherEvidence(w.contract, w.cp, head);
@@ -70,10 +73,11 @@ async function run() {
     if (ev.coinbase) await recordSource(db, { sha256: ev.coinbase.source.sha256, url: ev.coinbase.source.url, kind: "coinbase_corporate_action", status: ev.coinbase.source.status, bytes: ev.coinbase.source.bytes, retrievedAt: ev.coinbase.source.retrievedAt, rights: "unknown" });
     const rec = buildIssuerActionRecord(ev, asset);
     const ins = await insertRecord(db, rec);
-    const stored = (await db.query<{ payload: IssuerActionRecord }>("SELECT payload FROM records WHERE record_id=$1 AND revision=$2", [rec.record_id, ins.revision])).rows[0].payload;
+    // the verifier re-reads the stored record through its own login, re-derives the evidence and appends its review
+    const stored = (await vdb.query<{ payload: IssuerActionRecord }>("SELECT payload FROM records WHERE record_id=$1 AND revision=$2", [rec.record_id, ins.revision])).rows[0].payload;
     const review = await verifyIssuerAction(JSON.parse(JSON.stringify(stored)));
     if (review.payload_sha256 !== ins.hash) throw new Error(`hash disagreement for ${rec.record_id}: research ${ins.hash} vs verifier ${review.payload_sha256}`);
-    await insertReview(db, review);
+    await insertReview(vdb, review);
     writeFileSync(join(OUT, `${rec.record_id.replace(/[:]/g, "_")}.json`), JSON.stringify({ record: stored, payload_sha256: ins.hash, review }, null, 1) + "\n");
     results.push({ record_id: rec.record_id, symbol: rec.asset.symbol, verdict: review.verdict, revision: ins.revision, created: ins.created, flags: rec.flags });
     console.log(`  ${review.verdict.padEnd(9)} ${rec.asset.symbol.padEnd(8)} ${rec.action.status} ${rec.action.effective?.block ?? "pending"} ratio ${rec.action.ratio} [${rec.flags.join(",")}]`);
@@ -93,6 +97,7 @@ async function run() {
   await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, head_block, rpc_calls, outcome, summary) VALUES ($1,'discover',$2,now(),$3,$4,$5,$6)", [runId, started, head.number.toString(), rpcCalls, "ok", JSON.stringify(summary)]);
   writeFileSync(join(OUT, "_last_run.json"), JSON.stringify(summary, null, 1) + "\n");
   console.log(`done: ${results.length} record(s); verdicts ${JSON.stringify(summary.verdicts)}; rpc calls ${rpcCalls}`);
+  if (vdb !== db) await vdb.close();
   await db.close();
 }
 

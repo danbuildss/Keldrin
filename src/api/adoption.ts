@@ -240,12 +240,16 @@ export async function pairs(db: PGlite, q: URLSearchParams): Promise<Out> {
               l.config->'buy_tax_pct' AS buy_tax_pct, l.config->'sell_tax_pct' AS sell_tax_pct, l.config->'anti_snipe_enabled' AS anti_snipe_enabled,
               COALESCE(ps.swaps, 0) AS swaps, COALESCE(ps.vol, 0)::text AS vol, COALESCE(ps.tax, 0)::text AS tax, ps.last_trade_block::text AS last_trade_block
          FROM ok l JOIN assets a ON lower(a.contract_address)=lower(l.stock_token) LEFT JOIN ps ON ps.pool_ref = l.pool_ref
-        ORDER BY ${sort} LIMIT ${limit} OFFSET ${offset}`, args)).rows;
+        ORDER BY ${sort} LIMIT ${vs.length > 1 ? limit + offset : limit} OFFSET ${vs.length > 1 ? 0 : offset}`, args)).rows;
     for (const r of rows) {
       const { decimals, vol, tax, ...rest } = r;
       const taxKnown = !!ADAPTERS[`${v.platform}:${v.version}`]?.feeFilter;
       out.push({ platform: v.platform, version: v.version, label: ADAPTERS[`${v.platform}:${v.version}`]?.label ?? v.platform, ...rest, creator: rest.creator || null, stock_volume_net: taxKnown ? amount(vol, decimals) : null, platform_tax_in_stock: taxKnown ? amount(tax, decimals) : null, stock_volume_gross: amount((BigInt(vol) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
     }
   }
-  return { status: 200, body: { data: out, meta: metaFor(vs, { total, limit, offset, note: "Community tokens are listed as facts about the stock's use, not as recommendations. keldrin does not rank, review or endorse community tokens." }) } };
+  // several platforms: each query returned its first offset+limit rows; merge them in the same order, then page once
+  const page = vs.length > 1
+    ? out.sort((a, b) => (q.get("sort") === "swaps" ? (b.swaps as number) - (a.swaps as number) : 0) || Number(BigInt(b.launch_block as string) - BigInt(a.launch_block as string)) || String(a.pool_ref).localeCompare(String(b.pool_ref))).slice(offset, offset + limit)
+    : out;
+  return { status: 200, body: { data: page, meta: metaFor(vs, { total, limit, offset, note: "Community tokens are listed as facts about the stock's use, not as recommendations. keldrin does not rank, review or endorse community tokens." }) } };
 }

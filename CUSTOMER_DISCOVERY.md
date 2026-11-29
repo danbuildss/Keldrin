@@ -16,6 +16,19 @@ Detail lives in `docs/DEMAND_MATRIX.md` (needs → capabilities), `docs/INTEGRAT
 | CD-004/005 | Stanislou, Clanker ecosystem | Telegram (relayed by founder) | **Tested the API** (NVDAc); said verifiable NAV and market session are useful; specific request: Clanker v5 pool support and wider coverage | API tested, positive feedback; **not** a partner or integration | Founder replies (drafts in CD-005 below); research done: docs/research/CLANKER_V5.md, ASSET_COVERAGE_AUDIT.md, STOCK_PAIR_INTELLIGENCE.md. Build only after founder approval |
 | CD-002 | Bankr (agent / team) | Reply to founder's brief | Specific requests (fields, statuses, diff feed, late flag) plus an offer to host x402 | Interested; no commitment | Founder shares the live API; ask them to test `/v1/events` against GOOGLc (Dec 14) and NVDAc (Dec 23) |
 
+## Evidence classes (strategy v2, 2026-11-29)
+Every traction claim belongs to exactly one class. Only the last four count as external adoption.
+
+| Class | Definition | Today |
+|---|---|---|
+| Indexed ecosystem activity | Launches, trades and pools keldrin **covers** onchain: coverage, not activity keldrin generated | 8,073 launches, 138,075 trades (Clanker v5 + Bankr) |
+| Internal API use | keldrin's own site, robot, tests, monitoring, and the founder (including the founder-built Bankr app, CD-008) | Not measured separately yet (usage logging: strategy Phase 3) |
+| Internal test payments | x402 payments from keldrin's own wallets (payout wallet, listed founder/test wallets) | 3 payments, $0.15, all internal |
+| External developer testing | An outside developer reports calling the API | CD-004/005 (Stanislou, reported by him; no logs); CD-002 Bankr's agent reviewed the product |
+| External recurring API use | The same outside client returning over several days, measured | **0 measured** (no instrumentation yet) |
+| Confirmed external production integration | An outside product calls keldrin in production, confirmed by them | **0** |
+| External paying customers | x402 payments from wallets that aren't keldrin's | **0** (`/v1/stats` `external_paying_wallets`) |
+
 ## CD-001 — Hector (2026-11-27)
 - **Context:** the founder asked Stocks Maxxing builders which financial data or infrastructure they use, struggle to access or build themselves, and described Keldrin as an autonomous stock-intelligence agent and API.
 - **Verbatim:**
@@ -109,17 +122,11 @@ Full record: `docs/BUILDER_INTERVIEWS.md` §1.
 - **Found while validating:** the stdio bridge (`npx keldrin mcp`) forwarded the server's multi-line JSON, but MCP's stdio transport needs one message per line. Fixed on the server, so the published CLI is fixed as soon as this is deployed; the CLI also re-serialises from its next release.
 - **Next:** founder asks Alex whether /agents makes it obvious within a minute how to connect an agent.
 
-## CD-008 — Bankr builds an app on keldrin (2026-11-28)
-- **Evidence (strongest so far, below payment):** Bankr's agent built and published "Tokenized Stock Adoption" on Bankr's app platform, https://bankr.bot/apps/keldrin-adoption, using keldrin's public API (leaderboard, pairs, events).
-- **Review before publishing:** the founder checked it against keldrin's live data and asked for fixes, which Bankr made:
-  - per-platform last trade;
-  - volume labelled as stock tokens, gross;
-  - "stocks with launches", not "stocks tracked";
-  - a legend for the NAV dots;
-  - "data by keldrin" linked.
-  - Attribution and "not affiliated or endorsed" are shown.
-- **Status:** a third-party product built on keldrin. **Not a partnership**; nothing announced as one. Bankr mentioned rewards for consistency; terms requested in writing, nothing agreed.
-- **Next:** watch usage; ask Bankr which endpoints the app calls most and what it needs next.
+## CD-008 — keldrin-powered app on Bankr's app platform (2026-11-28; corrected 2026-11-29)
+- **What it is:** "Tokenized Stock Adoption", https://bankr.bot/apps/keldrin-adoption. **The founder built it through the founder's own Bankr account**, using Bankr's app builder and keldrin's public API (leaderboard, pairs, events).
+- **Correction (founder, 2026-11-29):** earlier notes called this "the first outside product built on keldrin" and "Bankr built an app". Both were wrong. It shows that keldrin's API can power an app in an external environment. **It is not independent customer adoption** and is classed as *internal use* below.
+- **Review:** the app's numbers were checked against keldrin's live data; volume is labelled as stock tokens (gross); attribution and "not affiliated or endorsed" are shown.
+- **Status:** not a partnership. Bankr mentioned rewards for consistency; terms requested in writing, nothing agreed.
 
 ## CD-009 — SENTO asks to be included (2026-11-29)
 - **Verbatim (as relayed by the founder):** "Would love to have SENTO in there too. Our API already has data endpoints for token info, prices and quote assets, so plugging those in first is probably the fastest way: https://sento.fun/docs/api — Happy to help if you need anything!"

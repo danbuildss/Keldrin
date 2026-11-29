@@ -17,10 +17,10 @@ keldrin.vercel.app unchanged. All references moved to usekeldrin.co (PR); CLI 0.
 clicks. **Vercel shows an overdue invoice (payment failed): the founder must pay it or both domains go offline.**
 SENTO research done (docs/research/SENTO.md); waiting on SENTO's reply.
 
-**Bankr built an app on keldrin's API (2026-11-28):** https://bankr.bot/apps/keldrin-adoption, a Tokenized Stock
-Adoption dashboard using /v1/adoption/leaderboard, /v1/pairs and /v1/events. It is the first outside product built on
-keldrin. Founder reviewed it against our data before it went public (volume labelled as stock tokens, gross; NAV-dot
-legend accurate; "data by keldrin", not affiliated). Not a partnership; reward terms still requested in writing.
+**keldrin-powered app on Bankr's platform (2026-11-28, corrected 2026-11-29):** https://bankr.bot/apps/keldrin-adoption
+was built by the founder through the founder's own Bankr account. It proves the API can power an external app; it is
+**not** independent adoption (CUSTOMER_DISCOVERY.md evidence classes). External recurring users: 0 measured; external
+paying customers: 0.
 Video A rendered with live numbers (docs/launch-video). CLI 0.7.2 on npm. Open audit items: free-try race, overview
 cache bypass (needs a Vercel preview test), writer review grants on core tables, role tests in CI.
 

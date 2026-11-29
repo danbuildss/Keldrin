@@ -113,3 +113,50 @@ test("reader role: feedback is insert-only through feedback_submit; nobody but t
     await admin.end();
   }
 });
+
+// Strategy v2 Phase 1: reserve-first free tries with refund, the verifier login for corporate-action reviews, contact privacy
+test("reader role: a free try is reserved before the answer and refunded if incomplete; never more than 3 a day", { skip: !ADMIN && "set KELDRIN_TEST_PG_ADMIN to run" }, async () => {
+  const { admin, readerUrl } = await setup();
+  const r = openPg(readerUrl + "?sslmode=disable");
+  const { reserveTry, refundTry, triesLeft } = await import("../src/api/trial.ts");
+  try {
+    const now = new Date("2026-11-29T12:00:00Z");
+    // 10 parallel reservations with 3 tries: exactly 3 succeed
+    const got = await Promise.all(Array.from({ length: 10 }, () => reserveTry(r as never, "198.51.100.9", now)));
+    assert.equal(got.filter((x) => typeof x === "number").length, 3);
+    assert.equal(got.filter((x) => x === "used").length, 7);
+    // an incomplete answer gives its try back
+    await refundTry(r as never, "198.51.100.9", now);
+    assert.equal(await triesLeft(r as never, "198.51.100.9", now), 1);
+    assert.equal(await reserveTry(r as never, "198.51.100.9", now), 0);
+    assert.equal(await reserveTry(r as never, "198.51.100.9", now), "used");
+    await assert.rejects(r.query("SELECT trial_refund('00000000000000000000000000000000', '2026-11-29'::date)"), "outside writeOne the session is read-only");
+  } finally {
+    await r.close();
+    await admin.end();
+  }
+});
+
+test("verifier role: reads records and appends corporate-action reviews; cannot write records; contact stays private", { skip: !ADMIN && "set KELDRIN_TEST_PG_ADMIN to run" }, async () => {
+  const { admin, writerUrl, readerUrl } = await setup();
+  await admin.query("ALTER ROLE keldrin_verifier WITH LOGIN PASSWORD 'test-only'");
+  const v = new URL(writerUrl); v.username = "keldrin_verifier";
+  const w = openPgWriter(writerUrl + "?sslmode=disable") as unknown as PGlite;
+  const vd = openPgWriter(v.toString() + "?sslmode=disable") as unknown as PGlite;
+  const r = openPg(readerUrl + "?sslmode=disable");
+  try {
+    await upsertAsset(w, asset);
+    const ins = await insertRecord(w, structuredClone(fx.record));
+    const stored = (await vd.query<{ payload: any }>("SELECT payload FROM records WHERE record_id=$1", [fx.record.record_id])).rows[0];
+    assert.ok(stored, "the verifier can read the record it reviews");
+    await insertReview(vd, { review_id: "v1", record_id: fx.record.record_id, revision: ins.revision, payload_sha256: ins.hash, verdict: "CONFIRMED", reviewer: "verifier", claims: [], limitations: [], checked_at: new Date().toISOString() } as never);
+    await assert.rejects(insertRecord(vd, { ...structuredClone(fx.record), record_id: "kld:x" }), "the verifier cannot write research records");
+    // contact requests: nobody but the owner can read them
+    for (const db of [r, w, vd]) await assert.rejects(db.query("SELECT * FROM contact_requests"));
+  } finally {
+    await r.close();
+    await (w as any).close();
+    await (vd as any).close();
+    await admin.end();
+  }
+});

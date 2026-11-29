@@ -94,3 +94,5 @@ Phase 2 (2026-11-27): DONE — gate passed (BACKEND_PROOF.md). P2-01 SEC calenda
 | T075 | P2 | Publish keldrin CLI 0.7.2 to npm (stdio re-serialise fix) | WAITING: founder approval to publish | |
 | T076 | P1 | Bankr app on keldrin's API (bankr.bot/apps/keldrin-adoption) | LIVE 2026-11-28; reviewed by founder | CD-008 |
 | T077 | P1 | Audit follow-ups: free-try reserve-first, overview cache key (Vercel preview), writer review grants, role tests in CI | OPEN | docs/audit |
+| T078 | P0 | Strategy v2 Phase 1: traction corrections, reserve-first free tries, overview cache key, verifier login for corporate-action reviews (step 1; step 2 revoke after a robot run), role tests, small fixes | BUILT 2026-11-29 | docs/STRATEGY_V2.md |
+| T079 | P0 | Strategy v2 Phases 2–7 (onboarding, usage measurement, Asset Check, weekly dataset, SENTO, demo) | APPROVED, queued | docs/STRATEGY_V2.md |
