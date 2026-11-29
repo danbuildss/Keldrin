@@ -133,6 +133,14 @@ A first real payment settled on 2026-11-28 ([tx](https://basescan.org/tx/0x5c366
 
 Live numbers and methodology: [Transparency](https://usekeldrin.co/transparency).
 
+## Community
+
+- Website: https://usekeldrin.co
+- X: https://x.com/usekeldrin
+- Telegram: https://t.me/usekeldrin
+
+keldrin has no token. Anything claiming to be a keldrin token is not ours.
+
 ## Docs
 
 | | |

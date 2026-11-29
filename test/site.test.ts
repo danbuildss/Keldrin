@@ -75,3 +75,18 @@ test("privacy and terms: one page, linked from every footer, naming everything k
   assert.match(html, /href="\/legal"/, "home footer links the page");
   assert.match(readFileSync(new URL("../public/site.js", import.meta.url), "utf8"), /href="\/legal"/, "shared footer links the page");
 });
+
+test("community: official X and Telegram links with their brand marks on home, product footer, Stock ID, docs and contact", () => {
+  const read = (f: string) => readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8");
+  const X_MARK = "M18.244 2.25h3.308l-7.227 8.26", TG_MARK = "M11.944 0A12 12 0 0 0 0 12";
+  for (const f of ["index.html", "site.js", "stockid.html", "stockid/stats.html", "contact.html"]) {
+    const page = read(f);
+    assert.match(page, /href="https:\/\/t\.me\/usekeldrin"/, `${f}: Telegram link`);
+    assert.match(page, /href="https:\/\/x\.com\/usekeldrin"/, `${f}: X link`);
+    assert.ok(page.includes(X_MARK) && page.includes(TG_MARK), `${f}: official marks, not generic icons`);
+  }
+  assert.match(read("docs.html"), /href="https:\/\/t\.me\/usekeldrin"/);
+  // the community line after a Stock ID reveal is optional, never a requirement
+  assert.match(read("stockid.html"), /Optional\. Your Stock ID never depends on it\./);
+  assert.doesNotMatch(read("stockid.html"), /join to (reveal|unlock|get)/i);
+});
