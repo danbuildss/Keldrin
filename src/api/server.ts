@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { PGlite } from "@electric-sql/pglite";
 import { CHAIN_ID, SCHEMA_VERSION } from "../config.ts";
@@ -9,6 +10,7 @@ import { assetCorporateActions } from "./assetActions.ts";
 import { marketNow } from "../lib/marketSession.ts";
 import { liveDex } from "./dex.ts";
 import { handleMcp } from "./mcp.ts";
+import { clientKind, clientName, logRequest, routeTemplate, usageSummary } from "./usage.ts";
 import { submitContact, submitFeedback } from "./feedback.ts";
 import { overview, stats } from "./stats.ts";
 import { assetRisk } from "./risk.ts";
@@ -126,7 +128,29 @@ async function readBody(req: IncomingMessage, max: number): Promise<string | nul
   return Buffer.concat(chunks).toString("utf8");
 }
 
+/** Every request: answer it, then append one row to the private request log before the response is finished
+ *  (strategy v2 Phase 3; src/api/usage.ts). Logging is bounded to 250 ms and can never change an answer. */
 export async function handle(db: PGlite, req: IncomingMessage, res: ServerResponse) {
+  const started = Date.now();
+  if (req.method === "OPTIONS") return handleRoute(db, req, res);
+  const end = res.end.bind(res) as (...a: unknown[]) => ServerResponse;
+  let logged = false;
+  (res as unknown as { end: (...a: unknown[]) => ServerResponse }).end = (...args: unknown[]) => {
+    if (logged) return end(...args);
+    logged = true;
+    const path = (new URL(req.url ?? "/", "http://localhost").pathname.replace(/\/+$/, "") || "/");
+    const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
+    void logRequest(db as never, {
+      route: routeTemplate(path, res.statusCode), method: req.method ?? "GET", status: res.statusCode, ms: Date.now() - started,
+      kind: clientKind(req, path), name: clientName(req), tool: (req as unknown as { keldrinTool?: string }).keldrinTool ?? null,
+      client: fwd || req.socket?.remoteAddress || "unknown", internal: req.headers["x-keldrin-internal"] === "1",
+    }).finally(() => end(...args));
+    return res;
+  };
+  return handleRoute(db, req, res);
+}
+
+async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse) {
   try {
     if (req.method === "OPTIONS") return send(res, 204, "", "text/plain");
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -165,6 +189,8 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
       } catch {
         return send(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, undefined, "no-store");
       }
+      const m = msg as { method?: unknown; params?: { name?: unknown } } | null;
+      if (m && m.method === "tools/call" && typeof m.params?.name === "string" && /^[a-z_]{1,40}$/.test(m.params.name)) (req as unknown as { keldrinTool?: string }).keldrinTool = m.params.name;
       const out = await handleMcp(db, msg, fwd || req.socket?.remoteAddress || "unknown");
       if (out.body === null) return send(res, 202, "", "text/plain", "no-store");
       // compact, single-line JSON: the stdio bridge (`npx keldrin mcp`) forwards it as one line, as MCP's stdio transport requires
@@ -200,6 +226,15 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
 
+    // Private usage summary for the founder (strategy v2 Phase 3): needs KELDRIN_ADMIN_TOKEN (Vercel env), never cached
+    if (p === "/v1/internal/usage") {
+      const want = process.env.KELDRIN_ADMIN_TOKEN ?? "";
+      const got = String(req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "");
+      if (want.length < 24 || got.length !== want.length || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
+      const days = Math.min(90, Math.max(1, Number(url.searchParams.get("days")) || 7));
+      const u = await usageSummary(db as never, days, true);
+      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: new Date().toISOString() } } : err("UNAVAILABLE", "usage log unavailable"), undefined, "no-store");
+    }
     if (p === "/v1/stats") {
       const out = await stats(db);
       return send(res, out.status, out.status === 200 ? withMeta(out.body as Json) : (out.body as Json), undefined, out.status !== 200 ? "no-store" : (out.body as { data?: { x402_payments?: unknown } }).data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");

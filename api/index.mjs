@@ -8237,6 +8237,9 @@ var require_lib2 = __commonJS({
   }
 });
 
+// src/api/server.ts
+import { timingSafeEqual } from "node:crypto";
+
 // src/config.ts
 var CHAIN_ID = 8453;
 var RPC_URL = process.env.BASE_RPC_URL || "https://mainnet.base.org";
@@ -12027,10 +12030,11 @@ function tls() {
   return process.env.PGSSL_NO_VERIFY === "1" ? { rejectUnauthorized: false } : { rejectUnauthorized: true, ...process.env.DATABASE_CA_CERT ? { ca: process.env.DATABASE_CA_CERT } : {} };
 }
 var TRIAL_CONSUME_SQL = "SELECT trial_consume($1, $2::date) AS n";
+var REQUEST_LOG_SQL = "SELECT request_log($1, $2, $3, $4, $5, $6, $7, $8, $9) AS n";
 var TRIAL_REFUND_SQL = "SELECT trial_refund($1, $2::date) AS n";
 var FEEDBACK_SQL = "SELECT feedback_submit($1, $2, $3, $4) AS result";
 var CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS result";
-var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL]);
+var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL]);
 function openPg(connectionString) {
   if (!connectionString) throw new Error("DATABASE_URL is not set");
   const ssl = tls();
@@ -12365,6 +12369,46 @@ async function handleMcp(db2, raw, client = "mcp") {
   }
 }
 
+// src/api/usage.ts
+var ADDR3 = /0x[0-9a-fA-F]{40}/g;
+var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
+function routeTemplate(path, status) {
+  const t = path.replace(ADDR3, "{contract}").slice(0, 120);
+  if (status === 404 && !/^\/v1\/(assets|actions)\/\{contract\}/.test(t) && !/^\/v1\/actions\/[A-Za-z0-9:_.-]+$/.test(t)) return "(not found)";
+  return /^\/v1\/actions\/[^/]+$/.test(t) ? "/v1/actions/{record_id}" : t;
+}
+function clientKind(req, path) {
+  const ua = String(req.headers["user-agent"] ?? "");
+  if (path === "/mcp" && req.method === "POST") return "mcp";
+  if (/^keldrin-cli\//.test(ua)) return "cli";
+  const from = String(req.headers["origin"] ?? req.headers["referer"] ?? "");
+  if (/Mozilla\//.test(ua)) return SITES.test(from) ? "website" : "browser";
+  if (/curl|wget|python|requests|aiohttp|httpx|node|undici|axios|got|go-http|okhttp|java|ruby|php|deno|bun|postman|insomnia/i.test(ua)) return "script";
+  return "unknown";
+}
+function clientName(req) {
+  const v = String(req.headers["x-keldrin-client"] ?? "").trim();
+  return /^[A-Za-z0-9._/-]{1,40}$/.test(v) ? v : null;
+}
+async function logRequest(db2, row, ms = 250) {
+  try {
+    const args = [row.route, ["GET", "HEAD", "POST"].includes(row.method) ? row.method : "GET", row.status, Math.max(0, Math.round(row.ms)), row.kind, row.name ?? "", row.tool ?? "", clientHash(row.client), row.internal];
+    const write = db2.writeOne ? db2.writeOne(REQUEST_LOG_SQL, args) : db2.query(REQUEST_LOG_SQL, args);
+    let t;
+    await Promise.race([write, new Promise((r) => t = setTimeout(r, ms))]).finally(() => clearTimeout(t));
+  } catch {
+  }
+}
+async function usageSummary(db2, days, detail) {
+  try {
+    const r = await db2.query("SELECT usage_summary($1, $2) AS u", [days, detail]);
+    const u = r.rows[0]?.u;
+    return typeof u === "string" ? JSON.parse(u) : u ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // src/api/feedback.ts
 var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 var err2 = (status, code, message) => ({ status, body: { error: { code, message } } });
@@ -12450,10 +12494,12 @@ async function stats(db2) {
   } catch {
     payments_unavailable_reason = "payment records unavailable right now";
   }
+  const usage = await usageSummary(db2, 7, false);
   return {
     status: 200,
     body: {
       data: {
+        usage: usage ? { ...usage, note: "Requests that reached keldrin's API in the last 7 days, from its private request log (since " + String(usage.since ?? "logging start") + "). External excludes keldrin's own checks and requests made by keldrin's website. Answers served from the CDN cache are not counted, so the busiest routes are undercounted. 'clients' are hashed network addresses, not people: shared servers and changing IPs make them approximate." } : null,
         assets_tracked: assets.n,
         // null unless every token's supply has been read: a partial count would understate issued tokens
         assets_issued: assets.n > 0 && assets.issued + assets.not_issued === assets.n ? assets.issued : null,
@@ -12484,7 +12530,7 @@ async function overview(db2) {
 }
 
 // src/api/server.ts
-var ADDR3 = /^0x[0-9a-fA-F]{40}$/;
+var ADDR4 = /^0x[0-9a-fA-F]{40}$/;
 function send(res, status, body, type = "application/json", cacheOverride) {
   const cache3 = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
   res.writeHead(status, { "content-type": type, "cache-control": cache3, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS" });
@@ -12578,6 +12624,31 @@ async function readBody(req, max) {
   return Buffer.concat(chunks).toString("utf8");
 }
 async function handle(db2, req, res) {
+  const started = Date.now();
+  if (req.method === "OPTIONS") return handleRoute(db2, req, res);
+  const end = res.end.bind(res);
+  let logged = false;
+  res.end = (...args) => {
+    if (logged) return end(...args);
+    logged = true;
+    const path = new URL(req.url ?? "/", "http://localhost").pathname.replace(/\/+$/, "") || "/";
+    const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
+    void logRequest(db2, {
+      route: routeTemplate(path, res.statusCode),
+      method: req.method ?? "GET",
+      status: res.statusCode,
+      ms: Date.now() - started,
+      kind: clientKind(req, path),
+      name: clientName(req),
+      tool: req.keldrinTool ?? null,
+      client: fwd || req.socket?.remoteAddress || "unknown",
+      internal: req.headers["x-keldrin-internal"] === "1"
+    }).finally(() => end(...args));
+    return res;
+  };
+  return handleRoute(db2, req, res);
+}
+async function handleRoute(db2, req, res) {
   try {
     if (req.method === "OPTIONS") return send(res, 204, "", "text/plain");
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -12614,6 +12685,8 @@ async function handle(db2, req, res) {
       } catch {
         return send(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, void 0, "no-store");
       }
+      const m = msg;
+      if (m && m.method === "tools/call" && typeof m.params?.name === "string" && /^[a-z_]{1,40}$/.test(m.params.name)) req.keldrinTool = m.params.name;
       const out = await handleMcp(db2, msg, fwd || req.socket?.remoteAddress || "unknown");
       if (out.body === null) return send(res, 202, "", "text/plain", "no-store");
       return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");
@@ -12622,7 +12695,7 @@ async function handle(db2, req, res) {
     if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
-      if (contract && !ADDR3.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR4.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const status = url.searchParams.get("status");
       if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err3("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
       let since = null;
@@ -12641,6 +12714,14 @@ async function handle(db2, req, res) {
     }
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
+    if (p === "/v1/internal/usage") {
+      const want = process.env.KELDRIN_ADMIN_TOKEN ?? "";
+      const got = String(req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "");
+      if (want.length < 24 || got.length !== want.length || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      const days = Math.min(90, Math.max(1, Number(url.searchParams.get("days")) || 7));
+      const u = await usageSummary(db2, days, true);
+      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } : err3("UNAVAILABLE", "usage log unavailable"), void 0, "no-store");
+    }
     if (p === "/v1/stats") {
       const out = await stats(db2);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, out.status !== 200 ? "no-store" : out.body.data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
@@ -12684,7 +12765,7 @@ async function handle(db2, req, res) {
     }
     if (p === "/v1/calendar") {
       const contract = url.searchParams.get("contract");
-      if (contract && !ADDR3.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR4.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const state = url.searchParams.get("state");
       if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err3("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
       const snap = (await db2.query("SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY 2 DESC LIMIT 1")).rows[0];
@@ -12728,26 +12809,26 @@ async function handle(db2, req, res) {
     }
     const dm = p.match(/^\/v1\/assets\/([^/]+)\/dex$/);
     if (dm) {
-      if (!ADDR3.test(dm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR4.test(dm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await liveDex(db2, dm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body, void 0, "no-store");
     }
     const cm = p.match(/^\/v1\/assets\/([^/]+)\/(market-context|corporate-actions)$/);
     if (cm) {
-      if (!ADDR3.test(cm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR4.test(cm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
       const out = cm[2] === "market-context" ? await marketContext(db2, cm[1]) : await assetCorporateActions(db2, cm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body, void 0, cm[2] === "market-context" ? "no-store" : void 0);
     }
     const em = p.match(/^\/v1\/assets\/([^/]+)\/earnings$/);
     if (em) {
-      if (!ADDR3.test(em[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR4.test(em[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await assetEarnings(db2, em[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const adm = p.match(/^\/v1\/assets\/([^/]+)\/adoption$/);
     if (adm) {
-      if (!ADDR3.test(adm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR4.test(adm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const out = await assetAdoption(db2, adm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
@@ -12760,14 +12841,14 @@ async function handle(db2, req, res) {
     }
     const rm = p.match(/^\/v1\/assets\/([^/]+)\/risk$/);
     if (rm) {
-      if (!ADDR3.test(rm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR4.test(rm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
       const out = await assetRisk(db2, rm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const nm = p.match(/^\/v1\/assets\/([^/]+)\/nav\/history$/);
     if (nm) {
-      if (!ADDR3.test(nm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR4.test(nm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
       const out = await navHistory(db2, nm[1], url.searchParams);
       const body = out.status === 200 ? { ...out.body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...out.body.meta } } : out.body;
@@ -12775,7 +12856,7 @@ async function handle(db2, req, res) {
     }
     const am = p.match(/^\/v1\/assets\/([^/]+)$/);
     if (am) {
-      if (!ADDR3.test(am[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR4.test(am[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       const row = (await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [am[1]])).rows[0];
       if (!row) return send(res, 404, err3("UNKNOWN_ASSET", `no tracked asset ${am[1]}`, "GET /v1/assets lists tracked tokens"));
       return send(res, 200, ok(row));
@@ -12783,7 +12864,7 @@ async function handle(db2, req, res) {
     if (p === "/v1/actions") {
       let contract = url.searchParams.get("contract");
       const symbol = url.searchParams.get("symbol");
-      if (contract && !ADDR3.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR4.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
       if (!contract && symbol) {
         const m = (await db2.query("SELECT contract_address FROM assets WHERE symbol = $1", [symbol])).rows;
         if (m.length === 0) return send(res, 404, err3("UNKNOWN_SYMBOL", `no token with exact symbol ${symbol}`, "symbols are exact token symbols such as GOOGLc; prefer contract="));

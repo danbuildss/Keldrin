@@ -17,5 +17,7 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/status-check.mjs
+        env:
+          NODE_OPTIONS: --import ./scripts/internal-preload.mjs  # keldrin's own check: excluded from usage counts
       # every example on the docs page, run as a developer would paste it (curl, npx, Node fetch, Python stdlib)
       - run: node scripts/docs-examples.mjs

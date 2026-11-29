@@ -12,6 +12,10 @@ issued count shows on the site after its next run), `missing_explained`, `status
 (per network address), Bankr skill copy refreshed. 177 tests pass. Drafts for Bankr (fixes done, yes to the app with
 three conditions; skill-listing note) in docs/outreach/ADOPTION_LAUNCH_DRAFTS.md §6–7. Webhooks deferred.
 
+**Strategy v2 (2026-11-29):** Phase 1 (corrections, reliability) and Phase 2 (60-second onboarding, tested examples)
+live. Phase 3 usage measurement built: private request log (migrations 018/024 applied), public `usage` in /v1/stats
+and Transparency, private /usage page behind KELDRIN_ADMIN_TOKEN (founder sets it in Vercel), privacy page updated.
+
 **Domain (2026-11-29): usekeldrin.co is live.** DNS on Namecheap; Vercel: apex = Production, www → 308 → apex,
 keldrin.vercel.app unchanged. All references moved to usekeldrin.co (PR); CLI 0.7.3 and MCP registry republish are founder
 clicks. **Vercel shows an overdue invoice (payment failed): the founder must pay it or both domains go offline.**
