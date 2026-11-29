@@ -50,7 +50,7 @@
 <aside aria-label="Contents">
 <b>Start</b><a href="#intro">Introduction</a><a href="#start60">First request in 60 s</a><a href="#quickstart">Quickstart</a><a href="/agents">Agent integration guide</a><a href="#coverage">Data and coverage</a>
 <b>Interfaces</b><a href="#api">REST API reference</a><a href="#examples">Requests and responses</a><a href="#mcp">MCP server</a><a href="#cli">CLI</a><a href="#skill">Agent skill</a>
-<b>Data</b><a href="#nav">Historical NAV</a><a href="#actions">Corporate actions</a><a href="#context">Market context</a><a href="#dex">DEX pricing and liquidity</a><a href="#earnings">Earnings releases</a><a href="#adoption">Onchain adoption</a>
+<b>Data</b><a href="#asset-check">Asset Check</a><a href="#nav">Historical NAV</a><a href="#actions">Corporate actions</a><a href="#context">Market context</a><a href="#dex">DEX pricing and liquidity</a><a href="#earnings">Earnings releases</a><a href="#adoption">Onchain adoption</a>
 <b>Trust</b><a href="#verification">Verification</a><a href="#freshness">Freshness and sessions</a><a href="#errors">Errors and unknown states</a>
 <b>Using it</b><a href="#x402">x402 payments</a><a href="#limits">Pricing and rate limits</a><a href="#usage">Usage records</a><a href="#limitations">Known limitations</a><a href="#support">Support and contact</a>
 </aside>
@@ -99,7 +99,7 @@ print(data["symbol"], "NAV", data["nav"]["nav"], "round", data["nav"]["round_id"
 <p><b>No MCP client?</b> The same tool call over plain HTTP:</p>
 <pre data-copy data-example="mcp-curl" data-run="shell" data-expect="&quot;isError&quot;: ?false"><code>curl -s BASE/mcp -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_market_context","arguments":{"token":"0xb20000000000000000000078ee7ce2fE4908108C"}}}'</code></pre>
-<p>All 12 tools, more prompts, premium answers over x402 and a reproducible demo: <a href="/agents">agent integration guide</a>.</p>
+<p>All 13 tools, more prompts, premium answers over x402 and a reproducible demo: <a href="/agents">agent integration guide</a>.</p>
 
 <h3>3. CLI, for terminals and scripts</h3>
 <pre data-copy data-example="cli-context" data-run="shell" data-expect="NVDAc: market"><code>npx -y keldrin context NVDAc</code></pre>
@@ -160,6 +160,24 @@ npx -y keldrin mcp</code></pre>
 <p>An agent guide in plain Markdown: when to use keldrin, how to read each field, and the safety and payment rules. Point your agent at it:</p>
 <pre data-copy><code>Read BASE/skill.md and follow it.</code></pre>
 <p>Machine-readable summaries for agents: <a href="/llms.txt">/llms.txt</a>, <a href="/skill.md">/skill.md</a>, <a href="/start.md">/start.md</a>, <a href="/openapi.json">/openapi.json</a>.</p>
+
+<h2 id="asset-check">Asset Check</h2>
+<p>One call before an app or agent acts on a tokenized stock. It combines keldrin's verified answers into ten documented checks, each with a <code>result</code> (<code>pass</code>, <code>review</code>, <code>fail</code>, <code>unknown</code>, <code>info</code>), a reason <code>code</code>, the time it was observed and its evidence (feed and round id, pool and block, SEC filing):</p>
+<pre data-copy data-example="asset-check" data-run="shell" data-expect="&quot;status&quot;: ?&quot;(all_checks_passed|review_required|insufficient_information|verification_failed)&quot;"><code>curl -s BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/check</code></pre>
+<div class="scroll"><table><thead><tr><th>Check</th><th>What it establishes</th></tr></thead><tbody>
+<tr><td class="mono">identity</td><td>The contract matches Coinbase's registry and the chain</td></tr>
+<tr><td class="mono">issuance</td><td>Tokens actually exist (<code>registered_not_issued</code> fails)</td></tr>
+<tr><td class="mono">nav_feed</td><td>An official Chainlink NAV feed exists and passed keldrin's check</td></tr>
+<tr><td class="mono">nav_freshness</td><td>Fresh, held because the market is closed (expected), or unexpectedly stale (review)</td></tr>
+<tr><td class="mono">market_session</td><td>US regular session open (pass) or closed (review: the NAV does not move, the DEX may)</td></tr>
+<tr><td class="mono">dex_price</td><td>A live price from an independently verified pool</td></tr>
+<tr><td class="mono">nav_dex_gap</td><td>DEX vs NAV within 2% (pass) or beyond (review); flags when the gap reflects a closed market</td></tr>
+<tr><td class="mono">liquidity</td><td>Measured 2% depth (info). keldrin does not decide what is enough; its thin-market flag means review</td></tr>
+<tr><td class="mono">corporate_action</td><td>A dividend/split expected within 7 days, or overdue (review)</td></tr>
+<tr><td class="mono">multiplier</td><td>Current multiplier and shares per token (info)</td></tr>
+</tbody></table></div>
+<p><b>Status</b> is computed by fixed rules: <code>verification_failed</code> if any check fails; <code>insufficient_information</code> if identity or issuance is unknown, or neither an official NAV nor a verified DEX price exists; <code>review_required</code> if any check needs review (so every stock shows it while the market is closed); otherwise <code>all_checks_passed</code>. The full reason-code list is in <code>meta.reason_codes</code>. MCP: <code>check_asset</code>.</p>
+<p class="note">These are results of data checks, not advice. Asset Check never says a trade is safe, and <code>unknown</code> never means fine: your agent decides its own execution policy.</p>
 
 <h2 id="nav">Historical NAV</h2>
 <p><code>GET /v1/assets/{contract}/nav/history?interval=daily|round&amp;from=YYYY-MM-DD&amp;to=YYYY-MM-DD</code>. The Chainlink NAV is a total-return reference published by the feed: it already includes dividends and splits, so never apply the multiplier to it again. <code>daily</code> gives the last official in-session round per NYSE trading day; <code>round</code> gives every official round (paged with <code>limit</code>). Every point names its feed, phase, aggregator and round id, so you can re-read it with <code>getRoundData</code>. Missing days are listed, never filled. Only independently verified feeds are served (<code>503 NAV_NOT_VERIFIED</code> otherwise).</p>
@@ -250,6 +268,7 @@ nav("Docs");
 const EPS = [
   ["/v1/assets", "Every tracked token: identity, multiplier (WAD), supply_state (issued or not yet), coverage_level, capabilities and missing reasons in plain English"],
   ["/v1/assets/{contract}", "One token's identity record"],
+  ["/v1/assets/{contract}/check", "Asset Check: ten documented pre-execution checks with reason codes and evidence, plus a rule-based status (never \"safe to trade\")"],
   ["/v1/assets/{contract}/corporate-actions", "Verified dividends, splits and multiplier changes with evidence"],
   ["/v1/events", "Applied and upcoming corporate actions in one list, each with status_description (filter by status, contract; within_days=N for what's coming up)"],
   ["/v1/changes?since=…", "Events added or changed since a timestamp (poll this)"],

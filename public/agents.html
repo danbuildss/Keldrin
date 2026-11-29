@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>keldrin for AI agents: MCP, x402 and the agent guide</title>
-<meta name="description" content="Connect an AI agent to verified financial intelligence on tokenized stocks: remote MCP server with 12 read-only tools, REST API, CLI, example prompts, x402 premium answers and a reproducible demo. Built for Agentic Stock Finance.">
+<meta name="description" content="Connect an AI agent to verified financial intelligence on tokenized stocks: remote MCP server with 13 read-only tools, REST API, CLI, example prompts, x402 premium answers and a reproducible demo. Built for Agentic Stock Finance.">
 <meta property="og:title" content="keldrin for AI agents: MCP, x402 and the agent guide">
-<meta property="og:description" content="Connect an AI agent to verified financial intelligence on tokenized stocks: remote MCP server with 12 read-only tools, REST API, CLI, example prompts, x402 premium answers and a reproducible demo. Built for Agentic Stock Finance.">
+<meta property="og:description" content="Connect an AI agent to verified financial intelligence on tokenized stocks: remote MCP server with 13 read-only tools, REST API, CLI, example prompts, x402 premium answers and a reproducible demo. Built for Agentic Stock Finance.">
 <link rel="canonical" href="https://usekeldrin.co/agents">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://usekeldrin.co/agents">
@@ -78,9 +78,10 @@
 }</code></pre>
 <p>Endpoint: <code>BASE/mcp</code>, Streamable HTTP, stateless JSON responses, protocol 2025-06-18. No key. Also listed in the official MCP Registry. Agents without MCP can read <a href="/skill.md">/skill.md</a>, the plain-Markdown agent guide.</p></section>
 
-<section id="tools"><span class="label">Tools</span><h2>12 read-only tools</h2>
+<section id="tools"><span class="label">Tools</span><h2>13 read-only tools</h2>
 <p class="live" id="toolslive">Checking the live server…</p>
 <div class="scroll"><table><thead><tr><th>Tool</th><th>What it answers</th><th>Cost</th></tr></thead><tbody id="toolrows">
+<tr data-tool="check_asset"><td class="mono">check_asset</td><td><b>Check before acting</b><br>One call: identity, issuance, official NAV and freshness, market session, verified DEX price, NAV/DEX gap, measured liquidity, upcoming corporate actions and multiplier, each with a result, reason code and evidence. Never says a trade is safe.</td><td>free</td></tr>
 <tr data-tool="list_assets"><td class="mono">list_assets</td><td><b>Find tokens</b><br>Coinbase tokenized stocks on Base: symbol, contract, current multiplier and whether a verified NAV feed exists. Filter by name or symbol.</td><td>free</td></tr>
 <tr data-tool="get_market_context"><td class="mono">get_market_context</td><td><b>Is the price trustworthy now?</b><br>US session, the latest Chainlink NAV read live with round id and age, its freshness, and the DEX price with its gap vs NAV.</td><td>free</td></tr>
 <tr data-tool="get_corporate_actions"><td class="mono">get_corporate_actions</td><td><b>Dividends, splits, multipliers</b><br>Applied and upcoming corporate actions for one token, with multiplier before and after, SEC filing and onchain transaction.</td><td>free</td></tr>
@@ -99,6 +100,7 @@
 <section id="prompts"><span class="label">Try it</span><h2>Example prompts</h2>
 <p>After connecting keldrin, ask your agent:</p>
 <div class="prompts">
+  <div>"Before I act on NVDAc, run keldrin's asset check and explain every check that is not a pass."<small>check_asset</small></div>
   <div>"Is NVDAc's price on Base trustworthy right now? Show the Chainlink round id and how old the NAV is."<small>get_market_context</small></div>
   <div>"Is a dividend or split coming for NVDAc? Link the SEC filing."<small>get_corporate_actions</small></div>
   <div>"Which tokenized stocks have a verified NAV feed and DEX pools?"<small>list_assets · get_dex_price</small></div>
@@ -110,7 +112,7 @@
 </div></section>
 
 <section id="x402"><span class="label">Premium</span><h2>Premium answers through x402</h2>
-<p>Ten tools are free with fair use. Two premium tools, <code>get_snapshot</code> (every verified stock in one answer) and <code>get_report</code> (everything on one stock), give 3 free answers a day per network address. After that:</p>
+<p>Eleven tools are free with fair use. Two premium tools, <code>get_snapshot</code> (every verified stock in one answer) and <code>get_report</code> (everything on one stock), give 3 free answers a day per network address. After that:</p>
 <ol>
 <li>The tool returns <code>FREE_TRIES_USED</code> with the paid link. keldrin's MCP server never pays by itself.</li>
 <li>An agent with an x402 wallet, and the user's consent, calls <code>BASE/api/snapshot</code> or <code>BASE/api/report?token=…</code> and receives HTTP 402 with the terms: $0.05 USDC on Base (eip155:8453), scheme <code>exact</code>.</li>

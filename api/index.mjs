@@ -10147,6 +10147,42 @@ var keldrin_v1_default = {
         },
         operationId: "adoptionLeaderboard"
       }
+    },
+    "/v1/assets/{contract}/check": {
+      get: {
+        operationId: "assetCheck",
+        summary: "Asset Check: documented pre-execution checks in one call",
+        description: "Ten checks composed from keldrin's verified answers (identity, issuance, official NAV feed and freshness, market session, verified DEX price, NAV vs DEX gap with a 2% threshold, measured 2% liquidity depth, corporate actions within 7 days, multiplier), each with result (pass/review/fail/unknown/info), reason code, observed_at and evidence; plus a rule-based status (all_checks_passed, review_required, insufficient_information, verification_failed). Not advice; never a statement that a trade is safe. Read live, not cached.",
+        parameters: [
+          {
+            name: "contract",
+            in: "path",
+            required: true,
+            schema: {
+              type: "string",
+              pattern: "^0x[0-9a-fA-F]{40}$"
+            }
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Checks",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object"
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Bad address"
+          },
+          "404": {
+            description: "Unknown asset"
+          }
+        }
+      }
     }
   },
   components: {
@@ -12007,6 +12043,101 @@ async function coverageRows(db2) {
 // src/version.ts
 var PACKAGE_VERSION = "0.7.3";
 
+// src/api/assetCheck.ts
+var THRESHOLDS = { nav_dex_gap_review_pct: 2, corporate_action_window_days: 7 };
+var CODES = {
+  identity_verified: "Contract, symbol, decimals and multiplier match Coinbase's registry and the chain",
+  identity_mismatch: "The token's onchain identity does not match Coinbase's registry",
+  identity_not_checked: "The identity check is incomplete",
+  issued: "Tokens exist onchain (totalSupply > 0)",
+  registered_not_issued: "Coinbase lists the contract, but no tokens have been issued: nothing can be held or traded",
+  supply_unknown: "Total supply has not been read yet",
+  nav_feed_verified: "An official Chainlink NAV feed exists and passed keldrin's independent check",
+  no_nav_feed: "No official NAV feed is published or verified for this token",
+  nav_fresh: "The NAV updated within its normal in-session rhythm",
+  nav_held_market_closed: "The market is closed; the NAV is held at its last official value, as expected",
+  nav_unexpectedly_stale: "The NAV should have updated during the session and has not",
+  nav_freshness_unknown: "NAV freshness cannot be judged (no feed, or rhythm unknown)",
+  market_open: "The US regular session is open",
+  market_closed: "The US market is closed (pre/after hours, weekend or holiday): the NAV does not move, the DEX may",
+  market_calendar_not_covered: "The date is outside keldrin's NYSE calendar",
+  dex_price_verified: "A live DEX price was read from an independently verified pool",
+  no_verified_dex_price: "No verified DEX pool gave a usable price",
+  gap_within_threshold: "DEX price and NAV differ by no more than the threshold",
+  gap_over_threshold: "DEX price and NAV differ by more than the threshold",
+  gap_unavailable: "The gap cannot be computed (missing NAV or DEX price, or NAV withheld as stale)",
+  liquidity_measured: "Estimated depth for a 2% price move, from the verified main pool; the caller decides what is enough",
+  thin_market: "keldrin's thin-market flag is set for the main pool (depth below its documented floor)",
+  liquidity_unknown: "Depth cannot be measured (no verified pool)",
+  no_corporate_action_soon: "No corporate action is expected within the window",
+  corporate_action_within_window: "A corporate action is expected within the window: the multiplier may change",
+  corporate_action_overdue: "A declared corporate action is overdue: prices derived from the current multiplier may be stale",
+  multiplier_reported: "Current multiplier (shares per token = multiplier / 1e18)"
+};
+var check = (id, result, code, observed_at, evidence = null, extra = "") => ({ id, result, code, detail: CODES[code] + (extra ? ` (${extra})` : ""), observed_at, evidence });
+async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
+  const a = (await db2.query(
+    `SELECT contract_address, symbol, identity_state, multiplier_wad::text, identity->>'total_supply_raw' AS total_supply_raw, observed_block::text, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at FROM assets WHERE lower(contract_address) = lower($1)`,
+    [contract]
+  )).rows[0];
+  if (!a) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
+  const at = now.toISOString();
+  const [mc, cov, events] = await Promise.all([marketContext(db2, a.contract_address, now, readRound, readDex), coverageMap(db2).catch(() => null), listEvents(db2, { contract: a.contract_address }).catch(() => null)]);
+  const c = cov?.get(a.contract_address.toLowerCase()) ?? null;
+  const m = mc.status === 200 ? mc.body.data : null;
+  const checks = [];
+  const reg = { observed_block: a.observed_block, source: "Coinbase token list cross-checked against Base chain state (GET /v1/assets)" };
+  checks.push(a.identity_state === "verified" ? check("identity", "pass", "identity_verified", a.updated_at, reg) : a.identity_state === "mismatch" ? check("identity", "fail", "identity_mismatch", a.updated_at, reg) : check("identity", "unknown", "identity_not_checked", a.updated_at, reg));
+  const supply = a.total_supply_raw;
+  checks.push(supply === null || supply === void 0 ? check("issuance", "unknown", "supply_unknown", null) : BigInt(supply) > 0n ? check("issuance", "pass", "issued", a.updated_at, { total_supply_raw: supply, observed_block: a.observed_block }) : check("issuance", "fail", "registered_not_issued", a.updated_at, { total_supply_raw: supply, observed_block: a.observed_block }));
+  const navOk = !!m?.nav && !!m?.feed;
+  checks.push(navOk ? check("nav_feed", "pass", "nav_feed_verified", m.nav.read_at ?? at, { feed: m.feed, round_id: m.nav.round_id, phase_id: m.nav.phase_id }) : check("nav_feed", "unknown", "no_nav_feed", at, null, String(m?.nav_unavailable_reason ?? c?.missing?.nav_history ?? "no_nav_feed")));
+  const st = m?.staleness?.state;
+  checks.push(!navOk || !st || st === "unknown" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at) : st === "fresh" ? check("nav_freshness", "pass", "nav_fresh", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : st === "expected_closed" ? check("nav_freshness", "pass", "nav_held_market_closed", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : check("nav_freshness", "review", "nav_unexpectedly_stale", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s, threshold_s: m.staleness.threshold_s }));
+  const ses = m?.market?.session;
+  checks.push(!ses ? check("market_session", "unknown", "market_calendar_not_covered", at) : ses === "open" ? check("market_session", "pass", "market_open", at, { session: ses, next_close: m.market.next_close }) : ses === "calendar_not_covered" ? check("market_session", "unknown", "market_calendar_not_covered", at, { session: ses }) : check("market_session", "review", "market_closed", at, { session: ses, next_open: m.market.next_open }));
+  const dex = m?.dex;
+  const dexOk = !!dex?.price_usd;
+  checks.push(dexOk ? check("dex_price", "pass", "dex_price_verified", at, { price_usd: dex.price_usd, venue: dex.venue, pool: dex.pool, quote: dex.quote, block: dex.block }) : check("dex_price", "unknown", "no_verified_dex_price", at, null, String(dex?.unavailable_reason ?? "no_verified_pools")));
+  const gap = typeof dex?.nav_premium_pct === "number" ? dex.nav_premium_pct : null;
+  checks.push(gap === null ? check("nav_dex_gap", "unknown", "gap_unavailable", at, null, dex?.premium_unavailable_reason ?? "") : Math.abs(gap) <= THRESHOLDS.nav_dex_gap_review_pct ? check("nav_dex_gap", "pass", "gap_within_threshold", at, { gap_pct: gap, threshold_pct: THRESHOLDS.nav_dex_gap_review_pct, gap_reflects_market_closure: dex.gap_reflects_market_closure ?? null }) : check("nav_dex_gap", "review", "gap_over_threshold", at, { gap_pct: gap, threshold_pct: THRESHOLDS.nav_dex_gap_review_pct, gap_reflects_market_closure: dex.gap_reflects_market_closure ?? null }, dex.gap_reflects_market_closure ? "the market is closed, so the gap may reflect the closure" : ""));
+  checks.push(!dexOk || typeof dex.depth_2pct_usd !== "number" ? check("liquidity", "unknown", "liquidity_unknown", at) : dex.thin_market ? check("liquidity", "review", "thin_market", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool }) : check("liquidity", "info", "liquidity_measured", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool }));
+  if (events === null) checks.push(check("corporate_action", "unknown", "no_corporate_action_soon", null, null, "corporate actions unavailable right now"));
+  else {
+    const today = at.slice(0, 10), until = new Date(now.getTime() + THRESHOLDS.corporate_action_window_days * 864e5).toISOString().slice(0, 10);
+    const late = events.find((e2) => e2.status === "late" && !e2.adjusted_at);
+    const soon = events.filter((e2) => e2.status === "predicted" && e2.expected_adjustment_date && e2.expected_adjustment_date <= until).sort((x, y) => String(x.expected_adjustment_date).localeCompare(String(y.expected_adjustment_date)))[0];
+    const ev = (e2) => e2 ? { event_type: e2.event_type, expected_adjustment_date: e2.expected_adjustment_date, per_share: e2.per_share, sec_filing_url: e2.sec_filing_url, status_description: e2.status_description } : null;
+    checks.push(late ? check("corporate_action", "review", "corporate_action_overdue", at, ev(late)) : soon ? check("corporate_action", "review", "corporate_action_within_window", at, { ...ev(soon), window_days: THRESHOLDS.corporate_action_window_days, today }) : check("corporate_action", "pass", "no_corporate_action_soon", at, { window_days: THRESHOLDS.corporate_action_window_days }));
+  }
+  checks.push(check("multiplier", "info", "multiplier_reported", a.updated_at, { multiplier_wad: a.multiplier_wad, shares_per_token: (Number(BigInt(a.multiplier_wad) / 10n ** 9n) / 1e9).toFixed(9), observed_block: a.observed_block }));
+  const by = (r) => checks.filter((x) => x.result === r);
+  const core = ["identity", "issuance"];
+  const status = by("fail").length ? "verification_failed" : checks.some((x) => core.includes(x.id) && x.result === "unknown") || !navOk && !dexOk ? "insufficient_information" : by("review").length ? "review_required" : "all_checks_passed";
+  return {
+    status: 200,
+    body: {
+      data: {
+        token: a.contract_address,
+        symbol: a.symbol,
+        status,
+        status_rule: "verification_failed if any check fails; insufficient_information if identity or issuance is unknown, or neither an official NAV nor a verified DEX price exists; review_required if any check needs review; otherwise all_checks_passed",
+        counts: { pass: by("pass").length, review: by("review").length, fail: by("fail").length, unknown: by("unknown").length, info: by("info").length },
+        checks,
+        missing: by("unknown").map((x) => ({ id: x.id, code: x.code, detail: x.detail })),
+        coverage_level: c?.coverage_level ?? null,
+        thresholds: THRESHOLDS,
+        checked_at: at
+      },
+      meta: {
+        note: "Results of documented data checks on verified records, read now. Not investment advice, not a recommendation and not a statement that any trade is safe: the caller decides its own execution policy. 'unknown' means keldrin could not establish the fact, never that it is fine.",
+        reason_codes: CODES,
+        missing_reasons: MISSING_REASONS
+      }
+    }
+  };
+}
+
 // src/api/trial.ts
 import { createHash } from "node:crypto";
 
@@ -12217,6 +12348,7 @@ var TOOLS = [
   { name: "get_dex_price", title: "Live DEX price on Base", description: "Live DEX price of one token read onchain at one block from keldrin's verified pools (Uniswap v3, Aerodrome, Slipstream, plain Uniswap v4 vs USDC/WETH/ETH): price per token in USD, estimated 2% depth, the main (deepest usable) pool and every pool's status.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_snapshot", title: "All verified stocks in one answer", description: "Every Coinbase tokenized stock on Base with a verified Chainlink NAV feed: latest NAV with round id, freshness, main DEX price with gap vs NAV, next corporate action, plus the US session. Uses the caller's 3 free snapshots/reports per day; after that it returns the paid x402 link ($0.05 USDC on Base) and never pays by itself.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_report", title: "Everything on one stock", description: "Corporate actions with evidence, market context (live NAV, freshness, DEX gap), 30 daily NAV closes with round ids and every verified DEX pool, for one token. Uses the caller's 3 free snapshots/reports per day; after that it returns the paid x402 link and never pays by itself.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
+  { name: "check_asset", title: "Asset Check before acting on a token", description: "One call before an app or agent interacts with a tokenized stock: documented checks on verified records, each with result (pass/review/fail/unknown/info), reason code, timestamp and evidence: identity, issuance (tokens exist), official Chainlink NAV and its freshness, US market session, verified DEX price, NAV vs DEX gap (2% threshold), measured liquidity (2% depth; you decide what is enough), corporate actions within 7 days, multiplier. Plus a rule-based status: all_checks_passed / review_required / insufficient_information / verification_failed. Not advice and never a statement that a trade is safe; 'unknown' never means fine.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_market_session", title: "US equity session now", description: "Whether the US stock market is open right now, with next open/close and last close (NYSE calendar 2026-2027; beyond it: calendar_not_covered).", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { ...ro, idempotentHint: false } }
 ];
 var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -12321,6 +12453,14 @@ async function callTool(db2, name, args, client) {
         const withMeta2 = { ...body, meta: { ...body.meta ?? {}, free_tries_left_today: left, paid: PAID } };
         return toolResult({ status: 200, body: withMeta2 }, (b) => name === "get_snapshot" ? `${b.data.count} verified stocks; market ${b.data.market.session}. ${left} free snapshot/report tries left today.` : `${b.data.symbol}: ${b.data.corporate_actions.length} corporate action(s), ${b.data.nav_daily_30d ? b.data.nav_daily_30d.meta.count + " daily NAV closes" : "no NAV feed"}, ${b.data.dex_pools?.pools_total ?? 0} DEX pools. ${left} free tries left today.`);
       }
+      case "check_asset": {
+        const out = await assetCheck(db2, await resolveToken(db2, args.token));
+        return toolResult(out, (b) => {
+          const d = b.data;
+          const flagged = d.checks.filter((c) => c.result === "review" || c.result === "fail" || c.result === "unknown").map((c) => `${c.id}: ${c.code}`);
+          return `${d.symbol}: ${d.status} (${d.counts.pass} pass, ${d.counts.review} review, ${d.counts.fail} fail, ${d.counts.unknown} unknown)${flagged.length ? ". Flagged: " + flagged.join("; ") : ""}. Not advice; not a statement that a trade is safe.`;
+        });
+      }
       case "get_market_session": {
         const m = marketNow(Math.floor(Date.now() / 1e3));
         return toolResult({ status: 200, body: { data: m } }, () => `US market: ${m.session} (${m.ny_date} ${m.ny_time} New York); next open ${m.next_open ?? "unknown"}.`);
@@ -12348,7 +12488,7 @@ async function handleMcp(db2, raw, client = "mcp") {
           protocolVersion: version3,
           capabilities: { tools: {} },
           serverInfo: { name: "keldrin", title: "keldrin", version: PACKAGE_VERSION },
-          instructions: "keldrin (intelligence for programmable equities) is the verified record for Coinbase tokenized stocks on Base. Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5 and Bankr; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer."
+          instructions: "keldrin (intelligence for programmable equities) is the verified record for Coinbase tokenized stocks on Base. Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5 and Bankr; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, check_asset for documented pre-execution checks in one call (never a 'safe to trade' verdict), get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer."
         });
       }
       case "ping":
@@ -12575,7 +12715,7 @@ Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app ser
 - GET /v1/overview \u2014 every verified stock's NAV, freshness, DEX price and gap, next corporate action (free, CDN-cached and refreshed in the background, normally a few minutes old and at most about 30 min; the paid snapshot is live)
 - GET /v1/stats \u2014 transparency counts from keldrin's records (assets, feeds, NAV rounds, confirmed records, pools, research runs) and x402 payments counted onchain
 - GET /docs \u2014 human-readable developer documentation (HTML)
-- GET /agents \u2014 agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 12 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
+- GET /agents \u2014 agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 13 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
 - GET /contact \u2014 contact and partnership form (HTML)
 - GET /start.md \u2014 5-minute developer quick start (feeds, coverage, cURL)
 - GET /skill.md \u2014 the agent guide: when to use keldrin, how to read every field, safety and payment rules
@@ -12583,6 +12723,7 @@ Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app ser
 - GET /v1/assets/{contract}/adoption \u2014 onchain adoption of the stock on launch platforms (Clanker v5 and Bankr): tokens launched with the stock as their pair, pools traded, swaps and stock-side volume (net of the platform tax, the tax, and gross) over 24h / 7d / all time, last trade; valued at the latest official NAV close for NAV stocks (an estimate). Verified pools and recounted windows only. These pools price the community token in the stock, never the stock itself
 - GET /v1/pairs?platform=clanker|bankr&stock=0x\u2026&sort=launch|swaps&limit=&offset= \u2014 verified stock-paired pools (Clanker v5, and Bankr launches on Doppler): pool id, community token, stock, launch tx and time, tax settings, swaps, stock-side volume. Facts, not recommendations
 - GET /v1/pairs/overview?platform=clanker|bankr&sort=all|7d \u2014 totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
+- GET /v1/assets/{contract}/check \u2014 Asset Check: documented pre-execution checks in one call (identity, issuance, official NAV + freshness, market session, verified DEX price, NAV/DEX gap, measured liquidity, upcoming corporate actions, multiplier), each with a result, reason code, timestamp and evidence, plus a rule-based status (all_checks_passed / review_required / insufficient_information / verification_failed). Not advice; never says a trade is safe
 - GET /v1/adoption/leaderboard \u2014 stocks ranked by builder activity in the last 7 days (swaps, then launches) on Clanker and Bankr; sort=all for all time
 - GET /v1/events?within_days=7 \u2014 corporate actions expected to apply in the next N days across all stocks, plus overdue ones (each event carries status_description)
 - GET /v1/assets/{contract}/risk \u2014 NAV-based risk from official daily closes: 30- and 60-day annualized volatility, max drawdown (since the first official close and over the last 90 closes, with peak and trough round ids), 1/5/20-day and since-start returns. Verified feeds only; method risk-1; facts from history, not a forecast
@@ -12692,7 +12833,7 @@ async function handleRoute(db2, req, res) {
       return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");
     }
     if (p === "/mcp") return send(res, 405, err3("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Intelligence for programmable equities.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
       if (contract && !ADDR4.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
@@ -12806,6 +12947,12 @@ async function handleRoute(db2, req, res) {
       const b = out.body;
       const body = out.status === 200 ? { ...b, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...b.meta ?? {}, free_tries_left_today: left, paid: PAID } } : b;
       return send(res, out.status, body, void 0, "no-store");
+    }
+    const ck = p.match(/^\/v1\/assets\/([^/]+)\/check$/);
+    if (ck) {
+      if (!ADDR4.test(ck[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      const out = await assetCheck(db2, ck[1]);
+      return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, "no-store");
     }
     const dm = p.match(/^\/v1\/assets\/([^/]+)\/dex$/);
     if (dm) {

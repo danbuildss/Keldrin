@@ -97,3 +97,4 @@ Phase 2 (2026-11-27): DONE — gate passed (BACKEND_PROOF.md). P2-01 SEC calenda
 | T078 | P0 | Strategy v2 Phase 1: traction corrections, reserve-first free tries, overview cache key, verifier login for corporate-action reviews (step 1; step 2 revoke after a robot run), role tests, small fixes | BUILT 2026-11-29 | docs/STRATEGY_V2.md |
 | T079 | P0 | Strategy v2 Phases 2–7 (onboarding, usage measurement, Asset Check, weekly dataset, SENTO, demo) | APPROVED, queued | docs/STRATEGY_V2.md |
 | T080 | P0 | Phase 3 usage measurement: request log, public aggregates, private /usage, privacy page | BUILT 2026-11-29; founder sets KELDRIN_ADMIN_TOKEN | docs/research/ADOPTION_METRICS.md |
+| T081 | P0 | Phase 4 Asset Check: REST + MCP check_asset, docs, OpenAPI, skill.md, tests | BUILT 2026-11-29 | docs/research/ASSET_CHECK.md |
