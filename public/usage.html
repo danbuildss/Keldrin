@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>keldrin usage (private)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/site.css">
+<style>.u table{width:100%}.u td,.u th{font-size:13px;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.u .k b{font-size:28px;display:block}.u .k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}.u .k div{border:1px solid var(--line);padding:12px}.u input{font:inherit;padding:8px;border:1px solid var(--line);width:100%;max-width:420px}</style>
+</head>
+<body>
+<main class="wrap u" style="padding:40px 16px">
+<span class="label">Private</span><h1 style="font-size:32px">keldrin usage</h1>
+<p class="note">Founder only. Needs the admin key (Vercel env KELDRIN_ADMIN_TOKEN); it is kept in this browser only. Counts are requests that reached the server (CDN-cached answers are not counted); "clients" are hashed network addresses, not people.</p>
+<form id="f" style="margin-top:12px"><input id="key" type="password" placeholder="admin key" autocomplete="off"> <select id="days"><option>7</option><option>30</option><option>90</option></select> <button class="btn primary" type="submit">Show</button></form>
+<div id="out" style="margin-top:20px"></div>
+</main>
+<script type="module">
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const out = document.getElementById("out"), key = document.getElementById("key");
+try { key.value = localStorage.getItem("keldrin_admin") || ""; } catch {}
+const table = (rows, cols) => rows.length ? `<table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((c) => `<td>${esc(r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table>` : `<p class="note">none yet</p>`;
+async function show() {
+  try { localStorage.setItem("keldrin_admin", key.value); } catch {}
+  out.textContent = "Loading…";
+  const r = await fetch(`/v1/internal/usage?days=${document.getElementById("days").value}`, { headers: { authorization: "Bearer " + key.value, "x-keldrin-internal": "1" } });
+  if (!r.ok) { out.textContent = r.status === 401 ? "Wrong or missing key." : "Unavailable right now (" + r.status + ")."; return; }
+  const d = (await r.json()).data;
+  out.innerHTML = `<p class="note">Last ${d.window_days} days · logging since ${esc(d.since ?? "—")}</p>
+  <div class="k"><div><b>${d.requests_external}</b>external requests</div><div><b>${d.external_clients_approx}</b>external clients (approx.)</div><div><b>${d.returning_external_clients_approx}</b>returning on 2+ days (approx.)</div><div><b>${d.external_mcp_tool_calls}</b>external MCP tool calls</div><div><b>${d.external_errors}</b>external 5xx errors</div><div><b>${d.external_client_errors}</b>external 4xx (not 402)</div></div>
+  <p class="note">Also: ${d.requests_website} by keldrin's website, ${d.requests_internal} by keldrin's own checks (excluded above). By client kind: ${esc(JSON.stringify(d.by_kind))}</p>
+  <h3>Top routes</h3>${table(d.top_routes, ["route", "requests"])}<h3>Top MCP tools</h3>${table(d.top_tools, ["tool", "calls"])}
+  <h3>Self-named clients (x-keldrin-client)</h3>${table(d.named_clients, ["name", "requests", "days"])}<h3>Errors by route</h3>${table(d.errors_by_route, ["route", "status", "n"])}<h3>Daily</h3>${table(d.daily_external, ["day", "requests", "clients_approx"])}`;
+}
+document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); show(); });
+if (key.value) show();
+</script>
+</body>
+</html>

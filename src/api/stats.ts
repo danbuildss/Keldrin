@@ -11,6 +11,7 @@ import { snapshot } from "./trial.ts";
 type Out = { status: number; body: unknown };
 export const CONFIRMED_INTEGRATIONS: { name: string; since: string; evidence: string }[] = [];
 import { PAYOUT } from "../pipeline/payments.ts";
+import { usageSummary } from "./usage.ts";
 
 /** keldrin's own wallets: the payout wallet plus any founder/test wallets listed in KELDRIN_INTERNAL_WALLETS
  *  (comma-separated). Payments from these are internal tests, never external revenue (strategy v2). */
@@ -45,10 +46,13 @@ export async function stats(db: PGlite): Promise<Out> {
   } catch {
     payments_unavailable_reason = "payment records unavailable right now";
   }
+  // measured API usage (strategy v2 Phase 3): aggregates only, external = not keldrin's own checks or its website
+  const usage = await usageSummary(db as never, 7, false);
   return {
     status: 200,
     body: {
       data: {
+        usage: usage ? { ...usage, note: "Requests that reached keldrin's API in the last 7 days, from its private request log (since " + String(usage.since ?? "logging start") + "). External excludes keldrin's own checks and requests made by keldrin's website. Answers served from the CDN cache are not counted, so the busiest routes are undercounted. 'clients' are hashed network addresses, not people: shared servers and changing IPs make them approximate." } : null,
         assets_tracked: assets.n,
         // null unless every token's supply has been read: a partial count would understate issued tokens
         assets_issued: assets.n > 0 && assets.issued + assets.not_issued === assets.n ? assets.issued : null,

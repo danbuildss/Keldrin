@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /usage
 
 Sitemap: https://usekeldrin.co/sitemap.xml

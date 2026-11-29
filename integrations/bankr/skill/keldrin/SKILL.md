@@ -94,4 +94,4 @@ Rules:
 
 ## Privacy
 
-keldrin's API stores no request content. The free-try counter keeps a salted hash of the caller's network address per day (so agents on one shared server share one allowance) (deleted after 2 days), never the address itself. Paid calls pass through Bankr x402 Cloud.
+keldrin's API stores no request content. It keeps a private usage record per request (route template, status, client type, MCP tool name, a salted hash of the address; 90 days). Integrations may send an optional `x-keldrin-client: <your-app>` header (no key) so keldrin can see the integration working and warn you before breaking changes. The free-try counter keeps a salted hash of the caller's network address per day (so agents on one shared server share one allowance) (deleted after 2 days), never the address itself. Paid calls pass through Bankr x402 Cloud.

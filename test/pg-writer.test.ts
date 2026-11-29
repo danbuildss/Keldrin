@@ -160,3 +160,24 @@ test("verifier role: reads records and appends corporate-action reviews; cannot 
     await admin.end();
   }
 });
+
+test("reader role: usage records are append-only through request_log; totals readable, rows private", { skip: !ADMIN && "set KELDRIN_TEST_PG_ADMIN to run" }, async () => {
+  const { admin, readerUrl, writerUrl } = await setup();
+  const r = openPg(readerUrl + "?sslmode=disable");
+  const w = openPgWriter(writerUrl + "?sslmode=disable") as unknown as PGlite;
+  const { logRequest, usageSummary } = await import("../src/api/usage.ts");
+  try {
+    await logRequest(r as never, { route: "/v1/assets", method: "GET", status: 200, ms: 12, kind: "script", name: "my-app", tool: null, client: "198.51.100.20", internal: false }, 5000);
+    await logRequest(r as never, { route: "/health", method: "GET", status: 200, ms: 3, kind: "script", name: null, tool: null, client: "198.51.100.21", internal: true }, 5000);
+    assert.equal((await admin.query("SELECT count(*)::int n FROM keldrin.api_requests")).rows[0].n, 2);
+    const u = await usageSummary(r as never, 7, false);
+    assert.equal(u!.requests_external, 1);
+    assert.equal(u!.requests_internal, 1);
+    for (const db of [r, w]) await assert.rejects(db.query("SELECT * FROM api_requests"), "no app login can read individual usage records");
+    await assert.rejects(r.query("SELECT request_log('/x','GET',200,1,'script','','','00000000000000000000000000000000',false)"), "outside writeOne the session is read-only");
+  } finally {
+    await r.close();
+    await (w as any).close();
+    await admin.end();
+  }
+});

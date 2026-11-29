@@ -52,7 +52,7 @@
 <b>Interfaces</b><a href="#api">REST API reference</a><a href="#examples">Requests and responses</a><a href="#mcp">MCP server</a><a href="#cli">CLI</a><a href="#skill">Agent skill</a>
 <b>Data</b><a href="#nav">Historical NAV</a><a href="#actions">Corporate actions</a><a href="#context">Market context</a><a href="#dex">DEX pricing and liquidity</a><a href="#earnings">Earnings releases</a><a href="#adoption">Onchain adoption</a>
 <b>Trust</b><a href="#verification">Verification</a><a href="#freshness">Freshness and sessions</a><a href="#errors">Errors and unknown states</a>
-<b>Using it</b><a href="#x402">x402 payments</a><a href="#limits">Pricing and rate limits</a><a href="#limitations">Known limitations</a><a href="#support">Support and contact</a>
+<b>Using it</b><a href="#x402">x402 payments</a><a href="#limits">Pricing and rate limits</a><a href="#usage">Usage records</a><a href="#limitations">Known limitations</a><a href="#support">Support and contact</a>
 </aside>
 <article>
 
@@ -221,6 +221,12 @@ npx -y keldrin mcp</code></pre>
 <tr><td>Snapshot (all verified stocks) and report (one stock)</td><td>3 a day per network address (shared by everyone calling from the same address, e.g. an agent server serving many users)</td><td>$0.05 USDC per call via x402, no daily limit</td></tr>
 <tr><td>Rate limit</td><td colspan="2">Up to 300 requests per minute per IP at the network edge; the API may answer 429 sooner under load (about 120 per minute per client per server)</td></tr>
 </tbody></table></div>
+
+<h2 id="usage">Usage records and the optional client name</h2>
+<p>keldrin keeps a private usage record of each request that reaches its server (route template, status, response time, client type, MCP tool name, and a salted one-way hash of the network address; never your IP address or request contents; deleted after 90 days). It tells us whether keldrin is useful and which endpoints matter. Totals only appear on the <a href="/transparency">Transparency page</a>. Details: <a href="/legal#privacy">privacy</a>.</p>
+<p><b>Optional:</b> if you build on keldrin, send a short name for your app so we can see that your integration works and contact you before changing anything you rely on. No key, and nothing else changes:</p>
+<pre data-copy><code>curl -H "x-keldrin-client: my-app" BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context</code></pre>
+<p class="note">Letters, digits, <code>.</code> <code>_</code> <code>-</code> <code>/</code>, up to 40 characters. Leave it out to stay anonymous.</p>
 
 <h2 id="limitations">Known limitations</h2>
 <ul>
