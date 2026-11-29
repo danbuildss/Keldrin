@@ -19,6 +19,9 @@ and Transparency, private /usage page behind KELDRIN_ADMIN_TOKEN (founder sets i
 **Phase 4 Asset Check built:** `/v1/assets/{contract}/check` + MCP `check_asset` (13 tools), ten documented checks,
 rule-based status, never "safe to trade" (docs/research/ASSET_CHECK.md).
 
+**Phase 5 weekly dataset built:** robot step `weekly-report` (first edition on the next robot run), served at
+/research/latest.json|.md (docs/research/WEEKLY_INTELLIGENCE_REPORT.md). Migrations 019/025 applied.
+
 **Domain (2026-11-29): usekeldrin.co is live.** DNS on Namecheap; Vercel: apex = Production, www → 308 → apex,
 keldrin.vercel.app unchanged. All references moved to usekeldrin.co (PR); CLI 0.7.3 and MCP registry republish are founder
 clicks. **Vercel shows an overdue invoice (payment failed): the founder must pay it or both domains go offline.**

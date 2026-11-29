@@ -411,6 +411,32 @@ async function platformsVerifyCmd() {
   if (pools.REJECTED || scans.REJECTED || bPools.REJECTED || bScans.REJECTED) process.exit(1);
 }
 
+/** Strategy v2 Phase 5: generate the weekly "State of Tokenized Equities" dataset when the latest edition is older
+ *  than 6.5 days (or --force), store it append-only, and print the Markdown. --dry prints without storing. */
+async function weeklyReportCmd() {
+  const { buildWeekly, renderMarkdown, sha256 } = await import("./pipeline/weekly.ts");
+  const db = await openDb(DB_DIR);
+  try {
+    const last = (await db.query<{ report_id: string; generated_at: string }>("SELECT report_id, generated_at::text FROM weekly_reports ORDER BY generated_at DESC LIMIT 1")).rows[0];
+    const ageDays = last ? (Date.now() - Date.parse(last.generated_at)) / 86_400_000 : Infinity;
+    if (!flag("force") && !flag("dry") && ageDays < 6.5) {
+      console.log(`weekly-report: latest edition ${last!.report_id} is ${ageDays.toFixed(1)} days old; next one after 6.5 days`);
+      return;
+    }
+    const now = new Date();
+    const r = await buildWeekly(db as never, now);
+    const md = renderMarkdown(r);
+    if (flag("dry")) { console.log(md); return; }
+    const payload = JSON.stringify(r);
+    await db.query("INSERT INTO weekly_reports (report_id, period_start, period_end, generated_at, payload, payload_sha256, markdown) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (report_id) DO NOTHING",
+      [r.edition, r.period.start, r.period.end, r.generated_at, payload, sha256(payload), md]);
+    console.log(`weekly-report: stored edition ${r.edition} (sha256 ${sha256(payload).slice(0, 12)})\n`);
+    console.log(md);
+  } finally {
+    await db.close();
+  }
+}
+
 async function verifyFile() {
   const f = args[1];
   const doc = JSON.parse(readFileSync(f, "utf8"));
@@ -437,6 +463,7 @@ const commands: Record<string, () => Promise<void>> = {
   "dex-verify": dexVerifyCmd,
   "platforms-index": platformsIndexCmd,
   "platforms-verify": platformsVerifyCmd,
+  "weekly-report": weeklyReportCmd,
   serve: async () => {
     const db = await openDb(DB_DIR);
     const port = Number(flag("port") ?? 8787);
