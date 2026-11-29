@@ -35,14 +35,14 @@ header .wrap{display:flex;justify-content:space-between;align-items:center;heigh
 .pw{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;opacity:.85}
 .pw:hover{opacity:1}
 /* hero */
-.hero{background:var(--blue);min-height:100svh;display:flex;align-items:center;position:relative;overflow:hidden;padding:96px 0 56px}
+.hero{background:#08042E;min-height:100svh;display:flex;align-items:center;position:relative;overflow:hidden;padding:96px 0 56px}
 .hero .wrap{position:relative;z-index:2;width:100%;text-align:center}
 .edition{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
-.orbit{position:absolute;left:-10%;top:-10%;width:120%;height:120%;z-index:0;pointer-events:none;opacity:.5;-webkit-mask-image:radial-gradient(ellipse 46% 40% at 50% 52%,rgba(0,0,0,.28),#000 100%);mask-image:radial-gradient(ellipse 46% 40% at 50% 52%,rgba(0,0,0,.28),#000 100%)}
+.px{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;image-rendering:pixelated}
+.hero::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background-image:linear-gradient(rgba(8,4,46,.6) 1px,transparent 1px),linear-gradient(90deg,rgba(8,4,46,.6) 1px,transparent 1px);background-size:8px 8px}
+.hero .wrap{z-index:2}
 .hero .wrap > *{position:relative}
-.big,.q{text-shadow:0 2px 30px rgba(20,0,255,.85)}
-.orbit ellipse{will-change:transform}
-@media(prefers-reduced-motion:no-preference){.orbit ellipse{opacity:0}}
+.big,.q{text-shadow:0 2px 30px rgba(8,4,46,.9)}
 .big{font-size:clamp(48px,10vw,112px);font-weight:600;letter-spacing:-.04em;line-height:.95}
 .q{font-size:clamp(30px,5.5vw,60px);font-weight:700;letter-spacing:-.03em;margin-top:10px}
 .lede{font-size:clamp(16px,2vw,20px);color:var(--dim);max-width:620px;margin:18px auto 0;line-height:1.5}
@@ -146,7 +146,7 @@ footer nav a{text-decoration:none;color:var(--dim)}footer nav a:hover{color:#fff
 
 <main>
 <section class="hero">
-  <svg class="orbit" viewBox="-480 -270 960 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g id="o1"></g><g id="o2"></g></svg>
+  <canvas class="px" id="px" aria-hidden="true"></canvas>
   <div class="wrap">
     <div class="edition">Base mainnet · Genesis Edition · 2026</div>
     <div style="height:clamp(28px,6vh,64px)"></div>
@@ -253,7 +253,6 @@ function orbit(seed, rx0 = 260, ry0 = 70, n0 = 14) {
   for (let i = 0; i < n; i++) g += `<ellipse rx="${(rx - i * (rx - rx0 * 0.38) / n).toFixed(1)}" ry="${(ry + i * 5).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity="${(0.3 + 0.65 * i / n).toFixed(2)}" stroke-width="1.6" transform="rotate(${(base + i * (160 / n)).toFixed(1)})"/>`;
   return g;
 }
-$("#o1").innerHTML = orbit("genesis-hero", 420, 110, 18);
 $("#pg").innerHTML = orbit("genesis-portal", 300, 80, 16);
 $("#go").onclick = (e) => {
   e.preventDefault();
@@ -264,7 +263,6 @@ $("#go").onclick = (e) => {
   (function wait() { if (scrollY < 4 || performance.now() - t0 > 2500) { if (scrollY >= 4) scrollTo(0, 0); done(); } else requestAnimationFrame(wait); })();
 };
 $("#fg").innerHTML = orbit("genesis-footer", 380, 120, 20).replace(/stroke-width="1.6"/g, 'stroke-width="5"');
-$("#o2").innerHTML = orbit("genesis-hero-2", 300, 90, 10);
 
 // collection: real Stock ID cards (wallet addresses hidden), shown twice so the strip loops seamlessly
 const EX = [["pioneer", "Equity Pioneer"], ["diversified", "Diversified Holder"], ["builder", "Stock Builder"], ["explorer", "Early Explorer"]];
@@ -284,29 +282,71 @@ if (!reduce) $("#plus").style.opacity = 0;
 countUp($("#hundred"), 100000, 2400, () => { const pl = $("#plus"); pl.style.transition = "opacity .35s"; pl.style.opacity = 1; });
 const seen = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { seen.unobserve(e.target); countUp(e.target, +e.target.dataset.to); } }, { threshold: 0.4 });
 
-// living web: every ring turns at its own speed and breathes; the whole web leans toward the pointer or phone tilt
-const rings = [...document.querySelectorAll(".orbit ellipse")].map((el, i) => ({
-  el, base: parseFloat((el.getAttribute("transform") || "rotate(0)").slice(7)) || 0, rx: +el.getAttribute("rx"), ry: +el.getAttribute("ry"),
-  speed: (i % 2 ? -1 : 1) * (4 + ((i * 37) % 11)), phase: i * 0.7, delay: 0.1 + (i % 24) * 0.05,
-}));
-let tx = 0, ty = 0, cx = 0, cy = 0;
-addEventListener("pointermove", (e) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; }, { passive: true });
-addEventListener("deviceorientation", (e) => { if (e.gamma != null) { tx = Math.max(-0.5, Math.min(0.5, e.gamma / 60)); ty = Math.max(-0.5, Math.min(0.5, (e.beta - 40) / 60)); } }, { passive: true });
-const hero = $(".orbit");
-function frame(t) {
-  const s = t / 1000;
-  cx += (tx - cx) * 0.05; cy += (ty - cy) * 0.05;
-  hero.style.transform = `translate(${cx * 36}px, ${cy * 24}px) rotate(${cx * 6}deg)`;
-  for (const r of rings) {
-    const k = 1 + 0.035 * Math.sin(s * 0.8 + r.phase);
-    const g = Math.min(1, Math.max(0, (s - r.delay) / 1.1)), grow = 1 - Math.pow(1 - g, 3);
-    r.el.setAttribute("rx", (r.rx * k * grow).toFixed(1)); r.el.setAttribute("ry", (r.ry * (2 - k) * grow).toFixed(1));
-    r.el.style.opacity = grow;
-    r.el.setAttribute("transform", `rotate(${(r.base + s * r.speed).toFixed(2)})`);
+// pixel field: soft violet and white light rendered as 8px pixels; it drifts slowly, leans toward the pointer
+// (or phone tilt), a spotlight follows the cursor and the field brightens when the address box has focus.
+// Drawn on a tiny canvas (one pixel per cell) and scaled up without smoothing: cheap and sharp at any size.
+(() => {
+  const cv = $("#px"), ctx = cv.getContext("2d"), off = document.createElement("canvas"), o = off.getContext("2d");
+  const CELL = 8, heroEl = $(".hero");
+  let cols = 0, rows = 0, visible = true, focus = 0, focusT = 0;
+  const ptr = { x: 0.5, y: 0.45, tx: 0.5, ty: 0.45, on: 0, ton: 0 };
+  const BLOBS = [
+    { x: 0.16, y: 0.28, r: 0.42, c: "20,0,255", a: 0.95, sp: 0.06, d: 0.9 },
+    { x: 0.84, y: 0.24, r: 0.36, c: "110,70,255", a: 0.85, sp: 0.08, d: 1.2 },
+    { x: 0.74, y: 0.88, r: 0.46, c: "20,0,255", a: 0.9, sp: 0.05, d: 0.7 },
+    { x: 0.22, y: 0.9, r: 0.32, c: "160,150,255", a: 0.55, sp: 0.09, d: 1.4 },
+    { x: 0.52, y: 0.08, r: 0.18, c: "255,255,255", a: 0.32, sp: 0.11, d: 1.8 },
+    { x: 0.95, y: 0.62, r: 0.2, c: "255,255,255", a: 0.22, sp: 0.07, d: 1.6 },
+  ];
+  function size() {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    cols = Math.max(1, Math.ceil(r.width / CELL)); rows = Math.max(1, Math.ceil(r.height / CELL));
+    off.width = cols; off.height = rows; cv.width = cols * CELL * dpr; cv.height = rows * CELL * dpr;
+    cv.style.width = cols * CELL + "px"; cv.style.height = rows * CELL + "px";
   }
-  requestAnimationFrame(frame);
-}
-if (!reduce) requestAnimationFrame(frame);
+  function glow(x, y, rad, c, a) {
+    const g = o.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`);
+    o.fillStyle = g; o.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  function draw(t) {
+    const s = t / 1000, m = Math.max(cols, rows);
+    ptr.x += (ptr.tx - ptr.x) * 0.08; ptr.y += (ptr.ty - ptr.y) * 0.08; ptr.on += (ptr.ton - ptr.on) * 0.06;
+    focus += (focusT - focus) * 0.08;
+    o.globalCompositeOperation = "source-over"; o.fillStyle = "#08042E"; o.fillRect(0, 0, cols, rows);
+    o.globalCompositeOperation = "lighter";
+    const px = (ptr.x - 0.5), py = (ptr.y - 0.5);
+    for (const b of BLOBS) {
+      const x = (b.x + Math.sin(s * b.sp + b.d) * 0.06 + px * 0.08 * b.d) * cols;
+      const y = (b.y + Math.cos(s * b.sp * 1.3 + b.d) * 0.05 + py * 0.08 * b.d) * rows;
+      glow(x, y, b.r * m, b.c, b.a * (1 + focus * 0.35));
+    }
+    // cursor spotlight, and a glow behind the address box while it has focus
+    if (ptr.on > 0.01) glow(ptr.x * cols, ptr.y * rows, 0.11 * m, "190,180,255", 0.55 * ptr.on), glow(ptr.x * cols, ptr.y * rows, 0.035 * m, "255,255,255", 0.6 * ptr.on);
+    if (focus > 0.01) glow(cols * 0.5, rows * 0.66, 0.22 * m, "140,120,255", 0.5 * focus);
+    // keep the headline readable: a soft dark pool behind the text
+    o.globalCompositeOperation = "source-over";
+    const d = o.createRadialGradient(cols * 0.5, rows * 0.5, 0, cols * 0.5, rows * 0.5, 0.42 * m);
+    d.addColorStop(0, "rgba(8,4,46,.55)"); d.addColorStop(1, "rgba(8,4,46,0)");
+    o.fillStyle = d; o.fillRect(0, 0, cols, rows);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, cv.width, cv.height);
+  }
+  let last = 0;
+  function loop(t) {
+    if (visible && !document.hidden && t - last > 33) { last = t; draw(t); } // about 30 frames a second, only while on screen
+    requestAnimationFrame(loop);
+  }
+  size(); draw(0);
+  addEventListener("resize", () => { size(); draw(performance.now()); });
+  new IntersectionObserver((es) => { visible = es[0].isIntersecting; }).observe(heroEl);
+  heroEl.addEventListener("pointermove", (e) => { const r = heroEl.getBoundingClientRect(); ptr.tx = (e.clientX - r.left) / r.width; ptr.ty = (e.clientY - r.top) / r.height; ptr.ton = e.pointerType === "mouse" ? 1 : 0.6; }, { passive: true });
+  heroEl.addEventListener("pointerleave", () => { ptr.ton = 0; });
+  addEventListener("deviceorientation", (e) => { if (e.gamma != null) { ptr.tx = 0.5 + Math.max(-0.5, Math.min(0.5, e.gamma / 60)); ptr.ty = 0.5 + Math.max(-0.5, Math.min(0.5, (e.beta - 40) / 60)); } }, { passive: true });
+  $("#addr").addEventListener("focus", () => { focusT = 1; if (reduce) draw(performance.now()); });
+  $("#addr").addEventListener("blur", () => { focusT = 0; if (reduce) draw(performance.now()); });
+  if (!reduce) requestAnimationFrame(loop);
+})();
 
 // snapshot + methodology numbers + community counters (real, from keldrin's API)
 fetch("/v1/stockid/stats").then((r) => r.json()).then((j) => {
