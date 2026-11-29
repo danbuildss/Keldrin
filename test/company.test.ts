@@ -52,3 +52,14 @@ test("company name normalisation tolerates legal suffix variants", () => {
   assert.equal(normName("Alphabet Inc."), normName("Alphabet Inc"));
   assert.notEqual(normName("Meta Platforms Inc."), normName("Meta Materials Inc."));
 });
+
+test("resolveCik: a malformed SEC search answer is retried once, then stops with a clear error (previous calendar kept)", async () => {
+  const { resolveCik } = await import("../src/pipeline/company.ts");
+  const real = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => { calls++; return new Response(JSON.stringify({ error: "temporarily unavailable" }), { status: 200, headers: { "content-type": "application/json" } }); }) as typeof fetch;
+  try {
+    await assert.rejects(resolveCik("Alphabet Inc", "GOOGL"), /unexpected answer .* previous calendar kept/);
+    assert.equal(calls, 2, "one retry, no more");
+  } finally { globalThis.fetch = real; }
+});

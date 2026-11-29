@@ -44,6 +44,7 @@ jobs:
           KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
       - name: Reconcile with SEC and build the calendar
+        if: ${{ !cancelled() }}  # one failing step must not stop the independent steps after it
         run: node src/cli.ts reconcile --db=pg && node src/cli.ts calendar --db=pg
         env:
           BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
@@ -52,6 +53,7 @@ jobs:
           KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
       - name: Index and independently verify Chainlink NAV history
+        if: ${{ !cancelled() }}  # one failing step must not stop the independent steps after it
         run: node src/cli.ts nav-index --db=pg ${SYMBOLS:+--symbols=$SYMBOLS} && node src/cli.ts nav-verify --db=pg ${SYMBOLS:+--symbols=$SYMBOLS}
         env:
           SYMBOLS: ${{ inputs.symbols }}
@@ -61,6 +63,7 @@ jobs:
           KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
       - name: Discover and independently verify DEX pools
+        if: ${{ !cancelled() }}  # one failing step must not stop the independent steps after it
         run: node src/cli.ts dex-index --db=pg ${SYMBOLS:+--symbols=$SYMBOLS} && node src/cli.ts dex-verify --db=pg ${SYMBOLS:+--symbols=$SYMBOLS}
         env:
           SYMBOLS: ${{ inputs.symbols }}

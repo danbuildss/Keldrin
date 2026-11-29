@@ -33,9 +33,16 @@ export async function resolveCik(name: string, ticker: string): Promise<CikResol
   const evidence: string[] = [];
   for (const q of [name, ticker]) {
     const url = `https://efts.sec.gov/LATEST/search-index?keysTyped=${encodeURIComponent(q)}`;
-    const { data, meta } = await fetchJson<{ hits: { hits: EntityHit[] } }>(url, opts);
+    // SEC's search occasionally answers without a hit list (seen 2026-11-29). Retry once; if it is still malformed, stop
+    // with a clear error so the previous calendar stays in place (never build a calendar with stocks silently missing).
+    let { data, meta } = await fetchJson<{ hits?: { hits?: EntityHit[] } }>(url, opts);
+    if (!Array.isArray(data?.hits?.hits)) {
+      await new Promise((r) => setTimeout(r, 2000));
+      ({ data, meta } = await fetchJson<{ hits?: { hits?: EntityHit[] } }>(url, opts));
+      if (!Array.isArray(data?.hits?.hits)) throw new Error(`SEC entity search returned an unexpected answer for "${q}" (no hit list, sha256 ${meta.sha256.slice(0, 16)}); calendar not rebuilt, previous calendar kept`);
+    }
     evidence.push(`${url} sha256=${meta.sha256.slice(0, 16)}`);
-    const pick = pickEntity(data.hits.hits, ticker);
+    const pick = pickEntity(data.hits!.hits!, ticker);
     if (pick.cik === null) continue;
     const sub = await submissions(pick.cik);
     evidence.push(`${sub.meta.url} sha256=${sub.meta.sha256.slice(0, 16)}`);
