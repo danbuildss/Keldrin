@@ -19,7 +19,7 @@ export type Step = { id: string; text: string; result: string; ms: number };
 
 export const LABELS: Record<string, { title: string; rule: string; line: string }> = {
   burn: { title: "BURN ADDRESS", rule: "A well-known address that tokens are sent to in order to destroy them. Nobody controls it.", line: "Tokens sent here are gone for good. Nobody holds this address." },
-  contract: { title: "CONTRACT", rule: "The address is an app contract (exchange, router, vault or pool), not a wallet. Smart wallets (EIP-7702 and ERC-4337 accounts such as Coinbase Smart Wallet) count as wallets.", line: "This address is an app contract, not a personal wallet." },
+  contract: { title: "CONTRACT", rule: "The address is an app contract (exchange, router, vault or pool), not a wallet. Smart wallets (EIP-7702, ERC-4337 accounts such as Coinbase Smart Wallet, and Safe multisigs) count as wallets.", line: "This address is an app contract, not a personal wallet." },
   builder: { title: "STOCK BUILDER", rule: "Launched at least one stock-paired token on Clanker v5 (verified pools).", line: "Launched tokens paired with tokenized stocks on Base." },
   pioneer: { title: "EQUITY PIONEER", rule: `First received a tokenized stock within ${GENESIS.pioneer_days} days of the first mint on Base (12 Aug 2026).`, line: "Among the first addresses to hold tokenized stocks on Base." },
   diversified: { title: "DIVERSIFIED HOLDER", rule: "Holds 5 or more tokenized stocks now.", line: "Holds a portfolio of tokenized stocks on Base." },
@@ -101,7 +101,7 @@ export async function stockId(db: PGlite, address: string, rpc: Rpc = publicRpc)
           top_holding: "Largest value at the latest official Chainlink NAV among holdings that have one; otherwise the largest token balance. Amounts are never shown or stored.",
           first_held: "Earliest block this address received any tokenized stock (value > 0), from every Transfer since the first mint (block 49,874,556).",
           day_joined: "Calendar day (UTC) of first_held counted from the first tokenized-stock mint on Base: 12 Aug 2026 is day 1.",
-          holder_rank: "1 + the number of wallets that first received a tokenized stock in an earlier block. Wallets: no code, EIP-7702 accounts, or ERC-4337 smart accounts (answer entryPoint()); app contracts are excluded. Ties share a rank.",
+          holder_rank: "1 + the number of wallets that first received a tokenized stock in an earlier block. Wallets: no code, EIP-7702 accounts, ERC-4337 smart accounts (answer entryPoint()) or Safe multisigs (answer getThreshold()); app contracts are excluded. Ties share a rank.",
           more_stocks_than_pct: "Share of wallets holding at least one tokenized stock at index_block that hold fewer stocks than this address holds now.",
           clanker_launches: "Verified Clanker v5 launches (CONFIRMED pools) whose creator is this address. Bankr does not record creators.",
           labels: Object.fromEntries(Object.entries(LABELS).map(([k, v]) => [k, v.rule])),
