@@ -126,3 +126,32 @@ Every Uniswap v4 pool initialised on Base with a Coinbase tokenized stock as one
 - The survey covers Uniswap v4 on Base only.
 - The unidentified launchers are not attributed.
 - No SENTO volume semantics are known yet.
+
+## 9. SENTO team's reply (received 2026-11-29, relayed by the founder)
+Source: the SENTO team, in a message forwarded by the founder. These are **SENTO's own statements, not yet verified
+onchain by keldrin**. Phase 6 (SENTO) stays on hold by founder decision (2026-11-29: "we are not building anymore,
+focused on the campaign and launch"). Nothing below is approved for building; it is recorded for when Phase 6 resumes.
+
+1. **Contracts.** Not Doppler, not Clanker, not the candidate launchers above. SENTO runs its own contracts on Base,
+   deployed from block **55,114,700**:
+   - Launchpad (factory + bonding curve): `0x0b23B93E451311C8E827d8F0e62DF4A19112d6e0`
+   - Hook (Uniswap v4): `0xe778B16562835045bF1752b4359c9Bb405Cfe8CC`
+   - Liquidity Migrator (LP locker; SENTO says no owner, no withdrawal): `0x42d695e8e98aC164e26FeFAD9624C1815fD5f9cD`
+   - Fee Distributor: `0x588cBBD7D69821D05aEaF18237c44eea3C7261D5`
+   - Router: `0xaaD8a275EAA647eaB64727d2c7A435207B58f15D`
+2. **Stock quote assets.** Coinbase stock tokens such as NVDAc can be the quote asset, available since SENTO's mainnet
+   launch on **12 Nov 2026**.
+3. **Proof a launch is SENTO's.** Every launch emits `TokenCreated` and `TokenLaunched` from the Launchpad, and
+   `Launchpad.tokenInfo(token)` returns `engine != 0` for SENTO tokens.
+4. **Fees.** Taken in the **quote asset**. On the bonding curve: the `fee` field of `TokenPurchased` / `TokenSold`.
+   After graduation: `SwapFeeCharged` on the Hook. The Fee Distributor also emits `FeesAccrued` for each split.
+5. **API access.** The docs block (Cloudflare) is acknowledged; SENTO will fix server access. Server-to-server calls are
+   allowed, no key is needed, rate limits are per IP and unpublished; a dedicated channel is offered for higher volume.
+6. **History.** The API does not serve historical launches or trades. For history, index the events above from block
+   55,114,700.
+
+**What this changes for the plan (when resumed):** adoption can be indexed from chain events alone (no API dependency
+for correctness), matching how Clanker and Bankr are indexed. Before building: verify each address's code and the
+event signatures onchain from block 55,114,700, confirm `tokenInfo().engine`, check the Liquidity Migrator's
+no-owner/no-withdrawal claim against its code, and re-estimate RPC cost (section 7) with the real event volume. The
+bonding-curve phase is a new venue type (not a Uniswap pool) and needs its own volume rules before anything is served.

@@ -49,7 +49,7 @@ sampled first-held dates match Alchemy's transfer history. Daily robot step `hol
 **Domain (2026-11-29): usekeldrin.co is live.** DNS on Namecheap; Vercel: apex = Production, www → 308 → apex,
 keldrin.vercel.app unchanged. All references moved to usekeldrin.co (PR); CLI 0.7.3 and MCP registry republish are founder
 clicks. **Vercel shows an overdue invoice (payment failed): the founder must pay it or both domains go offline.**
-SENTO research done (docs/research/SENTO.md); waiting on SENTO's reply.
+SENTO research done (docs/research/SENTO.md); SENTO replied 2026-11-29 (own contracts from block 55,114,700, stock quote assets since 12 Nov, events-only history; recorded in section 9, unverified). Phase 6 stays on hold (founder, 2026-11-29: focus on the Stock ID campaign and launch).
 
 **keldrin-powered app on Bankr's platform (2026-11-28, corrected 2026-11-29):** https://bankr.bot/apps/keldrin-adoption
 was built by the founder through the founder's own Bankr account. It proves the API can power an external app; it is
