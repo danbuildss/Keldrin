@@ -1,3 +1,5 @@
+-- NOT USED: the founder chose one combined all-time count (2026-11-29); kept because it is already applied in production.
+-- The "launch" block stays null while campaign_periods is empty.
 -- Campaign reporting periods (founder, 2026-11-29): a clean public-launch baseline for Stock ID without deleting any
 -- history. stockid_events keeps every row (pre-launch testing included); stockid_stats() adds a "launch" block counted
 -- from the start of the named period. Starting the period is one INSERT; nothing is ever removed.

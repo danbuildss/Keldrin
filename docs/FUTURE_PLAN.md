@@ -174,9 +174,7 @@ demand → revenue funds more research and contributions. Each link is a hypothe
 facing developers building with programmable equities, and how can keldrin solve it better than anyone else?
 
 ## 16. Launch analytics (founder, 2026-11-29)
-A clean public-launch baseline, never by deleting history. Stock ID events stay complete (pre-launch testing included);
-a named reporting period (`campaign_periods`, `stockid_public_launch`) makes /v1/stockid/stats and the stats page report
-from the launch time, with all-time totals still shown. keldrin's own checks (header `x-keldrin-internal: 1`) are not
-counted as campaign activity. API usage already separates internal requests, and x402 payments already separate internal
-test payments from external ones. After launch, measure: Stock IDs generated since launch, external developer requests,
-campaign referrals, returning clients, confirmed external integrations, genuine external payments.
+History is never deleted. Stock ID stats stay one combined all-time count (pre-launch testing included; the founder
+judged the difference too small to separate). API usage already separates internal requests, and x402 already separates
+internal test payments from external ones. After launch, measure: Stock IDs generated, external developer requests,
+returning clients, confirmed external integrations, genuine external payments.

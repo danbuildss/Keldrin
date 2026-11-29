@@ -243,7 +243,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       try { b = JSON.parse(raw ?? "{}"); } catch { /* ignore */ }
       const kind = typeof b.kind === "string" && ["downloaded", "share_clicked", "page_view", "failed"].includes(b.kind) ? b.kind : null;
       if (!kind) return send(res, 400, err("BAD_EVENT", "kind must be downloaded, share_clicked, page_view or failed"), undefined, "no-store");
-      if (req.headers["x-keldrin-internal"] !== "1") await stockIdEvent(db as never, kind, typeof b.label === "string" ? b.label : null, fwd || req.socket?.remoteAddress || "unknown");
+      await stockIdEvent(db as never, kind, typeof b.label === "string" ? b.label : null, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, 200, { data: { ok: true } }, undefined, "no-store");
     }
     if (p === "/v1/stockid/stats") {
@@ -259,13 +259,12 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
           count(*) FILTER (WHERE NOT is_contract AND stocks_now = 0)::int former,
           (SELECT count(DISTINCT lower(l.creator))::int FROM platform_launches l WHERE l.platform = 'clanker' AND l.creator <> '' AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') builders
         FROM holder_index`).catch(() => ({ rows: [] }))).rows[0] ?? null;
-      return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, series: typeof se === "string" ? JSON.parse(se) : se, holder_index: idx, genesis_snapshot: snap }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude app contracts (smart wallets count). launch: the same counters from the start of the public-launch reporting period (null until it starts; earlier history, including pre-launch testing, is kept and still counted in the all-time fields). series: cards revealed per UTC hour (last 24) and per UTC day (last 30), zero-filled. genesis_snapshot applies the identity rules to every indexed wallet at the index block (pioneers: first held in the first 7 days; holdings-based groups overlap with pioneers). An address is not a person." } }, undefined, "public, max-age=60, s-maxage=120");
+      return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, series: typeof se === "string" ? JSON.parse(se) : se, holder_index: idx, genesis_snapshot: snap }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude app contracts (smart wallets count). series: cards revealed per UTC hour (last 24) and per UTC day (last 30), zero-filled. genesis_snapshot applies the identity rules to every indexed wallet at the index block (pioneers: first held in the first 7 days; holdings-based groups overlap with pioneers). An address is not a person." } }, undefined, "public, max-age=60, s-maxage=120");
     }
     const sj = p.match(/^\/v1\/stockid\/(0x[0-9a-fA-F]{40})$/);
     if (sj) {
       const out = await stockId(db, sj[1]);
-      // keldrin's own checks (x-keldrin-internal: 1) are never counted as campaign activity
-      if (out.status === 200 && req.headers["x-keldrin-internal"] !== "1") await stockIdEvent(db as never, "generated", (out.body as Json & { data: { label: string } }).data.label, fwd || req.socket?.remoteAddress || "unknown");
+      if (out.status === 200) await stockIdEvent(db as never, "generated", (out.body as Json & { data: { label: string } }).data.label, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, out.status, out.body as Json, undefined, out.status === 200 ? "public, max-age=60, s-maxage=600" : "no-store");
     }
     // Shareable stock cards (main-site plan step 2): /stocks/{symbol|address}.png is the link preview, /stocks/{symbol} the share page

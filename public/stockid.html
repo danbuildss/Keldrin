@@ -368,8 +368,7 @@ fetch("/v1/stockid/stats").then((r) => r.json()).then((j) => {
   if (h) $("#nums").insertAdjacentHTML("beforeend", `<tr><td><b>${fmt(h.wallets_ever)}</b></td><td>keldrin, block ${fmt(Number(h.to_block))}</td><td>Wallets that have ever received a Coinbase tokenized stock on Base (app contracts excluded).</td></tr>
     <tr><td><b>${fmt(h.wallets_now)}</b></td><td>keldrin, same block</td><td>Wallets holding at least one Coinbase tokenized stock at that block.</td></tr>
     <tr><td><b>${fmt(h.addresses)}</b></td><td>keldrin</td><td>All addresses that have ever received one, including ${fmt(h.contracts)} app contracts. Still below 100,000, so Base's figure likely covers more than Coinbase's tokenized stocks or counts differently.</td></tr>`);
-  const cl = c?.launch ?? c; // count from the public launch once it starts (pre-launch testing stays in the all-time history)
-  if (cl && cl.cards_generated >= 50) $("#community").textContent = `${fmt(cl.cards_generated)} Stock IDs revealed${c?.launch ? " since launch" : " so far"}. Counted on keldrin's server, no addresses kept.`;
+  if (c && c.cards_generated >= 50) $("#community").textContent = `${fmt(c.cards_generated)} Stock IDs revealed so far. Counted on keldrin's server, no addresses kept.`;
 }).catch(() => {});
 
 // reveal

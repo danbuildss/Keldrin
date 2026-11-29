@@ -153,18 +153,15 @@ for (const b of document.querySelectorAll(".seg button")) b.onclick = () => {
 async function load() {
   try {
     const j = await (await fetch("/v1/stockid/stats", { cache: "no-store" })).json();
-    const all = j.data?.campaign ?? {};
-    // after the public launch starts, the page reports the launch period; all-time history (incl. pre-launch testing) is kept and shown below
-    const L = all.launch ?? null, c = L ?? all;
+    const c = j.data?.campaign ?? {};
     series = j.data?.series ?? null;
     $("#t-gen").textContent = fmt(c.cards_generated);
-    $("#t-gen24").textContent = L ? `since public launch · ${fmt(all.cards_generated)} all time incl. testing` : `${fmt(all.cards_generated_24h)} in the last 24 hours`;
+    $("#t-gen24").textContent = `${fmt(c.cards_generated_24h)} in the last 24 hours`;
     $("#t-views").textContent = fmt(c.page_views);
     $("#t-share").textContent = fmt(c.share_clicks);
     $("#t-dl").textContent = fmt(c.downloads);
     $("#t-vis").textContent = typeof c.distinct_visitors_approx === "number" ? "≈" + fmt(c.distinct_visitors_approx) : "—";
-    if (L) { const d = new Date(L.starts_at); $("#since").textContent = `Live · public launch ${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC · pre-launch testing kept in all-time totals · refreshes every minute`; }
-    else if (all.since) { const d = new Date(all.since); $("#since").textContent = `Live · counting since ${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC · refreshes every minute`; }
+    if (c.since) { const d = new Date(c.since); $("#since").textContent = `Live · counting since ${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC · refreshes every minute`; }
     $("#dot").classList.remove("off");
     const ids = Object.entries(c.by_label ?? {}).sort((a, b) => b[1] - a[1]);
     const most = ids[0]?.[1] || 1;
