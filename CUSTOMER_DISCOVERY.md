@@ -108,3 +108,15 @@ Full record: `docs/BUILDER_INTERVIEWS.md` §1.
   - REST stays a first-class interface.
 - **Found while validating:** the stdio bridge (`npx keldrin mcp`) forwarded the server's multi-line JSON, but MCP's stdio transport needs one message per line. Fixed on the server, so the published CLI is fixed as soon as this is deployed; the CLI also re-serialises from its next release.
 - **Next:** founder asks Alex whether /agents makes it obvious within a minute how to connect an agent.
+
+## CD-008 — Bankr builds an app on keldrin (2026-11-28)
+- **Evidence (strongest so far, below payment):** Bankr's agent built and published "Tokenized Stock Adoption" on Bankr's app platform, https://bankr.bot/apps/keldrin-adoption, using keldrin's public API (leaderboard, pairs, events).
+- **Review before publishing:** the founder checked it against keldrin's live data and asked for fixes, which Bankr made:
+  - per-platform last trade;
+  - volume labelled as stock tokens, gross;
+  - "stocks with launches", not "stocks tracked";
+  - a legend for the NAV dots;
+  - "data by keldrin" linked.
+  - Attribution and "not affiliated or endorsed" are shown.
+- **Status:** a third-party product built on keldrin. **Not a partnership**; nothing announced as one. Bankr mentioned rewards for consistency; terms requested in writing, nothing agreed.
+- **Next:** watch usage; ask Bankr which endpoints the app calls most and what it needs next.

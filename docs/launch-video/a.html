@@ -96,7 +96,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--paper);color:v
   </div>
 
   <div class="scene cnt s3"><div class="wrap"><div class="idx cap">01 · tracked</div><div class="n" id="n1">0</div>
-    <div class="lab"><span class="line"><span>tokenized stocks on Base</span></span></div><div class="sub cap">identity checked onchain · corporate actions on every one</div></div>
+    <div class="lab"><span class="line"><span>tokenized stocks registered on Base</span></span></div><div class="sub cap" id="sub1">identity checked onchain · corporate actions on every one</div></div>
     <div class="ruler" id="r1"></div></div>
   <div class="scene cnt s4"><div class="wrap"><div class="idx cap">02 · chainlink</div><div class="n" id="n2">0</div>
     <div class="lab"><span class="line"><span>NAV rounds, each with its <span class="blue">round id</span></span></span></div><div class="sub cap">re-readable onchain with getRoundData</div></div>
@@ -124,8 +124,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--paper);color:v
 </div>
 <script>
 // NUMBERS: read from https://keldrin.vercel.app (/v1/stats, /v1/pairs/overview) on the day of rendering; set by render.
-const NUMBERS = window.NUMBERS || { asof: "28 nov 2026", tracked: 435, rounds: 36696, pools: 758, poolsTokens: 82, launches: 0, trades: 0, stocksPaired: 0 };
+// read 2026-11-28 ~20:30 UTC: /v1/stats, /v1/pairs/overview; issued = totalSupply > 0 for 138 of 435, read onchain at block 63,527,242
+const NUMBERS = window.NUMBERS || { asof: "28 nov 2026", tracked: 435, issued: 138, rounds: 36696, pools: 758, poolsTokens: 82, launches: 8073, trades: 138075, stocksPaired: 66 };
 document.getElementById("asof").textContent = "read live · " + NUMBERS.asof;
+document.getElementById("sub1").textContent = `${NUMBERS.issued} issued · identity checked onchain · corporate actions on all`;
 document.getElementById("sub3").textContent = `across ${NUMBERS.poolsTokens} stocks · prices read at one block`;
 document.getElementById("sub4").textContent = `${NUMBERS.trades.toLocaleString("en-US")} trades · ${NUMBERS.stocksPaired} stocks · every pool verified`;
 const clamp = (x) => Math.max(0, Math.min(1, x));

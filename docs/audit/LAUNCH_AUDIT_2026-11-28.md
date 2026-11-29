@@ -13,6 +13,12 @@ gstack itself was not installed; its checklists were used as the method. The cod
 independent reviewer that did not share the author's reasoning. Everything below was measured, not assumed; the
 limits are listed at the end.
 
+## Follow-up (same evening)
+- **Finding 1 fixed** (PRs #44 and #45). Uncached `/v1/overview` now takes 4.1–5.3 s, down from 12–13 s with frequent 503s; the Explorer
+  and Playground load. #44's query-string redirect caused a redirect loop on Vercel and was removed in #45, so
+  **finding 3 is still open**: it needs a fix tested on a Vercel preview.
+- CLI 0.7.2 is published on npm and verified: `npx keldrin@0.7.2 mcp` returns the 12 tools on one line.
+
 ## Verdict
 **Launchable after one fix.** Core data, API, MCP, CLI, Adoption and docs work and are fast. One user-facing
 problem must be fixed before promoting: the Explorer's main list (and the free snapshot) often fails because building
