@@ -1,8 +1,20 @@
 # keldrin after Stocks Maxxing: long-term plan (DRAFT)
 
-**Status: draft for later, not approved.** Written 2026-11-29 from the founder's research and a separate ChatGPT
-"keldrin" conversation, plus Claude's review. Nothing here is a decision until it appears in DECISIONS.md. Claims from
-the ChatGPT conversation about other companies (e.g. Financial Datasets' YC backing, x402 use) are unverified here.
+**Status: provisional post-Stocks-Maxxing strategy (founder, 2026-11-29).** Revisit after the competition based on
+actual traction, available capital and developer interviews. The decisions recorded in DECISIONS.md (2026-11-29) are the
+only approved parts; everything else here is a proposal or hypothesis. Written from the founder's research and a separate
+ChatGPT "keldrin" conversation, plus Claude's review. Claims about other companies (e.g. Financial Datasets' YC backing,
+x402 use) are unverified here.
+
+**Initiative status (founder, 2026-11-29):** Stock ID Genesis Edition: approved · keldrin Research: approved · Telegram
+community: established · Token launch: no current plans · Continuous intelligence monitoring: future research priority
+(do not implement yet) · Builder Program: proposed · Contributor Program: proposed · Technical founding partner: future
+consideration · Cross-issuer expansion: long-term direction · YC application: future consideration.
+
+**Immediate focus:** 1. production reliability, 2. Stock ID Genesis Edition, 3. official public launch, 4. community
+growth, 5. developer adoption, 6. Stocks Maxxing. No unnecessary feature expansion.
+
+> Don't confuse tomorrow's attention with tomorrow's business. Use the attention to discover the business.
 
 ## 1. The stance
 - A hackathon prize is keldrin's first non-dilutive capital, not a payout to move on from.
@@ -34,27 +46,43 @@ Claude's notes:
 - Start with a paid 4–8 week trial on one real problem (suggested: the event/monitoring pilot in section 7). No
   co-founder title or equity until the working relationship is proven; then a formal arrangement with vesting.
 
-## 5. Builder Program (pilot, manual)
+## 5. Builder Program (proposed; pilot, manual)
 - Free API access, technical help, distribution support and small milestone grants (illustrative $100–$300) for useful
   apps: agent integrations, portfolio dashboards, corporate-action alerts, stock-pair analytics, risk tools, SDKs.
 - Pay on meaningful deliverables, never on API call counts or volume.
-- Claude's addition: pay the last part of a grant only if the integration is still in use 30 days later, and track
-  grant-funded integrations separately from organic adoption (so grants never inflate "customer" numbers).
+- Pay the last part of a grant only if the integration is still in use 30 days later.
+- Classification (founder refinement, 2026-11-29): a grant-funded project can become a real customer.
+  | Situation | Classification |
+  |---|---|
+  | Paid to build an integration | Incentivized adoption |
+  | Keeps using keldrin after the grant ends | Organic retention |
+  | Independently pays for keldrin | Paying customer |
+  Grants remove initial integration friction; they never permanently subsidise usage.
 
-## 6. Contributor Program (pilot, manual)
+## 6. Contributor Program (proposed; pilot, manual)
 - Bounties in USDC for accepted contributions: new tokenized equities, missing corporate actions, unsupported
   stock-paired platforms, data corrections, verification adapters, historical gaps, security findings, docs.
 - Flow: discover → submit with source evidence → keldrin verifies independently → accept → reward. Contributors never
   approve their own records; every contribution passes the existing verification, licensing and quality rules.
 - Start with GitHub issues or a form. No token needed.
 - Claude's additions:
-  - Start narrow: data corrections, missing corporate actions and security reports. These have clear evidence and are
-    easy to verify; open the other categories later.
+  - First three categories (founder, 2026-11-29): missing or incorrectly recorded corporate actions; verifiable
+    financial and onchain data corrections; responsible security disclosures. Before accepting any submission, publish
+    contribution standards, evidence requirements, duplicate-submission rules and maximum bounty budgets. Platform and
+    issuer coverage come later.
   - Verification takes our time per submission; cap bounties per period and publish clear rejection reasons.
   - Paying people raises tax/identity questions; check what is required before the first payout.
   - Security findings follow the existing private-disclosure rules, never public issues.
 
-## 7. Product direction: from answers to monitoring
+## 7. Product direction: from answers to monitoring (future research priority, not to be implemented yet)
+
+Three stages (founder framing, 2026-11-29):
+1. **Current: financial data infrastructure.** Developers request verified information (REST API, MCP, CLI, x402).
+2. **Potential next step: continuous intelligence infrastructure.** keldrin monitors programmable equities and tells
+   applications when important financial or onchain conditions change (monitoring, events, webhooks, notifications).
+   A business that depends on continuous monitoring has an ongoing need: a stronger, recurring commercial relationship.
+3. **Long-term ambition: a programmable equity intelligence network.** Applications, researchers and independent
+   contributors help maintain trustworthy financial intelligence.
 The strongest idea in the conversation: developers depend on keldrin to tell them when something important changes,
 not only when they ask.
 
@@ -77,6 +105,18 @@ Claude's view:
 - Positioning to test: "the company that understands what happens to equities after they become programmable":
   identity, issuance, valuation, liquidity, corporate actions, composability, adoption, risk.
 - Dependency test for every feature: "If keldrin disappeared tomorrow, what would break for this customer?"
+- Differentiation focus (founder, 2026-11-29): independent financial verification; historical tokenized-equity lifecycle
+  intelligence; cross-platform and eventually cross-issuer intelligence; continuous monitoring of important financial
+  and onchain events; genuine developer dependency.
+- Strategic assessment, not established advantage: official NAV prices and basic identity: low; independent source
+  reconciliation: medium; historical corporate-action verification: medium–high; cross-platform adoption, cross-issuer
+  intelligence and continuous monitoring: high potential; historical lifecycle records: value grows over time.
+- Customer segments to explore after the competition (hypotheses; willingness to pay not validated): lending protocols
+  (collateral and asset-condition monitoring; very high potential, but their reliability, latency and security bar may
+  be beyond what we can responsibly provide now, so not automatically first); portfolio platforms (corporate actions,
+  valuation; high); autonomous financial agents (pre-execution intelligence; high); tokenized-equity issuers
+  (independent adoption intelligence; high); launchpads (stock-pair and liquidity intelligence; medium–high);
+  researchers (historical and cross-platform data; medium–high); individual traders (medium).
 - Claude's addition, platform risk: keldrin depends on Coinbase's tokenized stock programme and Chainlink's feeds. If
   Coinbase or Chainlink ship an official data API, the easy parts of keldrin compress. The defensible parts are the
   ones they are unlikely to build: independent verification, cross-platform adoption and history.
@@ -116,7 +156,9 @@ more than a hackathon win.
   verifiers, incentives for verified contributions), after real decentralised architecture, incentive design, security
   analysis and legal review. Paying for data or gating access does not need a token; USDC works.
 - Do not tie Stock ID to any airdrop, allocation or future reward (already the campaign rule).
-- Say clearly at launch that keldrin has no official token, because someone may launch a fake one under our name.
+- Say clearly at launch that keldrin has no official token, because someone may launch a fake one under our name. Done
+  2026-11-29: the home page, Stock ID, the Stock ID stats page, README and llms.txt state that keldrin has no official
+  token and that Stock ID is not associated with any airdrop or financial reward.
 - Standard reply: "No plans for a token right now. We're focused on building reliable financial intelligence
   infrastructure and getting real developers and agents to use keldrin."
 - Ticker ideas ($KELDRIN, $KELD) are hypothetical only, not checked, not announced. See also docs/TOKEN_RESEARCH.md.
@@ -130,3 +172,9 @@ demand → revenue funds more research and contributions. Each link is a hypothe
 
 **Guiding research question after the competition:** what is the hardest recurring financial intelligence problem
 facing developers building with programmable equities, and how can keldrin solve it better than anyone else?
+
+## 16. Launch analytics (founder, 2026-11-29)
+History is never deleted. Stock ID stats stay one combined all-time count (pre-launch testing included; the founder
+judged the difference too small to separate). API usage already separates internal requests, and x402 already separates
+internal test payments from external ones. After launch, measure: Stock IDs generated, external developer requests,
+returning clients, confirmed external integrations, genuine external payments.

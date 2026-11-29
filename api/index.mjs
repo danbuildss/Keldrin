@@ -13624,7 +13624,7 @@ var LLMS_TXT = `# keldrin
 > Intelligence for programmable equities. The verified record for Coinbase tokenized stocks (B20) on Base (chain 8453): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
 Corporate-action records are derived from chain state and independently re-verified; values are exact integers (WAD = 1e18). NAV and DEX values are read onchain at request time from independently checked feeds and pools.
 Records state what is unknown instead of guessing. Informational only: not an oracle, not advice.
-Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app serves the same API). A product of Somehow Internet. X: https://x.com/usekeldrin \xB7 Telegram: https://t.me/usekeldrin
+Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app serves the same API). A product of Somehow Internet. X: https://x.com/usekeldrin \xB7 Telegram: https://t.me/usekeldrin. keldrin has no official token; Stock ID is not associated with any airdrop or financial reward.
 
 - GET /v1/events?status=predicted|verified_matched|late|confirmed_onchain&contract=0x... \u2014 one list of applied and upcoming corporate actions (ticker, event_type, status, confidence, expected_adjustment_date, multiplier_delta, sec_filing_url, quoted_text, onchain_tx)
 - GET /v1/changes?since=2026-11-27T00:00:00Z \u2014 events added or changed since a timestamp (poll this)

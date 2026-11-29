@@ -90,3 +90,10 @@ test("community: official X and Telegram links with their brand marks on home, p
   assert.match(read("stockid.html"), /Optional\. Your Stock ID never depends on it\./);
   assert.doesNotMatch(read("stockid.html"), /join to (reveal|unlock|get)/i);
 });
+
+test("no-token statement on the home page, Stock ID and its stats page", () => {
+  const read = (f: string) => readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8");
+  assert.match(read("index.html"), /keldrin has no official token/);
+  assert.match(read("stockid.html"), /keldrin has no official token, and Stock ID is not associated with any airdrop, token or financial reward/);
+  assert.match(read("stockid/stats.html"), /keldrin has no official token/);
+});

@@ -157,3 +157,23 @@ test("stock id: each identity has its own card colour, and every colour keeps wh
   const svg = cardSvg({ address: W(1), address_short: "x", label: "diversified", title: "DIVERSIFIED HOLDER", line: "x", stocks_held: 6, as_of: { index_time: "2026-11-29T14:00:00Z" } });
   assert.match(svg, new RegExp(`fill="${COLOURS.diversified}"`));
 });
+
+test("campaign launch period: all history is kept; the launch block counts only from the start; keldrin's own checks are not counted", async () => {
+  const db = await openDb();
+  try {
+    const h = (c: string) => c.repeat(32);
+    await db.query("INSERT INTO stockid_events (kind, label, client_hash, at) VALUES ('generated','pioneer',$1, now() - interval '2 days'), ('page_view',NULL,$1, now() - interval '2 days')", [h("a")]);
+    const read = async () => { const s = (await db.query<{ s: any }>("SELECT stockid_stats() AS s")).rows[0].s; return typeof s === "string" ? JSON.parse(s) : s; };
+    assert.equal((await read()).launch, null, "no launch block before the period starts");
+    await db.query("INSERT INTO campaign_periods (name, starts_at, note) VALUES ('stockid_public_launch', now() - interval '1 hour', 'public launch')");
+    await db.query("INSERT INTO stockid_events (kind, label, client_hash) VALUES ('generated','builder',$1), ('generated','pioneer',$2), ('share_clicked','builder',$1)", [h("b"), h("c")]);
+    const s = await read();
+    assert.equal(Number(s.cards_generated), 3, "all-time keeps pre-launch testing");
+    assert.equal(Number(s.launch.cards_generated), 2);
+    assert.equal(Number(s.launch.share_clicks), 1);
+    assert.equal(Number(s.launch.page_views), 0);
+    assert.equal(Number(s.launch.distinct_visitors_approx), 2);
+    assert.deepEqual(Object.keys(s.launch.by_label).sort(), ["builder", "pioneer"]);
+    assert.equal(Number((await db.query<{ n: number }>("SELECT count(*)::int n FROM stockid_events")).rows[0].n), 5, "nothing deleted");
+  } finally { await db.close(); }
+});
