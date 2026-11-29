@@ -12,7 +12,7 @@ npx -y keldrin verify-nav NVDAc         # re-read served NAV rounds onchain and 
 npx -y keldrin verify-dex NVDAc         # re-read the main pool's price at the same block
 ```
 
-**Agents (MCP):** `claude mcp add --transport http keldrin https://keldrin.vercel.app/mcp` (remote), or stdio: `claude mcp add keldrin -- npx -y keldrin mcp`.
+**Agents (MCP):** `claude mcp add --transport http keldrin https://usekeldrin.co/mcp` (remote), or stdio: `claude mcp add keldrin -- npx -y keldrin mcp`.
 
 Flags: `--json`, `--api=<url>`, `--rpc=<url>` (default Base public RPC). Exit codes: 0 ok, 1 a verification found a mismatch, 2 error.
 

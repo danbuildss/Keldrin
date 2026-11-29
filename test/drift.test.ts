@@ -62,7 +62,7 @@ test("server.json fits the MCP Registry schema limits (description and title at 
   assert.ok(s.description.length >= 1 && s.description.length <= 100, `description is ${s.description.length} chars`);
   assert.ok(s.title.length <= 100);
   assert.match(s.name, /^io\.github\.danbuildss\/[a-zA-Z0-9._-]+$/);
-  assert.equal(s.remotes[0].url, "https://keldrin.vercel.app/mcp");
+  assert.equal(s.remotes[0].url, "https://usekeldrin.co/mcp");
 });
 
 test("the Bankr skill package matches the live guide and Bankr's catalog rules", () => {

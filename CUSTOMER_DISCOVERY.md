@@ -120,3 +120,11 @@ Full record: `docs/BUILDER_INTERVIEWS.md` §1.
   - Attribution and "not affiliated or endorsed" are shown.
 - **Status:** a third-party product built on keldrin. **Not a partnership**; nothing announced as one. Bankr mentioned rewards for consistency; terms requested in writing, nothing agreed.
 - **Next:** watch usage; ask Bankr which endpoints the app calls most and what it needs next.
+
+## CD-009 — SENTO asks to be included (2026-11-29)
+- **Verbatim (as relayed by the founder):** "Would love to have SENTO in there too. Our API already has data endpoints for token info, prices and quote assets, so plugging those in first is probably the fastest way: https://sento.fun/docs/api — Happy to help if you need anything!"
+- **Evidence level:** specific request plus an offer of technical help. Not a partner or an integration.
+- **Research (docs/research/SENTO.md):**
+  - SENTO's docs and API block our servers (Cloudflare 403), so they are unread.
+  - An independent onchain survey found 24,476 Uniswap v4 pools paired with Coinbase stocks. Bankr and Clanker account for about 8,000 of them. Several active launchers are unidentified, and one may be SENTO; that is not assumed.
+- **Next:** founder sends SENTO the questions in SENTO.md §6 (contract addresses, onchain proof of attribution, fee mechanics, readable docs, server access, terms). Build only after the founder approves scope.

@@ -3,12 +3,12 @@
   "name": "io.github.danbuildss/keldrin",
   "title": "keldrin",
   "description": "Intelligence for programmable equities: verified NAV, corporate actions and DEX data on Base.",
-  "version": "0.7.2",
-  "websiteUrl": "https://keldrin.vercel.app",
+  "version": "0.7.3",
+  "websiteUrl": "https://usekeldrin.co",
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://keldrin.vercel.app/mcp"
+      "url": "https://usekeldrin.co/mcp"
     }
   ]
 }

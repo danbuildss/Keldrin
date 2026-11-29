@@ -119,7 +119,7 @@ test("agent guide (/agents) lists exactly the server's tools; the served demo is
   assert.equal(readFileSync(new URL("../public/mcp-demo.mjs", import.meta.url), "utf8"), readFileSync(new URL("../scripts/mcp-demo.mjs", import.meta.url), "utf8"));
   const home = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(home, new RegExp(`MCP server with ${TOOLS.length} read-only tools`));
-  assert.match(home, /claude mcp add --transport http keldrin https:\/\/keldrin.vercel.app\/mcp/);
+  assert.match(home, /claude mcp add --transport http keldrin https:\/\/usekeldrin.co\/mcp/);
 });
 
 test("the reproducible MCP demo passes end to end against a local server", async () => {

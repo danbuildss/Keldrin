@@ -1,0 +1,3554 @@
+[
+ {
+  "hook": "0xbdf938149ac6a781f94faa0ed45e6a0e984c6544",
+  "pools": 11947,
+  "stocks": 58,
+  "first": 49466539,
+  "last": 63775090,
+  "example_tx": "0x1a6a7dbb184d5512dfc6fc03196e50201b7bbc04c077c62e074e48b18af39a4b"
+ },
+ {
+  "hook": "0x0000000000000000000000000000000000000000",
+  "pools": 3190,
+  "stocks": 238,
+  "first": 49941345,
+  "last": 63563228,
+  "example_tx": "0xa188a63ae4e6f6041ce988b2733b24dabbbbe6206607f6b5308fc34742bce669"
+ },
+ {
+  "hook": "0x1f91c998e7c2f4b690d75bdbf6502bdcd6e02acc",
+  "pools": 2013,
+  "stocks": 93,
+  "first": 50599756,
+  "last": 63588212,
+  "example_tx": "0xb4ebfb9abe87bcf2960506a78a0c55807a671e5786abacea14b169fb6a15086f"
+ },
+ {
+  "hook": "0x3b2b979df21036cee51b8debb13100e2cb8deacc",
+  "pools": 1856,
+  "stocks": 4,
+  "first": 50144424,
+  "last": 50620469,
+  "example_tx": "0x3588af631c84b2264c70dbb8bb657243bcdb5b2e22252c2f007c3a676415744b"
+ },
+ {
+  "hook": "0x588c683ecc450f8b2aadb13d7f63792b840425dc",
+  "pools": 1227,
+  "stocks": 7,
+  "first": 50281133,
+  "last": 62709910,
+  "example_tx": "0xe8cd268401ca54d0b0acfcd782d756bddfab93c77261a88579beefe053589d5f"
+ },
+ {
+  "hook": "0xbb7784a4d481184283ed89619a3e3ed143e1adc0",
+  "pools": 714,
+  "stocks": 24,
+  "first": 50116839,
+  "last": 63711908,
+  "example_tx": "0xcb11788be7506d9f59384a110685cddb5193035c19c12e25d636472e37725cc9"
+ },
+ {
+  "hook": "0x9c7155d7216454d9d894f792c8b5c564f2c66acc",
+  "pools": 709,
+  "stocks": 60,
+  "first": 51787613,
+  "last": 63583297,
+  "example_tx": "0x63527c57bce0b57ea2d8e5625be3fa1fe665af5d29ac55299613242b07e770c7"
+ },
+ {
+  "hook": "0x7c672f3850afadcb8f83478e0a2a90d109fa6044",
+  "pools": 625,
+  "stocks": 18,
+  "first": 50662809,
+  "last": 52133972,
+  "example_tx": "0xd412be473f0596c9c64627c3672d88e0c07bdf269461f0aadb15912335b8d866"
+ },
+ {
+  "hook": "0x5e320ea6278107968c119942e57d876c5f922acc",
+  "pools": 551,
+  "stocks": 53,
+  "first": 53615369,
+  "last": 63724234,
+  "example_tx": "0x7fd51c2cd27c0c9fc2be31e5bd025c3547c4d77e66c327685c54c2901459d5b6"
+ },
+ {
+  "hook": "0x5c999109609f9f857f4d58240ccb12bf219ee044",
+  "pools": 133,
+  "stocks": 40,
+  "first": 52138094,
+  "last": 62580273,
+  "example_tx": "0xfc0546a4500562e6dbe4993923893ad4cd85a63e6f1a5e88bd434ebb6797ace7"
+ },
+ {
+  "hook": "0x84bbab8cac69bf6711ba81f9915dc346f4cf2088",
+  "pools": 115,
+  "stocks": 13,
+  "first": 50376258,
+  "last": 52824352,
+  "example_tx": "0xaec524f1b9198bdc3c898b1652747bee179dbbe2a37d7ff95df879ae6c250e42"
+ },
+ {
+  "hook": "0x3e6b46810b1fd5085086fd1417e8adb02f34a044",
+  "pools": 103,
+  "stocks": 29,
+  "first": 51727200,
+  "last": 61260548,
+  "example_tx": "0xfe3cf2a3694041e174424a2ff087c9e5f0178b75bd6f9352f636556ab371b00d"
+ },
+ {
+  "hook": "0xbbf0b679aee2d9e158730280a29e31e3875065c7",
+  "pools": 61,
+  "stocks": 5,
+  "first": 50483275,
+  "last": 51872746,
+  "example_tx": "0xce43128d03d5616e1c3f9b4ce673da400b218ae4f9b51b1165b20edd3b278a9f"
+ },
+ {
+  "hook": "0xa17be220bfb2325482b32e5c6e3d7cf2b7702888",
+  "pools": 41,
+  "stocks": 30,
+  "first": 59202370,
+  "last": 59206048,
+  "example_tx": "0xf5d44f2aae16d5c4d4cbdeb4fb29538dba1ae064465e4cb14553089f129d36f6"
+ },
+ {
+  "hook": "0x15e5e7206c661a1e881f5cd33a94eaf2328fa8cc",
+  "pools": 38,
+  "stocks": 6,
+  "first": 53435157,
+  "last": 56531427,
+  "example_tx": "0xe73e8e6f4e900244e13b86e80c331425f88adeb36fe42009bce0bc977dfc79cc"
+ },
+ {
+  "hook": "0x64746dca345c5652bc251597bd99562216a7a0cc",
+  "pools": 34,
+  "stocks": 11,
+  "first": 50765646,
+  "last": 53183477,
+  "example_tx": "0x2e7be49e1e5207a1c26c8fd0c9621b211956717b57bea787a8154002104ddae3"
+ },
+ {
+  "hook": "0xa1dfe862f1111f5e9d466fd4d7297d7d4fa76888",
+  "pools": 33,
+  "stocks": 26,
+  "first": 52865630,
+  "last": 52865811,
+  "example_tx": "0xb1e49c80bf1da573ef98696f371173ae5c33cf406592036d52698f7f58c10d36"
+ },
+ {
+  "hook": "0xde2f9244e183b051070ff6be80afdb63abc3e000",
+  "pools": 29,
+  "stocks": 9,
+  "first": 50954397,
+  "last": 50991303,
+  "example_tx": "0xba5cddf6236d4bbe06201d5c568173ba0eb150bea44641b431eab99b3e1cbaa4"
+ },
+ {
+  "hook": "0x03d2434d5a9ab7fb46bd3c7956a7c62e0cd46044",
+  "pools": 28,
+  "stocks": 9,
+  "first": 50072143,
+  "last": 50135255,
+  "example_tx": "0x59c22a84452d396f534c935c51822ed075b44026bb1a746f9072d7bea6b6d468"
+ },
+ {
+  "hook": "0x8da0192ae04bdcd11c413f81d0fe6bb28a17a0cc",
+  "pools": 28,
+  "stocks": 7,
+  "first": 51790953,
+  "last": 56603051,
+  "example_tx": "0x9d69a0960723852cd03214e25a3a30fef358ff671c5960276b1e309bcb62e076"
+ },
+ {
+  "hook": "0x3e342a06f9592459d75721d6956b570f02ef2dc0",
+  "pools": 23,
+  "stocks": 14,
+  "first": 50473195,
+  "last": 60857350,
+  "example_tx": "0xc97edfc47960eaa4ceeeef54054de584379cd920943091f7466ffac4736917e8"
+ },
+ {
+  "hook": "0x81f989dcb1677ccea3a4f822aa871c08bd2400c4",
+  "pools": 22,
+  "stocks": 22,
+  "first": 53402071,
+  "last": 59761614,
+  "example_tx": "0x3d8fe0d213318662cd03a8cc1d736fc94d8e4eb939436ee35ca18987daf5104b"
+ },
+ {
+  "hook": "0x130b18baa7f6f0d7b3730acc605aabe56df028cc",
+  "pools": 21,
+  "stocks": 7,
+  "first": 51231310,
+  "last": 51419138,
+  "example_tx": "0xd3c70b90921ccbd0d2737d86b608bbc1968dde73c269ddfa2a66bf39e2ad06ef"
+ },
+ {
+  "hook": "0x805975d27518e3e23c4838802d9dda7302dca044",
+  "pools": 20,
+  "stocks": 9,
+  "first": 50086007,
+  "last": 50612339,
+  "example_tx": "0xfd5e7e58937a66ca22311fe4dfd8ba65cf3c3844f526c6b28bb461986ba57f71"
+ },
+ {
+  "hook": "0xb429d62f8f3bffb98cdb9569533ea23bf0ba28cc",
+  "pools": 18,
+  "stocks": 3,
+  "first": 50445484,
+  "last": 58542415,
+  "example_tx": "0x752fdc0fadf95f75d9bcb9522a80b8abf7a642297d143f69500184968720b427"
+ },
+ {
+  "hook": "0xa10a6f4b918e963ec8694d37aa22e438706fe8cc",
+  "pools": 17,
+  "stocks": 5,
+  "first": 50421320,
+  "last": 51265973,
+  "example_tx": "0xea3c68059aceb52db64f3b4c541e4891c7fc0c0a7e6ad1e71ab352fc0b6d5da0"
+ },
+ {
+  "hook": "0x09a1db744e7353f95cf1cc080f692e2bff73eacc",
+  "pools": 16,
+  "stocks": 5,
+  "first": 51227964,
+  "last": 52648743,
+  "example_tx": "0xd1938b7e3c2fa329995f09b6958f17028c15be0434140cd3165d5a26d4b347f1"
+ },
+ {
+  "hook": "0x8c0986c564025903b0f1c7c87cba1760cb4faacc",
+  "pools": 16,
+  "stocks": 6,
+  "first": 50880865,
+  "last": 52649053,
+  "example_tx": "0x23c3a73fd65da5954915228ec10badc6f44530c15275b55e4ce1af656288b87a"
+ },
+ {
+  "hook": "0x146745d9bb065a93a5428def98da247e942d2888",
+  "pools": 12,
+  "stocks": 12,
+  "first": 60956299,
+  "last": 60956940,
+  "example_tx": "0x92bba1b79eb5fff972cce80a798328b8a2c932d87940b817f700aa5f401dbf9d"
+ },
+ {
+  "hook": "0xfe0fa22ee5d0b60acda3d226bd1adb7312c62888",
+  "pools": 12,
+  "stocks": 12,
+  "first": 62480078,
+  "last": 62480515,
+  "example_tx": "0x2225df6628ce785bee646e00b5bb80dafcca79a68d5647b25acaa3032050815d"
+ },
+ {
+  "hook": "0xcca1d925ea4e397b6d7b2a0065a316c027d380cc",
+  "pools": 12,
+  "stocks": 2,
+  "first": 50261518,
+  "last": 50572829,
+  "example_tx": "0x3fe728db2c785e00df1a3907ed9a2f6a7f11b737c13f0cc054848bf815b41937"
+ },
+ {
+  "hook": "0x047ba5ac2e4926c1f270ab417562cd8f54c38080",
+  "pools": 11,
+  "stocks": 10,
+  "first": 51067677,
+  "last": 51162399,
+  "example_tx": "0x6c0037d0b0a2afecf51fd72f3492cde6686d3a4b6fd7426451e8c05245378232"
+ },
+ {
+  "hook": "0x0469a4bd3724dc86c9542f4694c976da13c450c0",
+  "pools": 11,
+  "stocks": 5,
+  "first": 50716770,
+  "last": 61986765,
+  "example_tx": "0xfea79a7e4c213e08be5df545bbdbe8f279678914414a0b510d4b687d970492aa"
+ },
+ {
+  "hook": "0x6773a2c211748e328d094e54c2b9f6b68208c088",
+  "pools": 11,
+  "stocks": 4,
+  "first": 50179533,
+  "last": 50223261,
+  "example_tx": "0x578eff7667543140585d7cfc73a2bd5340213f58e26399d70ca84ad02f8fb2d7"
+ },
+ {
+  "hook": "0xeeee3da335342996ab288fbcf70fbe5f9ed81040",
+  "pools": 11,
+  "stocks": 11,
+  "first": 52196102,
+  "last": 59773891,
+  "example_tx": "0x3e80fbf2479891a82a3cabc7cf01a8da5b6094f0d1d1f8488060f166ee318748"
+ },
+ {
+  "hook": "0x51ab3586aa9caea232d2e34fa34d10b777232840",
+  "pools": 10,
+  "stocks": 10,
+  "first": 52128976,
+  "last": 52259418,
+  "example_tx": "0x7ea1d034f2b8641aa84738ab6d7ea86e35fd2c7b3a5bf0081e412793af2b893d"
+ },
+ {
+  "hook": "0x9b767d94d9203a3eba1e485034ffe35511ebe0cc",
+  "pools": 10,
+  "stocks": 2,
+  "first": 52932330,
+  "last": 52964799,
+  "example_tx": "0xbd635c96168b204084336c13f9d52461c0e0c624c0fed5a7128e73e6a51e2760"
+ },
+ {
+  "hook": "0x201c4916c085032fb49f0b778efa98df23672044",
+  "pools": 9,
+  "stocks": 3,
+  "first": 50523186,
+  "last": 50614733,
+  "example_tx": "0x4f465ded56d894b30a5112a184b44983412fb88a80d1f6b3d3f122fd4bbf6c9c"
+ },
+ {
+  "hook": "0x4391346ea263a8c25c00db7e284e329f5d03e8cc",
+  "pools": 9,
+  "stocks": 1,
+  "first": 56527548,
+  "last": 57402025,
+  "example_tx": "0x9b5eb9dba0d50a0f9423d73cfb187bb0a7e03a64ace4c56174cdf2ec358568df"
+ },
+ {
+  "hook": "0x7494b7f3cd35d95e562505ebb086af91b00228cc",
+  "pools": 8,
+  "stocks": 7,
+  "first": 52522804,
+  "last": 53312321,
+  "example_tx": "0x7f1e850688aaba8763fa6df463cfe3c4fc98fcb2249d2dddbbc3996ebf6c136e"
+ },
+ {
+  "hook": "0xeba1addbc6612e973fe8ee3078a0bb64016be000",
+  "pools": 8,
+  "stocks": 6,
+  "first": 50984242,
+  "last": 50984672,
+  "example_tx": "0xa86e24c112676194532a356da660e2fd9b595753312a50eda2dafd005d42b7cb"
+ },
+ {
+  "hook": "0xc81a728c6f4034e9249bb905f30e3013ca95e0cc",
+  "pools": 8,
+  "stocks": 3,
+  "first": 50935147,
+  "last": 51000940,
+  "example_tx": "0x4e35e9f593f10660fc2c05da7b251b4e910c6dad1d450a7c588fcd0df43fd09a"
+ },
+ {
+  "hook": "0x4951d0e1cfb915f64ab19aed153bd6305a244088",
+  "pools": 8,
+  "stocks": 6,
+  "first": 50237911,
+  "last": 51175084,
+  "example_tx": "0x60af2170c582e75d1e96bcb615a6ede505c3a915f39bbc3a61e5c5f24b04d18f"
+ },
+ {
+  "hook": "0x91e8942922daa3ef081f7d407823bf280ae62888",
+  "pools": 8,
+  "stocks": 8,
+  "first": 58732147,
+  "last": 58732483,
+  "example_tx": "0xea2808789e30a3906f03d965d715a2c6debbb7ce91aab6d80a789d99b6a24834"
+ },
+ {
+  "hook": "0x6ba01d119d74d70d21424a6978e6bad390702888",
+  "pools": 8,
+  "stocks": 7,
+  "first": 62172275,
+  "last": 62172654,
+  "example_tx": "0xf4b8f5385763db8ffbb00738468e1c6af6e2ca6670c69bbc975a56b98f14adf7"
+ },
+ {
+  "hook": "0xbcf420c39247c145bdb6a7551c31a25fa05625c7",
+  "pools": 8,
+  "stocks": 1,
+  "first": 52273294,
+  "last": 53031243,
+  "example_tx": "0xf652d77fbe60c8469b9ed7f4980250a2e9495f8ac4cafb0579657d2a1ce49c0f"
+ },
+ {
+  "hook": "0xba83ee6969d09ceb8a4827c3ed77413c75392044",
+  "pools": 7,
+  "stocks": 3,
+  "first": 50433652,
+  "last": 50482510,
+  "example_tx": "0xb6cc9004828496ef2c0da46a323311bfb27609872bda0536f5d7795e8c24b1ef"
+ },
+ {
+  "hook": "0x0f69bcb0f8f0c210669641c2f39db5c2ca9e00cc",
+  "pools": 7,
+  "stocks": 2,
+  "first": 50570731,
+  "last": 50571019,
+  "example_tx": "0x196365108f1242f0f13228334b51044a2a3a4fbf9b0e77bc11c3f44eb9b557f6"
+ },
+ {
+  "hook": "0xf95e48163f68c20b14a4e82525dccc4bdbaaa8cc",
+  "pools": 7,
+  "stocks": 5,
+  "first": 50696247,
+  "last": 51210401,
+  "example_tx": "0xc8bc592c9fa4dc01741f87720a378bac9b2367337d21f2a595d6a6d6da191ce8"
+ },
+ {
+  "hook": "0x5422e28e2e2be756e6633273ec0d485037b4e8cc",
+  "pools": 7,
+  "stocks": 6,
+  "first": 52437567,
+  "last": 52438460,
+  "example_tx": "0xbb887064f873bc6bcd4a379291a37f35a405ef7d7a18ce7505030ebb0e321df8"
+ },
+ {
+  "hook": "0xb20b00367e37f826a0652c85a6df375d784b20ec",
+  "pools": 7,
+  "stocks": 6,
+  "first": 52922293,
+  "last": 53181919,
+  "example_tx": "0x186d843cb01633b2e9523727339fad45071bce55507ba1f561753152016f74c4"
+ },
+ {
+  "hook": "0xcf4fb56f126c20b2fa82c09815a78dcc52d02888",
+  "pools": 7,
+  "stocks": 7,
+  "first": 62171831,
+  "last": 62172214,
+  "example_tx": "0x302a9346cbb41910492f09f085c6af234e59f8bc945a75aeb51c3f5b99c4bf0e"
+ },
+ {
+  "hook": "0xbca7774615c74b7991a111f1c7b2d0efea61aacc",
+  "pools": 7,
+  "stocks": 3,
+  "first": 50099926,
+  "last": 50113985,
+  "example_tx": "0x3a023a54110ffc0ae14c8ac8623093d70923342ff0921d672269a969a1c5af47"
+ },
+ {
+  "hook": "0x80e2f7dc8c2c880bbc4bdf80a5fb0eb8b1db68cc",
+  "pools": 7,
+  "stocks": 1,
+  "first": 50531547,
+  "last": 50555756,
+  "example_tx": "0xa907ec06f6ad001d794aad2818eaad2c4f8a4fac396b4c8e0f48cbf14a529393"
+ },
+ {
+  "hook": "0xdf8ab9e24e4114bb21df3d1256da2684722ae880",
+  "pools": 7,
+  "stocks": 3,
+  "first": 53200705,
+  "last": 53245343,
+  "example_tx": "0xca0872818082b39d9dbb43520688b55a23904cf6c1cdb0ecdc1427c4b3823c15"
+ },
+ {
+  "hook": "0xd224af8d1f09e3dbafdeafd438cd5fe0464b60cc",
+  "pools": 6,
+  "stocks": 4,
+  "first": 50618877,
+  "last": 50622215,
+  "example_tx": "0xc914979bdb16289a8429d069c7a204c4ac3666120acd9d5a37627e0d199474ab"
+ },
+ {
+  "hook": "0x1802809cbb6d32da701a3c205bc1fea3bd462888",
+  "pools": 6,
+  "stocks": 5,
+  "first": 62171326,
+  "last": 62171708,
+  "example_tx": "0x0df8e12de98660064659cfe74fb9ab43d6622571529a0c794fbd270d625e4d20"
+ },
+ {
+  "hook": "0x990500a7354f66454e08fb5967af2a41ba7e00c4",
+  "pools": 6,
+  "stocks": 4,
+  "first": 50569556,
+  "last": 50587712,
+  "example_tx": "0x1663d8815309c8b72406f0ec1a503aff00d1536bca63d3cd9d35f29759967eac"
+ },
+ {
+  "hook": "0xf54473f4c554baa8411c0a7dac7df735f34d00c4",
+  "pools": 6,
+  "stocks": 3,
+  "first": 50947184,
+  "last": 51001402,
+  "example_tx": "0x268c7686cf18b0784544e2b084d6979a47c091c2557944753d7a1f903543d9dc"
+ },
+ {
+  "hook": "0xe41ad84e12dbd2d41e4da7210d1c77fa8ccbe0cc",
+  "pools": 6,
+  "stocks": 6,
+  "first": 53341757,
+  "last": 53346197,
+  "example_tx": "0xe588fa63d804b781b949fc5f58d95a5c9b7af84c25957f11736e658c2f75ecff"
+ },
+ {
+  "hook": "0x1ab91e37285a64faa984d08f6628a72d088260cc",
+  "pools": 6,
+  "stocks": 5,
+  "first": 53352676,
+  "last": 53513046,
+  "example_tx": "0x1c725d6df0730ad9499a2a05b49540e14f1c20d026b3dbde8afaf22b22aa527e"
+ },
+ {
+  "hook": "0x7400aa8c61c5e64a4fccbb7ad377b74af5a2c088",
+  "pools": 6,
+  "stocks": 2,
+  "first": 54356595,
+  "last": 54356595,
+  "example_tx": "0xe421a51c2bedb4c92e0d90bc5007b9567d98c1defcb88ca19346b40d036253ef"
+ },
+ {
+  "hook": "0xf2f510da1d061333c945872fea3060e94fcb90c8",
+  "pools": 6,
+  "stocks": 5,
+  "first": 51446359,
+  "last": 61838714,
+  "example_tx": "0x7dc804a7917e4d51a6463bc11c611e4c4f994ad70416f60f4b041a6c99e4e45d"
+ },
+ {
+  "hook": "0xf8df392d399af9c1235b02e5df8c56fedb7978cc",
+  "pools": 5,
+  "stocks": 4,
+  "first": 57981005,
+  "last": 62812681,
+  "example_tx": "0x60e9f737e2b38a4a799bbefbb7d2c5295322bb2cde3f4d2f623c99e9bb0df818"
+ },
+ {
+  "hook": "0xafee34bfbbda8decc1e449fd84e43b206f344880",
+  "pools": 5,
+  "stocks": 5,
+  "first": 50428202,
+  "last": 50441784,
+  "example_tx": "0x503845c0b32e604a6df22e40f15cfbe795851dbaaa279a32b86e4a0e6e741809"
+ },
+ {
+  "hook": "0xa54a3e5e6663df8c3ec0731e5e02d17db419c0cc",
+  "pools": 5,
+  "stocks": 4,
+  "first": 50660002,
+  "last": 50660350,
+  "example_tx": "0x6fb6aacaacccb005ab5308789c1afb46f03107401c09c478fc7ad2ded371f1a9"
+ },
+ {
+  "hook": "0x47aebeebc95f04f54002c99420551ef83ddf68cc",
+  "pools": 5,
+  "stocks": 5,
+  "first": 51925652,
+  "last": 51925652,
+  "example_tx": "0xddd5b1da47fcf1f3a27e392e6e97860260dceac11a536f4e2dd15b9411ce9b96"
+ },
+ {
+  "hook": "0x57a1cf432a4559b55f2a7630ffa00cb7c08aa5c7",
+  "pools": 5,
+  "stocks": 5,
+  "first": 51969657,
+  "last": 51978312,
+  "example_tx": "0x784eb4ea34156c2685c64719b1ad52fa3c9617695e1b6f0969298ea2436ec455"
+ },
+ {
+  "hook": "0x3cbb383e9303e0f096c9cdd7a6ae66be913ce5c7",
+  "pools": 5,
+  "stocks": 5,
+  "first": 51969657,
+  "last": 51978312,
+  "example_tx": "0x784eb4ea34156c2685c64719b1ad52fa3c9617695e1b6f0969298ea2436ec455"
+ },
+ {
+  "hook": "0x5270cb2b4811cdf20f3cf0845dd798da19c4a5c7",
+  "pools": 5,
+  "stocks": 5,
+  "first": 52277916,
+  "last": 52277953,
+  "example_tx": "0x6d6ac819294f1b16ea2c1cbaee9208ebcb75333dc13b8a4f5a39f14f6c1caae3"
+ },
+ {
+  "hook": "0xd195937caecda5a05e7f7cb2f401f9004963e5c7",
+  "pools": 5,
+  "stocks": 5,
+  "first": 52277920,
+  "last": 52277958,
+  "example_tx": "0xdcd1c7f33fcbbad88a9a6ce59bceb671330588eb1cfe4c0b71d69cc50d1509b8"
+ },
+ {
+  "hook": "0x2d68264c9791c9f4b736510545566b7831a28088",
+  "pools": 5,
+  "stocks": 5,
+  "first": 54357292,
+  "last": 62163733,
+  "example_tx": "0xd0e85c138765733dc6f51bd750c4bd5fb6fe224875ed9bfde3a884af29fd826a"
+ },
+ {
+  "hook": "0xee7344d34b3ec4f2ad24a668bc0d84e55de640c0",
+  "pools": 5,
+  "stocks": 3,
+  "first": 55358855,
+  "last": 55522325,
+  "example_tx": "0x80cc494d8114cbe49ce03709a0556f45b02d5a76300d5b72660221fdb6e69b3d"
+ },
+ {
+  "hook": "0x604dc51fe59125096b67eaec4b290491edbdc088",
+  "pools": 5,
+  "stocks": 3,
+  "first": 54356522,
+  "last": 54356522,
+  "example_tx": "0x9e38d515a03f8182e4dbcd206f50876bcfc8410137a3fa9944ea7f9f5110b682"
+ },
+ {
+  "hook": "0xab8e39207718f519865d6f0d52efb31b231d40cc",
+  "pools": 5,
+  "stocks": 2,
+  "first": 52108220,
+  "last": 52437698,
+  "example_tx": "0xa7737fa9c973d3763f173eb3d8731bd6132ba3e715f7a86c7c8f6c84de6cbe5d"
+ },
+ {
+  "hook": "0x9811f10cd549c754fa9e5785989c422a762c28cc",
+  "pools": 5,
+  "stocks": 1,
+  "first": 51225514,
+  "last": 51226143,
+  "example_tx": "0xd2b77ae93d8f0aeeffb76baa788a922a8f51d403845f4702cdd71f7afacb1d7c"
+ },
+ {
+  "hook": "0x352740b15f14b3cce38d8c2bc466f57e214620cc",
+  "pools": 4,
+  "stocks": 4,
+  "first": 50605143,
+  "last": 50605407,
+  "example_tx": "0x14c7a748e0d0804e225aaaafbda3680eebb5e397eb16f42cc366dc2485406c43"
+ },
+ {
+  "hook": "0x63e0ff2e9c38db24c56a075b69653d99c412c880",
+  "pools": 4,
+  "stocks": 2,
+  "first": 50908234,
+  "last": 51078572,
+  "example_tx": "0x675ace4b90e4740b39a893114b90363c21db8d3ece56d529869c330171d7e6a7"
+ },
+ {
+  "hook": "0x4e910679afbc3f2c0394ef5ff4643c35687560cc",
+  "pools": 4,
+  "stocks": 3,
+  "first": 51857660,
+  "last": 52154908,
+  "example_tx": "0x3f9a4e6315ceb60a3e4be0460599be8f90c114b04d26b5cdb2e822a02d91e341"
+ },
+ {
+  "hook": "0x81afcad9595050c76f96e82ec1ad8c39ddae00c4",
+  "pools": 4,
+  "stocks": 3,
+  "first": 50435475,
+  "last": 50442979,
+  "example_tx": "0x1d314d86787ab4b371d3856a190611346468bfd97b0876eddc7c40750255f056"
+ },
+ {
+  "hook": "0xcba7654282bd70206b72b774954d8b37a5b22acc",
+  "pools": 4,
+  "stocks": 1,
+  "first": 50633392,
+  "last": 50637670,
+  "example_tx": "0xc897ab6c7326f3bbb0774a851b88d7417b9856e3a86a13b7088a3a44415378c5"
+ },
+ {
+  "hook": "0x28bffa7ef45a6d0d736557467aafaa7e11a745c7",
+  "pools": 4,
+  "stocks": 3,
+  "first": 50703711,
+  "last": 50703854,
+  "example_tx": "0x1a3c1df914b7412f0851ad2667856d5abb80f038fd95747e17f581ea2f87a7ac"
+ },
+ {
+  "hook": "0x3f405e6ed2ea21931536e1b282194c0f8f1720cc",
+  "pools": 4,
+  "stocks": 2,
+  "first": 53117124,
+  "last": 53118664,
+  "example_tx": "0xde6d878ecbb7c058d98aac83cf5ce62f316426fed51c3915fbbd23274112d846"
+ },
+ {
+  "hook": "0x4d22c18a077d60f719f7d2647498d1d862b72888",
+  "pools": 4,
+  "stocks": 4,
+  "first": 53550288,
+  "last": 53550288,
+  "example_tx": "0x843a234271319a1b94e7a4208a293b0d15e10b802a64a4fd8402b6860eeba2c2"
+ },
+ {
+  "hook": "0x3d6389e9f02afe379763b83ab619585c83582888",
+  "pools": 4,
+  "stocks": 4,
+  "first": 61666699,
+  "last": 61666850,
+  "example_tx": "0x3f77a6b50a460c3b4ddd97d30ed45e12d6a3efe0172b0d4f8933e5a00d27f633"
+ },
+ {
+  "hook": "0x7a1e19d3eb9aa6e0330d746cd5e7ea3388a82888",
+  "pools": 4,
+  "stocks": 3,
+  "first": 62186930,
+  "last": 62187121,
+  "example_tx": "0x77ff970ed7bc59b300158c34bc58cba96385fc8597eabeef07ac4ba14cf1b2d2"
+ },
+ {
+  "hook": "0x7d92ae9698324c56f4b297723a3b4544e6a6e8cc",
+  "pools": 4,
+  "stocks": 4,
+  "first": 52512774,
+  "last": 52512774,
+  "example_tx": "0x6115380e3c5717cd6840c86e543ad32ea3de953ddc2bec96e4b0d6b3e1f39050"
+ },
+ {
+  "hook": "0x6b9d4fafb166548e20c2d0d1fb180098a8808088",
+  "pools": 4,
+  "stocks": 3,
+  "first": 50907085,
+  "last": 63308817,
+  "example_tx": "0x9ccd86f3a7eb889286304b9c2393eb53ffde42b091f3518a35812cb3c799e1ed"
+ },
+ {
+  "hook": "0xb23f731949145e158e656e1abe128c5e617a6888",
+  "pools": 4,
+  "stocks": 4,
+  "first": 50740389,
+  "last": 52646392,
+  "example_tx": "0x320c5739cd11f8734e326850a04bc22c0e0678049a70a157909ac421ebc68fbd"
+ },
+ {
+  "hook": "0x1961c2b00edd9d2ac58be6905a3e9028749160cc",
+  "pools": 4,
+  "stocks": 1,
+  "first": 50709015,
+  "last": 50711672,
+  "example_tx": "0x24084761ca6a3682a5e5bab08478e742e2ee090726fbc94f0552eace0173f403"
+ },
+ {
+  "hook": "0x894e5cbb11baa838e82d3f12b68b10ada5b8a000",
+  "pools": 4,
+  "stocks": 2,
+  "first": 50990350,
+  "last": 50991187,
+  "example_tx": "0x6b94660660c653624e8887dab5ec372d5efed7e90e6b6c3b6af098ff62920968"
+ },
+ {
+  "hook": "0x96f20e53613f375327f1bfe3ae0a94c724b0e0cc",
+  "pools": 4,
+  "stocks": 2,
+  "first": 53126655,
+  "last": 53128863,
+  "example_tx": "0x414f891376a06f2835a65c6fe979be45a8dba42eb0b654fea787555e4cdc481e"
+ },
+ {
+  "hook": "0xbeff407b7062e2fe15928960a58aec93b0c76044",
+  "pools": 4,
+  "stocks": 3,
+  "first": 50300933,
+  "last": 50412502,
+  "example_tx": "0x06c1f73fb5ceb32d8013d5f45612cfe0c4a0b506239445fd1a7fdcc9ad8712cd"
+ },
+ {
+  "hook": "0x24e081f4da1ce6f8c194a031ae7aecb7910968cc",
+  "pools": 4,
+  "stocks": 2,
+  "first": 50919283,
+  "last": 51310264,
+  "example_tx": "0x5599b3501490d537a834616261b26bed0112daf307bfb4b602da0b0542b29de4"
+ },
+ {
+  "hook": "0x2aa93f7687c96cbc1b3806a2734ed5c33bc2a0cc",
+  "pools": 3,
+  "stocks": 3,
+  "first": 51486772,
+  "last": 51503641,
+  "example_tx": "0x3b5f6467277a2083c1f01612dce672a08f466c4c7c781245797ce11522e60d30"
+ },
+ {
+  "hook": "0x2b168e0e748899606edf839a22fa2c5ef4e128cc",
+  "pools": 3,
+  "stocks": 3,
+  "first": 52273297,
+  "last": 52273297,
+  "example_tx": "0x0adc63622db808ea0fe83ae0c488dcb16e959769cbcb4159147d0ff63a1fb5bd"
+ },
+ {
+  "hook": "0xcc5098ddb36f30402d8f284d111cd549b5312aec",
+  "pools": 3,
+  "stocks": 2,
+  "first": 50889700,
+  "last": 50923926,
+  "example_tx": "0x3db55d0d5d55d33c24f79f0bbc3bbf4c7804f9ca16bcb231f6e88f6bf7be00e5"
+ },
+ {
+  "hook": "0xdde65488e9f2c3d4538c4eee3855eee23c6b28cc",
+  "pools": 3,
+  "stocks": 2,
+  "first": 52041612,
+  "last": 52159515,
+  "example_tx": "0xb90240311c8dd484557cb1765e2151df6e80fe41ec605dd1f1dd8648e086cafd"
+ },
+ {
+  "hook": "0xa945bebb1dd13b8366245093c144c9c946b5aa40",
+  "pools": 3,
+  "stocks": 3,
+  "first": 52858503,
+  "last": 52858649,
+  "example_tx": "0x40454eca672d9bc7e2d5c2bc1901d0edc783558d179f26247057a9dd93afb6ca"
+ },
+ {
+  "hook": "0x3511496e7e9d900ecd71ca77f1f36133a5192888",
+  "pools": 3,
+  "stocks": 3,
+  "first": 61845948,
+  "last": 61846069,
+  "example_tx": "0x3458ae04591545ffc710e286ba6a5d91a46967cd4225866a846a8fa9d6715c10"
+ },
+ {
+  "hook": "0xa17c50d33514a6864ac3c3bfa7994976b0d92888",
+  "pools": 3,
+  "stocks": 3,
+  "first": 61847756,
+  "last": 61847856,
+  "example_tx": "0x62c5187eba18f958c3925ae0795287a9633cacaf2bab5e09fae29d62d95334d7"
+ },
+ {
+  "hook": "0x6bb3b59502bf8021087075599566171e63e72888",
+  "pools": 3,
+  "stocks": 3,
+  "first": 62331341,
+  "last": 62331520,
+  "example_tx": "0xd74fe6260ca5f85c5fe164c06ed8325aefa87e4b0d8b5b85adf74e686b821b30"
+ },
+ {
+  "hook": "0xe593b1c1ae975d564f79cb0250738c4b80a92888",
+  "pools": 3,
+  "stocks": 3,
+  "first": 62569154,
+  "last": 62569321,
+  "example_tx": "0xbb4dc11583873b559d1268e1e315e221b06a0939fd0411adda493878b08dc293"
+ },
+ {
+  "hook": "0x1bae70d660c83df536eac9c85f9afeb16ccee0cc",
+  "pools": 3,
+  "stocks": 2,
+  "first": 52126373,
+  "last": 52129130,
+  "example_tx": "0x679fc63e23cfc5ed55ba13825f7c9ceaf9e3239067b583943f3669bf635c9511"
+ },
+ {
+  "hook": "0x173ff37e82724922f7032011eab126355d6aa0cc",
+  "pools": 3,
+  "stocks": 1,
+  "first": 55692755,
+  "last": 55703301,
+  "example_tx": "0xb1bdd5aa745f2af0fbcda24e93318b59123ded1cea36b3b60f0abcc5c6cc2135"
+ },
+ {
+  "hook": "0x2b837999f8f4419a95f31f224a122b5dae64e0cc",
+  "pools": 3,
+  "stocks": 1,
+  "first": 52961216,
+  "last": 52965314,
+  "example_tx": "0xb950059066824fb707d48c46ae8a004ccd5ed1316d3b4f82ecf58002305cbeff"
+ },
+ {
+  "hook": "0x8c3c4ba60a8608e8786a09b2f1df4715bd0a2888",
+  "pools": 3,
+  "stocks": 3,
+  "first": 61744373,
+  "last": 61745010,
+  "example_tx": "0x9bd071ab1bc09ccce80c0e027012164c6addc4c85a19e76f1d2dfe3204251239"
+ },
+ {
+  "hook": "0xcca6ebfe6830bbd2882728fd54c456bbb01ee0cc",
+  "pools": 3,
+  "stocks": 3,
+  "first": 50977697,
+  "last": 50977878,
+  "example_tx": "0x24b8573d1429f92492cee947229aedb75eda90c80a234c7bd5c41d211bf4ef6c"
+ },
+ {
+  "hook": "0x28d605b268a5ecfa88510a569d3db34eb8ab10c8",
+  "pools": 3,
+  "stocks": 3,
+  "first": 51196360,
+  "last": 51265243,
+  "example_tx": "0x95ef2a43a7066ce99a19f3c25469d506adb1382327fd45cdc7c5b1833ede74ef"
+ },
+ {
+  "hook": "0xd60d6b218116cfd801e28f78d011a203d2b068cc",
+  "pools": 3,
+  "stocks": 1,
+  "first": 51296286,
+  "last": 52444348,
+  "example_tx": "0x9b14a066592fbceade68a4617cf931d8b806923bd04a86196f0032cc36ba867f"
+ },
+ {
+  "hook": "0xe370154e9f41c5c7c9abd62154680fae0449c080",
+  "pools": 3,
+  "stocks": 1,
+  "first": 55352429,
+  "last": 55356680,
+  "example_tx": "0x41efb69a0882659b0b133de725cb93625ec60e53d12902bd09a95039f5952790"
+ },
+ {
+  "hook": "0x67d2dd5f6d3ae220763e794b110e0484f2e660cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 50634360,
+  "last": 50634936,
+  "example_tx": "0xaa64b44e2269eae438d1ec3095a1e40be9e06cdb1f66e03ca7a32bdb8a7c12f9"
+ },
+ {
+  "hook": "0x8cd3f4c19892e09c7f3e47e508ff977fcbe120cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 51294437,
+  "last": 51294437,
+  "example_tx": "0xc7d5a39edbef97dd4e6b9cd8616d28fabe97a19b6ad371381c51bb71036f4dc1"
+ },
+ {
+  "hook": "0xc1a75f318335f9486a5f131ee397d20251c860cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 51483315,
+  "last": 51557564,
+  "example_tx": "0x1984de53a5400a57426c1cb455ca09f721273756d9d616f38efb7543432adb36"
+ },
+ {
+  "hook": "0x01526cf7fd471ba38ebc98a5eed72bb13bae20cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 52614217,
+  "last": 52965226,
+  "example_tx": "0x4266142eeb521ccc1727b346c4a97d26876419c59ae0a2018616c6d111676dd5"
+ },
+ {
+  "hook": "0x0d9ddcc907658e3c61318d0f979f978e600aa880",
+  "pools": 2,
+  "stocks": 2,
+  "first": 53236421,
+  "last": 59578982,
+  "example_tx": "0x9529911df3e0df298af075e45434363c487a57b58cd0116adc6fd7af9a342b43"
+ },
+ {
+  "hook": "0xe6b2b3e59d5df7827eb0a7915675db66ab12a044",
+  "pools": 2,
+  "stocks": 2,
+  "first": 50170791,
+  "last": 50189923,
+  "example_tx": "0xdb394d2baf5bc5bd54f4e0822596bbcdbad6ef0fedb272b36d7ae706318bd94f"
+ },
+ {
+  "hook": "0x0b8cf773286b0be34f52e9ff2c0f3784c4cec880",
+  "pools": 2,
+  "stocks": 2,
+  "first": 50443541,
+  "last": 50443696,
+  "example_tx": "0x349fb573e69b9f7a010b7cee4ec14446bfc2cb34f76f83df7bd19e338285e8b8"
+ },
+ {
+  "hook": "0x795c206e25c5216256c5eeeabcd7f3b2b1c320cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 50927049,
+  "last": 50928136,
+  "example_tx": "0x2ea57862956499377eba66a4038a9847694fb3ac7ae3ed0b5c66356cdddb5f22"
+ },
+ {
+  "hook": "0x5c9a076e069bf0ebd11d3277951c5ffcf69cc080",
+  "pools": 2,
+  "stocks": 2,
+  "first": 51204079,
+  "last": 51204121,
+  "example_tx": "0x9e4040439d2428b1cc2ba563235bac0636002e300efbd314576ff83db24e69bf"
+ },
+ {
+  "hook": "0x601e542e73a07718785c0554418a5a8ced6a10cc",
+  "pools": 2,
+  "stocks": 1,
+  "first": 51279077,
+  "last": 51279311,
+  "example_tx": "0x3092f2f467213ac37bdbf55f2acd8a13f505f63ed87ca6b0ec26b5cac7829ecb"
+ },
+ {
+  "hook": "0x0f519cb7c904063914c9440cba55deebeb0e6acc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 51704046,
+  "last": 51711041,
+  "example_tx": "0xa69c863ca88014119be91bc81aa448e484c35f74f7b4b41e75627640ba2e83f3"
+ },
+ {
+  "hook": "0x3820cd7413bc2ef795229c39c648326d99c8e0cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 51781918,
+  "last": 51831491,
+  "example_tx": "0x923b2f58704f27cc12555e7c9506cd3575153be241b43812b412a311aaca9549"
+ },
+ {
+  "hook": "0x70473d2106f1ed529fbe8768b8912615b67bb800",
+  "pools": 2,
+  "stocks": 2,
+  "first": 51999369,
+  "last": 52001161,
+  "example_tx": "0x30816ded0b0f2acc28fd77233a290f24add8e201d2a15ede92acafb3b1272073"
+ },
+ {
+  "hook": "0xc746877710f3c359d9e756b7135e041ed7f028cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 52208840,
+  "last": 52219000,
+  "example_tx": "0x25d6640565a09aae7a61f55612a944e88dc05c353d356edea5ed64d924f9aa9f"
+ },
+ {
+  "hook": "0x9c91eb3879c469a124a6ed6e95dfc485b7dd60cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 51360853,
+  "last": 52288560,
+  "example_tx": "0xaf97f6f9c33e312456c0f35570f36aaa3eacd2c7ce09604a0e42a6c59f1f9554"
+ },
+ {
+  "hook": "0x0c1d0f3375001a43a543109c65a221b77d558088",
+  "pools": 2,
+  "stocks": 2,
+  "first": 52975089,
+  "last": 52975089,
+  "example_tx": "0x2a04a40081682b0f15c55fa17933ba0439b7dfe8dbaf5a203f8ad123755831f7"
+ },
+ {
+  "hook": "0x19db60932d8507373ddc3b5acd0e370883c3e0cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 53430093,
+  "last": 53430405,
+  "example_tx": "0x7a46577d4b27761a04f73ebdfca64db01681af77230df593f6b12e51b440e772"
+ },
+ {
+  "hook": "0x867c0d11f07dae3db381f4106d3113afe450e888",
+  "pools": 2,
+  "stocks": 2,
+  "first": 54730932,
+  "last": 54730932,
+  "example_tx": "0xd5d4a5cb503f59a0491b1abf9583baee4aa716f13022c13c303c9dd33abf2b9e"
+ },
+ {
+  "hook": "0x54394fb406b4d61e8f2ea8c28bc6aeb6d046a5c7",
+  "pools": 2,
+  "stocks": 1,
+  "first": 55926265,
+  "last": 56265813,
+  "example_tx": "0xfe9061fd7cac9756368c9da2f327eceb9f1d6bb1ada33f62613f1a40bf39a9cb"
+ },
+ {
+  "hook": "0xda12f29649d9678ad074bef1a3f171fe890b2888",
+  "pools": 2,
+  "stocks": 2,
+  "first": 61620834,
+  "last": 61620843,
+  "example_tx": "0x4a2eedd8e55506b0aab622335af1382424760c4405aed11e29d9406361f76821"
+ },
+ {
+  "hook": "0xdf933bdb27f41cd517cc19452268d8e2ade1c0cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 51220478,
+  "last": 51350181,
+  "example_tx": "0x245a1eeb17fd767a3e31ff50d142e403f988401f1bc982b2825df4ad8039f277"
+ },
+ {
+  "hook": "0x6ed1921ee798ede8be127fbb9a7087e42d03a8cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 52349206,
+  "last": 52351288,
+  "example_tx": "0x38322237a3a08ac4206ad4dfcea5016d6d6db1a83e65dd2b841c8ad56d816b32"
+ },
+ {
+  "hook": "0xdcf1030e992cc6041bfff2fb9c1000fdc2e32888",
+  "pools": 2,
+  "stocks": 2,
+  "first": 62142338,
+  "last": 62142636,
+  "example_tx": "0x3a1a9707c87f33f7a42c79024101f2e5f09b62ecfc54f4afd3ee822631c517d5"
+ },
+ {
+  "hook": "0xeb6eb9bb7ad268768edeec42b9f0c1468e36a0cc",
+  "pools": 2,
+  "stocks": 1,
+  "first": 51063327,
+  "last": 51064008,
+  "example_tx": "0xa5effbf1e6fd7f1f9f25bdfe8b8b68dceb537d9041942a62f59a821b6788a6b3"
+ },
+ {
+  "hook": "0xec6dc25652dffc9bdaa0953dcd4ccab212dd6acc",
+  "pools": 2,
+  "stocks": 1,
+  "first": 51671917,
+  "last": 51722621,
+  "example_tx": "0x01c7ac97aee6358bd0d5387a371ee50ad8f5fda54ee26f8378d42cc66c912398"
+ },
+ {
+  "hook": "0xa857fb0368dac5b4ddd0e0fbdc150b608cb8e0ec",
+  "pools": 2,
+  "stocks": 2,
+  "first": 52347579,
+  "last": 52347817,
+  "example_tx": "0x1a994c0f5a01b64462638a1a69736178b97c3e49073bffa4c79773238b6872b2"
+ },
+ {
+  "hook": "0x8f81d2e581ab547e8076a0a53fe9c1601e65e8cc",
+  "pools": 2,
+  "stocks": 1,
+  "first": 52519797,
+  "last": 52520858,
+  "example_tx": "0xbc1cf201a85acdc30c95b2574fff9dac4abf2fbf1d290c5899a05c1c690018ac"
+ },
+ {
+  "hook": "0x5bc195202cca41c975fa5daf2db36e14ca8968cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 60733542,
+  "last": 63776304,
+  "example_tx": "0x374e035ee3dcd2a0c4db0dda450903a79e456ff5ee42415bf2b0be6845e68d3c"
+ },
+ {
+  "hook": "0x2c56c1302b6224b2bb1906c46f554622e12f10c4",
+  "pools": 2,
+  "stocks": 1,
+  "first": 50427754,
+  "last": 50646041,
+  "example_tx": "0x4247ab89d83a97992727278165780255e2dabd12bcf129a30f892d0f28b75a32"
+ },
+ {
+  "hook": "0x723b16ef13a1b9a2bd63238bec47cdf1d4a010c4",
+  "pools": 2,
+  "stocks": 1,
+  "first": 50428405,
+  "last": 50441652,
+  "example_tx": "0x7f14af0b323107ad988bbccdae345deb67d174894a393234d6ba9c6180104195"
+ },
+ {
+  "hook": "0xbd2597a08627f119ed50c1a252f888f5bfd31b80",
+  "pools": 2,
+  "stocks": 1,
+  "first": 50428772,
+  "last": 50429358,
+  "example_tx": "0x7021b5d0e796c0dd2bbd10727176e8a71279340d2b2d5333abd09142121a1a99"
+ },
+ {
+  "hook": "0xe2b754299e9c8e022b2412b7342ad3010f428080",
+  "pools": 2,
+  "stocks": 2,
+  "first": 50443274,
+  "last": 50444599,
+  "example_tx": "0xba0f4f40ca911b742a9d62b0f1f19d004136b54c8e391bb6d7fec426f6c77c7d"
+ },
+ {
+  "hook": "0x96f86c3d48759d2350262f22180a6abf14ca55d4",
+  "pools": 2,
+  "stocks": 1,
+  "first": 50469844,
+  "last": 50476640,
+  "example_tx": "0x230cb0060acb260cc961a4c926d0de0d99f944fd6c21f87f20773ceb8e61632f"
+ },
+ {
+  "hook": "0x105c835e7af068bbf53429df76064c7681f02044",
+  "pools": 2,
+  "stocks": 1,
+  "first": 50980716,
+  "last": 50981316,
+  "example_tx": "0x3ea4fe0ddba1f9701b088c7596e19b95bf7265ab24b2b109329e3a2f8da8e6f2"
+ },
+ {
+  "hook": "0x0d38b4fc250da7f280a377c0beee5e246734e0cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 51556018,
+  "last": 51746824,
+  "example_tx": "0x5706afffd75b6b646f9d7cf76bfff15c62c92b405a1b890de6a9551066f5ea17"
+ },
+ {
+  "hook": "0xe2482c083fbafadd18f52e86fec4a1a29ff44080",
+  "pools": 2,
+  "stocks": 2,
+  "first": 51786434,
+  "last": 51786563,
+  "example_tx": "0x76230e9f055c6efb0b02a2ec4289b54a2347a42b44d466d6238b7f91ed9b3405"
+ },
+ {
+  "hook": "0xbb8f2c742b348e7b79c3cbdfafc84f81c99d60cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 51825562,
+  "last": 52588614,
+  "example_tx": "0xd5a724a144e733ef9664154ef9b2282e6a30d358b95c05192a906b3daed0c353"
+ },
+ {
+  "hook": "0x924add3c0e75a8d22db0a4c75abc91c0a2202aec",
+  "pools": 2,
+  "stocks": 1,
+  "first": 51903141,
+  "last": 51920698,
+  "example_tx": "0x065f9d3679d2e33d929c7ab4804e165bc81a827f33f8b344eaf87c18acda0378"
+ },
+ {
+  "hook": "0x96fda6e66f3f5aeeae41d63c4d007214c5bc25c7",
+  "pools": 2,
+  "stocks": 1,
+  "first": 52273293,
+  "last": 52616371,
+  "example_tx": "0x2679379fdf54416ece20eee28e319533a1e27029ef19c22770589e1b89ad562f"
+ },
+ {
+  "hook": "0x4fba0131636214d65f001b107456c4f4bb8fa0cc",
+  "pools": 2,
+  "stocks": 2,
+  "first": 52397225,
+  "last": 52693273,
+  "example_tx": "0xeca4b52e9401edb3ebe86c679886c1ff4f2f0aa6b4635c3d6abb6efd05b94781"
+ },
+ {
+  "hook": "0xa77e357381a6f72077930976894d55ad814ca0cc",
+  "pools": 2,
+  "stocks": 1,
+  "first": 50927187,
+  "last": 50972301,
+  "example_tx": "0x188cffc9718a157bb76722d4b3422bdfebba960608a3355223fff867f923f93c"
+ },
+ {
+  "hook": "0xe778b16562835045bf1752b4359c9bb405cfe8cc",
+  "pools": 2,
+  "stocks": 1,
+  "first": 56597818,
+  "last": 56862607,
+  "example_tx": "0x5ebf8f5576511d4243b98fe928a422b4321b4a73da16b33774a85fb7b67b59a2"
+ },
+ {
+  "hook": "0x3481407c1a156a703d9834c23133813beb2f4040",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50190930,
+  "last": 50190930,
+  "example_tx": "0x7229688c24fdaf87a80802910f82c0f4a5f216f74f6652bc540da4ab2c07742e"
+ },
+ {
+  "hook": "0x4e03aa9e8b419f6ef4fd058c7d70d5825741a040",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50306395,
+  "last": 50306395,
+  "example_tx": "0xdad71cc872a44942f5c70c916191cdb28b1787bd685c668acf6f078943a53af0"
+ },
+ {
+  "hook": "0xd4809b27c5808049e0d5bc1808429a89c7c040cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51012145,
+  "last": 51012145,
+  "example_tx": "0xfcba9027336df11d22f1a06f1d7069556675e9087ed584ee2a777fb8ea3452fe"
+ },
+ {
+  "hook": "0x22707988c818284bcf0cb714b5c1a11971cbd0c8",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51186689,
+  "last": 51186689,
+  "example_tx": "0x95a9039bf945245e133f405df68d680b81d1edb5d8b8ed4f288e9e985f1ca975"
+ },
+ {
+  "hook": "0x4589572850fa3ec3173850bf780ab309a655e0cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52517808,
+  "last": 52517808,
+  "example_tx": "0x08f49897a4dd7e4ae714f171727d5c3acddf7accc7127ff07406911e0cb9a2df"
+ },
+ {
+  "hook": "0xd7adf63edeb2e784bb949d9f848f9ae2d104a8cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 59776307,
+  "last": 59776307,
+  "example_tx": "0x6defc949fad088e86db8d84bcc3ef1fc41a4bb0588c54ff50c31e495169fb2db"
+ },
+ {
+  "hook": "0xe35ce8de7e46fc943b51c526e3573e4461a42888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 62187909,
+  "last": 62187909,
+  "example_tx": "0x4173f0e999e6476aab5a13912a065f32cd4e0347ec05241e284c5213611666b3"
+ },
+ {
+  "hook": "0xf867779b8fe3528a153d762142c88a31042e20c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50401407,
+  "last": 50401407,
+  "example_tx": "0x43e360a324a023d4ddbb6f07279c25b9fe9567d92e1ace3c7c3ff6cf7f65eca2"
+ },
+ {
+  "hook": "0xb340f75584ff06e9e6823ab0daba88c1f09a28c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50426216,
+  "last": 50426216,
+  "example_tx": "0xbcda661741df06dcc8db3e05f935d2fc0a87b0de29accce280bf5edca4cb84c3"
+ },
+ {
+  "hook": "0x8735757280e847194c0ba176b0cc3c629e7028c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50430943,
+  "last": 50430943,
+  "example_tx": "0xc6212533dc10e68d638225506edc6fab49ec7b97e3e3038fd6672aa5e03beccc"
+ },
+ {
+  "hook": "0x9a075d1acdfe301723bb054663ae703d50ba28c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50432661,
+  "last": 50432661,
+  "example_tx": "0xfb7dc63da266db3397fef6bf9539fb18ea13cee83169ff0959f38a774b489a61"
+ },
+ {
+  "hook": "0x669f912cd3795d47815ec6eef367831ce7160888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50441752,
+  "last": 50441752,
+  "example_tx": "0xfd0e6d3b6f6b14b50d32066fcbbf902417a0c03ecd7f9484bffd81ea5aa2cc3c"
+ },
+ {
+  "hook": "0xac39520f880fd912b42a1ebfb877d2a8b7eec888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50441801,
+  "last": 50441801,
+  "example_tx": "0x6e6378d1886a8eaec9df3a301363dbcf450e081a39908714c7ea1f052ba52528"
+ },
+ {
+  "hook": "0x5f042c8dd29dc65df043d8fb7d3c601afc208888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50441808,
+  "last": 50441808,
+  "example_tx": "0x8432c0b9356188c05667325c919c77e3d6be2247fc02794a5bab5012ca1435e4"
+ },
+ {
+  "hook": "0xf6ee4dc7d26790f62d617e58094136f9725f8880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50442929,
+  "last": 50442929,
+  "example_tx": "0x5728e2061e6a3244e9f50826ce5e054b587462ea2334bc5fe7a241740d32bcb9"
+ },
+ {
+  "hook": "0x7266ba24c6da4a8e6ae931b61728625377ee00c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50443001,
+  "last": 50443001,
+  "example_tx": "0x9108907b7e1c2163270e10280080136722dbfc44eb4839b8758ad109b723eaaa"
+ },
+ {
+  "hook": "0xbb7366404a68094b397ab1c631bae2fb01f5a5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50446790,
+  "last": 50446790,
+  "example_tx": "0x758f95b1a94911d15671e22b19c3c92d1b715c85b296227ed9fe59ab7631ff31"
+ },
+ {
+  "hook": "0x739c75d964746f88f9a3456fd6c97127bd8e0880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50465169,
+  "last": 50465169,
+  "example_tx": "0xfb17a175da9f8d18556f01901384f79e4f2f1a8f7aecb4661586c594446cee4c"
+ },
+ {
+  "hook": "0xefb3aa6d17e1ebe887edd97c007963635d44c880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50465700,
+  "last": 50465700,
+  "example_tx": "0x67a05c9a14e56490db5b4fa55f6e70b340bee3f83ad4a3ca23f23e39efc4b32f"
+ },
+ {
+  "hook": "0xa36dfc77c623cf51d2de5bf695640573b6eda5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50487639,
+  "last": 50487639,
+  "example_tx": "0x35dec8bd381ea34ae34f7f741d2dbfa0a3080338496723a1a698d6bab14e4b32"
+ },
+ {
+  "hook": "0x32b65fd0e06484b1cd7064ee5235bef79d9d0880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50488675,
+  "last": 50488675,
+  "example_tx": "0xd9dbf8ad8e1120f209fc2c1434dee67890c6cff86d15526748ca7641d46f2a3e"
+ },
+ {
+  "hook": "0xc83db9058ca9d68dc590aad5089d107fddc60880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50490164,
+  "last": 50490164,
+  "example_tx": "0xba150d2d23102d15f584e8cc8d6fe2456793dad9dab718fac4ce26c96bce5fbb"
+ },
+ {
+  "hook": "0x1d118173e0d717d70746adfe730bd4b89d2de044",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50499496,
+  "last": 50499496,
+  "example_tx": "0x2f5b00ad3a0f871d7cd7f9ca77f3cf533afe0cba3f6d872f464598859a8428f5"
+ },
+ {
+  "hook": "0x077cc42aaa4cc04b00ad5f8674737944fdd8e5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50504823,
+  "last": 50504823,
+  "example_tx": "0xeb15959e2ed71b9dd782c8f1347a0e0f3fac022a2345f410f5be18436c4d6eab"
+ },
+ {
+  "hook": "0x2dcf6e342eaf2e17183166b2f89e73c24d4c65c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50505736,
+  "last": 50505736,
+  "example_tx": "0x4d8a077745dbdad7097c435c30d884a980172d024298a5143db2094020090dce"
+ },
+ {
+  "hook": "0x1f9e0e84235485c5c60ad211c4363144380b25c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50506137,
+  "last": 50506137,
+  "example_tx": "0xfb6cf565d9d2076f8c40d337c2d297fde058f6a4b2defc239fb0c94936c7e1c4"
+ },
+ {
+  "hook": "0xbb094b9e338dd2417466569d017ea91fa28ba5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50515503,
+  "last": 50515503,
+  "example_tx": "0x4fbaef31337c9c78df18ae68f5a302d602584f42b7d32575aacfb576c10cb2ad"
+ },
+ {
+  "hook": "0xa9dc86946f06e24a123f349ada09e8885f3d25c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50516083,
+  "last": 50516083,
+  "example_tx": "0xc3f2ddaf0ebfbd400f9774fb4a85f9aa9c9cb4fc9a1c52d3de07fb3e20a7c980"
+ },
+ {
+  "hook": "0xc5efce92530e5bce15fc353a621136b8dfafe5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50520771,
+  "last": 50520771,
+  "example_tx": "0x539efe95e6144592f65101f359cc82225ddebd86325a75c4dbe6958e61d1c005"
+ },
+ {
+  "hook": "0x2e9c38e7328d67b0533347aa901616fcc6d40880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50524359,
+  "last": 50524359,
+  "example_tx": "0x2eaa2e902c864c6a56184b034a5a7d3d28e3a3741ef4a5f8ae2e61459e1a8ccc"
+ },
+ {
+  "hook": "0xc71b7fa56c92b05fbe2448a8bfeb2e9c085fe000",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50534209,
+  "last": 50534209,
+  "example_tx": "0x24a85a51488457a24c1abb6042d9d3acd2b00295cc30380e7584b418f498d4a7"
+ },
+ {
+  "hook": "0x03481ba612631773b2b6ae242253c46649776044",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50805098,
+  "last": 50805098,
+  "example_tx": "0x27d360a034a05eb1a8052fe3b88da9255490fe278f52531ded695bf0e8df6f6c"
+ },
+ {
+  "hook": "0x90f7ef27433f973a0f8d97d6e44a7873064525c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50875535,
+  "last": 50875535,
+  "example_tx": "0xe80a1156906aac51ff2662ea9afb6a1c22371c82ce0d07258070c9a2e24bff09"
+ },
+ {
+  "hook": "0xc758bdc38a740586af68c1f730c74ae9ef64a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51324109,
+  "last": 51324109,
+  "example_tx": "0xfc80a715cbd05de84777a361b804ead1cb6500f0c0f1ca58e6d7aff650416f98"
+ },
+ {
+  "hook": "0xb334f7d82e6b17178a52ac8fa4bb983afdaa68c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51395609,
+  "last": 51395609,
+  "example_tx": "0xb670caf1bbf1fc2b5d4510898835ec9156ec1670cfdacec5b760a1b9ef44c2b1"
+ },
+ {
+  "hook": "0x73669cea70473f28af31fd1e7750e51dcfe5ea20",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51487552,
+  "last": 51487552,
+  "example_tx": "0x34c2bc17d59b8190f8a4c5abb497e0cb0e6b911a873141c5fb1d67f0a9bb798e"
+ },
+ {
+  "hook": "0x7d0848170e47719792f115c5099ff4dd82e668c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51598015,
+  "last": 51598015,
+  "example_tx": "0x4bc0b79ebaa6fff77bcc6c9eac8d93ce5fd938bf32d56de072a18a2499b6d9a5"
+ },
+ {
+  "hook": "0xe0a7017be61f6d0f3effe1a453f4b242569460cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51619417,
+  "last": 51619417,
+  "example_tx": "0xa89e50f506f6781415be6d8cfcf4bdc8bdede511dac2d88143da3b45845573c4"
+ },
+ {
+  "hook": "0x6d000e832ddd2adcd3867682074c9fd1043de8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51915577,
+  "last": 51915577,
+  "example_tx": "0x4bcff9f85bb5e36bea48fce6712f17c40a129d9d877b515e52925ada20b95fa9"
+ },
+ {
+  "hook": "0xf839dd1e01914c5a76259074af0ea921c284e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51972132,
+  "last": 51972132,
+  "example_tx": "0x0458b7148444656c4682e96b5400f91822abdf777e8f9d693f224687c31a38ad"
+ },
+ {
+  "hook": "0x8cea561243445651326252a82583982271ede8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51972133,
+  "last": 51972133,
+  "example_tx": "0x21c2943c3febe0f861b8c1e10e4682e917b6d7f619eec3c575c186d0bd21bd7e"
+ },
+ {
+  "hook": "0xbb00516b6de4ec513fdfc24ca052eb038f7be8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51992117,
+  "last": 51992117,
+  "example_tx": "0x67748ab870f7da38bc1dda5e70c3b3b0234d77cb1f48e7a86b04548bd942a085"
+ },
+ {
+  "hook": "0x47fb179ac80411214fd2c65e391ee1ecfd7068c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51992132,
+  "last": 51992132,
+  "example_tx": "0xe5a804e7f8d92a98a0037fa0841349635951dfd21e939cc6306b088c6bb59d59"
+ },
+ {
+  "hook": "0x59d367992c8eedaadb62c4c59324cd2fec39e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52277927,
+  "last": 52277927,
+  "example_tx": "0xd0d57747dc42dc6a44182fb40cf9c21325692db11d4bacba2f7578e60baf6f90"
+ },
+ {
+  "hook": "0x38ac02ada52978721ea3086d18706bca3a6ba8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52277931,
+  "last": 52277931,
+  "example_tx": "0x62a11a04452bfc7462aa99711398158a8333536a82d62fde092418fd240378b1"
+ },
+ {
+  "hook": "0x6caa67e40363394ebe8c8e0eadb28c0a60d6e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 53203915,
+  "last": 53203915,
+  "example_tx": "0x893bdbd0abf04aeab5c01d369fc5e472ee627e1a89263cf318bff4b22efb163d"
+ },
+ {
+  "hook": "0x54bedd41afdf57722518cf6dd826a70d81e9a5dc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 53286485,
+  "last": 53286485,
+  "example_tx": "0xe6b39309ba5c5b81146489cc7602e2b03f4601a20b698ba1635ac03c1a0a8b95"
+ },
+ {
+  "hook": "0x2e6298224e932a008442660b999b879f1b2d2000",
+  "pools": 1,
+  "stocks": 1,
+  "first": 56945136,
+  "last": 56945136,
+  "example_tx": "0x4a026fab9de90440609db19dca5e7befb2e5c858eaadf5f0f1cde8599be1cfaa"
+ },
+ {
+  "hook": "0x4dba7056584fcd38ea9dc897f6bd3324c2abe088",
+  "pools": 1,
+  "stocks": 1,
+  "first": 60345360,
+  "last": 60345360,
+  "example_tx": "0x250132dff0e17d004c58bb161e9c90051b488d922110913c0b9290d2d732ba89"
+ },
+ {
+  "hook": "0xa83a79b6f22868f440d33a011c21bd5e0c2f2888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 60932083,
+  "last": 60932083,
+  "example_tx": "0xcbee8d02ea035444c1828cd937dbdeb53819fcb578e90038443abaa5715793cf"
+ },
+ {
+  "hook": "0xe38f8b579253193682d82df729be9093b7d2a0c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 61763923,
+  "last": 61763923,
+  "example_tx": "0x43bc85a7cc4f888d066072ff5aaac24aeebce036a2e435975912c99e5b49a036"
+ },
+ {
+  "hook": "0x82bec5e3b66668a78783fcc085f335eab42760c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 61774813,
+  "last": 61774813,
+  "example_tx": "0xc976040769e1fb20a4e0948f1c029629c910db6d6be77d62b7b9463f2aebca59"
+ },
+ {
+  "hook": "0x3f984f6d48a55ed9dd95d73beb5cc2cbcb33a0c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 61778352,
+  "last": 61778352,
+  "example_tx": "0x3f680ac56225885033d4d0b376c2ba282874d7089285deb661ce4b073223c0b4"
+ },
+ {
+  "hook": "0x77804e08687a943ffd08ac8cfbb37fad2da6a0c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 61782986,
+  "last": 61782986,
+  "example_tx": "0x730dcf5de44ba2e9a257c465277158759ebb46b029e53615470a72ad7beac67f"
+ },
+ {
+  "hook": "0x8ba95d78d4c1c3a7eb311d930b502d91aeea60c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 61787135,
+  "last": 61787135,
+  "example_tx": "0x700eeb83b660539585b110f30116cca53e3ad57e8514e4817ccdb701deb27674"
+ },
+ {
+  "hook": "0xfaa9335d0cbc0f3b8f0b57dfcfcc3738216ee0c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 62031440,
+  "last": 62031440,
+  "example_tx": "0xffea67e62b72519f910f963f2bd321dd3f611b0d285d9c2005684613dfa8f3ca"
+ },
+ {
+  "hook": "0xdba7a1c67d0db722803961b1a050afde4953e0c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 62037269,
+  "last": 62037269,
+  "example_tx": "0xfc86b4a9de54dfcbfae61c7ea00166fc04803c222f8883ea2080637bdcc5f1d1"
+ },
+ {
+  "hook": "0xe3333dcb722a6373e6fb7bcdbbcce4ead7c660c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 62038387,
+  "last": 62038387,
+  "example_tx": "0xae47f5318bb7a8e3b3680d2bc2135d7996c86731ab193a2b3cfaf0d14b5c8509"
+ },
+ {
+  "hook": "0x13810528fcf203cd05b96e8eb978d9855f01a8cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51570104,
+  "last": 51570104,
+  "example_tx": "0x5100d00bf5ec9bd370a2ac316e4c3c448ee90c8847546df33ba193e46ff623e6"
+ },
+ {
+  "hook": "0xfe97d6f3f59ec48f2953c702e55e0ca199392acc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 53252020,
+  "last": 53252020,
+  "example_tx": "0x056047e6c49e416c649f0410ed4b6cffe9c0cc3a874af3d439d689dac762e355"
+ },
+ {
+  "hook": "0x1b2edd379d4c4dbb79f2edcf1c469ff3a4a3c0cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50259411,
+  "last": 50259411,
+  "example_tx": "0x23d0c600cc6bac790902f366934e9c7bd8371cbf3bc978e5b4fadd443d1f562d"
+ },
+ {
+  "hook": "0x8dc0b0a64b92512a835c32e81b8a62f17a60e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50392544,
+  "last": 50392544,
+  "example_tx": "0x828b7b1415cd1b476f7ecba78807014c5513d18a221d39782a7cb3bda88b7239"
+ },
+ {
+  "hook": "0xa0fa1c45c9f0d0572a773ba012b0da30123ce5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50432023,
+  "last": 50432023,
+  "example_tx": "0xc4a9b162a52cab834c7d1a0131ecef26440f6a543e37b0fc89956fb22ed30950"
+ },
+ {
+  "hook": "0x0e1f6f51f5b5a2edec815da7a051e5a48c7ee0c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50434474,
+  "last": 50434474,
+  "example_tx": "0x4cb8ff4b34b4adbe08f9ffd09ac150336398c479e035d7cbf7aa423d3ae208fa"
+ },
+ {
+  "hook": "0x4df419318d340e40fef956f6b784893265f28888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50441702,
+  "last": 50441702,
+  "example_tx": "0x777e95164b2970687bbece048a8ab6a743b389b38001626e78e57b69d3046bf5"
+ },
+ {
+  "hook": "0xe86bee6824b9622dfb7ac0b4f7632ecf39ed4888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50441713,
+  "last": 50441713,
+  "example_tx": "0xd81960bbccaef22f5df8e8377985de0ce0cf09934462db3b3f7261f62cf819ad"
+ },
+ {
+  "hook": "0x0a12503a37750a5cdf6e65de66b6d49352cec888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50441717,
+  "last": 50441717,
+  "example_tx": "0x266c593885a72abb803425878d63bc71014174bffc4b3c9405befbc96d87fa3c"
+ },
+ {
+  "hook": "0x8c3e6a6aa4055a529144381637d944aa1945c880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50441946,
+  "last": 50441946,
+  "example_tx": "0x3da038196847e19b9f4e15c91aca96fe6f1e6b73e8f873159a9f1a58b1c47eb2"
+ },
+ {
+  "hook": "0xd8f168f90656de08168bec99e3666105e084e5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50445307,
+  "last": 50445307,
+  "example_tx": "0xf214b372c9652f9c1c30895ac75a680319ae0aeee6f43b9ec2f6c03d206ad237"
+ },
+ {
+  "hook": "0x7e29c46515125a944b884b14d5d76264476aa5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50446786,
+  "last": 50446786,
+  "example_tx": "0xf64a40bc70df46d5a204c7da6840be1013f373594dae899ff6ebc78f9bdaa9b3"
+ },
+ {
+  "hook": "0x93209c36d9ea613995ae4b0ffb8f6741bf124880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50463698,
+  "last": 50463698,
+  "example_tx": "0x8f02d27cbe2b2238231fc889130a0789ba2b95838e9eb69be86b245ac683e3cf"
+ },
+ {
+  "hook": "0x8185af25c19dfc0319f0cab12adbc4a6d960a0c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50465843,
+  "last": 50465843,
+  "example_tx": "0xf966ba4c25cde341c2b2ecedc7cf66ce3e9feec3ce31aacba5a97fbcda9b8230"
+ },
+ {
+  "hook": "0xcea032c4e0128a8285d91098f3a9c1b991e50880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50467520,
+  "last": 50467520,
+  "example_tx": "0xa325fb381c256cd73dac934dc54d5f63dff5d57d8c793646d9435b5bc9ad8635"
+ },
+ {
+  "hook": "0xdd98880198fd5e0faf7452e32c6bd9174954a0c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50478960,
+  "last": 50478960,
+  "example_tx": "0xbe74e0a79712828cbe26eb0520068d9464e37e6d5c5265b381a033915808f45a"
+ },
+ {
+  "hook": "0x71456b95aae284bcc98fa03569ed54082207c0cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50492477,
+  "last": 50492477,
+  "example_tx": "0xdc0613ab23cea37147ee0cb6e04304734a88f5ca3783f8a21a1698183241f8ac"
+ },
+ {
+  "hook": "0x1041c61c34e2aa9f741c08ed76c052105bb60088",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50904981,
+  "last": 50904981,
+  "example_tx": "0x7dc2022c9be997ed46d04fef5b68422f584dc322bd4b46dd8393343250b3cf26"
+ },
+ {
+  "hook": "0xb4dda1aedc37addcdb3f4b512ffab998d24cea44",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51234364,
+  "last": 51234364,
+  "example_tx": "0xa93092112a0fade83484e406528240bc2fd61fceb0fc07ab0cb725e6b1599191"
+ },
+ {
+  "hook": "0xa81d02ca46deec13ca5b7917a015603ff9ae28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51316595,
+  "last": 51316595,
+  "example_tx": "0xd297b70e02643da1134e497941ed2ee322ea6bf15cfee719b41e60a4419d38c4"
+ },
+ {
+  "hook": "0x2bffb9fa3cf18b81f026dbab8c3ca9acfa37a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51316616,
+  "last": 51316616,
+  "example_tx": "0x4c30545c792eaf0e7ceec2eb5cce7a973d076bd223ca42f4a33d2c094f3aa2de"
+ },
+ {
+  "hook": "0x813470c983443e2d6a3efdc51cb68d8df9faa8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51347090,
+  "last": 51347090,
+  "example_tx": "0x755a3214cbdc8e3df334933c1a54397220daab2f2dd47fe377e51399bde653e7"
+ },
+ {
+  "hook": "0x0d6a9bf1ae0162f8036ee055d68203d5587768c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51492612,
+  "last": 51492612,
+  "example_tx": "0xf84f6ab85b130d1482f85b4e899c00b8836ff1e07fda86e50c1c0aa16b64df02"
+ },
+ {
+  "hook": "0x18361bff9fdcab8c91005104cfc78c15b78628c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51530170,
+  "last": 51530170,
+  "example_tx": "0x98d3510ec84e39deb837e5afafa28258f297416c4d66f631aaa555d32a994ffa"
+ },
+ {
+  "hook": "0xd6d090c8c88d9127ee9325ac2431e04ca3ca28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51603761,
+  "last": 51603761,
+  "example_tx": "0x777e8fbd08eb569ce71ee04e3ab97c69e72b104d11051535ae26136cee80bdec"
+ },
+ {
+  "hook": "0xdca3c169ef4f5ac894a1545046bd4078ec41e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51654045,
+  "last": 51654045,
+  "example_tx": "0xfca10c7acd12f432d9a33197db5e9b13e27a3dd85fc6cae32dceb01184faacb4"
+ },
+ {
+  "hook": "0x5160b135a3b61a13fd10d999be79636ba7cba8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51672447,
+  "last": 51672447,
+  "example_tx": "0xe1018cbceea60b69c5aa2b409dfa966d63e2db0d9bdd6c0986e8701b90e7fe59"
+ },
+ {
+  "hook": "0x22053416203cbe7347953fa8347c7c79c55c68c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51750001,
+  "last": 51750001,
+  "example_tx": "0x7695ed3668a7188aec4c65f2b603a1c396ca41ad83e429ea43363e9920b9e616"
+ },
+ {
+  "hook": "0x6b38cb1593a9d6d6aa63f0c790f19bcfb89ea8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51872747,
+  "last": 51872747,
+  "example_tx": "0x77ccc8bb2bcef75f9da4424ad14ca89db2cd45e7ee6f1278cf440b7bd830b320"
+ },
+ {
+  "hook": "0x2777581ecce13fa4e18654416dedce40931ee8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51932953,
+  "last": 51932953,
+  "example_tx": "0x5cb821f461188b82c6c5a77cf5ff20f03d397325e82444d691184165b6e2dbe9"
+ },
+ {
+  "hook": "0x05113af2fdd601318c9dbd90efe9730f17f6a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51932967,
+  "last": 51932967,
+  "example_tx": "0x5d40764237ad98ac35fb6e6531516e4c06e89dcf6d5e3afdf901984d7a93afa4"
+ },
+ {
+  "hook": "0x3f75b336b1766c9a4db82bb4c3d3837bb55d28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51971897,
+  "last": 51971897,
+  "example_tx": "0x2e563f0d58e488423d135a0fee51d88ed5da29c25d975e07cf87489afa42d390"
+ },
+ {
+  "hook": "0xa1ed9c91407fc50750f233e462d679f07666e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51971899,
+  "last": 51971899,
+  "example_tx": "0xf662a575114183e47f7023411879b1236d5e2aabb7dd15864fd2bd2684b2dc9c"
+ },
+ {
+  "hook": "0xcd3619ed4e0d6296ad69c86833db2117142368c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51973268,
+  "last": 51973268,
+  "example_tx": "0x73727b3cf6662c8386f0c89b9dabf33a47332c06ffdbf5622247b8da3a9c9e6a"
+ },
+ {
+  "hook": "0x83267c1b4ecb6bc22ecba52368979977af5968c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51973269,
+  "last": 51973269,
+  "example_tx": "0x8387d9631e8fc9e4d061ed09bd0fb500f0336ceda45238971aa8e8605857a289"
+ },
+ {
+  "hook": "0x601311a5b890982c3c92d186fdfeafa5091768c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51991828,
+  "last": 51991828,
+  "example_tx": "0x26de4a759881cf1898dcdd3a3b5232d076ea5a305ce30628082c1142fa26ba7d"
+ },
+ {
+  "hook": "0xed1411acb5adb7f807acb1a50a952135f7eb28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51991844,
+  "last": 51991844,
+  "example_tx": "0xdb13a9b4a8395cb8d96d76b1c917f985305efdcb4b681b3fd300c55d59c7eb50"
+ },
+ {
+  "hook": "0x969e7beb39052804d89a829c3d5fef0eda29a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51991861,
+  "last": 51991861,
+  "example_tx": "0x037d9fcfd07ca97eabed6e225ce1602c5ec819b5277e289b085e65189b01fb53"
+ },
+ {
+  "hook": "0x5a3a1bee867ecec5bcbaabf42b3ec02bd5c828c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52277935,
+  "last": 52277935,
+  "example_tx": "0xbacd187f134308b8edf0491ebfb5de19d019dee51d0a43874a62320de4d33ecf"
+ },
+ {
+  "hook": "0xf635b4c3ac81136109b949c600575df2d0b7a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52277940,
+  "last": 52277940,
+  "example_tx": "0x829f5ce6da940c59d34e10ed9d86cefc20607bc5800f3da054ae619d6f27b894"
+ },
+ {
+  "hook": "0xa8f69e51d8a27b2939e268223515c33fa322e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52865712,
+  "last": 52865712,
+  "example_tx": "0x8e5deb9ea5aeee0ea8529c417c1a908a79d3de0044f4889e97fb30401e8a2ffe"
+ },
+ {
+  "hook": "0x9388fccc70a90e268dbe8a4fbc5e7024ebf86888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52866062,
+  "last": 52866062,
+  "example_tx": "0xad9d7a13741cc9d06e82d960970eb77bec35ea33725559b84ea2986b00f8a7dc"
+ },
+ {
+  "hook": "0x7e83333d56d839109961fe82fd161c61d8aa2888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 62255178,
+  "last": 62255178,
+  "example_tx": "0x79d5f40e25b358d0c455d9e1cc94925c18cde78668aad9451bd30f54a75ee9f8"
+ },
+ {
+  "hook": "0x5130c8fb3b2f8fc1018f78fcc4223afe8bad6044",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50170036,
+  "last": 50170036,
+  "example_tx": "0x2eb8adf3dd8187fd44772dd4366574d9d7405a3421ed46142f6418f1081cea4a"
+ },
+ {
+  "hook": "0x4643f04545afc2992889a63bd9b8081e1a000888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50324570,
+  "last": 50324570,
+  "example_tx": "0x2bf4b76f9cf64cebf9fb8ed85b63c4446d91d0e22c5798c6684ea4799e7e416b"
+ },
+ {
+  "hook": "0x2f2d8b2256447fbd6ba570062986216bb5ec60cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50617938,
+  "last": 50617938,
+  "example_tx": "0xcf4c4b56968c798ec0656ddd157984b6a922fbb398ee4d8908f8384f7c8075f4"
+ },
+ {
+  "hook": "0x2b26be984855ade3abf0238a69e758dd1123e0cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50666663,
+  "last": 50666663,
+  "example_tx": "0x227af4cfaee83541bc4a0481a9eb6a2d2bfcaa4ddaec1084dd6e2e2991a0eae4"
+ },
+ {
+  "hook": "0xa36c96fd42194eefb6f1d6178d43860464ecc5cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50703973,
+  "last": 50703973,
+  "example_tx": "0x486d63328ab991aeb3657087c08ce5f21b89f0c0f9e425f08bbb308d63d6d81d"
+ },
+ {
+  "hook": "0xf2b3aabaa610505502e9e66034771d3c945060cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50845467,
+  "last": 50845467,
+  "example_tx": "0x1ba91b89beafc608fdc2981c9ed56b088b9eadfa338005f2df0e88bba57a1ed5"
+ },
+ {
+  "hook": "0x59a82c0fa8201b2d8e649fbba83d0a2c3fb5e0cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50851187,
+  "last": 50851187,
+  "example_tx": "0x121d238b780e2bfe85e95344f687ca7f2dd768be05c9f39e7dd20ce0e4fac15e"
+ },
+ {
+  "hook": "0xb23be627a0cd84ce4a3dfafcfe91a15534c140cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51440728,
+  "last": 51440728,
+  "example_tx": "0xe1e6da0caddb115c5a9f77195c0fb9840148354ff02179b57a851f1739068daa"
+ },
+ {
+  "hook": "0xfcf77cbc89fd9891cfe4927786ff3cb0729080cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51440960,
+  "last": 51440960,
+  "example_tx": "0x5583f0dadb5c007b0e10f6565f612cdc3d4eba02a296fbc20cfd20d5938fd2cb"
+ },
+ {
+  "hook": "0x6e91b4978a4a4d646d0e968a83613776ee7840cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51699735,
+  "last": 51699735,
+  "example_tx": "0x1c671af4bf1047f8f155d5a3df9ca2cbf20632c68c3e6fe776dcd468acced09a"
+ },
+ {
+  "hook": "0x87a4e12530071269f0671a2f064afffbfe74eaec",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52231812,
+  "last": 52231812,
+  "example_tx": "0x7eb3604d4468f3262248a8752a1471be530a53f71a7f175f16295121432ff3f3"
+ },
+ {
+  "hook": "0x5a56d12adbd415021826b884ccfdf5a54cbd2800",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52309760,
+  "last": 52309760,
+  "example_tx": "0xec430be66d866fc97ae5c9a681625915c8e79e59bd6012435b7524ebccd5dde5"
+ },
+ {
+  "hook": "0xfa8c807f693f5830abbb5084731048eb0bf7e8cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52519534,
+  "last": 52519534,
+  "example_tx": "0x7eda6bfa5aaaf3405c86e64c7344706ab8ac3f8223a0f8845926b2304534fc75"
+ },
+ {
+  "hook": "0x16e3c39d030f9638d9295a0b7ff0a7b97bcf2888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 61672648,
+  "last": 61672648,
+  "example_tx": "0x00b8cc459daf1aee57b53dfc679ae05f6542250e041f6288dbc3755301203b7b"
+ },
+ {
+  "hook": "0x68c624194c430e2985d72b3d0b1ff90b9d626044",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50168899,
+  "last": 50168899,
+  "example_tx": "0x7712b0570f3e585211644badad189240139f10c7c229636d1c3987f7e3bbdac1"
+ },
+ {
+  "hook": "0x886ab99c7c88cc52b45beaf38395cba458e8a0c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50394354,
+  "last": 50394354,
+  "example_tx": "0x3dc2cd5d03612948794073e043cc9ec0c1c80c4d61b420883e1499e1fb2c157c"
+ },
+ {
+  "hook": "0xf0851a37d467803a1779a08dac849852436de0c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50399190,
+  "last": 50399190,
+  "example_tx": "0x9fdc5884c595c700c9c04f69e0694b6a9e349fe874bf6aee00bb1b28d7f1f3dd"
+ },
+ {
+  "hook": "0x800cef53c3fd41109dffec62e5251bdd7acba5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50399454,
+  "last": 50399454,
+  "example_tx": "0x87d387bda02c0412239666aee652ece49096b75c9b77bb253e75b2492c38d1a9"
+ },
+ {
+  "hook": "0x83c1e2d4cf1f94125b30735eb6675d2a6a30e880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50404910,
+  "last": 50404910,
+  "example_tx": "0xa3a68c8f8ebc46cc6cfd46fd82d195e0bf53ccdd2328ca63ba9a377d8ed80200"
+ },
+ {
+  "hook": "0xed753a4ebbe26a65c90c4509d1e6c925924a28c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50405616,
+  "last": 50405616,
+  "example_tx": "0x899b5e3d12fff0cd27ed2b33c97db612aaa8f28898d7208f0e04ec2576cdcfba"
+ },
+ {
+  "hook": "0x8511899443c586bb94d6c040a2e8af3fa46b4080",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50408423,
+  "last": 50408423,
+  "example_tx": "0xe68ba36c47e9be85d2870c2ce244e462b85597b65f19fbe7fa308a6c8cd6fa48"
+ },
+ {
+  "hook": "0x94a462a23255dbe9148bfdde7dcaf96ca11aa5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50415935,
+  "last": 50415935,
+  "example_tx": "0x99e4b1a6dce6afc27e8752c76bd1dc01a00d37ea091041e92a3fdb655e308ee0"
+ },
+ {
+  "hook": "0xc16051234de62f4d9030f5bbb2eadfcb589f20c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50420466,
+  "last": 50420466,
+  "example_tx": "0xa159c994927e935fc94a21b31501ebcaa92cd015d1e11f9fae92d3d49870e24d"
+ },
+ {
+  "hook": "0xedf5c64fb997a134cf82fbec64e7db645ecce5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50423600,
+  "last": 50423600,
+  "example_tx": "0x50d6a77d60d90b688ba1824219755171d3f6c246e272f5fbc5124532dec16955"
+ },
+ {
+  "hook": "0x1216eefa98a268d5c610ffdd9c0eb2d6b1290aec",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50427958,
+  "last": 50427958,
+  "example_tx": "0x2ffb36b0c05842d77b60ed975fc16b20f951df79dedaa01488c34e2370a7d426"
+ },
+ {
+  "hook": "0x8ddf59480efc46327588aeb513729e96e8d04888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50434836,
+  "last": 50434836,
+  "example_tx": "0x4b0e6b0d46a0b3ccc1ce6cc98a05a111093f2a95d37bbf73178c494b73f11c2e"
+ },
+ {
+  "hook": "0x30861f9fb8b9e57af22d673e6b5d546968a84888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50441815,
+  "last": 50441815,
+  "example_tx": "0x92a3171553f4d4a9cbcce6db8e521cd842068d481cc9fc380ccde535c753e35b"
+ },
+ {
+  "hook": "0x46c25c8804803649c6c163c5286222ba1da0c888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50441822,
+  "last": 50441822,
+  "example_tx": "0x5607451aab87b8d39b4b5b0a9c676b360bef24ce4ee2b57b1adcc247b22e53c2"
+ },
+ {
+  "hook": "0xac3b144a3539360e583990b8d3dd99c121fa0888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50441828,
+  "last": 50441828,
+  "example_tx": "0x086cb76c50106fcf023d8388be3129a52d4d4a41d3de66fc65d90e3251631bea"
+ },
+ {
+  "hook": "0x32161f1e1ec48c83793436cf187ad4a3eb3fa5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50444559,
+  "last": 50444559,
+  "example_tx": "0xd8cd6bb667ae03232eb86cccb608950ae8f23b00f8ce7b748c99ed07e8fa1c86"
+ },
+ {
+  "hook": "0x4d7bc684cc263abe62e2463eade03104732525c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50445486,
+  "last": 50445486,
+  "example_tx": "0x2a65a90e9414b287bdb2a331c6df356973e8800b829d1e80d48650d4226dbd5e"
+ },
+ {
+  "hook": "0x259f42ad2cfe1d194ed453ad92ad223d546a0880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50445962,
+  "last": 50445962,
+  "example_tx": "0x5a8b518e67161cc5d5e003de7121fd6c1995b493676ab8d4a670068f663fba7c"
+ },
+ {
+  "hook": "0x5c35c09e5090b5a4659e02371af9f9094323a5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50446485,
+  "last": 50446485,
+  "example_tx": "0x06d3a9a60e8320149e8a23d9d53ec536eb0a1e6dba1fe8e17ab7a3db815736fe"
+ },
+ {
+  "hook": "0x28da2a737852a6fc52b34f5bb60eabb2a7a825c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50446781,
+  "last": 50446781,
+  "example_tx": "0x61535a2510a4bd2514b107385bd9a83f9f01b690fe590226d84e77e332ff3b7c"
+ },
+ {
+  "hook": "0x4a0988db79d5184c0343a474a0ac89047d928880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50446969,
+  "last": 50446969,
+  "example_tx": "0x236b21f97f7fdff0e40c276433d103d16a067c8894640c324454eb0ebd889c7a"
+ },
+ {
+  "hook": "0x54dfccf2561d4dc165beb1e0ffb1d5054b7c8880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50448253,
+  "last": 50448253,
+  "example_tx": "0x44d87791a2929fdbc9bd70b221bff2adf497234a83c70cc98a128c72598e9b6c"
+ },
+ {
+  "hook": "0x58dffe8e86736d305513e563053a1b3e86e965c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50460622,
+  "last": 50460622,
+  "example_tx": "0x069a992f0e0c180bbd9a07f520e8e42b842cee7646605bb29e4902c3a2e9d7e1"
+ },
+ {
+  "hook": "0x715d04708edf7e7a0f5cdb4d7f471c3a43a280c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50463040,
+  "last": 50463040,
+  "example_tx": "0x5bfe4390107443ca4535b695448424528efaea7bf6e52b24f8f4d2707dede4b4"
+ },
+ {
+  "hook": "0xbd75cf46e60674497b3e7a5a88ea50af4c058880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50463676,
+  "last": 50463676,
+  "example_tx": "0xdf4eeff3096c993b104dbb17ec9565c5bd5e04e2479b87962fa6d988cb94af4c"
+ },
+ {
+  "hook": "0xebd527a59f2b7973a84ee02263fcab4094164880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50469630,
+  "last": 50469630,
+  "example_tx": "0xf65eaebda6b4e199a9e41785ead9df4856c3f6ea13ed7b8cb109240454ad5619"
+ },
+ {
+  "hook": "0x2991449b6682a8106957f037fa2dfa542ddba5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50469755,
+  "last": 50469755,
+  "example_tx": "0x75f1fd1296f0d4ef1bec1cc64d6cf4e3296f8c072edc040b6efe146790449cad"
+ },
+ {
+  "hook": "0x8b2b7114ba7fbd89c9766468a7aeb90a887fe5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50469874,
+  "last": 50469874,
+  "example_tx": "0xe0f26eac911345d44e83e23b88311896a8791d1c13482f2a52250d2a0b5f6a98"
+ },
+ {
+  "hook": "0xe657beb485df37d7ed2f8583bf0cbc2161338880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50470188,
+  "last": 50470188,
+  "example_tx": "0x9ea1aa87b65a14b0928d40b63b03be6909ad95b0e18fea457aacba15867e4d17"
+ },
+ {
+  "hook": "0x707cc356929cf46ebd5138f2e4725fa1aaa4c880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50474031,
+  "last": 50474031,
+  "example_tx": "0x943e3b9c10ef848e704236d780c1a234e5fd33b28b4a19d3f1e8bae5cd240a77"
+ },
+ {
+  "hook": "0x15a946138fe2147730145f82b6b11a9e09564880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50474039,
+  "last": 50474039,
+  "example_tx": "0x865aee8910c674b06522f0cec1de94c4c24b073cde115dd07d8aaceeea248767"
+ },
+ {
+  "hook": "0x5218bdf34678c66e11397271ba4da5295172e5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50475172,
+  "last": 50475172,
+  "example_tx": "0x16b25fdb2ba5fe2bacb7e4fbffa6f99635e6b524beb676ed79fca486f661c016"
+ },
+ {
+  "hook": "0x4c078b8df93e8b5dc7c6af45fc897f28ec96a5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50475361,
+  "last": 50475361,
+  "example_tx": "0xdc91a633d5ae454b641ff332af9b8ca58e2ecc7a85cea278a4c762cf5cf213a0"
+ },
+ {
+  "hook": "0x8dc468ae528af2c03acb43affbede07b217a8888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50480321,
+  "last": 50480321,
+  "example_tx": "0xab4a111b93a01625f804e095dfc4805b8ce7b677ab4d0c75543fafb385ab4f43"
+ },
+ {
+  "hook": "0x9569f26f2e44e4df5827ddf0360885759fa44888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50480366,
+  "last": 50480366,
+  "example_tx": "0xaad732a7095e4e9e2d03492bde463a8acd88dfcebbb08497503a57ac71158393"
+ },
+ {
+  "hook": "0xad82d51d21782894c4e906e3c439373fba0bc888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50480378,
+  "last": 50480378,
+  "example_tx": "0x5c1f703daea0292b609ed8426fb60061f1853c00c4e93e93d0b37968f94e03cc"
+ },
+ {
+  "hook": "0xa3ee65baba2b7536aaba03baa82ebb3a24770888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50480390,
+  "last": 50480390,
+  "example_tx": "0x29d89ddad79532716c948f2fc0f2491221e1204727e4bdbf7f1b9da044d81b4c"
+ },
+ {
+  "hook": "0x5a22b81ff855e233ff9a0373350dbe24eb05c888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50480402,
+  "last": 50480402,
+  "example_tx": "0x612fe596170256abcc9e13da3ec0153f2772282210c5ec9810c25c25212dd63d"
+ },
+ {
+  "hook": "0x47668d84d299c7732b1f05798e15583ac4fa25c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50486045,
+  "last": 50486045,
+  "example_tx": "0x3d7c02ed9fc9df42027792f3832ae23e740e1bcdb07923bbf652d054a8b49358"
+ },
+ {
+  "hook": "0x259b130f4eae39bbec141a6ad2c52488789125c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50487377,
+  "last": 50487377,
+  "example_tx": "0xe989b889622181f595f177760176403cfaa758a7c3577b349c9e44c032bd9c4d"
+ },
+ {
+  "hook": "0xa2d523d2da40f34c5bb58f528218e9cb7f4a40c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50489726,
+  "last": 50489726,
+  "example_tx": "0x50a24c2e84543b5734a4a55d0a3ed0ed4401d7ef0788ae108a9b4d4cb88d7651"
+ },
+ {
+  "hook": "0x1d984b4ca859ce559e6f4070b829d323b87a4880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50489935,
+  "last": 50489935,
+  "example_tx": "0x16725f5c0e43e638e89adc2060238674412f7f7e995b7041ed78a93c20826e07"
+ },
+ {
+  "hook": "0x6a020ae4756c00ce6a360be11384ff999035a5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50490486,
+  "last": 50490486,
+  "example_tx": "0xcda1091a925705dccc6248059b075ffaa594a0489c06d5f9bbcf720a6a89cf19"
+ },
+ {
+  "hook": "0x8bbcbb9570ca1a6a89036fccd514b175893265c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50491860,
+  "last": 50491860,
+  "example_tx": "0x5d81875e1ba708330fe0b040b92ae3b38e7f7f2a50be9965fbb14b3d31baac2d"
+ },
+ {
+  "hook": "0x1b0b6691846a9bbf6d63021690a91d098811c880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50494421,
+  "last": 50494421,
+  "example_tx": "0xe6409705408b2e3e12207637a41e966e3dea5d775dc81a59272e3d201caa7ff1"
+ },
+ {
+  "hook": "0xe48db31c872d38a7fc9f565350a60e78521b65c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50495357,
+  "last": 50495357,
+  "example_tx": "0x9f120bdd09e2982797beb3539e2006b549698fc97bc462e25c18c7926723a4f0"
+ },
+ {
+  "hook": "0x0d1b981c7f09209c394851d6ac4d4bde70774880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50500482,
+  "last": 50500482,
+  "example_tx": "0xcf35abb291c0951987921bbeab4094044f729a4bc123c9ef65642dbc7bcc9091"
+ },
+ {
+  "hook": "0x8bd0bbf92aec8d50a91bb34298515e23848425c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50504835,
+  "last": 50504835,
+  "example_tx": "0xa51d88db7b703ed862d24c4ea461d791be918902b104b2e56468ce2137b4d371"
+ },
+ {
+  "hook": "0xc1f7fa62b635af296300391afe92c6b21dace5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50505795,
+  "last": 50505795,
+  "example_tx": "0x01897c1fcf67d0c15ac96239be60898e18cc62b04c300c9dcdc4e0b9c3b2d3d3"
+ },
+ {
+  "hook": "0x43272a5d04a98c88b8f0486b66bd29ff6b4765c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50506173,
+  "last": 50506173,
+  "example_tx": "0x35310e10b766dd625146b1c43985730957e6e9b731b196251a8cc3f054fe322c"
+ },
+ {
+  "hook": "0x7788ff1041a6e0e043164f6f8edd84608fd625c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50515554,
+  "last": 50515554,
+  "example_tx": "0x6c16f686faf5c2def12e60d7ae08ea276a2a4f2e683b695d7ec3f2d7020daf9f"
+ },
+ {
+  "hook": "0x206203fb735b829a9365adf02adc59b2cb2525c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50516391,
+  "last": 50516391,
+  "example_tx": "0xaf5954d73b2af74c0747a1abe36c84264c00f1770d826f30ec9b5e184de6642d"
+ },
+ {
+  "hook": "0x84b2b7a485f73fe8f66daf01ab12a9bd4218a5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50516810,
+  "last": 50516810,
+  "example_tx": "0xedb9bea52d3da40c75c5f2d15ec728a4bceeb471386d141e817c284125ddb775"
+ },
+ {
+  "hook": "0x646276c18ec95fc81a4304f662cbe2892792c880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50517201,
+  "last": 50517201,
+  "example_tx": "0xf95fd0756cd1ca17317bdc71bb5b54341c2ef7d16ed9348283cfd2b104cd9610"
+ },
+ {
+  "hook": "0x4afb513f4026e0871dca2a01a9b205ef165e0880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50528796,
+  "last": 50528796,
+  "example_tx": "0xd2d3acdcf0e7e2da597f06f644b63f6f0e509e1a7a4c380a74ed8145affdfd3e"
+ },
+ {
+  "hook": "0x35301dcbd8d049411d87a608709d85f002e60880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50529668,
+  "last": 50529668,
+  "example_tx": "0xeaae57f60100e5b72f7636f9f8af68a1f51b276f772ec088848df412d9a567b8"
+ },
+ {
+  "hook": "0x41e9bedd41d74d74abcdf2bc3a683fa8d030c0cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50534707,
+  "last": 50534707,
+  "example_tx": "0xb5b85654298a3081a71a8b680c3ba8b033773a007e1b902e7384dc3232076161"
+ },
+ {
+  "hook": "0xa3d67ad7458302a87e3f3c0a833ce11185f0c080",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50549988,
+  "last": 50549988,
+  "example_tx": "0x3c792fcd882c7b3c218a5f437a1faac11d16965f8bc9a964dc19c3a9c4a5f298"
+ },
+ {
+  "hook": "0x899c3260de6f3f8109e6e7ea0eb2d1a751a480c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50568234,
+  "last": 50568234,
+  "example_tx": "0xd67f7512dd4a8be75eef043d1245b813a1a81d24b7c61b34a13cf2f994b5b840"
+ },
+ {
+  "hook": "0x16238679a909ddddebadde0e4cc6badf70b3a5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50585960,
+  "last": 50585960,
+  "example_tx": "0xbdaee30907665f2d476949d286f97353b7e801b3749f4099edde646c78af9aca"
+ },
+ {
+  "hook": "0xcfc96e5f2bb53d58987b586a483c2ee09f848080",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50614757,
+  "last": 50614757,
+  "example_tx": "0x0af50acacf5da0e4d993b68c13a0ca921613795bd11727e7d582cb54bd95c05c"
+ },
+ {
+  "hook": "0xf1e2227e8cd19c2468a2480600b6c120494f4880",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50642676,
+  "last": 50642676,
+  "example_tx": "0xaabb3ef651448337724cdf67f0861053ba3426f877391b8b225c8d762d4fe59a"
+ },
+ {
+  "hook": "0x061023911da6feb0e829f7c7a13f288a7173a5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50648428,
+  "last": 50648428,
+  "example_tx": "0x3732918c5013664e63ae9726db44cfee0f787a2eb6158419aa3357fb64a6694e"
+ },
+ {
+  "hook": "0x4bcef1ccb90d9bfc0e03f1fc0dd947abb88cc0cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50694064,
+  "last": 50694064,
+  "example_tx": "0xa81d528158d08983ca1a507e0b4d85adc40c8ac002db5bd9ce95ea6e871a359b"
+ },
+ {
+  "hook": "0x51ab0b585f58b4cf79c5d70eba2617075ac2e5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50727090,
+  "last": 50727090,
+  "example_tx": "0x41d720b796113cbf2756b5f5590caa16fbb493b903feaa092a6e08681920ece7"
+ },
+ {
+  "hook": "0x45cf0d8180cfa94ab8ba0e1e2494159a3325a5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50729634,
+  "last": 50729634,
+  "example_tx": "0x3d84f4ec0f2e510995cc839bcead1b697bfcb4cde4f87b47c41dc189d2b00db1"
+ },
+ {
+  "hook": "0xa2ceaa13aca2c2c88178303561a285239363a5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50730590,
+  "last": 50730590,
+  "example_tx": "0x7c58fd53eb87362298228dbdc9c70eeb8d800b3f981aca0ddd67a6e98daeb2c3"
+ },
+ {
+  "hook": "0x8afa859a7470a10f448fcdeb8cac59618a8ea5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50730678,
+  "last": 50730678,
+  "example_tx": "0x15be93879112b53aacc2f7e44143a803c3c66ebf5aea0b2193aba92e8b3c5275"
+ },
+ {
+  "hook": "0x278a8f72a0c0bfafc238b5d905a0393d2e60c0c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50732416,
+  "last": 50732416,
+  "example_tx": "0xa5643a5207cb2b2757da4116380d038746c665be6a68c2b204ac5e850c87acdf"
+ },
+ {
+  "hook": "0xe135d887aea98829d0b8c29449f68dec49d465c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50741224,
+  "last": 50741224,
+  "example_tx": "0x6c5f1d6348b962c3adb23f80bac0247f419103f93df228677e31530bd00110e2"
+ },
+ {
+  "hook": "0x6299e226b83b66c8329e0777c71f63eafacee5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50743457,
+  "last": 50743457,
+  "example_tx": "0xf9ac8b74303423d40869e6305d978729591db77d54c943cce5fdceffe220c8b4"
+ },
+ {
+  "hook": "0xa39f5b13d4363870a0206eaf3093cc3f2e3ce5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50745295,
+  "last": 50745295,
+  "example_tx": "0x22382e513cf5910c6fc67be20d0aaea6728887ae1d484f254f7ec4f42df6b1f2"
+ },
+ {
+  "hook": "0x94767831b9762e9c3e7242dc0c3a86cb2564e5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50813992,
+  "last": 50813992,
+  "example_tx": "0xfbb915d841a948bd155f0a6017f6604fd589197e89bbc231ad3867e51a916b78"
+ },
+ {
+  "hook": "0x6659960ad012f2adaf5fa4410e96400dba7165c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50824876,
+  "last": 50824876,
+  "example_tx": "0x745569a9190f0d84b1f9b1c02cc0695876fa4e2d1b2ccb17774cf8af969305f9"
+ },
+ {
+  "hook": "0x44f15b94aececfb123c5b3a552f79f1d8959e5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50826417,
+  "last": 50826417,
+  "example_tx": "0xbeed93761e4c2884102b8b82273bc930b8376b5b2bb0511800205d8e9c531cc4"
+ },
+ {
+  "hook": "0x6d5c148c89d486a23132be7281b215920cff0044",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50851780,
+  "last": 50851780,
+  "example_tx": "0x88fb3f82ac09839d71833e0a8eefee9319dc24963f4ed103dc1c29717943646f"
+ },
+ {
+  "hook": "0xd1c1b7656d07c166ab8664740c30b815f6db60cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50920895,
+  "last": 50920895,
+  "example_tx": "0xd7c29f767225520aa1b89d127111bfdd753d6f5145af283ae95c95c445a89cda"
+ },
+ {
+  "hook": "0x867d8b9f31758ef457585a5d6d72bd3dfeaf2acc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50947578,
+  "last": 50947578,
+  "example_tx": "0xd7d8efd4d9f5a54962d5ef425e5cc69921f1869078fa6266e80c78f0260b0101"
+ },
+ {
+  "hook": "0x6630e432b929b3c1ab179b614b2efce8588da5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51055142,
+  "last": 51055142,
+  "example_tx": "0x8df7a2cdbb351ab6b40e940f9bf0dcd52e77127c236b089aa0a1551f3758aca2"
+ },
+ {
+  "hook": "0x7a8547cb3ab8c216daf3cb3b2ec407bee7d430c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51088061,
+  "last": 51088061,
+  "example_tx": "0xc2e2dad24d64b8db820ee48ae08fc15554287cecdb9bf9d1bc3eafeb0bd83d73"
+ },
+ {
+  "hook": "0x3994497d9c9fa5d9c47e67d1e8dc38c7ef2fe0cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51174469,
+  "last": 51174469,
+  "example_tx": "0xf3233714817cd02b07c0c68585498e3dcde9e95a755f4558cf67933c39b52b81"
+ },
+ {
+  "hook": "0x181dd61311fe431fa794b0a1a177d9f0fd5a20cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51216242,
+  "last": 51216242,
+  "example_tx": "0xfd6b4d0d1c83c041ee11f64578bf709448358a981f79f4a29d831ae063fc3053"
+ },
+ {
+  "hook": "0xd914b7cedae2fa71640022d2c268ade74b4828c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51316557,
+  "last": 51316557,
+  "example_tx": "0xd6d7cb986c7fc87f34813ee04dddc34f6abc817757ef81f1e2e0774d3ed25b34"
+ },
+ {
+  "hook": "0x67374c44899c6c254575c14ce3f6ccd45613e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51316560,
+  "last": 51316560,
+  "example_tx": "0xc224f98a77b540d4d6dc1930165c13c73a32859e83cb6a063b97aa67fbcc9ea3"
+ },
+ {
+  "hook": "0x5111a0c4faafdd0246f74f30062c0da1b5bf68c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51316560,
+  "last": 51316560,
+  "example_tx": "0xc224f98a77b540d4d6dc1930165c13c73a32859e83cb6a063b97aa67fbcc9ea3"
+ },
+ {
+  "hook": "0xf4116067e89cf3bb879c69aec41caf22592ce8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51316562,
+  "last": 51316562,
+  "example_tx": "0x3363dbd107329d7387843c0bd1a91ac8d2685b63f037b467ed7cb62eb29fc6d2"
+ },
+ {
+  "hook": "0xbe601c750d23a07cb88bf5884a3d3ecf425268c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51316570,
+  "last": 51316570,
+  "example_tx": "0x30a61d510dceca85235fa956156881219cd3f4812547c1752433f097feb599d2"
+ },
+ {
+  "hook": "0xb73a788160b69f6ae68395620c468741a825e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51316629,
+  "last": 51316629,
+  "example_tx": "0xf23434bb1bc7a979bfbb2f3027686a5c53974d9dfa3c801acf96ad1e111e38f7"
+ },
+ {
+  "hook": "0x6921da7af28341634ac743057e535b898d4fea44",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51353898,
+  "last": 51353898,
+  "example_tx": "0xc927f83ff8bd19e09ef6ec2f122f17b2666bcd659d122b401d0aa0e21895e7cf"
+ },
+ {
+  "hook": "0x04302602d1a2596d621927f7257a8ea33c0f68c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51364299,
+  "last": 51364299,
+  "example_tx": "0x20be73711f51c7acfc5935ea11c40ec4d44801eb91e01a4a2d1daa268b737460"
+ },
+ {
+  "hook": "0xd979c6d6dab9964a6fcd5b9df65fa3d0caf16a44",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51395965,
+  "last": 51395965,
+  "example_tx": "0xa4cdc89b2359e46257dc489b99d2643c2efc93605bbce0ff5cb40c3d7a729ebe"
+ },
+ {
+  "hook": "0x7eb7e2df67c43de9d9124a397151a3a1812528c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51450915,
+  "last": 51450915,
+  "example_tx": "0x7be4a873f979b46e1c092a8da79b681418fb27b65d22d1474cc1cb165f86e863"
+ },
+ {
+  "hook": "0xbd39416609fce1a30b134c70441f3c551790e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51476783,
+  "last": 51476783,
+  "example_tx": "0x2da3f5e1a57c2f3fc40420f85de0e46d3ea2e6536b570b9b1a4d799e8970be7d"
+ },
+ {
+  "hook": "0xe429c3351baab0bba49754d2fac7f054a37428c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51485817,
+  "last": 51485817,
+  "example_tx": "0x4f2fa28536d0f768d0c7695cb9e3bea9b147db721cc90680d587d43fd06a2223"
+ },
+ {
+  "hook": "0x22755d9e65b04bebb2bd188861bf715c1b2228c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51612077,
+  "last": 51612077,
+  "example_tx": "0x841254a69b62a708a01850c6b33342f405b72b3ad3ab072d0fe91583c8e42780"
+ },
+ {
+  "hook": "0xfe1297b08056cbbbd45d5100bc5732644b9aeaec",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51625863,
+  "last": 51625863,
+  "example_tx": "0xc479b877d447e54beb2e4782e8ce387ef22c2d4648d6e6c795d23355f69e77d8"
+ },
+ {
+  "hook": "0x5be8907c9e469007e8e35ad3d0e4a54b7b6ca0cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51679425,
+  "last": 51679425,
+  "example_tx": "0x33a0a6a2afd750fc035f704bbb34f3bf77b4a634120255e1d3de03d59188ae49"
+ },
+ {
+  "hook": "0x50c07556de15dd6ad89cefd53383c41d381228c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51692084,
+  "last": 51692084,
+  "example_tx": "0xdf2f929d43a78f5e88be2a76a1986bdc529480e68ccc12a715f51f2f7f30114f"
+ },
+ {
+  "hook": "0xbda88956dba7cdc8cf385ca7a1d98916499aa8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51736251,
+  "last": 51736251,
+  "example_tx": "0xb0425a219d138ad531e8b05a5477bda5f9f64032c7d02d6a9d1079ddb63b66ab"
+ },
+ {
+  "hook": "0x1033677c766f692dd13996401e58ed17874768c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51778960,
+  "last": 51778960,
+  "example_tx": "0x2b8ff59cd67eb05fc4f213e903653649e3bba416eda3c92a803b66065ae5a837"
+ },
+ {
+  "hook": "0x671e4d96ef4b0d14ab100df8ae501bc1ea7268c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51779049,
+  "last": 51779049,
+  "example_tx": "0x16c25a6a17c6f7915774c9c019ee2ef65bad7ac3be3456c4b49b9dcf47d35728"
+ },
+ {
+  "hook": "0x7572587a105f1036bb2a869291c1eeea7d6265c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51786033,
+  "last": 51786033,
+  "example_tx": "0xf060aeeb48b5eb3bb309b6587ad71cc0566897daf695b9827b2c5f05fbd192e7"
+ },
+ {
+  "hook": "0x0c62f02c7d565cf15191f59e10b486178b3c28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51786034,
+  "last": 51786034,
+  "example_tx": "0x39d2865d6992282d904a666255c3c1d95041e0f3db2fe6fea2b2e17b864fbcaa"
+ },
+ {
+  "hook": "0x4be6d07e09d2ed3d594198f24badcd3d591c68c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51786435,
+  "last": 51786435,
+  "example_tx": "0xe0f7be497ac6cce2e6b0322073d58a52d8bf4088ab9d862147d8f3285509191f"
+ },
+ {
+  "hook": "0xe802102c443a24a1c8f29a747b7e7c4b116a28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51786565,
+  "last": 51786565,
+  "example_tx": "0x5c67ff09b89c0432d2ec2cd89b7331f8d699d855e0f2bd97dde5cbc1b75f4c44"
+ },
+ {
+  "hook": "0x604ba744c2a62a148c2672eb419210e755b528c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51805321,
+  "last": 51805321,
+  "example_tx": "0x12ffed089610db2cb8f656ad1ccf36263194bbd4d22c4fcbeb93328089fc736c"
+ },
+ {
+  "hook": "0xf5ac3ad48f6520868bf7aa6ef7e2cae839bb28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51805333,
+  "last": 51805333,
+  "example_tx": "0x29d3dfae3eca7c3a468fdb0126a2b6f7a0d56c768ea5cc5c1167a0158ab50714"
+ },
+ {
+  "hook": "0x11d4924177326b06bf33d24b1e6d5da203f7a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51805352,
+  "last": 51805352,
+  "example_tx": "0x206f576f904cdafcb08b69f3f0dab1831a94d8fa2b063b823199ddbaab4765b4"
+ },
+ {
+  "hook": "0xfab61218f2dbfacaa22cfda1c88b8f8edeee68c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51805365,
+  "last": 51805365,
+  "example_tx": "0xc448064ca4bf153eda56c3c46278b61b9d1f17e24c6580a3fd5c4bb3f4ffd4bc"
+ },
+ {
+  "hook": "0x792086b5adda05035cf36341b7d81702e213a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51805379,
+  "last": 51805379,
+  "example_tx": "0xf6f8f772a69596fc666e29730ac00ccb461c811aeca9efb2764e930981742560"
+ },
+ {
+  "hook": "0x7babfa6011346af5ca53a8d64b095d2dd3eee8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51949539,
+  "last": 51949539,
+  "example_tx": "0xe245d403a8db016cc39cc144b7411be53831f9ecbb77519d5a8f2e4a92ed8d73"
+ },
+ {
+  "hook": "0x780bbf1a750ebdfa62d22f445bfe1eb2b5e9a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51949558,
+  "last": 51949558,
+  "example_tx": "0x982fd0c69512fb8138684ae051f651ceeb228acd595de1c84fe0b842d47d49f8"
+ },
+ {
+  "hook": "0x9b23a46c7127b2f43b2d0e02fd42199771c32080",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51965378,
+  "last": 51965378,
+  "example_tx": "0x2bd45a8b28cec380dec60547493e233f7825217902d8ca734a488f88c1955522"
+ },
+ {
+  "hook": "0x1764b61cce7155bcef117075865b09cee07368c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51969658,
+  "last": 51969658,
+  "example_tx": "0x8de16e2bf2cb6f11a53ca49fc9a10d21afba37f442df600898088c7a18be6197"
+ },
+ {
+  "hook": "0xf7f8032a7ce0a654eefad899c7ab9b9aad09e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51969659,
+  "last": 51969659,
+  "example_tx": "0x3655d283ee6a4d56531c7d6e08d800d7e042c4358e5709692b4b59e8f26a6d4f"
+ },
+ {
+  "hook": "0x23db43fba328d92115724e9b7806f9210865e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51974520,
+  "last": 51974520,
+  "example_tx": "0xe61c856d3e6795c17b657f6e0d00a54b69b9d9c25a8bb8efd2afedeb1cb96372"
+ },
+ {
+  "hook": "0xcaead57e9bb1b5b3018f3fe0d8e51be06f2b68c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51974521,
+  "last": 51974521,
+  "example_tx": "0x62eabb3156d1615f57ea599d57ef88f504b53de9b2ea00d272314d7874487760"
+ },
+ {
+  "hook": "0x50c377b58d56fa1df2684b0dac60040b2b9768c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51991738,
+  "last": 51991738,
+  "example_tx": "0x59f9325a270ded0835fac79f896a01d560c252e43e4931af21e1a62993ffbe9e"
+ },
+ {
+  "hook": "0x33f3e03db62b581ca57a205bb45db728bec0e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51991757,
+  "last": 51991757,
+  "example_tx": "0xf7bcab75cdd932c233b9c07d4bffb593cad03a14eaecbde7244675dbe22844fb"
+ },
+ {
+  "hook": "0xa1b4b5afe91b0f46ff88c297bdf57bb1074ee8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51992343,
+  "last": 51992343,
+  "example_tx": "0x5d3d5a1f0e0fe237c4ef8be4b0d9a3a89c130379975cb42a5a5ea8ae07dd1d38"
+ },
+ {
+  "hook": "0x8b3288568883ca0a202605fce9e844b3a12c28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51992355,
+  "last": 51992355,
+  "example_tx": "0xb0899f36c2d6ad688bc5bffd03fb4f42a0dd37adb6389afb7fcf568edd798615"
+ },
+ {
+  "hook": "0x2d04acae52491e882dd6d606f3a8160945fa2aec",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52160813,
+  "last": 52160813,
+  "example_tx": "0x830d0ee33207e989eaee161c13f5146c10f6b6a54f40410f0496206d7c4587ed"
+ },
+ {
+  "hook": "0x6ee9351ae3051b4bbd6245d38817bdb1d5d5a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52273294,
+  "last": 52273294,
+  "example_tx": "0x9b836e2e0093818efe7bfb63475c5b873c711d594a9a22ee9b367fc55be4b6dd"
+ },
+ {
+  "hook": "0xc48ddb20ed55740031b549d853c75b6b6f30a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52273295,
+  "last": 52273295,
+  "example_tx": "0xcb51753f8fb4898b563b3abc6ba5f6988d231498d5c64cd2d2093453e3b8e4b8"
+ },
+ {
+  "hook": "0xc1177b133d1953cb5349607fb05078db9720e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52277917,
+  "last": 52277917,
+  "example_tx": "0x68a384acc08efba8f029e48b1ef5f6ba985980fc83ae4f6b1d2cc5a30bf58eb0"
+ },
+ {
+  "hook": "0x1bf0c44916ccc6f3fd3d5789dd59d8095ecd28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52277921,
+  "last": 52277921,
+  "example_tx": "0x33a29390ca6564dbb2b84df0f945cf0a74d3e2db8d8648b3e14d7d92bd228845"
+ },
+ {
+  "hook": "0x19ee75c06ac69c9eaaa11a1b53cc845e0f4668c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52277944,
+  "last": 52277944,
+  "example_tx": "0x3c455b9e00c7b4ceb3a1e0e0963957d5c62a944fcadcf7b6277b3e4d38c18baf"
+ },
+ {
+  "hook": "0x9927ba6a7ec065995e16d72b365e053710ede8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52277949,
+  "last": 52277949,
+  "example_tx": "0x0063b12465d75e1134a69aa6a60df495919720317614247b0f99c0ad38994cfe"
+ },
+ {
+  "hook": "0x4528140033154e10e229bf8a7fc356581bb368c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52322173,
+  "last": 52322173,
+  "example_tx": "0xf19e9113000dc36b526db482ab62390ebdbb2fbb6324c9fc9e42bf2413b306a8"
+ },
+ {
+  "hook": "0xa3c3ad582fa8e62871d5b664f6b9a03be98e28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52343769,
+  "last": 52343769,
+  "example_tx": "0x07f7f5d6650a64408bfb88d322dd419e24069b03afe91257cf6f9f92b1c1ef2f"
+ },
+ {
+  "hook": "0xd80d4d68b4c6ee1680f3db68436255ed625aa8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52464606,
+  "last": 52464606,
+  "example_tx": "0xe809d277082490357532f74d82a897bd2c1014df2c71e1be6d7bd6bf89c73b24"
+ },
+ {
+  "hook": "0x4919ea345f2a9b5d2c5280bd43e76842442da8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52464620,
+  "last": 52464620,
+  "example_tx": "0xb5331affbd84754527dc93ab20a12ccaa576e2c2cbf411bddc4c108659d94597"
+ },
+ {
+  "hook": "0x80ecbf6c2f7f76d30a16bacd753ab07d1e23e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52525095,
+  "last": 52525095,
+  "example_tx": "0xfe306af7474ad9cde386608c8c665ee577ba7a07cf7398c57a37d53306db5698"
+ },
+ {
+  "hook": "0xc894a66053160bfa36b595b64ec0c8c5f69b68c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52527295,
+  "last": 52527295,
+  "example_tx": "0xc522fba4e4ef349029b8b7fe3619087f81832ce0a53d5a5202ba82adf18ce196"
+ },
+ {
+  "hook": "0xd5edf16c2358a01e726d0a2b7b0d05cf85dca8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52528685,
+  "last": 52528685,
+  "example_tx": "0xb796676c41095c06cae756c6257965f832aed7616fbe3cced41c15f3672abe84"
+ },
+ {
+  "hook": "0x57168ebf3b9c84e2fb549d348388a0ba7227a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52529967,
+  "last": 52529967,
+  "example_tx": "0x5b6ee19f5751fad43127e8ae3382507a3a71c77abcfdc789de4562636ef1d6d1"
+ },
+ {
+  "hook": "0xbf3d388504a55be12ed919143755cec1ab66e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52540552,
+  "last": 52540552,
+  "example_tx": "0xf079a0163a25952545c1dddb698a99aaa8dbff6a2e4e44ec34d219acb48d6f72"
+ },
+ {
+  "hook": "0xdec66745e5a7ba272aa3e801ed655f92b33528c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52546069,
+  "last": 52546069,
+  "example_tx": "0xabadf856f3fa86b65a9a7a6b8e7f452702a23b3939ab3ed7c32be40aab9cdb53"
+ },
+ {
+  "hook": "0x385e40e1c07c215ad1a7f5d8c2b878507dc520cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52599908,
+  "last": 52599908,
+  "example_tx": "0x0165638b1061e466f05809dab2f6f76ec06a197c84117bfe2a9386dfb4642fbc"
+ },
+ {
+  "hook": "0x0b88a43ad3d925aba4f05e15508bb06bd953a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52605679,
+  "last": 52605679,
+  "example_tx": "0x6f8ebdfe6a3a5307692a801f7d5e4ffa93e692f50782073f98089d503d4a2b8d"
+ },
+ {
+  "hook": "0xb31a6621edfa6104a4d0fa4275d4c9906cfee8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52616372,
+  "last": 52616372,
+  "example_tx": "0x1ed366ce3cbb582a197041f0259d32310997d3aa7b4c8b1097eda4d73b522cf3"
+ },
+ {
+  "hook": "0x9a848543164bce7f83abc7baa185d6f2f4cc6088",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52648559,
+  "last": 52648559,
+  "example_tx": "0xec6097d1f52a72a0d8a36e8196535e3e09bdb16963b0ac3d71576057700e07ea"
+ },
+ {
+  "hook": "0x775f08b4084b1dd423871feb79c4e61a4fd7e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52692796,
+  "last": 52692796,
+  "example_tx": "0x38ae091eb5d050ee2f8b33c08b4d58d9a7b7c56a042d70b4c68ed603a983a7bf"
+ },
+ {
+  "hook": "0x6aa73b10e4d8f4bcaa30820feb059115b2f068c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52698927,
+  "last": 52698927,
+  "example_tx": "0x2a573c0729716959c523a37f83591b76c0334b2d541018bb556dd2c42ae37d4f"
+ },
+ {
+  "hook": "0xddad8d93f681e8fc802851e64d465cfd246128c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52773857,
+  "last": 52773857,
+  "example_tx": "0x110c2a8059f743e10affb58e0d0650dee868098175f941be0850951a8b8a8745"
+ },
+ {
+  "hook": "0x722bbc57cf181a0d049dbb724b147f4f55a025c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52813518,
+  "last": 52813518,
+  "example_tx": "0xf7a42a8960846a3f28d3dfb40d710e12822ae2597c8b0344c87fe0e03e8164ad"
+ },
+ {
+  "hook": "0x83ff03252cc393f6403765011b2a560889f8e8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52813519,
+  "last": 52813519,
+  "example_tx": "0xed92adfb672cc13d820856c2a91b2a8d3143099e6b58c7666e95eb49448406fa"
+ },
+ {
+  "hook": "0x32120c8c47db0007d6e85dcf85376f91cfcae8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52859713,
+  "last": 52859713,
+  "example_tx": "0x337eea498f69ac78e310716efa4e1a4b9c56764582cb4a091070b2170910a347"
+ },
+ {
+  "hook": "0xca2cc145d2200de4513ec6218884a5b9d6fe28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52865696,
+  "last": 52865696,
+  "example_tx": "0x732c993df351751d921cd449aee696f563130c97941b2d4c65945fdd9eb7e23c"
+ },
+ {
+  "hook": "0xf4ea85c0fb40d361d0646140afe18c0378ad28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52889801,
+  "last": 52889801,
+  "example_tx": "0x65e11505cab52fedaf956ddc1fe2c1d2a2380f037b10aec8c6619616df294087"
+ },
+ {
+  "hook": "0x9c488faba83096c08ba97d25510e322ba64fa8cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 53169031,
+  "last": 53169031,
+  "example_tx": "0x6406b3483a614a9f7532b35c5d395c59a42480c00a79d8fa1fec2037411af041"
+ },
+ {
+  "hook": "0x84453f73c574e9948b6ef4797c44505769e980cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 56437026,
+  "last": 56437026,
+  "example_tx": "0x7905b16c1950f8d7da732df47a105dca5adb676d342954db875086fd71548711"
+ },
+ {
+  "hook": "0x01e82f6d328d9f08ec2fc0428a09f756bf4a00cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 56839277,
+  "last": 56839277,
+  "example_tx": "0xfc3751d668c95f208dbb155c3e7aa749c70a050d2f7a24eebf2d2ba88611fd96"
+ },
+ {
+  "hook": "0x7687056110e94f6302676d5ebc1194250550c0cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 56842248,
+  "last": 56842248,
+  "example_tx": "0x060fa32493bbac986eef156666603bf2c33a5c8f673472ed1899fb9415cfa47d"
+ },
+ {
+  "hook": "0x06690e2a86a240890aef4236db261dd1996b00c4",
+  "pools": 1,
+  "stocks": 1,
+  "first": 58726849,
+  "last": 58726849,
+  "example_tx": "0x17f6b4e17acf5356edefc976cf2557212ff0361d2e633fdb4d310c50d1d4615d"
+ },
+ {
+  "hook": "0x9249f8a650e4dd9b060744bf745fff07f52120c8",
+  "pools": 1,
+  "stocks": 1,
+  "first": 59610382,
+  "last": 59610382,
+  "example_tx": "0x00deac6a20d4b2c31ede84e332dfaa0259932de18a2f659eb77d956c14ea015a"
+ },
+ {
+  "hook": "0xece3446f0e08398d1282423c547b8776f339e0c8",
+  "pools": 1,
+  "stocks": 1,
+  "first": 59615578,
+  "last": 59615578,
+  "example_tx": "0xea34ed165f8856f7791cb882137f6a23fe924159116607059632e113bd683749"
+ },
+ {
+  "hook": "0x8e1bf182a2a1fedf9850379127d4535f18ea68cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 61264663,
+  "last": 61264663,
+  "example_tx": "0xe0bd35a695e69b6c53761b8cf24099942d39402d73b05ce6a35e83a4363cfa5e"
+ },
+ {
+  "hook": "0x4fa112553a357be5008741a4623910b7a20de5c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 62065684,
+  "last": 62065684,
+  "example_tx": "0x5e6685b3e3647d4f940979500f05b3685a4eeeb216eb627190f1db41c3300ef2"
+ },
+ {
+  "hook": "0x4e078ba8e524cbd8bd24f707304a3ea9c9df2888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 62164814,
+  "last": 62164814,
+  "example_tx": "0xa7a0fe6f38a8e15ee25171c0bbe3430d581b356eed84aeee9f03f7f07ceef9bf"
+ },
+ {
+  "hook": "0xca38cc0b9033e1379eed19575c094fcb1a5f2888",
+  "pools": 1,
+  "stocks": 1,
+  "first": 62188312,
+  "last": 62188312,
+  "example_tx": "0xf5f9c6200a8e951e40668a1e7c52435226155346978bdc8381eb7bdbc1e37905"
+ },
+ {
+  "hook": "0x6b83050b19353f13cfb6fb5c77e62527b3f2d0c8",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51195155,
+  "last": 51195155,
+  "example_tx": "0x21a9365ce0d2187680cddfc845e59a22f1cdab05466c07768eb4566e13227052"
+ },
+ {
+  "hook": "0x4b2d1b83ce0eb0d8c08be1ea3d9b6eac0f5d5040",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51655940,
+  "last": 51655940,
+  "example_tx": "0xc14554c50de158d77861fd263606aa8389f9a2f468feab9ba46c57019cdcb838"
+ },
+ {
+  "hook": "0x5926abdabf5d0006ee960a8270f3e124e5a764cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51955308,
+  "last": 51955308,
+  "example_tx": "0x41171352455b94d83cb37c648a838beee95824026a3bd301e4b31cc13de49030"
+ },
+ {
+  "hook": "0x4adca6c4e9aa0dbc8b26da334ea36df3f410c0cc",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52213401,
+  "last": 52213401,
+  "example_tx": "0x6450e223ce48a59ce1751b7979c6db2b806cc53f6e0246111b2e9784929f42d8"
+ },
+ {
+  "hook": "0xadf5089911569cb0b40f79b3a4036f70ba6425c7",
+  "pools": 1,
+  "stocks": 1,
+  "first": 50876127,
+  "last": 50876127,
+  "example_tx": "0x8ce0b71795386dc9c84fc9d18d53631bec91102528612838eb8277cd2df82817"
+ },
+ {
+  "hook": "0x8f77900fd7375d7ddd6207c3ca0bb940de77a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51416394,
+  "last": 51416394,
+  "example_tx": "0x7521b1cce2c67f2719e2971e46d5784672728b7e95d4ea57c4dc15ac4370bf32"
+ },
+ {
+  "hook": "0x9aff8e227b0c426e8d03f2ef4742dd65b6cb28c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51416402,
+  "last": 51416402,
+  "example_tx": "0xf4ffb0c14af67a37e9760df7211d9c224848b240695c8d79f94a7a8165ec809b"
+ },
+ {
+  "hook": "0x1997d1396e78714d79aa52f5fe61a359da22a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51431549,
+  "last": 51431549,
+  "example_tx": "0x5af8798e92e6ac02c5d102c4799dc2590d8e2db96530b0176dd5389745560452"
+ },
+ {
+  "hook": "0x992208b6455fb77ba5de25380db0e424306268c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51488304,
+  "last": 51488304,
+  "example_tx": "0xaf689a2c8e839d82ca6c7a5a239343449fe39a569b1dc1eee8cdb785262662ba"
+ },
+ {
+  "hook": "0x3f500d03daf5d8b598d04d1e28e3f91c75b328c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51647953,
+  "last": 51647953,
+  "example_tx": "0x27be6e3a5f6f54fc86d536bf8cadee286081d9094b078194afda7aa6939f3c6c"
+ },
+ {
+  "hook": "0x4f9f3421bdfc685307c9ee6f41664ba781f8a8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51978313,
+  "last": 51978313,
+  "example_tx": "0x795ebdd4cbb94b9563be6878997783c7d5d23cec3e4878c4511e7d37170d2d6e"
+ },
+ {
+  "hook": "0x989597e024315de597c62077bd90bd06d2cca8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 51978314,
+  "last": 51978314,
+  "example_tx": "0x795f02551bce03429fabf263f1b9674e7e3ea57627b6a51cd2bacbcfac520384"
+ },
+ {
+  "hook": "0x45e93060df399d063c42edfe43438ad5eedca8c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52277954,
+  "last": 52277954,
+  "example_tx": "0x9f43f845de4cd49680526da9b5117f1e707c32d467b5cca6b2da8287d0fed6d0"
+ },
+ {
+  "hook": "0x6a26b1da12a120c0f8c2fcf60947a1b78dc928c0",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52277959,
+  "last": 52277959,
+  "example_tx": "0x4caad3e3d504ef7db4e4cb8a40cfa8b2bd033619f5ac29146f07abdb23ff19b1"
+ },
+ {
+  "hook": "0x535bf6b009b2efeb3a640d01f654bbccfff38088",
+  "pools": 1,
+  "stocks": 1,
+  "first": 52573463,
+  "last": 52573463,
+  "example_tx": "0xd778e4e05d9bd3fea41af8dd11879c4600a55de879e02a414372a661848be35f"
+ }
+]

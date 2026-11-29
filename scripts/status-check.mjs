@@ -2,7 +2,7 @@
 // hand: `node scripts/status-check.mjs`. Exits 1 if anything a user or agent relies on is broken, so GitHub notifies
 // the owner. Checks the live site, API freshness, MCP, the agent guide, and that both paid x402 endpoints still ask
 // for exactly the documented terms (an unpaid request only reads the 402; nothing is signed).
-const SITE = process.env.KELDRIN_SITE || "https://keldrin.vercel.app";
+const SITE = process.env.KELDRIN_SITE || "https://usekeldrin.co";
 const BANKR = "https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91";
 const TERMS = { x402Version: 2, scheme: "exact", network: "eip155:8453", amount: "50000", asset: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", payTo: "0x8aee621035d93deb3c0c1177fac252dc2dd501a0" };
 const MAX_RUN_AGE_H = 12; // the research run is every 8 h (GitHub can delay it)
@@ -55,7 +55,7 @@ await check("market context (live chain read)", async () => {
   must(d.nav !== null, `NAV unavailable: ${d.nav_unavailable_reason}`);
   return `NVDAc NAV ${d.nav.nav}, ${d.staleness.state}`;
 });
-for (const [name, url] of [["paid snapshot terms", `${BANKR}/keldrin-snapshot`], ["paid report terms", `${BANKR}/keldrin-report`], ["paid snapshot via keldrin.vercel.app", `${SITE}/api/snapshot`]]) {
+for (const [name, url] of [["paid snapshot terms", `${BANKR}/keldrin-snapshot`], ["paid report terms", `${BANKR}/keldrin-report`], ["paid snapshot via usekeldrin.co", `${SITE}/api/snapshot`]]) {
   await check(name, async () => {
     const r = await get(url);
     must(r.status === 402, `expected 402, got HTTP ${r.status}`);

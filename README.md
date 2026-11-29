@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="https://keldrin.vercel.app">keldrin.vercel.app</a> ·
-  <a href="https://keldrin.vercel.app/explorer">Explorer</a> ·
-  <a href="https://keldrin.vercel.app/adoption">Adoption</a> ·
-  <a href="https://keldrin.vercel.app/playground">Playground</a> ·
-  <a href="https://keldrin.vercel.app/transparency">Transparency</a> ·
-  <a href="https://keldrin.vercel.app/start.md">5-minute start</a> ·
-  <a href="https://keldrin.vercel.app/skill.md">Agent guide</a>
+  <a href="https://usekeldrin.co">usekeldrin.co</a> ·
+  <a href="https://usekeldrin.co/explorer">Explorer</a> ·
+  <a href="https://usekeldrin.co/adoption">Adoption</a> ·
+  <a href="https://usekeldrin.co/playground">Playground</a> ·
+  <a href="https://usekeldrin.co/transparency">Transparency</a> ·
+  <a href="https://usekeldrin.co/start.md">5-minute start</a> ·
+  <a href="https://usekeldrin.co/skill.md">Agent guide</a>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
   <strong>Free API, MCP and CLI. One-call snapshots and reports at $0.05 USDC on Base via x402, charged only on a complete answer.</strong>
 </p>
 
-> **🤖 Using an AI agent?** Point it here: **read https://keldrin.vercel.app/skill.md and follow it.**
+> **🤖 Using an AI agent?** Point it here: **read https://usekeldrin.co/skill.md and follow it.**
 
 <div align="center">
 
@@ -64,14 +64,14 @@ oracle, and is not affiliated with Coinbase, Chainlink or Base. Positioning: [PO
 
 ```bash
 # free, no key
-curl "https://keldrin.vercel.app/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context"
-curl "https://keldrin.vercel.app/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/nav/history?interval=daily&from=2026-11-01"
-curl "https://keldrin.vercel.app/v1/overview"
+curl "https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context"
+curl "https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/nav/history?interval=daily&from=2026-11-01"
+curl "https://usekeldrin.co/v1/overview"
 ```
 
 ```bash
 # AI agents (remote MCP, 12 tools)
-claude mcp add --transport http keldrin https://keldrin.vercel.app/mcp
+claude mcp add --transport http keldrin https://usekeldrin.co/mcp
 ```
 
 ```bash
@@ -82,8 +82,8 @@ npx -y keldrin verify-nav NVDAc
 
 ```bash
 # one-call answers: 3 free a day, then x402
-curl "https://keldrin.vercel.app/v1/snapshot"
-curl -i "https://keldrin.vercel.app/api/snapshot"   # → 402 with the x402 terms in the payment-required header
+curl "https://usekeldrin.co/v1/snapshot"
+curl -i "https://usekeldrin.co/api/snapshot"   # → 402 with the x402 terms in the payment-required header
 ```
 
 ## A real example
@@ -101,7 +101,7 @@ curl -i "https://keldrin.vercel.app/api/snapshot"   # → 402 with the x402 term
 ```
 
 The round id re-reads onchain on feed `0x04689a41629776563E6822F76f2e57D148d28513`; the DEX price is pinned to block
-63,187,341. Explore it on the [stock page](https://keldrin.vercel.app/explorer?token=NVDAc).
+63,187,341. Explore it on the [stock page](https://usekeldrin.co/explorer?token=NVDAc).
 
 ## What the fields mean
 
@@ -113,7 +113,7 @@ The round id re-reads onchain on feed `0x04689a41629776563E6822F76f2e57D148d2851
 | corporate action `status` | `verified_matched`, `confirmed_onchain`, `predicted` (announced, not applied), `late` |
 | `multiplier_*_wad` | Shares per token × 1e18. Balances never change; the multiplier does. |
 
-Full guide: [skill.md](https://keldrin.vercel.app/skill.md) · contract: [openapi.json](https://keldrin.vercel.app/openapi.json).
+Full guide: [skill.md](https://usekeldrin.co/skill.md) · contract: [openapi.json](https://usekeldrin.co/openapi.json).
 
 ## How payment works
 
@@ -131,15 +131,15 @@ A first real payment settled on 2026-11-28 ([tx](https://basescan.org/tx/0x5c366
 - No request content is stored. The free-try counter keeps a salted hash of the client address for 2 days.
 - Facts with provenance, not investment advice. Not affiliated with Base, Coinbase or Chainlink.
 
-Live numbers and methodology: [Transparency](https://keldrin.vercel.app/transparency).
+Live numbers and methodology: [Transparency](https://usekeldrin.co/transparency).
 
 ## Docs
 
 | | |
 |---|---|
-| [5-minute start](https://keldrin.vercel.app/start.md) | feeds, coverage, cURL |
-| [Agent guide](https://keldrin.vercel.app/skill.md) | when to use keldrin, how to read answers, how to pay |
-| [llms.txt](https://keldrin.vercel.app/llms.txt) · [OpenAPI](https://keldrin.vercel.app/openapi.json) | every route |
+| [5-minute start](https://usekeldrin.co/start.md) | feeds, coverage, cURL |
+| [Agent guide](https://usekeldrin.co/skill.md) | when to use keldrin, how to read answers, how to pay |
+| [llms.txt](https://usekeldrin.co/llms.txt) · [OpenAPI](https://usekeldrin.co/openapi.json) | every route |
 | [docs/LAUNCH_REPORT.md](docs/LAUNCH_REPORT.md) | what is built, verified and open |
 | [BACKEND_PROOF.md](BACKEND_PROOF.md) | evidence for each phase |
 

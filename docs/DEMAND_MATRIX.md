@@ -52,3 +52,4 @@ The evidence column counts distinct builders (CUSTOMER_DISCOVERY.md). The availa
 | Pool volume per stock | CD-005 (suggested) | ❌ | Same endpoint, in stock-token units; dollars only at NAV | PoolManager `Swap` | Tax treatment to reconcile with the hook's `Trade` event first |
 | Pool liquidity | CD-005 (implied) | ❌ | Later | v4 per-pool accounting | Single-sided, locked; not comparable to a normal pool |
 | Demand-led coverage priority | CD-005 | ❌ | Rank research effort by launches and swaps | Above | MUc, TTWOc, GMEc lead among stocks without NAV |
+| SENTO launches paired with stocks on the Adoption page, API and MCP | CD-009 (SENTO team) | ❌ (Clanker v5 and Bankr live) | One adapter + verifier, same standard as Bankr (docs/research/SENTO.md §5) | Base chain (source of record); SENTO API for metadata only, if reachable server-to-server | Blocked on SENTO contract addresses and readable docs |

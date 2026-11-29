@@ -12,14 +12,14 @@
 //   keldrin verify-nav <token> [--n=20]   re-read served NAV rounds onchain (getRoundData) and compare every field
 //   keldrin verify-dex <token>        re-read the main pool's price onchain at the same block and compare
 //   keldrin mcp                       stdio MCP server that forwards to the remote Keldrin MCP endpoint
-// Flags: --json (raw JSON), --api=<url> (default https://keldrin.vercel.app or $KELDRIN_API), --rpc=<url> (default
+// Flags: --json (raw JSON), --api=<url> (default https://usekeldrin.co or $KELDRIN_API), --rpc=<url> (default
 // https://mainnet.base.org or $BASE_RPC_URL). Exit codes: 0 ok, 1 a verification found a mismatch, 2 error.
 
-const VERSION = "0.7.2";
+const VERSION = "0.7.3";
 const argv = process.argv.slice(2);
 const flags = new Map(argv.filter((a) => a.startsWith("--")).map((a) => { const [k, ...v] = a.slice(2).split("="); return [k, v.length ? v.join("=") : "true"] as [string, string]; }));
 const pos = argv.filter((a) => !a.startsWith("--"));
-const API = (flags.get("api") ?? process.env.KELDRIN_API ?? "https://keldrin.vercel.app").replace(/\/+$/, "");
+const API = (flags.get("api") ?? process.env.KELDRIN_API ?? "https://usekeldrin.co").replace(/\/+$/, "");
 const RPC = flags.get("rpc") ?? process.env.BASE_RPC_URL ?? "https://mainnet.base.org";
 const JSON_OUT = flags.has("json");
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
