@@ -21,6 +21,7 @@ import { assetEarnings } from "./earnings.ts";
 import { assetAdoption, pairs, pairsOverview } from "./adoption.ts";
 import { coverageMap, MISSING_REASONS, UNKNOWN_COVERAGE } from "./coverage.ts";
 import { stockCardData, stockCardPng } from "./stockCard.ts";
+import { renderEdition, editionCardPng, hookTitles } from "./research.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
 
 // Read-only API. Serves ONLY records whose latest review CONFIRMED the exact payload hash
@@ -90,7 +91,7 @@ Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app ser
 - GET /v1/pairs/overview?platform=clanker|bankr&sort=all|7d — totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
 - GET /stocks/{symbol} (share page) and /stocks/{symbol}.png (1200×630 link preview): a shareable card per stock with official NAV, DEX vs NAV and the next corporate action, each dated; not advice
 - GET /v1/assets/{contract}/check — Asset Check: documented pre-execution checks in one call (identity, issuance, official NAV + freshness, market session, verified DEX price, NAV/DEX gap, measured liquidity, upcoming corporate actions, multiplier), each with a result, reason code, timestamp and evidence, plus a rule-based status (all_checks_passed / review_required / insufficient_information / verification_failed). Not advice; never says a trade is safe
-- GET /research/latest.json (or .md) — weekly \"State of Tokenized Equities on Base\" dataset from verified records, with sources, methodology and limits; /research/index.json lists editions
+- GET /research (page), /research/{date} (one edition), /research/latest.json (or .md), /research/index.json — keldrin Research: the weekly \"State of Tokenized Equities on Base\" from verified records, with sources, methodology and limits; published editions only (each approved by the founder)
 - GET /v1/stockid/{address} — Stock ID (Genesis Edition): for any Base address, Coinbase tokenized stocks held (live), first held, day joined, holder rank by first receipt among wallets, and an identity label from documented rules; card image at /stockid/{address}.png. Public chain data; no amounts
 - GET /v1/adoption/leaderboard — stocks ranked by builder activity in the last 7 days (swaps, then launches) on Clanker and Bankr; sort=all for all time
 - GET /v1/events?within_days=7 — corporate actions expected to apply in the next N days across all stocks, plus overdue ones (each event carries status_description)
@@ -309,18 +310,40 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
 <body style="background:#000;color:#fff;font-family:system-ui;text-align:center;padding:40px"><p><a style="color:#fff" href="/stockid?address=${a}">See this Stock ID</a></p></body></html>`;
       return send(res, 200, html, "text/html; charset=utf-8", "public, max-age=60, s-maxage=600");
     }
-    // Weekly "State of Tokenized Equities" dataset (strategy v2 Phase 5): stored editions, JSON or Markdown
-    const rp = p.match(/^\/research\/(latest|index|\d{4}-\d{2}-\d{2})\.(json|md)$/);
+    // keldrin Research: weekly "State of Tokenized Equities" editions. Public routes serve PUBLISHED editions only
+    // (founder-approved, report_publications); drafts are reachable only through their private preview token.
+    const PUB = "SELECT w.report_id, w.payload, w.payload_sha256, w.markdown, p.title, p.founder_note, to_char(w.period_start AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS period_start, to_char(w.period_end AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS period_end, to_char(p.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS published_at FROM weekly_reports w JOIN report_publications p ON p.report_id = w.report_id";
+    type Ed = { report_id: string; payload: Json | string; payload_sha256: string; markdown: string; title: string | null; founder_note: string | null; period_start: string; period_end: string; published_at: string };
+    const parsed = (r: Ed) => (typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload) as Json;
+    const rp = p.match(/^\/research\/(latest|index|\d{4}-\d{2}-\d{2})\.(json|md|png)$/);
     if (rp) {
       if (rp[1] === "index") {
-        const list = (await db.query<Json>("SELECT report_id, to_char(period_start AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS period_start, to_char(period_end AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS period_end, payload_sha256 FROM weekly_reports ORDER BY report_id DESC")).rows;
-        return send(res, 200, { data: list.map((r) => ({ ...r, json: `/research/${r.report_id}.json`, markdown: `/research/${r.report_id}.md` })), meta: { title: "State of Tokenized Equities on Base", count: list.length } }, undefined, "public, max-age=300, s-maxage=600");
+        if (rp[2] !== "json") return send(res, 404, err("NOT_FOUND", "the index is JSON only", "GET /research/index.json"));
+        const list = (await db.query<Ed>(PUB + " ORDER BY w.report_id DESC")).rows;
+        return send(res, 200, { data: list.map((r) => { const pl = parsed(r); return { report_id: r.report_id, title: r.title || hookTitles(pl)[0], period_start: r.period_start, period_end: r.period_end, published_at: r.published_at, payload_sha256: r.payload_sha256, headline: pl.headline ?? null, page: `/research/${r.report_id}`, json: `/research/${r.report_id}.json`, markdown: `/research/${r.report_id}.md`, card: `/research/${r.report_id}.png` }; }), meta: { title: "State of Tokenized Equities on Base", count: list.length, note: "Published editions only: each is approved by the founder before it goes out." } }, undefined, "public, max-age=120, s-maxage=300");
       }
-      const row = (await db.query<{ report_id: string; payload: Json | string; payload_sha256: string; markdown: string }>(rp[1] === "latest" ? "SELECT report_id, payload, payload_sha256, markdown FROM weekly_reports ORDER BY report_id DESC LIMIT 1" : "SELECT report_id, payload, payload_sha256, markdown FROM weekly_reports WHERE report_id = $1", rp[1] === "latest" ? [] : [rp[1]])).rows[0];
-      if (!row) return send(res, 404, err("NOT_FOUND", rp[1] === "latest" ? "no weekly edition yet: the first is generated by the research robot" : `no edition ${rp[1]}`, "GET /research/index.json lists editions"));
+      const row = (await db.query<Ed>(PUB + (rp[1] === "latest" ? " ORDER BY w.report_id DESC LIMIT 1" : " WHERE w.report_id = $1"), rp[1] === "latest" ? [] : [rp[1]])).rows[0];
+      if (!row) return send(res, 404, err("NOT_FOUND", rp[1] === "latest" ? "no published edition yet" : `no published edition ${rp[1]}`, "GET /research/index.json lists published editions"));
       if (rp[2] === "md") return send(res, 200, row.markdown, "text/markdown; charset=utf-8", "public, max-age=300, s-maxage=600");
-      const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
-      return send(res, 200, { data: payload, meta: { edition: row.report_id, payload_sha256: row.payload_sha256, markdown: `/research/${row.report_id}.md` } }, undefined, "public, max-age=300, s-maxage=600");
+      const payload = parsed(row);
+      if (rp[2] === "png") {
+        const png = await editionCardPng(payload, row.report_id, row.title || hookTitles(payload)[0]);
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=600, s-maxage=3600", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" });
+        return res.end(Buffer.from(png));
+      }
+      return send(res, 200, { data: payload, meta: { edition: row.report_id, title: row.title || hookTitles(payload)[0], published_at: row.published_at, payload_sha256: row.payload_sha256, page: `/research/${row.report_id}`, markdown: `/research/${row.report_id}.md` } }, undefined, "public, max-age=300, s-maxage=600");
+    }
+    const rh = p.match(/^\/research\/(\d{4}-\d{2}-\d{2})$/);
+    if (rh) {
+      const row = (await db.query<Ed>(PUB + " WHERE w.report_id = $1", [rh[1]])).rows[0];
+      if (!row) return send(res, 404, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Edition not found · keldrin Research</title></head><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:0 20px"><h1>No published edition ${escHtml(rh[1])}</h1><p><a href="/research">See all editions</a>.</p></body></html>`, "text/html; charset=utf-8", "no-store");
+      return send(res, 200, renderEdition(parsed(row), { edition: row.report_id, sha: row.payload_sha256, title: row.title, note: row.founder_note, draft: false }), "text/html; charset=utf-8", "public, max-age=120, s-maxage=600");
+    }
+    const rv = p.match(/^\/research\/preview\/([0-9a-f]{32})$/);
+    if (rv) {
+      const row = (await db.query<Ed & { published: boolean }>("SELECT w.report_id, w.payload, w.payload_sha256, w.markdown, p.title, p.founder_note, (p.report_id IS NOT NULL) AS published FROM report_previews v JOIN weekly_reports w ON w.report_id = v.report_id LEFT JOIN report_publications p ON p.report_id = w.report_id WHERE v.token = $1", [rv[1]])).rows[0];
+      if (!row) return send(res, 404, "Not found", "text/plain; charset=utf-8", "no-store");
+      return send(res, 200, renderEdition(parsed(row), { edition: row.report_id, sha: row.payload_sha256, title: row.title, note: row.founder_note, draft: !row.published }), "text/html; charset=utf-8", "private, no-store");
     }
     // Private usage summary for the founder (strategy v2 Phase 3): needs KELDRIN_ADMIN_TOKEN (Vercel env), never cached
     if (p === "/v1/internal/usage") {

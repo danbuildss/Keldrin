@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin Research · State of Tokenized Equities on Base</title>
+<meta name="description" content="A weekly report on Coinbase tokenized stocks on Base: launches, trading, liquidity, NAV vs DEX and upcoming dividends. Every number from keldrin's verified records, with its source.">
+<meta property="og:title" content="keldrin Research · State of Tokenized Equities on Base">
+<meta property="og:description" content="A weekly report on tokenized stocks on Base, every number from verified records with its source.">
+<link rel="canonical" href="https://usekeldrin.co/research">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/research">
+<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+.eds{margin-top:30px;border-top:1px solid var(--line)}
+.ed{display:grid;grid-template-columns:140px minmax(0,1fr) auto;gap:20px;align-items:start;padding:24px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.ed:hover h3{color:var(--blue)}
+.ed .date{font-family:var(--mono);font-size:13px;color:var(--mute);padding-top:5px}
+.ed h3{font-size:21px;letter-spacing:-.02em;line-height:1.25;transition:color .2s}
+.ed p{color:#555;font-size:14.5px;margin-top:6px;line-height:1.5}
+.ed .go{font-family:var(--mono);font-size:12px;color:var(--blue);white-space:nowrap}
+.ed img{width:100%;max-width:560px;border-radius:12px;border:1px solid var(--line);margin-top:14px;display:block}
+.how{margin-top:40px;font-size:13.5px;color:#555;line-height:1.6}
+@media(max-width:700px){.ed{grid-template-columns:minmax(0,1fr)}.ed .go{display:none}}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap">
+<section class="rv"><span class="label">keldrin Research</span><h1>State of Tokenized Equities on Base.</h1>
+<p class="lead">A weekly report on Coinbase tokenized stocks on Base: launches, trading, liquidity, NAV vs DEX and upcoming dividends. Every number comes from keldrin's verified records, with its source.</p>
+<div class="eds" id="eds"><p class="note" style="padding:20px 0">Loading editions…</p></div>
+<p class="how">Each edition is generated from verified records and reviewed before it is published. Numbers are never edited by hand; a founder's note, when present, is marked as opinion. Developers: <a href="/research/index.json">index.json</a> · <a href="/research/latest.json">latest.json</a>. Facts with provenance, not investment advice.</p>
+</section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, getJson, nav } from "/site.js";
+nav("Research");
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const day = (iso) => { const d = new Date(iso); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+const fmt = (v) => (typeof v === "number" ? v.toLocaleString("en-US") : "—");
+const r = await getJson("/research/index.json");
+if (!r.ok) $("#eds").innerHTML = `<p class="note" style="padding:20px 0">Editions are unavailable right now. Try again in a minute.</p>`;
+else if (!r.body.data.length) $("#eds").innerHTML = `<p class="note" style="padding:20px 0">The first edition is on its way.</p>`;
+else $("#eds").innerHTML = r.body.data.map((e, i) => { const h = e.headline || {};
+  return `<a class="ed" href="${esc(e.page)}"><span class="date">${esc(day(e.period_end))}</span><div><h3>${esc(e.title)}</h3><p>Edition ${esc(e.report_id)} · ${fmt(h.issued)} of ${fmt(h.registered)} stocks issued · ${fmt(h.with_official_nav)} with an official NAV · ${fmt(h.corporate_actions_upcoming_30d)} dividends expected in 30 days</p>${i === 0 ? `<img src="${esc(e.card)}" alt="" width="1200" height="630" loading="lazy">` : ""}</div><span class="go">Read →</span></a>`; }).join("");
+</script>
+</body>
+</html>

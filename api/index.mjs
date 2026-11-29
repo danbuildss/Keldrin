@@ -1431,9 +1431,9 @@ var init_toBytes = __esm({
 });
 
 // node_modules/@noble/hashes/esm/_assert.js
-function anumber(n) {
-  if (!Number.isSafeInteger(n) || n < 0)
-    throw new Error("positive integer expected, got " + n);
+function anumber(n2) {
+  if (!Number.isSafeInteger(n2) || n2 < 0)
+    throw new Error("positive integer expected, got " + n2);
 }
 function isBytes(a) {
   return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
@@ -1463,10 +1463,10 @@ var init_assert = __esm({
 });
 
 // node_modules/@noble/hashes/esm/_u64.js
-function fromBig(n, le = false) {
+function fromBig(n2, le = false) {
   if (le)
-    return { h: Number(n & U32_MASK64), l: Number(n >> _32n & U32_MASK64) };
-  return { h: Number(n >> _32n & U32_MASK64) | 0, l: Number(n & U32_MASK64) | 0 };
+    return { h: Number(n2 & U32_MASK64), l: Number(n2 >> _32n & U32_MASK64) };
+  return { h: Number(n2 >> _32n & U32_MASK64) | 0, l: Number(n2 & U32_MASK64) | 0 };
 }
 function split(lst, le = false) {
   let Ah = new Uint32Array(lst.length);
@@ -3062,7 +3062,7 @@ var require_postgres_date = __commonJS({
         year = bcYearToNegativeYear(year);
       }
       var month = parseInt(matches[2], 10) - 1;
-      var day2 = matches[3];
+      var day3 = matches[3];
       var hour = parseInt(matches[4], 10);
       var minute = parseInt(matches[5], 10);
       var second = parseInt(matches[6], 10);
@@ -3071,7 +3071,7 @@ var require_postgres_date = __commonJS({
       var date;
       var offset = timeZoneOffset(isoDate);
       if (offset != null) {
-        date = new Date(Date.UTC(year, month, day2, hour, minute, second, ms));
+        date = new Date(Date.UTC(year, month, day3, hour, minute, second, ms));
         if (is0To99(year)) {
           date.setUTCFullYear(year);
         }
@@ -3079,7 +3079,7 @@ var require_postgres_date = __commonJS({
           date.setTime(date.getTime() - offset);
         }
       } else {
-        date = new Date(year, month, day2, hour, minute, second, ms);
+        date = new Date(year, month, day3, hour, minute, second, ms);
         if (is0To99(year)) {
           date.setFullYear(year);
         }
@@ -3097,8 +3097,8 @@ var require_postgres_date = __commonJS({
         year = bcYearToNegativeYear(year);
       }
       var month = parseInt(matches[2], 10) - 1;
-      var day2 = matches[3];
-      var date = new Date(year, month, day2);
+      var day3 = matches[3];
+      var date = new Date(year, month, day3);
       if (is0To99(year)) {
         date.setFullYear(year);
       }
@@ -6606,8 +6606,8 @@ var require_client = __commonJS({
         return Number.isFinite(value) ? value : defaultValue;
       }
       if (typeof value === "string" && value.trim() !== "") {
-        const n = Number(value);
-        return Number.isFinite(n) ? n : defaultValue;
+        const n2 = Number(value);
+        return Number.isFinite(n2) ? n2 : defaultValue;
       }
       return defaultValue;
     }
@@ -11148,16 +11148,16 @@ function classifyApplied(adjustedAt, decl, opts = {}) {
   return { status: "verified_matched", confidence: cap("high"), basis: `Token adjusted on ${adjustedAt.slice(0, 10)}, matching the declared payable date ${decl.payable_date}.` + (warnings.length ? " The size of the multiplier change is not explained by the declaration." : ""), warnings };
 }
 function statusDescription(e2) {
-  const day2 = (v) => v ? v.slice(0, 10) : null;
+  const day3 = (v) => v ? v.slice(0, 10) : null;
   switch (e2.status) {
     case "predicted":
-      return `Announced, expected to apply ${day2(e2.expected_adjustment_date) ? "on or around " + day2(e2.expected_adjustment_date) : "on a date not yet known"}; not yet applied onchain.`;
+      return `Announced, expected to apply ${day3(e2.expected_adjustment_date) ? "on or around " + day3(e2.expected_adjustment_date) : "on a date not yet known"}; not yet applied onchain.`;
     case "late":
-      return e2.adjusted_at ? `Applied onchain on ${day2(e2.adjusted_at)}, more than a day after the declared payable date ${day2(e2.payable_date) ?? "?"}.` : `Overdue: expected ${day2(e2.expected_adjustment_date) ?? "earlier"} but not yet applied onchain. Prices derived from the current multiplier may be stale.`;
+      return e2.adjusted_at ? `Applied onchain on ${day3(e2.adjusted_at)}, more than a day after the declared payable date ${day3(e2.payable_date) ?? "?"}.` : `Overdue: expected ${day3(e2.expected_adjustment_date) ?? "earlier"} but not yet applied onchain. Prices derived from the current multiplier may be stale.`;
     case "verified_matched":
-      return `Applied onchain on ${day2(e2.adjusted_at)}, matching the company's declared payable date.`;
+      return `Applied onchain on ${day3(e2.adjusted_at)}, matching the company's declared payable date.`;
     case "confirmed_onchain":
-      return `Applied onchain on ${day2(e2.adjusted_at)} and independently verified; no dated company declaration was matched.`;
+      return `Applied onchain on ${day3(e2.adjusted_at)} and independently verified; no dated company declaration was matched.`;
     default:
       return "Status unknown: keldrin could not classify this event.";
   }
@@ -11320,10 +11320,10 @@ function dailyCloses(rows, from, to, nowSec = Math.floor(Date.now() / 1e3), inde
   const byDay = /* @__PURE__ */ new Map();
   for (const r of rows) {
     const t = Number(r.updated_unix);
-    const day2 = nyParts(t).date;
-    if (isTradingDay(day2) !== true || t < sessionOpen(day2) || t > sessionClose(day2)) continue;
-    const prev = byDay.get(day2);
-    if (!prev || Number(r.updated_unix) > Number(prev.updated_unix) || r.updated_unix === prev.updated_unix && BigInt(r.round_id) > BigInt(prev.round_id)) byDay.set(day2, r);
+    const day3 = nyParts(t).date;
+    if (isTradingDay(day3) !== true || t < sessionOpen(day3) || t > sessionClose(day3)) continue;
+    const prev = byDay.get(day3);
+    if (!prev || Number(r.updated_unix) > Number(prev.updated_unix) || r.updated_unix === prev.updated_unix && BigInt(r.round_id) > BigInt(prev.round_id)) byDay.set(day3, r);
   }
   const closes = [];
   const missing_trading_days = [];
@@ -11518,7 +11518,7 @@ async function mapLimit(items, limit, fn) {
 
 // src/lib/marketSession.ts
 var isoS = (s) => s === null ? null : new Date(s * 1e3).toISOString();
-var dayShift = (date, n) => new Date(Date.parse(date + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+var dayShift = (date, n2) => new Date(Date.parse(date + "T12:00:00Z") + n2 * 864e5).toISOString().slice(0, 10);
 function lastSessionClose(nowSec) {
   const today = nyParts(nowSec).date;
   for (let i = 0; i <= 10; i++) {
@@ -11818,7 +11818,7 @@ async function batchRead(db2, tokens, feeds, rpc = publicRpc) {
   feeds.forEach((f, i) => {
     const r = raw[navAt + i];
     if (!r || r.length < 2 + 64 * 5) return;
-    const w = (n) => BigInt("0x" + r.slice(2 + n * 64, 2 + (n + 1) * 64));
+    const w = (n2) => BigInt("0x" + r.slice(2 + n2 * 64, 2 + (n2 + 1) * 64));
     const a = w(1);
     rounds.set(f.toLowerCase(), { round_id: w(0).toString(), answer_raw: (a >= 1n << 255n ? a - (1n << 256n) : a).toString(), updated_unix: Number(w(3)), read_at: readAt });
   });
@@ -12008,9 +12008,9 @@ function drawdown(closes) {
   if (worst === 0) return { value_pct: 0, peak: null, trough: null, note: "no close below an earlier high in this window", from: closes[0].session_day, to: closes[closes.length - 1].session_day };
   return { value_pct: round(worst * 100, 2), peak: { session_day: at.peak.session_day, nav: at.peak.nav, round_id: at.peak.round_id }, trough: { session_day: at.trough.session_day, nav: at.trough.nav, round_id: at.trough.round_id }, from: closes[0].session_day, to: closes[closes.length - 1].session_day };
 }
-function ret(closes, n) {
-  if (closes.length <= n) return null;
-  const a = closes[closes.length - 1 - n], b = closes[closes.length - 1];
+function ret(closes, n2) {
+  if (closes.length <= n2) return null;
+  const a = closes[closes.length - 1 - n2], b = closes[closes.length - 1];
   return { value_pct: round((b.nav / a.nav - 1) * 100, 2), from: a.session_day, to: b.session_day };
 }
 function riskFrom(closes) {
@@ -12492,7 +12492,7 @@ async function assetAdoption(db2, contract) {
     const r = (await aggregate(db2, v, a.contract_address))[0];
     if (r) platforms.push(shape(r, v, nav));
   }
-  const total = (k) => platforms.reduce((n, p) => n + p[k], 0);
+  const total = (k) => platforms.reduce((n2, p) => n2 + p[k], 0);
   return { status: 200, body: { data: { token: a.contract_address, symbol: a.symbol, launches: total("launches"), pools_traded: total("pools_traded"), by_platform: platforms, ...vs.some(Boolean) ? {} : { unavailable_reason: "no verified platform data yet" } }, meta: metaFor(vs) } };
 }
 async function pairsOverview(db2, q) {
@@ -12507,7 +12507,7 @@ async function pairsOverview(db2, q) {
   const by7d = q.get("sort") === "7d";
   const sw = (r, k) => r.swaps[k];
   rows.sort((x, y) => by7d ? sw(y, "7d") - sw(x, "7d") || y.launches_7d - x.launches_7d || sw(y, "all") - sw(x, "all") : sw(y, "all") - sw(x, "all") || y.launches - x.launches);
-  const sum = (k) => rows.reduce((n, r) => n + r[k], 0);
+  const sum = (k) => rows.reduce((n2, r) => n2 + r[k], 0);
   const byPlatform = {};
   for (const r of rows) {
     const b = byPlatform[r.platform] ??= { launches: 0, swaps_all: 0, stocks: 0 };
@@ -12515,7 +12515,7 @@ async function pairsOverview(db2, q) {
     b.swaps_all += r.swaps.all;
     b.stocks += 1;
   }
-  return { status: 200, body: { data: rows, meta: metaFor(vs, { totals: { stocks: new Set(rows.map((r) => r.token)).size, launches: sum("launches"), pools_traded: sum("pools_traded"), swaps_all: rows.reduce((n, r) => n + r.swaps.all, 0), by_platform: byPlatform }, sort: by7d ? "7d" : "all", note: "One row per stock and platform. Sorted by swaps, then launches (sort=7d: by the last 7 days). A factual table of onchain activity, not a recommendation. Dollar values: per stock, GET /v1/assets/{contract}/adoption (NAV stocks only)." }) } };
+  return { status: 200, body: { data: rows, meta: metaFor(vs, { totals: { stocks: new Set(rows.map((r) => r.token)).size, launches: sum("launches"), pools_traded: sum("pools_traded"), swaps_all: rows.reduce((n2, r) => n2 + r.swaps.all, 0), by_platform: byPlatform }, sort: by7d ? "7d" : "all", note: "One row per stock and platform. Sorted by swaps, then launches (sort=7d: by the last 7 days). A factual table of onchain activity, not a recommendation. Dollar values: per stock, GET /v1/assets/{contract}/adoption (NAV stocks only)." }) } };
 }
 async function pairs(db2, q) {
   const platform = q.get("platform");
@@ -12523,8 +12523,8 @@ async function pairs(db2, q) {
   if (stock && !/^0x[0-9a-fA-F]{40}$/.test(stock)) return { status: 400, body: { error: { code: "BAD_ADDRESS", message: "stock must be a 0x-prefixed 20-byte address" } } };
   if (platform && !Object.values(ADAPTERS).some((a) => a.platform === platform)) return { status: 400, body: { error: { code: "UNKNOWN_PLATFORM", message: `unknown platform ${platform}`, hint: `platforms: ${[...new Set(Object.values(ADAPTERS).map((a) => a.platform))].join(", ")}` } } };
   const int = (v, d, lo, hi) => {
-    const n = v === null ? d : Number(v);
-    return Number.isSafeInteger(n) && n >= lo && n <= hi ? n : null;
+    const n2 = v === null ? d : Number(v);
+    return Number.isSafeInteger(n2) && n2 >= lo && n2 <= hi ? n2 : null;
   };
   const limit = int(q.get("limit"), 50, 1, 200), offset = int(q.get("offset"), 0, 0, 1e6);
   if (limit === null || offset === null) return { status: 400, body: { error: { code: "BAD_PAGE", message: "limit must be an integer 1..200 and offset an integer 0..1000000" } } };
@@ -12823,8 +12823,8 @@ async function reserveTry(db2, client, now = /* @__PURE__ */ new Date()) {
   try {
     const args = [clientHash(client), dayOf(now)];
     const r = db2.writeOne ? await db2.writeOne(TRIAL_CONSUME_SQL, args) : await db2.query(TRIAL_CONSUME_SQL, args);
-    const n = r.rows[0]?.n;
-    return n === null || n === void 0 ? "used" : Math.max(0, FREE_TRIES_PER_DAY - Number(n));
+    const n2 = r.rows[0]?.n;
+    return n2 === null || n2 === void 0 ? "used" : Math.max(0, FREE_TRIES_PER_DAY - Number(n2));
   } catch (e2) {
     console.warn("free-try counter unavailable (failing closed):", e2.message);
     return "unavailable";
@@ -13184,8 +13184,8 @@ async function stockId(db2, address, rpc = publicRpc) {
   const kind = await step("wallet", "Checking the address on Base", async () => walletKind(rpc, a, "0x" + block.toString(16)), (k) => k === "contract" ? "a contract (app, vault or router)" : "a wallet");
   const isContract = kind === "contract";
   const bals = await step("holdings", `Reading ${toks.length} tokenized stocks on Base`, async () => multicall(rpc, toks.map((t) => ({ target: t.c, fn: "balanceOf", args: [a] })), block), (r) => {
-    const n = r.filter((x) => x && BigInt(x) > 0n).length;
-    return n ? `found ${n}` : "none held";
+    const n2 = r.filter((x) => x && BigInt(x) > 0n).length;
+    return n2 ? `found ${n2}` : "none held";
   });
   const held = toks.map((t, i) => ({ ...t, bal: bals[i] ? BigInt(bals[i]) : 0n })).filter((t) => t.bal > 0n);
   const value = (t) => t.nav && t.ndec !== null ? Number(t.bal) / 10 ** t.dec * (Number(BigInt(t.m) / 10n ** 12n) / 1e6) * (Number(t.nav) / 10 ** t.ndec) : null;
@@ -13211,7 +13211,7 @@ async function stockId(db2, address, rpc = publicRpc) {
   const launches = await step("builder", "Checking Clanker launches", async () => (await db2.query(
     "SELECT count(*)::int n FROM platform_launches l WHERE l.platform = 'clanker' AND lower(l.creator) = $1 AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'",
     [a]
-  )).rows[0].n, (n) => n ? `${n} stock-paired launch${n === 1 ? "" : "es"}` : "none");
+  )).rows[0].n, (n2) => n2 ? `${n2} stock-paired launch${n2 === 1 ? "" : "es"}` : "none");
   const firstMs = idx ? Date.parse(idx.first_time) : null;
   const dayJoined = firstMs ? Math.round((Date.parse(new Date(firstMs).toISOString().slice(0, 10)) - Date.parse(GENESIS.launch_time.slice(0, 10))) / DAY2) + 1 : null;
   const contractFinal = idx ? idx.is_contract : isContract;
@@ -13266,15 +13266,15 @@ function orbit(seed, dot, empty) {
   let h = 0;
   for (const ch of seed) h = h * 31 + ch.charCodeAt(0) >>> 0;
   const rnd = () => (h = h * 1664525 + 1013904223 >>> 0) / 4294967296;
-  const n = 10 + Math.floor(rnd() * 8), base = rnd() * 180, rx = 300 + rnd() * 80, ry = 70 + rnd() * 40;
+  const n2 = 10 + Math.floor(rnd() * 8), base = rnd() * 180, rx = 300 + rnd() * 80, ry = 70 + rnd() * 40;
   let g = "";
-  for (let i = 0; i < n; i++) g += `<ellipse cx="0" cy="0" rx="${(rx - i * (rx - 120) / n).toFixed(1)}" ry="${(ry + i * 6).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity="${(0.35 + 0.6 * i / n).toFixed(2)}" stroke-width="2" transform="rotate(${(base + i * (160 / n)).toFixed(1)})"/>`;
+  for (let i = 0; i < n2; i++) g += `<ellipse cx="0" cy="0" rx="${(rx - i * (rx - 120) / n2).toFixed(1)}" ry="${(ry + i * 6).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity="${(0.35 + 0.6 * i / n2).toFixed(2)}" stroke-width="2" transform="rotate(${(base + i * (160 / n2)).toFixed(1)})"/>`;
   g += empty ? `<circle r="38" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 8"/>` : `<circle r="${46 + Math.min(dot, 10) * 2}" fill="#fff"/>`;
   return g;
 }
 function cardSvg(d) {
-  const n = (v) => typeof v === "number" ? v.toLocaleString("en-US") : "\u2014";
-  const stats2 = d.label === "explorer" ? [[n(d.registry?.registered), "Stocks registered"], [n(d.registry?.issued_on_base), "Issued on Base"], ["0", "Held here"]] : d.label === "contract" || d.label === "burn" ? [[n(d.stocks_held), "Stocks held"], ["\u2014", "Not ranked"], ["\u2014", d.label === "burn" ? "Burn address" : "Contract"]] : d.label === "builder" ? [[n(d.clanker_launches), d.clanker_launches === 1 ? "Stock launched" : "Stocks launched"], [d.holder_rank ? "#" + n(d.holder_rank) : "\u2014", "Holder rank"], [n(d.stocks_held), "Stocks held"]] : [[d.holder_rank ? "#" + n(d.holder_rank) : "\u2014", d.holder_rank ? "Holder rank" : "Rank pending"], [d.day_joined ? "Day " + n(d.day_joined) : "\u2014", "Joined"], [n(d.stocks_held), "Stocks held"]];
+  const n2 = (v) => typeof v === "number" ? v.toLocaleString("en-US") : "\u2014";
+  const stats2 = d.label === "explorer" ? [[n2(d.registry?.registered), "Stocks registered"], [n2(d.registry?.issued_on_base), "Issued on Base"], ["0", "Held here"]] : d.label === "contract" || d.label === "burn" ? [[n2(d.stocks_held), "Stocks held"], ["\u2014", "Not ranked"], ["\u2014", d.label === "burn" ? "Burn address" : "Contract"]] : d.label === "builder" ? [[n2(d.clanker_launches), d.clanker_launches === 1 ? "Stock launched" : "Stocks launched"], [d.holder_rank ? "#" + n2(d.holder_rank) : "\u2014", "Holder rank"], [n2(d.stocks_held), "Stocks held"]] : [[d.holder_rank ? "#" + n2(d.holder_rank) : "\u2014", d.holder_rank ? "Holder rank" : "Rank pending"], [d.day_joined ? "Day " + n2(d.day_joined) : "\u2014", "Joined"], [n2(d.stocks_held), "Stocks held"]];
   const extra = [d.top_holding ? `Top holding ${d.top_holding}` : null, typeof d.more_stocks_than_pct === "number" && d.stocks_held > 0 && d.more_stocks_than_pct >= 50 ? `More stocks than ${d.more_stocks_than_pct}% of holders` : null, d.first_held ? `First held ${fmtDate(d.first_held)}` : null].filter(Boolean).join("  \xB7  ");
   const line = String(d.line);
   const words = line.split(" ");
@@ -13593,6 +13593,150 @@ ${tile(796, "NEXT ACTION", next[0], next[1])}
 }
 var stockCardPng = (c) => svgToPng(stockCardSvg(c));
 
+// src/api/research.ts
+var MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var day2 = (iso3) => {
+  const d = new Date(iso3);
+  return `${d.getUTCDate()} ${MON3[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
+var n = (v) => typeof v === "number" && isFinite(v) ? v.toLocaleString("en-US") : "\u2014";
+var esc3 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function hookTitles(p) {
+  const out = [];
+  const h = p.headline ?? {};
+  const liq = p.liquidity ?? {}, top = liq.top?.[0];
+  const total = Number(liq.total_depth_2pct_usd ?? (liq.top ?? []).reduce((s, x) => s + Number(x.depth_2pct_usd || 0), 0));
+  if (top && total > 0) {
+    const share = Math.round(Number(top.depth_2pct_usd) / total * 100);
+    if (share >= 25) out.push({ score: share, t: `One stock holds ${share}% of all tokenized-stock liquidity on Base` });
+  }
+  const lead = p.adoption?.most_used_stocks_7d?.[0];
+  const trades7 = Object.values(p.adoption?.by_platform ?? {}).reduce((s, v) => s + Number(v.swaps_7d || 0), 0);
+  if (lead && trades7 > 0) {
+    const share = Math.round(Number(lead.swaps_7d) / trades7 * 100);
+    if (share >= 40) out.push({ score: share - 5, t: `${lead.symbol} took ${share}% of this week's stock-paired trades on Base` });
+  }
+  if (h.issued && h.with_official_nav !== void 0) out.push({ score: 30, t: `Only ${n(h.with_official_nav)} of ${n(h.issued)} issued tokenized stocks have an official price feed` });
+  if (h.corporate_actions_upcoming_30d) out.push({ score: 28, t: `${n(h.corporate_actions_upcoming_30d)} dividends land on Base in the next 30 days` });
+  if (h.stock_paired_launches && h.stocks_with_launches) out.push({ score: 26, t: `${n(h.stock_paired_launches)} launches on ${n(h.stocks_with_launches)} stocks: who is building on tokenized equities` });
+  const c = p.change_vs_previous ?? {};
+  if (typeof c.stock_paired_launches === "number" && c.stock_paired_launches > 0) out.push({ score: 35, t: `${n(c.stock_paired_launches)} new stock-paired launches on Base this week` });
+  out.push({ score: 0, t: `State of Tokenized Equities on Base: ${day2(p.period?.end ?? p.generated_at)}` });
+  return [...new Set(out.sort((a, b) => b.score - a.score).map((x) => x.t))];
+}
+var CSS = `:root{--blue:#0000FF;--ink:#0B0B0F;--mute:#6B6B73;--line:#E3E6EC;--soft:#F5F5F8;--text:#44444C;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:#fff;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}.wrap{max-width:980px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}nav .wrap{display:flex;justify-content:space-between;align-items:center;height:60px}
+.brand{display:flex;gap:9px;align-items:center;font-weight:700;font-size:19px;letter-spacing:-.02em;text-decoration:none}.links{display:flex;gap:22px;font-size:14px}.links a{text-decoration:none;color:#333}.links a.on{color:var(--blue)}
+@media(max-width:760px){.links a:not(.on):not(.keep){display:none}}
+.label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);display:inline-flex;gap:8px;align-items:center}.label::before{content:"";width:7px;height:7px;background:var(--blue)}
+h1{font-size:clamp(30px,5vw,48px);font-weight:600;letter-spacing:-.04em;line-height:1.05;margin-top:14px}
+.meta{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--mute);margin-top:16px}
+.draft{background:#FFF4D6;border-bottom:1px solid #F0D98A;font-size:14px;padding:12px 0}.draft b{color:#8A5A00}
+.alts{margin-top:10px;font-size:13.5px;color:var(--text)}.alts li{margin-left:18px;margin-top:4px}
+.note-box{margin-top:26px;border-left:3px solid var(--blue);background:var(--soft);padding:16px 18px;border-radius:0 12px 12px 0}
+.note-box b{font-size:12px;font-family:var(--mono);letter-spacing:.08em;color:var(--blue)}.note-box p{margin-top:8px;color:var(--text);line-height:1.6;white-space:pre-line}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:24px}
+.tile{border:1px solid var(--line);border-radius:14px;padding:16px}.tile b{display:block;font-size:28px;font-weight:600;letter-spacing:-.03em;color:var(--blue)}.tile span{font-size:13px;color:var(--mute)}
+h2{font-size:22px;letter-spacing:-.02em;margin-top:44px}.h2sub{color:var(--mute);font-size:14px;margin-top:4px;line-height:1.5}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}th{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);text-align:left;padding:8px;border-bottom:1px solid var(--ink);white-space:nowrap}td{padding:10px 8px;border-bottom:1px solid var(--line)}td a{color:var(--blue)}
+.bar{height:10px;background:var(--blue);border-radius:0 4px 4px 0;min-width:2px}
+.limits{margin-top:44px;background:var(--soft);border-radius:16px;padding:20px;font-size:13.5px;color:var(--text);line-height:1.6}.limits li{margin-left:18px}
+.share{display:flex;gap:8px;margin-top:30px;flex-wrap:wrap}.share a,.share button{font:600 13px Inter,sans-serif;border:1px solid var(--ink);padding:9px 14px;border-radius:10px;text-decoration:none;background:#fff;color:var(--ink);cursor:pointer}
+footer{margin-top:60px;border-top:1px solid var(--line);padding:22px 0 40px;font-size:12.5px;color:var(--mute)}footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}footer a{color:var(--mute)}
+@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}}`;
+var LOGO = `<svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><path fill="#0000FF" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>`;
+var SEC = /^https:\/\/(www\.)?sec\.gov\//;
+function renderEdition(p, o) {
+  const titles = hookTitles(p), title = o.title || titles[0];
+  const h = p.headline ?? {}, url = `https://usekeldrin.co/research/${o.edition}`;
+  const plat = Object.entries(p.adoption?.by_platform ?? {});
+  const most = (p.adoption?.most_used_stocks_7d ?? []).slice(0, 8);
+  const liq = p.liquidity ?? {}, ltop = (liq.top ?? []).slice(0, 8), lmax = Math.max(1, ...ltop.map((t) => Number(t.depth_2pct_usd) || 0));
+  const div = p.nav_dex_divergence ?? {};
+  const ca = p.corporate_actions ?? {};
+  const up = (ca.upcoming_30d ?? []).slice().sort((a, b) => String(a.expected_adjustment_date).localeCompare(String(b.expected_adjustment_date)));
+  const applied = ca.applied_in_period ?? ca.applied ?? [];
+  const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const secLink = (u) => typeof u === "string" && SEC.test(u) ? `<a href="${esc3(u)}" target="_blank" rel="noopener">SEC filing</a>` : "\u2014";
+  const desc = `${n(h.issued)} of ${n(h.registered)} registered tokenized stocks issued on Base, ${n(h.with_official_nav)} with an official NAV, ${n(h.stock_paired_launches)} stock-paired launches, ${n(h.corporate_actions_upcoming_30d)} dividends expected in 30 days. Facts with provenance, not advice.`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc3(title)} \xB7 keldrin Research</title>
+<meta name="description" content="${esc3(desc)}">
+${o.draft ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="canonical" href="${url}"><meta property="og:type" content="article"><meta property="og:url" content="${url}"><meta property="og:title" content="${esc3(title)}"><meta property="og:description" content="${esc3(desc)}"><meta property="og:image" content="${url}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${url}.png">`}
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>${CSS}</style></head><body>
+<nav><div class="wrap"><a class="brand" href="/">${LOGO}keldrin</a><div class="links"><a href="/explorer">Explorer</a><a href="/docs">Docs</a><a class="on keep" href="/research">Research</a><a href="/stockid">Stock ID</a></div></div></nav>
+${o.draft ? `<div class="draft"><div class="wrap"><b>DRAFT \xB7 not published.</b> Private preview for review. Nothing here is public until the founder says "publish edition ${esc3(o.edition)}".<div class="alts">Hook title options (the founder may pick or reword one):<ul>${titles.slice(0, 4).map((t) => `<li>${esc3(t)}</li>`).join("")}</ul></div></div></div>` : ""}
+<main class="wrap" style="padding-top:44px">
+  <span class="label">keldrin Research \xB7 Edition ${esc3(o.edition)}</span>
+  <h1>${esc3(title)}</h1>
+  <div class="meta"><span>State of Tokenized Equities on Base</span><span>Period ${esc3(day2(p.period?.start))} \u2013 ${esc3(day2(p.period?.end))}</span><span>Generated ${esc3(String(p.generated_at ?? "").slice(0, 16).replace("T", " "))} UTC</span><span>Facts with provenance, not advice</span></div>
+  ${o.note ? `<div class="note-box"><b>FOUNDER'S NOTE \xB7 OPINION</b><p>${esc3(o.note)}</p></div>` : ""}
+  <div class="tiles">
+    <div class="tile"><b>${n(h.issued)}</b><span>issued of ${n(h.registered)} registered</span></div>
+    <div class="tile"><b>${n(h.with_official_nav)}</b><span>with an official Chainlink NAV</span></div>
+    <div class="tile"><b>${n(h.stock_paired_launches)}</b><span>stock-paired launches (Clanker + Bankr)</span></div>
+    <div class="tile"><b>${n(h.corporate_actions_upcoming_30d)}</b><span>dividends expected in 30 days</span></div>
+  </div>
+  <p class="h2sub" style="margin-top:12px">${p.change_vs_previous?.previous_edition ? `Changes are versus the edition of ${esc3(p.change_vs_previous.previous_edition)}.` : "First edition: no comparison yet."}</p>
+
+  <h2>Launch activity</h2><p class="h2sub">Verified stock-paired pools on Clanker v5 and Bankr.</p>
+  <div class="scroll"><table><thead><tr><th>Platform</th><th>Launches (7d)</th><th>Trades (7d)</th><th>Launches (all)</th><th>Trades (all)</th><th>Stocks</th></tr></thead><tbody>
+  ${plat.map(([k, v]) => `<tr><td><b>${esc3(k)}</b></td><td>${n(v.launches_7d)}</td><td>${n(v.swaps_7d)}</td><td>${n(v.launches_all)}</td><td>${n(v.swaps_all)}</td><td>${n(v.stocks)}</td></tr>`).join("")}</tbody></table></div>
+
+  <h2>Most used stocks this week</h2>
+  <div class="scroll"><table><thead><tr><th>Stock</th><th>Trades (7d)</th><th>Launches (7d)</th><th>Platforms</th></tr></thead><tbody>
+  ${most.map((s) => `<tr><td><b><a href="/explorer?token=${encodeURIComponent(s.symbol)}" style="color:inherit">${esc3(s.symbol)}</a></b></td><td>${n(s.swaps_7d)}</td><td>${n(s.launches_7d)}</td><td>${esc3((s.platforms ?? []).join(", "))}</td></tr>`).join("")}</tbody></table></div>
+
+  <h2>Liquidity</h2><p class="h2sub">Estimated USD depth for a 2% price move in each stock's main verified pool${liq.observed_block ? `, at block ${n(Number(liq.observed_block))}` : ""}. ${n(liq.tokens_priceable)} of ${n(liq.tokens_with_verified_pools)} stocks with verified pools were priceable.</p>
+  <div class="scroll"><table><tbody>${ltop.map((t) => `<tr><td style="width:100px"><b>${esc3(t.symbol)}</b></td><td><div class="bar" style="width:${(Number(t.depth_2pct_usd) || 0) / lmax * 100}%"></div></td><td style="width:100px;text-align:right">$${n(Number(t.depth_2pct_usd))}</td></tr>`).join("")}</tbody></table></div>
+
+  <h2>NAV vs DEX</h2><p class="h2sub">${esc3(div.method ?? "")}</p>
+  ${(div.stocks ?? []).length ? `<div class="scroll"><table><thead><tr><th>Stock</th><th>Official NAV</th><th>DEX price</th><th>Gap</th></tr></thead><tbody>${(div.stocks ?? []).slice().sort((a, b) => Math.abs(b.gap_pct ?? 0) - Math.abs(a.gap_pct ?? 0)).slice(0, 8).map((s) => `<tr><td><b>${esc3(s.symbol)}</b></td><td>$${Number(s.nav).toFixed(2)}</td><td>${s.dex_price_usd ? "$" + Number(s.dex_price_usd).toFixed(2) : "\u2014"}</td><td>${typeof s.gap_pct === "number" ? (s.gap_pct >= 0 ? "+" : "") + s.gap_pct.toFixed(2) + "%" : "withheld"}</td></tr>`).join("")}</tbody></table></div>` : ""}
+
+  <h2>Dividends</h2>
+  ${applied.length ? `<p class="h2sub">Applied this period</p><div class="scroll"><table><tbody>${applied.map((a) => `<tr><td><b>${esc3(a.ticker)}</b></td><td>${esc3(a.event_type ?? "dividend")}${a.per_share ? " $" + esc3(a.per_share) + "/share" : ""}</td><td>${esc3(String(a.adjusted_at ?? "").slice(0, 10))}</td><td>${secLink(a.sec_filing_url)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+  <p class="h2sub" style="margin-top:14px">Expected in the next 30 days (or overdue)</p>
+  <div class="scroll"><table><thead><tr><th>Stock</th><th>Per share</th><th>Expected</th><th>Source</th></tr></thead><tbody>
+  ${up.length ? up.map((a) => `<tr><td><b>${esc3(a.ticker)}</b></td><td>${a.per_share ? "$" + esc3(a.per_share) : "\u2014"}</td><td>${esc3(day2(String(a.expected_adjustment_date) + "T00:00:00Z"))}${String(a.expected_adjustment_date) < today ? " \xB7 overdue" : ""}</td><td>${secLink(a.sec_filing_url)}</td></tr>`).join("") : `<tr><td colspan="4">None on keldrin's calendar.</td></tr>`}</tbody></table></div>
+
+  ${o.draft ? "" : `<div class="share"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=${encodeURIComponent(title + "\n\nkeldrin Research, edition " + o.edition + ". Facts with provenance, not advice.")}&url=${encodeURIComponent(url)}">Share on X</a><button type="button" onclick="navigator.clipboard.writeText('${url}').then(()=>this.textContent='Copied')">Copy link</button><a href="/research/${esc3(o.edition)}.json">JSON</a><a href="/research/${esc3(o.edition)}.md">Markdown</a></div>`}
+
+  <div class="limits"><b>Verification, sources and limits</b><p style="margin-top:8px">${esc3(p.verification ?? "")}</p><ul style="margin-top:8px">${(p.limitations ?? []).map((l) => `<li>${esc3(l.replace(/\s*\(docs\/research\/[A-Z_]+\.md\)/, ""))}</li>`).join("")}</ul>
+  <p style="margin-top:8px">Sources: ${(p.sources ?? []).map((s) => s.startsWith("https://usekeldrin.co/") ? `<a href="${esc3(s)}">${esc3(s.replace("https://usekeldrin.co", ""))}</a>` : esc3(s)).join(" \xB7 ")}. Methodology: <a href="/docs#verification">/docs#verification</a>. Edition sha256 <span style="font-family:var(--mono)">${esc3(o.sha.slice(0, 16))}</span>.</p></div>
+</main>
+<footer><div class="wrap"><span><a href="/research">All editions</a> \xB7 <a href="/">keldrin</a> \xB7 <a href="/legal#privacy">Privacy</a></span><span>${esc3(p.not_advice ?? "Facts with provenance, not investment advice.")} keldrin has no official token.</span></div></footer>
+</body></html>`;
+}
+function editionCardSvg(p, edition, title) {
+  const h = p.headline ?? {};
+  const words = title.split(" "), lines = [];
+  let cur = "";
+  for (const w of words) {
+    if ((cur + " " + w).trim().length > 34) {
+      lines.push(cur.trim());
+      cur = w;
+    } else cur += " " + w;
+  }
+  if (cur.trim()) lines.push(cur.trim());
+  const size2 = lines.length > 3 ? 46 : 54;
+  const tiles = [[n(h.issued), "issued stocks"], [n(h.with_official_nav), "with official NAV"], [n(h.stock_paired_launches), "stock-paired launches"], [n(h.corporate_actions_upcoming_30d), "dividends in 30 days"]];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#fff"/><rect width="1200" height="10" fill="#0000FF"/>
+<path transform="translate(64,58) scale(1.2)" fill="#0000FF" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/>
+<text x="110" y="88" font-family="Inter" font-weight="700" font-size="30" letter-spacing="-1" fill="#0B0B0F">keldrin</text>
+<text x="1136" y="86" text-anchor="end" font-family="JetBrains Mono" font-size="17" letter-spacing="2" fill="#6B6B73">RESEARCH \xB7 EDITION ${esc3(edition)}</text>
+${lines.slice(0, 4).map((l, i) => `<text x="64" y="${190 + i * (size2 + 10)}" font-family="Inter" font-weight="600" font-size="${size2}" letter-spacing="-2" fill="#0B0B0F">${esc3(l)}</text>`).join("")}
+${tiles.map(([v, l], i) => `<rect x="${64 + i * 272}" y="436" width="256" height="112" rx="16" fill="#F5F5F8"/><text x="${88 + i * 272}" y="490" font-family="Inter" font-weight="600" font-size="38" letter-spacing="-1" fill="#0000FF">${esc3(v)}</text><text x="${88 + i * 272}" y="524" font-family="Inter" font-size="17" fill="#6B6B73">${esc3(l)}</text>`).join("")}
+<text x="64" y="594" font-family="JetBrains Mono" font-size="16" fill="#6B6B73">State of Tokenized Equities on Base \xB7 usekeldrin.co/research \xB7 facts with provenance, not advice</text>
+</svg>`;
+}
+var editionCardPng = (p, edition, title) => svgToPng(editionCardSvg(p, edition, title));
+
 // src/api/server.ts
 var ADDR6 = /^0x[0-9a-fA-F]{40}$/;
 var escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -13650,7 +13794,7 @@ Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app ser
 - GET /v1/pairs/overview?platform=clanker|bankr&sort=all|7d \u2014 totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
 - GET /stocks/{symbol} (share page) and /stocks/{symbol}.png (1200\xD7630 link preview): a shareable card per stock with official NAV, DEX vs NAV and the next corporate action, each dated; not advice
 - GET /v1/assets/{contract}/check \u2014 Asset Check: documented pre-execution checks in one call (identity, issuance, official NAV + freshness, market session, verified DEX price, NAV/DEX gap, measured liquidity, upcoming corporate actions, multiplier), each with a result, reason code, timestamp and evidence, plus a rule-based status (all_checks_passed / review_required / insufficient_information / verification_failed). Not advice; never says a trade is safe
-- GET /research/latest.json (or .md) \u2014 weekly "State of Tokenized Equities on Base" dataset from verified records, with sources, methodology and limits; /research/index.json lists editions
+- GET /research (page), /research/{date} (one edition), /research/latest.json (or .md), /research/index.json \u2014 keldrin Research: the weekly "State of Tokenized Equities on Base" from verified records, with sources, methodology and limits; published editions only (each approved by the founder)
 - GET /v1/stockid/{address} \u2014 Stock ID (Genesis Edition): for any Base address, Coinbase tokenized stocks held (live), first held, day joined, holder rank by first receipt among wallets, and an identity label from documented rules; card image at /stockid/{address}.png. Public chain data; no amounts
 - GET /v1/adoption/leaderboard \u2014 stocks ranked by builder activity in the last 7 days (swaps, then launches) on Clanker and Bankr; sort=all for all time
 - GET /v1/events?within_days=7 \u2014 corporate actions expected to apply in the next N days across all stocks, plus overdue ones (each event carries status_description)
@@ -13857,17 +14001,40 @@ async function handleRoute(db2, req, res) {
 <body style="background:#000;color:#fff;font-family:system-ui;text-align:center;padding:40px"><p><a style="color:#fff" href="/stockid?address=${a}">See this Stock ID</a></p></body></html>`;
       return send(res, 200, html, "text/html; charset=utf-8", "public, max-age=60, s-maxage=600");
     }
-    const rp = p.match(/^\/research\/(latest|index|\d{4}-\d{2}-\d{2})\.(json|md)$/);
+    const PUB = `SELECT w.report_id, w.payload, w.payload_sha256, w.markdown, p.title, p.founder_note, to_char(w.period_start AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS period_start, to_char(w.period_end AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS period_end, to_char(p.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS published_at FROM weekly_reports w JOIN report_publications p ON p.report_id = w.report_id`;
+    const parsed = (r) => typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload;
+    const rp = p.match(/^\/research\/(latest|index|\d{4}-\d{2}-\d{2})\.(json|md|png)$/);
     if (rp) {
       if (rp[1] === "index") {
-        const list = (await db2.query(`SELECT report_id, to_char(period_start AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS period_start, to_char(period_end AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS period_end, payload_sha256 FROM weekly_reports ORDER BY report_id DESC`)).rows;
-        return send(res, 200, { data: list.map((r) => ({ ...r, json: `/research/${r.report_id}.json`, markdown: `/research/${r.report_id}.md` })), meta: { title: "State of Tokenized Equities on Base", count: list.length } }, void 0, "public, max-age=300, s-maxage=600");
+        if (rp[2] !== "json") return send(res, 404, err3("NOT_FOUND", "the index is JSON only", "GET /research/index.json"));
+        const list = (await db2.query(PUB + " ORDER BY w.report_id DESC")).rows;
+        return send(res, 200, { data: list.map((r) => {
+          const pl = parsed(r);
+          return { report_id: r.report_id, title: r.title || hookTitles(pl)[0], period_start: r.period_start, period_end: r.period_end, published_at: r.published_at, payload_sha256: r.payload_sha256, headline: pl.headline ?? null, page: `/research/${r.report_id}`, json: `/research/${r.report_id}.json`, markdown: `/research/${r.report_id}.md`, card: `/research/${r.report_id}.png` };
+        }), meta: { title: "State of Tokenized Equities on Base", count: list.length, note: "Published editions only: each is approved by the founder before it goes out." } }, void 0, "public, max-age=120, s-maxage=300");
       }
-      const row = (await db2.query(rp[1] === "latest" ? "SELECT report_id, payload, payload_sha256, markdown FROM weekly_reports ORDER BY report_id DESC LIMIT 1" : "SELECT report_id, payload, payload_sha256, markdown FROM weekly_reports WHERE report_id = $1", rp[1] === "latest" ? [] : [rp[1]])).rows[0];
-      if (!row) return send(res, 404, err3("NOT_FOUND", rp[1] === "latest" ? "no weekly edition yet: the first is generated by the research robot" : `no edition ${rp[1]}`, "GET /research/index.json lists editions"));
+      const row = (await db2.query(PUB + (rp[1] === "latest" ? " ORDER BY w.report_id DESC LIMIT 1" : " WHERE w.report_id = $1"), rp[1] === "latest" ? [] : [rp[1]])).rows[0];
+      if (!row) return send(res, 404, err3("NOT_FOUND", rp[1] === "latest" ? "no published edition yet" : `no published edition ${rp[1]}`, "GET /research/index.json lists published editions"));
       if (rp[2] === "md") return send(res, 200, row.markdown, "text/markdown; charset=utf-8", "public, max-age=300, s-maxage=600");
-      const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
-      return send(res, 200, { data: payload, meta: { edition: row.report_id, payload_sha256: row.payload_sha256, markdown: `/research/${row.report_id}.md` } }, void 0, "public, max-age=300, s-maxage=600");
+      const payload = parsed(row);
+      if (rp[2] === "png") {
+        const png = await editionCardPng(payload, row.report_id, row.title || hookTitles(payload)[0]);
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=600, s-maxage=3600", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" });
+        return res.end(Buffer.from(png));
+      }
+      return send(res, 200, { data: payload, meta: { edition: row.report_id, title: row.title || hookTitles(payload)[0], published_at: row.published_at, payload_sha256: row.payload_sha256, page: `/research/${row.report_id}`, markdown: `/research/${row.report_id}.md` } }, void 0, "public, max-age=300, s-maxage=600");
+    }
+    const rh = p.match(/^\/research\/(\d{4}-\d{2}-\d{2})$/);
+    if (rh) {
+      const row = (await db2.query(PUB + " WHERE w.report_id = $1", [rh[1]])).rows[0];
+      if (!row) return send(res, 404, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Edition not found \xB7 keldrin Research</title></head><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:0 20px"><h1>No published edition ${escHtml(rh[1])}</h1><p><a href="/research">See all editions</a>.</p></body></html>`, "text/html; charset=utf-8", "no-store");
+      return send(res, 200, renderEdition(parsed(row), { edition: row.report_id, sha: row.payload_sha256, title: row.title, note: row.founder_note, draft: false }), "text/html; charset=utf-8", "public, max-age=120, s-maxage=600");
+    }
+    const rv = p.match(/^\/research\/preview\/([0-9a-f]{32})$/);
+    if (rv) {
+      const row = (await db2.query("SELECT w.report_id, w.payload, w.payload_sha256, w.markdown, p.title, p.founder_note, (p.report_id IS NOT NULL) AS published FROM report_previews v JOIN weekly_reports w ON w.report_id = v.report_id LEFT JOIN report_publications p ON p.report_id = w.report_id WHERE v.token = $1", [rv[1]])).rows[0];
+      if (!row) return send(res, 404, "Not found", "text/plain; charset=utf-8", "no-store");
+      return send(res, 200, renderEdition(parsed(row), { edition: row.report_id, sha: row.payload_sha256, title: row.title, note: row.founder_note, draft: !row.published }), "text/html; charset=utf-8", "private, no-store");
     }
     if (p === "/v1/internal/usage") {
       const want = process.env.KELDRIN_ADMIN_TOKEN ?? "";
