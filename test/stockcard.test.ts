@@ -1,0 +1,89 @@
+// Shareable stock cards (main-site plan step 2): built only from verified answers; dated; never advice.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { openDb, upsertAsset } from "../src/db/db.ts";
+import { handle } from "../src/api/server.ts";
+import { stockCardData, stockCardSvg, resolveAsset, COVERAGE_COLOURS } from "../src/api/stockCard.ts";
+
+const T = "0x00000000000000000000000000000000000000a1";
+async function seeded() {
+  const db = await openDb();
+  await upsertAsset(db, { chain_id: 8453, contract_address: T, symbol_registry: "NVDAc", symbol_onchain: "NVDAc", name: "NVIDIA", decimals_registry: 8, decimals_onchain: 8, isin_registry: null, isin_onchain: null, is_b20: true, multiplier_wad: "1000000000000000000", registry_multiplier_double: 1, first_mint_date: null, observed_block: "1", checks: [], identity_state: "verified", total_supply_raw: "100" } as never);
+  return db;
+}
+// a fake Asset Check with the evidence shapes the real one returns
+const fakeCheck = async () => ({ status: 200, body: { data: { coverage_level: "full", checks: [
+  { id: "nav_freshness", evidence: { nav: "149.61143864", updated_at: "2026-11-27T18:35:16.000Z" } },
+  { id: "nav_dex_gap", evidence: { gap_pct: 1.623, threshold_pct: 2, gap_reflects_market_closure: true } },
+] } } });
+
+test("stock card: symbol or address resolves; values come from the check; dated; says not advice", async () => {
+  const db = await seeded();
+  try {
+    assert.equal((await resolveAsset(db, "NVDAc"))?.contract_address, T);
+    assert.equal((await resolveAsset(db, T.toUpperCase().replace("0X", "0x")))?.symbol, "NVDAc");
+    assert.equal(await resolveAsset(db, "NOPEc"), null);
+    const c = await stockCardData(db, "NVDAc", new Date("2026-11-29T20:00:00Z"), fakeCheck as never);
+    assert.ok(c);
+    assert.equal(c.coverage, "full");
+    assert.equal(c.nav?.value, "149.61143864");
+    assert.equal(c.gap?.pct, 1.623);
+    assert.equal(c.next, null, "no scheduled corporate action in this DB: shown as none, never invented");
+    const svg = stockCardSvg(c);
+    assert.match(svg, /width="1200" height="630"/);
+    assert.match(svg, />\$149\.61</);
+    assert.match(svg, /Chainlink · 27 Nov 2026/);
+    assert.match(svg, />\+1\.6%</);
+    assert.match(svg, />none</);
+    assert.match(svg, /as of 29 Nov 2026/);
+    assert.match(svg, /Facts with evidence\. Not advice\./);
+    assert.match(svg, new RegExp(`fill="${COVERAGE_COLOURS.full}"`));
+    assert.doesNotMatch(svg, /\b(buy|sell|safe)\b/i, "no trading language");
+  } finally { await db.close(); }
+});
+
+test("stock card: missing NAV and gap are shown as unknown, not filled in", async () => {
+  const db = await seeded();
+  try {
+    const none = async () => ({ status: 200, body: { data: { coverage_level: "identity", checks: [] } } });
+    const c = await stockCardData(db, "NVDAc", new Date("2026-11-29T20:00:00Z"), none as never);
+    const svg = stockCardSvg(c!);
+    assert.match(svg, /no verified NAV feed yet/);
+    assert.doesNotMatch(svg, /\$\d/, "no price appears when none is verified");
+    assert.match(svg, /no verified price right now/);
+    assert.equal((svg.match(/>OFFICIAL NAV</g) ?? []).length, 1, "each tile says something different");
+    assert.match(svg, /IDENTITY COVERAGE/);
+  } finally { await db.close(); }
+});
+
+test("stock card: without a NAV feed the verified DEX price is shown and labelled; a gap above threshold says so", async () => {
+  const db = await seeded();
+  try {
+    const mk = async () => ({ status: 200, body: { data: { coverage_level: "market", checks: [{ id: "dex_price", evidence: { price_usd: "12.3456", venue: "uniswap_v3" } }] } } });
+    const svg = stockCardSvg((await stockCardData(db, "NVDAc", new Date("2026-11-29T20:00:00Z"), mk as never))!);
+    assert.match(svg, />DEX PRICE</);
+    assert.match(svg, />\$12\.35</);
+    assert.match(svg, /verified Uniswap pool/);
+    const wide = async () => ({ status: 200, body: { data: { coverage_level: "full", checks: [{ id: "nav_freshness", evidence: { nav: "680.4", updated_at: "2026-11-27T18:35:16.000Z" } }, { id: "nav_dex_gap", evidence: { gap_pct: 5.1, threshold_pct: 2, gap_reflects_market_closure: true } }] } } });
+    assert.match(stockCardSvg((await stockCardData(db, "NVDAc", new Date(), wide as never))!), /above the 2% threshold · market closed/);
+  } finally { await db.close(); }
+});
+
+test("stock card routes: unknown stock is 404; the share page carries the card as its link preview", async () => {
+  const db = await seeded();
+  const srv = createServer((req, res) => void handle(db, req, res));
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+  try {
+    assert.equal((await fetch(base + "/stocks/NOPEc")).status, 404);
+    assert.equal((await fetch(base + "/stocks/NOPEc.png")).status, 404);
+    const r = await fetch(base + "/stocks/NVDAc");
+    assert.equal(r.status, 200);
+    const html = await r.text();
+    assert.match(html, /property="og:image" content="https:\/\/usekeldrin.co\/stocks\/NVDAc.png"/);
+    assert.match(html, /url=\/explorer\?token=NVDAc/);
+    assert.match(html, /not advice/);
+  } finally { srv.close(); await db.close(); }
+});
