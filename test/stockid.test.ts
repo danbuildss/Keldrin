@@ -73,6 +73,13 @@ test("stock id: the card shows the rank, day joined and stocks held, credits not
   assert.equal(GENESIS.launch_block, 49_874_556);
 });
 
+test("stock id: the Early Explorer card shows the live registry counts, not fixed numbers", () => {
+  const svg = cardSvg({ address: W(9), address_short: "0x0000…0009", label: "explorer", title: "EARLY EXPLORER", line: "No tokenized stocks here yet.", stocks_held: 0, registry: { registered: 1234, issued_on_base: 56 }, as_of: { index_time: "2026-11-29T14:00:00Z" } });
+  assert.match(svg, />1,234</);
+  assert.match(svg, />56</);
+  assert.doesNotMatch(svg, />435</);
+});
+
 import { updateHolders } from "../src/pipeline/holders.ts";
 test("holder index daily update: adds first receipts, applies net balances, updates stocks held, records the run", async () => {
   const db = await seeded();

@@ -41,6 +41,7 @@ export async function stockId(db: PGlite, address: string, rpc: Rpc = publicRpc)
   const steps: Step[] = [];
   const step = async <T>(id: string, text: string, fn: () => Promise<T>, result: (v: T) => string) => { const t = Date.now(); const v = await fn(); steps.push({ id, text, result: result(v), ms: Date.now() - t }); return v; };
 
+  const registered = (await db.query<{ n: number }>("SELECT count(*)::int n FROM assets")).rows[0].n;
   // tokens and the official NAV per token (only to pick the top holding; never shown)
   const toks = (await db.query<{ c: string; symbol: string; m: string; dec: number; nav: string | null; ndec: number | null }>(
     `SELECT a.contract_address c, a.symbol, a.multiplier_wad::text m, COALESCE((a.identity->>'decimals_onchain')::int, 8) dec,
@@ -92,6 +93,7 @@ export async function stockId(db: PGlite, address: string, rpc: Rpc = publicRpc)
         first_held: idx?.first_time ?? null, first_token_symbol: idx ? toks.find((t) => t.c.toLowerCase() === idx.first_token)?.symbol ?? null : null,
         day_joined: dayJoined, holder_rank: rank?.holder_rank ?? null, ranked_wallets: rank?.of ?? null, more_stocks_than_pct: rank?.more_stocks_than_pct ?? null,
         clanker_launches: launches, is_contract: contractFinal,
+        registry: { registered: registered, issued_on_base: toks.length },
         as_of: { holdings_block: block.toString(), index_block: meta?.to_block ?? null, index_time: meta?.to_time ?? null },
         steps,
       },
@@ -128,7 +130,7 @@ function orbit(seed: string, dot: number, empty: boolean): string {
 }
 export function cardSvg(d: J): string {
   const n = (v: number | null | undefined) => (typeof v === "number" ? v.toLocaleString("en-US") : "—");
-  const stats: [string, string][] = d.label === "explorer" ? [["435", "Stocks registered"], ["138", "Issued on Base"], ["0", "Held here"]]
+  const stats: [string, string][] = d.label === "explorer" ? [[n(d.registry?.registered), "Stocks registered"], [n(d.registry?.issued_on_base), "Issued on Base"], ["0", "Held here"]]
     : d.label === "contract" || d.label === "burn" ? [[n(d.stocks_held), "Stocks held"], ["—", "Not ranked"], ["—", d.label === "burn" ? "Burn address" : "Contract"]]
     : d.label === "builder" ? [[n(d.clanker_launches), d.clanker_launches === 1 ? "Stock launched" : "Stocks launched"], [d.holder_rank ? "#" + n(d.holder_rank) : "—", "Holder rank"], [n(d.stocks_held), "Stocks held"]]
     : [[d.holder_rank ? "#" + n(d.holder_rank) : "—", d.holder_rank ? "Holder rank" : "Rank pending"], [d.day_joined ? "Day " + n(d.day_joined) : "—", "Joined"], [n(d.stocks_held), "Stocks held"]];
