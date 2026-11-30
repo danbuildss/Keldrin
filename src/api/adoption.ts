@@ -158,7 +158,7 @@ function metaFor(vs: Verified[], extra: Json = {}): Json {
       const v = vs.find((x) => x && x.platform === a.platform && x.version === a.version) ?? null;
       return { platform: a.platform, version: a.version, label: a.label, protocol: "uniswap_v4", contracts: a.contracts, liquidity_model: a.liquidityModel, verified_through_block: v?.through_block ?? null, verified_through_time: v?.through_time ?? null };
     }),
-    verification: "Each pool independently re-derived on Base's public RPC (Clanker: pool id, pinned hook, factory launch, the hook's own pool config and frozen tax, launch receipt; Bankr: pool id, and Doppler's own launch record naming the stock, the pool's hook and Bankr's integrator). Each indexer window recounted with independent decoding (logs read through the indexer's provider) and a sample of swaps re-read from their receipts on the public RPC. Unverified pools and windows are not counted.",
+    verification: "Each pool independently re-derived on Base's public RPC (Clanker: pool id, pinned hook, factory launch, the hook's own pool config and frozen tax, launch receipt; Bankr: pool id, and Doppler's own launch record naming the stock, the pool's hook and Bankr's integrator; BaseStonk: pool id, pinned hook bound to its launcher, the launcher's own launch event naming the pool, token, stock and tax, and the pool's Initialize in the same receipt). Each indexer window recounted with independent decoding (logs read through the indexer's provider) and a sample of swaps re-read from their receipts on the public RPC. Unverified pools and windows are not counted.",
     ...extra,
   };
 }

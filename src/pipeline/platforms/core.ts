@@ -193,7 +193,7 @@ export async function indexPlatform(db: PGlite, a: PlatformAdapter, rpc: Rpc, rp
   }
 
   // 1b. who started each launch (append-only, its own table): fills every stored launch not checked yet
-  if (!a.discover) await recordStarters(db, a, rpc);
+  await recordStarters(db, a, rpc); // only launches that name a creator (Bankr records none)
 
   // 2. activity in every stored pool of this platform version (including the ones just added)
   const pools = (await db.query<{ pool_ref: string; stock_token: string; currency0: string }>("SELECT pool_ref, stock_token, currency0 FROM platform_launches WHERE chain_id=$1 AND platform=$2 AND version=$3", [a.chainId, a.platform, a.version])).rows;

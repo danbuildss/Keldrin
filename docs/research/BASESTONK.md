@@ -89,3 +89,15 @@ hook as the API. 2/2 match.
 3. Launches through a retired launcher after retirement: should they count as BaseStonk launches?
 4. 4,426 (contract page) vs 4,802 (stats): which is current?
 5. May keldrin name BaseStonk on the Adoption page and cite its API as a discovery source?
+
+## Build results (approved 2026-11-30 by the founder: "approve BaseStonk")
+- All 11 launchers answered `hook()` = their documented hook on chain (11/11).
+- Full-history discovery from the chain (blocks 50,069,724 → 64,390,191, 205 s): **934** launches paired with a
+  verified Coinbase stock, 3,875 other launches skipped (non-Coinbase pairs), 0 rejected, 0 after a launcher's retirement.
+- Reconciliation with BaseStonk's API: 933 in common with **0 field differences** (pair, creator, hook, buy tax). One
+  launch on chain only: `0x0eeea706…1222` paired with WENc (V6 launcher, block 52,133,972, before V6's retirement). The
+  API has no record of the token and WENc is not among its pairs; keldrin keeps it because the chain proves it.
+- Independent pool review on Base's public RPC for 61 launches (60 random + the WENc launch): **61/61 CONFIRMED**
+  across 7 launcher generations.
+- Swap history for the 934 pools: 11,242 swaps, read in 12 s.
+- Additional question for BaseStonk: why the WENc launch `0x0eeea70639b64f12d1a0a7b41e68e2a571e41222` is not listed.
