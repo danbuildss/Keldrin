@@ -1,5 +1,7 @@
 # Status | 2026-11-28 (Clanker + Bankr adoption, launch refinements)
 
+**Stock ID builder fix (2026-11-30, founder: "we need the numbers to be right").** A builder reported a wrong "Stock Builder" card. Cause: Clanker lets a launcher name any wallet as creator; 101 of 551 launches were started by another wallet, so 79 of 295 "builders" never launched anything. Fixed: `platform_launch_starters` (append-only; migrations 026/027 + supabase/032 applied), robot records who started each launch every run, 551 existing launches backfilled; Builder only when the creator started the launch. All other card claims re-derived from raw chain data for 25 random wallets: 25/25 match (docs/research/STOCKID_DATA_AUDIT.md). Verifier step 2 is now supabase/033. Menu and Research list simplified (PR #71, merged).
+
 **Now (2026-11-28 evening).** Bankr is built as the second Adoption platform (7,526 launches, 132,557 swaps, all
 verified locally); website launch refinements built (X @usekeldrin, "A product of Somehow Internet.", /docs, /contact
 with private storage, clearer coverage numbers, homepage menu with Adoption, mobile fixes). Checker separation finished
