@@ -358,7 +358,7 @@ fetch("/v1/stockid/stats").then((r) => r.json()).then((j) => {
   const h = j.data?.holder_index, s = j.data?.genesis_snapshot, c = j.data?.campaign;
   if (s) {
     $("#snap").innerHTML = [
-      [s.wallets_ever, "wallets have held a Coinbase tokenized stock"], [s.pioneers, "Equity Pioneers (first 7 days)"], [s.builders, "Stock Builders on Clanker"],
+      [s.wallets_ever, "wallets have held a Coinbase tokenized stock"], [s.pioneers, "Equity Pioneers (first 7 days)"], [s.builders, "Stock Builders (Clanker, BaseStonk)"],
       [s.diversified, "hold 5+ stocks now"], [s.holders, "hold 2–4 stocks"], [s.specialists, "hold exactly 1 stock"],
     ].map(([v, l]) => `<div><b data-to="${Number(v)}">${reduce ? fmt(v) : "0"}</b><span>${esc(l)}</span></div>`).join("");
     for (const b of $("#snap").querySelectorAll("b[data-to]")) seen.observe(b);
@@ -417,7 +417,7 @@ async function reveal(address) {
     ["Stocks held", `${d.stocks_held}${d.held?.length ? " · " + d.held.join(", ") : ""} (live)`],
     ["Top holding", d.top_holding ?? "—"],
     ["Diversity", typeof d.more_stocks_than_pct === "number" ? `more stocks than ${d.more_stocks_than_pct}% of holders` : "—"],
-    ["Clanker launches", d.clanker_launches ? String(d.clanker_launches) : "none"],
+    ["Launches started", d.clanker_launches ? String(d.clanker_launches) : "none"],
   ];
   $("#facts").innerHTML = rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("");
   $("#asof").textContent = `Holdings read live at block ${fmt(Number(d.as_of.holdings_block))}. History and ranks as of block ${fmt(Number(d.as_of.index_block))}, updated daily. Public chain data, no amounts shown. Stocks held inside the Coinbase app don't appear onchain.`;

@@ -9,8 +9,8 @@ import { walletKind } from "../pipeline/walletKind.ts";
 //   - stocks held now: balanceOf for every issued Coinbase tokenized stock, read live in one multicall;
 //   - first held, day joined, holder rank, diversity percentile: from holder_index (every Transfer since the first mint,
 //     contracts excluded from ranks), as of its indexed block;
-//   - stocks launched: verified Clanker v5 launches this address started itself (sent the launch, or its own smart
-//     wallet did). Clanker lets a launcher name any wallet as creator, so being named alone never counts.
+//   - stocks launched: verified Clanker v5 and BaseStonk launches this address started itself (sent the launch, or its own smart
+//     wallet did). both let a launcher name any wallet as creator, so being named alone never counts.
 // No amounts are shown or stored; the address itself is not stored (only the usual hashed usage record).
 
 export const GENESIS = { launch_block: 49_874_556, launch_time: "2026-08-12T12:40:59Z", pioneer_days: 7, edition: "Genesis Edition" } as const;
@@ -26,7 +26,7 @@ export const COLOURS: Record<string, string> = {
 export const LABELS: Record<string, { title: string; rule: string; line: string }> = {
   burn: { title: "BURN ADDRESS", rule: "A well-known address that tokens are sent to in order to destroy them. Nobody controls it.", line: "Tokens sent here are gone for good. Nobody holds this address." },
   contract: { title: "CONTRACT", rule: "The address is an app contract (exchange, router, vault or pool), not a wallet. Smart wallets (EIP-7702, ERC-4337 accounts such as Coinbase Smart Wallet, and Safe multisigs) count as wallets.", line: "This address is an app contract, not a personal wallet." },
-  builder: { title: "STOCK BUILDER", rule: "Started at least one stock-paired token launch on Clanker v5 (verified pools), from this wallet or its own smart wallet. Being named as creator on a launch another wallet started does not count.", line: "Launched tokens paired with tokenized stocks on Base." },
+  builder: { title: "STOCK BUILDER", rule: "Started at least one stock-paired token launch on Clanker v5 or BaseStonk (verified pools), from this wallet or its own smart wallet. Being named as creator on a launch another wallet started does not count.", line: "Launched tokens paired with tokenized stocks on Base." },
   pioneer: { title: "EQUITY PIONEER", rule: `First received a tokenized stock within ${GENESIS.pioneer_days} days of the first mint on Base (12 Aug 2026).`, line: "Among the first addresses to hold tokenized stocks on Base." },
   diversified: { title: "DIVERSIFIED HOLDER", rule: "Holds 5 or more tokenized stocks now.", line: "Holds a portfolio of tokenized stocks on Base." },
   holder: { title: "EQUITY HOLDER", rule: "Holds 2 to 4 tokenized stocks now.", line: "Part of the programmable equity economy on Base." },
@@ -79,8 +79,8 @@ export async function stockId(db: PGlite, address: string, rpc: Rpc = publicRpc)
     return { holder_rank: r.n + 1, of: meta.wallets_ever, more_stocks_than_pct: pct };
   }, (r) => (r ? `Holder #${r.holder_rank.toLocaleString("en-US")}` : isContract ? "contracts are not ranked" : "not ranked (no stock received before the index block)"));
   // only launches this address started count; Clanker lets a launcher name any wallet as creator (no starter record yet = not counted)
-  const lc = await step("builder", "Checking Clanker launches", async () => (await db.query<{ started: number; named: number }>(
-    "SELECT count(*) FILTER (WHERE EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int started, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int named FROM platform_launches l WHERE l.platform = 'clanker' AND lower(l.creator) = $1 AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'", [a])).rows[0],
+  const lc = await step("builder", "Checking Clanker and BaseStonk launches", async () => (await db.query<{ started: number; named: number }>(
+    "SELECT count(*) FILTER (WHERE EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int started, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int named FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk') AND lower(l.creator) = $1 AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'", [a])).rows[0],
     (r) => (r.started ? `${r.started} stock-paired launch${r.started === 1 ? "" : "es"}` : r.named ? `named as creator on ${r.named} launch${r.named === 1 ? "" : "es"} another wallet started` : "none"));
   const launches = lc.started;
 
@@ -115,8 +115,8 @@ export async function stockId(db: PGlite, address: string, rpc: Rpc = publicRpc)
           day_joined: "Calendar day (UTC) of first_held counted from the first tokenized-stock mint on Base: 12 Aug 2026 is day 1.",
           holder_rank: "1 + the number of wallets that first received a tokenized stock in an earlier block. Wallets: no code, EIP-7702 accounts, ERC-4337 smart accounts (answer entryPoint()) or Safe multisigs (answer getThreshold()); app contracts are excluded. Ties share a rank.",
           more_stocks_than_pct: "Share of wallets holding at least one tokenized stock at index_block that hold fewer stocks than this address holds now.",
-          clanker_launches: "Verified Clanker v5 launches (CONFIRMED pools) this address started: it sent the launch transaction, or its own ERC-4337 smart wallet did. Bankr does not record creators.",
-          clanker_named_by_others: "Verified Clanker v5 launches that name this address as creator but were started by another wallet. Clanker lets a launcher name any wallet, so these are not counted as launches by this address.",
+          clanker_launches: "Verified Clanker v5 and BaseStonk launches (CONFIRMED pools) this address started: it sent the launch transaction, or its own ERC-4337 smart wallet did. Bankr does not record creators.",
+          clanker_named_by_others: "Verified Clanker v5 and BaseStonk launches that name this address as creator but were started by another wallet. Clanker lets a launcher name any wallet, so these are not counted as launches by this address.",
           labels: Object.fromEntries(Object.entries(LABELS).map(([k, v]) => [k, v.rule])),
         },
         context: "Base reported 100,000+ addresses holding tokenized stocks (Base, 28 Nov 2026). An address is not a person.",

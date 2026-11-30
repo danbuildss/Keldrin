@@ -11,7 +11,7 @@ Sources read: docs.basestonk.io/integration/api, /integration/contracts.md, /int
 - A launchpad. Each launch = one transaction: new ERC-20 + a **Uniswap v4 pool on the canonical PoolManager**
   (`0x498581fF…2b2b`, the same one keldrin already reads for Clanker v5) with a BaseStonk fee hook. No bonding curve:
   all 933 stock-paired launches checked are `migrated: true`, `virtualPair: 0`.
-- **Ten launchers and ten hooks on Base** across generations V2–V7 and the B20 rail (contract reference lists every
+- **Eleven launchers and eleven hooks on Base** (ten have launched) across generations V2–V7 and the B20 rail (contract reference lists every
   address, with retirement blocks). Launcher, hook and factories are bound to each other (`hook()` on any launcher).
 - Launch event `AdvancedLaunched(token, creator, poolId, pairToken, sqrtPriceX96, …)` in **two shapes**:
   split tax (V6, V7, B20 V6B; topic0 `0x370377cb…1ef0`) and single tax (V2–V5C, B20 V1; topic0 `0x508e3162…6997`).
@@ -57,20 +57,20 @@ hook as the API. 2/2 match.
    registry does not list. Unknown provenance: excluded and reported, not guessed.
 4. **Live activity is very low** for Coinbase-paired launches ($175 in 24h). The value is historical adoption (who
    launched against which stock, when, and how much traded), not current volume. Say so in any public copy.
-5. Missing a hook makes pools look dead (BaseStonk's own warning): pin all ten hooks and fail loudly on an unknown one.
+5. Missing a hook makes pools look dead (BaseStonk's own warning): pin all eleven hooks and fail loudly on an unknown one.
 6. Retired launchers still work on chain; BaseStonk does not list launches made through them after retirement.
    keldrin must decide whether to count those (they are real launches through BaseStonk contracts).
 
 ## Proposed design (if approved)
-- **Adapter `basestonk`** using the `discover()` path: `eth_getLogs` on the ten pinned launchers × both topic0s from
+- **Adapter `basestonk`** using the `discover()` path: `eth_getLogs` on the eleven pinned launchers × both topic0s from
   block 50,069,724; read `Initialize` in the same receipt for the PoolKey; keep launches whose pair is a verified
   Coinbase stock; store creator and who sent the transaction (Builder rule). The API is used only to find candidate
   launches and to reconcile counts per stock afterwards; nothing is copied from it.
-- **Swaps and volume:** the existing PoolManager `Swap` indexing by pool id, unchanged. Tax: `FeeTaken` from ten hooks
+- **Swaps and volume:** the existing PoolManager `Swap` indexing by pool id, unchanged. Tax: `FeeTaken` from eleven hooks
   needs the fee filter to accept several addresses (small core change); until then volume is gross and tax is null,
   as for Bankr.
 - **Independent verifier** (`basestonkVerify.ts`, no shared code, public RPC): pool id recomputes from its key; hook is
-  one of the pinned ten and matches its launcher's `hook()`; launch event from that launcher in the receipt; same
+  one of the pinned eleven and matches its launcher's `hook()`; launch event from that launcher in the receipt; same
   token, pair and taxes; pool initialized. Scan windows recounted like Clanker. Only CONFIRMED pools are served.
 - **Reconciliation:** per-stock counts vs BaseStonk `facets`; differences listed, never auto-fixed.
 - **Surfaces:** Adoption page, `/v1/adoption`, `/v1/pairs/*`, MCP `get_adoption` and `list_stock_pairs` gain a third
@@ -79,13 +79,13 @@ hook as the API. 2/2 match.
 ## Cost
 - Build: about one working day (Bankr took one): adapter ~150 lines, verifier ~200, recorded-receipt fixtures for both
   event shapes, tests, labels, docs; then an independent review.
-- Backfill: ~14.3M blocks (50.07M → 64.4M) on ten launchers plus swaps for ~900 pools: one long robot run (estimate
+- Backfill: ~14.3M blocks (50.07M → 64.4M) on eleven launchers plus swaps for ~900 pools: one long robot run (estimate
   20–40 extra minutes, once). Daily increment: a few minutes. RPC: the existing Alchemy key; no new spend expected.
 - GitHub Actions: daily run stays well inside the free 2,000 minutes.
 
 ## Questions for the BaseStonk founder
 1. Where does the `COINc` at `0xb200…c85a31389d71f3ecfb` come from?
-2. Is the ten-launcher list complete, and will they tell us before a new launcher (V8) goes live?
+2. Is the eleven-launcher list complete, and will they tell us before a new launcher (V8) goes live?
 3. Launches through a retired launcher after retirement: should they count as BaseStonk launches?
 4. 4,426 (contract page) vs 4,802 (stats): which is current?
 5. May keldrin name BaseStonk on the Adoption page and cite its API as a discovery source?

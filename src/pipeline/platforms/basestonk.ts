@@ -10,7 +10,8 @@ import type { DiscoveredLaunch, PlatformAdapter, RawLog } from "./types.ts";
 //     well as the topic (other projects emit launch events with similar names).
 //   - `creator` is a launch parameter chosen by the caller; Stock ID credits a launch only to the wallet that sent it
 //     (platform_launch_starters).
-//   - BaseStonk's API (api.basestonk.io) is used only to find and reconcile launches, never as a source of record.
+//   - Launches are read from the chain only. BaseStonk's API (api.basestonk.io) was used to reconcile counts (2026-11-30:
+//     933 of 934 in common, 0 field differences), never as a source of record.
 //   - Retired launchers still work on chain and BaseStonk does not list launches made through them after retirement;
 //     keldrin records them (they are launches through BaseStonk's contracts) and marks them `after_retirement`.
 //   - B20-mode launches get 0xB2000000… addresses like Coinbase stocks. The prefix is never evidence of a stock: the
@@ -120,7 +121,7 @@ export const basestonk: PlatformAdapter = {
     for (const c of cands) {
       const rc = (await ctx.rpc("eth_getTransactionReceipt", [c.tx])) as { status?: string; logs: RawLog[] } | null;
       if (!rc) throw new Error(`receipt unavailable for ${c.tx}`); // fail the run rather than drop a launch
-      if (rc.status !== undefined && rc.status !== "0x1") continue;
+      if (rc.status !== undefined && rc.status !== "0x1") { rejected.push({ pool_ref: c.pool, reason: "launch transaction failed" }); continue; }
       let d;
       try { d = completeBsLaunch(c, rc.logs); } catch (e) { rejected.push({ pool_ref: c.pool, reason: String((e as Error).message).slice(0, 200) }); continue; }
       if (!times.has(c.block)) {
