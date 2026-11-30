@@ -27,6 +27,7 @@ import { indexPlatform } from "./pipeline/platforms/core.ts";
 import { ADAPTERS } from "./pipeline/platforms/registry.ts";
 import { verifyPools, verifyScans } from "./verify/platformVerify.ts";
 import { verifyBankrPools, verifyBankrScans } from "./verify/bankrVerify.ts";
+import { verifyBaseStonkPools, verifyBaseStonkScans } from "./verify/basestonkVerify.ts";
 
 const args = process.argv.slice(2);
 const cmd = args[0];
@@ -407,8 +408,11 @@ async function platformsVerifyCmd() {
   const bPools = await verifyBankrPools(db);
   const bScans = await verifyBankrScans(db, (m, p) => chainRpc(m, p));
   console.log(`platforms-verify bankr:doppler: pools ${JSON.stringify(bPools)}; scan windows ${JSON.stringify(bScans)}`);
+  const sPools = await verifyBaseStonkPools(db);
+  const sScans = await verifyBaseStonkScans(db, (m, p) => chainRpc(m, p));
+  console.log(`platforms-verify basestonk:launchers: pools ${JSON.stringify(sPools)}; scan windows ${JSON.stringify(sScans)}`);
   await db.close();
-  if (pools.REJECTED || scans.REJECTED || bPools.REJECTED || bScans.REJECTED) process.exit(1);
+  if (pools.REJECTED || scans.REJECTED || bPools.REJECTED || bScans.REJECTED || sPools.REJECTED || sScans.REJECTED) process.exit(1);
 }
 
 /** Strategy v2 Phase 5: generate the weekly "State of Tokenized Equities" dataset when the latest edition is older

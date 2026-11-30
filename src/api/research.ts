@@ -97,12 +97,12 @@ ${o.draft ? `<div class="draft"><div class="wrap"><b>DRAFT · not published.</b>
   <div class="tiles">
     <div class="tile"><b>${n(h.issued)}</b><span>issued of ${n(h.registered)} registered</span></div>
     <div class="tile"><b>${n(h.with_official_nav)}</b><span>with an official Chainlink NAV</span></div>
-    <div class="tile"><b>${n(h.stock_paired_launches)}</b><span>stock-paired launches (Clanker + Bankr)</span></div>
+    <div class="tile"><b>${n(h.stock_paired_launches)}</b><span>stock-paired launches (${esc(plat.map(([k]) => k).join(" + ") || "launch platforms")})</span></div>
     <div class="tile"><b>${n(h.corporate_actions_upcoming_30d)}</b><span>dividends expected in 30 days</span></div>
   </div>
   <p class="h2sub" style="margin-top:12px">${p.change_vs_previous?.previous_edition ? `Changes are versus the edition of ${esc(p.change_vs_previous.previous_edition)}.` : "First edition: no comparison yet."}</p>
 
-  <h2>Launch activity</h2><p class="h2sub">Verified stock-paired pools on Clanker v5 and Bankr.</p>
+  <h2>Launch activity</h2><p class="h2sub">Verified stock-paired pools on ${esc(plat.map(([k]) => k).join(", ").replace(/, ([^,]*)$/, " and $1") || "launch platforms")}.</p>
   <div class="scroll"><table><thead><tr><th>Platform</th><th>Launches (7d)</th><th>Trades (7d)</th><th>Launches (all)</th><th>Trades (all)</th><th>Stocks</th></tr></thead><tbody>
   ${plat.map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${n(v.launches_7d)}</td><td>${n(v.swaps_7d)}</td><td>${n(v.launches_all)}</td><td>${n(v.swaps_all)}</td><td>${n(v.stocks)}</td></tr>`).join("")}</tbody></table></div>
 

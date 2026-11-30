@@ -25,7 +25,7 @@ jobs:
     if: vars.RESEARCH_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: keldrin-research
-    timeout-minutes: 60 # the first Clanker backfill review adds ~10 min once; steady state ~25-35 min
+    timeout-minutes: 75 # first BaseStonk backfill + pool reviews add ~10-15 min once (2026-11-30); steady state ~25-35 min
     steps:
       # Actions pinned to the commits their tags pointed to on 2026-11-27 (git ls-remote).
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
