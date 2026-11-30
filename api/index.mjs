@@ -13522,7 +13522,7 @@ async function stats(db2) {
         ...payments_unavailable_reason ? { x402_payments_unavailable_reason: payments_unavailable_reason } : {},
         confirmed_external_integrations: CONFIRMED_INTEGRATIONS
       },
-      meta: { note: "Counts read from keldrin's database at request time (cached up to about 20 min); x402 payments are counted onchain from USDC transfers by keldrin's research robot every 8 h and stored (to_block and counted_at say how far). `external_paying_wallets` excludes keldrin's own wallets (the payout wallet and listed founder/test wallets); payments from those are internal tests (`internal_test_payments`), not revenue. `dex_pools_verified.count` is the pools served (latest CONFIRMED review); `discovered` is every pool found." }
+      meta: { note: "Counts read from keldrin's database at request time (cached up to about 20 min); x402 payments are counted onchain from USDC transfers by keldrin's research robot once a day and stored (to_block and counted_at say how far). `external_paying_wallets` excludes keldrin's own wallets (the payout wallet and listed founder/test wallets); payments from those are internal tests (`internal_test_payments`), not revenue. `dex_pools_verified.count` is the pools served (latest CONFIRMED review); `discovered` is every pool found." }
     }
   };
 }

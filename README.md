@@ -48,7 +48,7 @@ oracle, and is not affiliated with Coinbase, Chainlink or Base. Positioning: [PO
 
 ```
  SEC filings ──┐
- Coinbase B20  ├─▶ research (GitHub Actions, every 8 h) ─▶ independent verification ─▶ Supabase ─▶ API · MCP · CLI · x402
+ Coinbase B20  ├─▶ research (GitHub Actions, daily) ─▶ independent verification ─▶ Supabase ─▶ API · MCP · CLI · x402
  Chainlink NAV │     deterministic, append-only               second provider, fail closed        read-only, live reads
  DEX pools ────┤
  Clanker v5 ───┘
