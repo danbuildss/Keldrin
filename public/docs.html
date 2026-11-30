@@ -176,7 +176,7 @@ npx -y keldrin mcp</code></pre>
 <tr><td class="mono">corporate_action</td><td>A dividend/split expected within 7 days, or overdue (review)</td></tr>
 <tr><td class="mono">multiplier</td><td>Current multiplier and shares per token (info)</td></tr>
 </tbody></table></div>
-<p><b>Status</b> is computed by fixed rules: <code>verification_failed</code> if any check fails; <code>insufficient_information</code> if identity or issuance is unknown, or neither an official NAV nor a verified DEX price exists; <code>review_required</code> if any check needs review (so every stock shows it while the market is closed); otherwise <code>all_checks_passed</code>. The full reason-code list is in <code>meta.reason_codes</code>. MCP: <code>check_asset</code>.</p>
+<p><b>Status</b> is computed by fixed rules: <code>verification_failed</code> if any check fails; <code>insufficient_information</code> if any check is unknown (keldrin could not establish it); <code>review_required</code> if any check needs review (so every stock shows it while the market is closed); otherwise <code>all_checks_passed</code>. The full reason-code list is in <code>meta.reason_codes</code>. MCP: <code>check_asset</code>.</p>
 <p class="note">These are results of data checks, not advice. Asset Check never says a trade is safe, and <code>unknown</code> never means fine: your agent decides its own execution policy.</p>
 
 <h2 id="nav">Historical NAV</h2>
@@ -257,6 +257,8 @@ curl BASE/research/index.json</code></pre>
 <p>keldrin keeps a private usage record of each request that reaches its server (route template, status, response time, client type, MCP tool name, and a salted one-way hash of the network address; never your IP address or request contents; deleted after 90 days). It tells us whether keldrin is useful and which endpoints matter. Totals only appear on the <a href="/transparency">Transparency page</a>. Details: <a href="/legal#privacy">privacy</a>.</p>
 <p><b>Optional:</b> if you build on keldrin, send a short name for your app so we can see that your integration works and contact you before changing anything you rely on. No key, and nothing else changes:</p>
 <pre data-copy><code>curl -H "x-keldrin-client: my-app" BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context</code></pre>
+<p>From a browser or a shared link, add <code>?client=</code> instead (the header wins if both are sent):</p>
+<pre data-copy><code>curl "BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context?client=my-app"</code></pre>
 <p class="note">Letters, digits, <code>.</code> <code>_</code> <code>-</code> <code>/</code>, up to 40 characters. Leave it out to stay anonymous.</p>
 
 <h2 id="limitations">Known limitations</h2>

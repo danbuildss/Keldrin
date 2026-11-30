@@ -61,3 +61,12 @@ test("asset check: MCP check_asset answers with a one-line summary and the full 
     assert.equal(res.structuredContent.data.checks.length, 10);
   } finally { await db.close(); }
 });
+
+test("asset check status: any unknown blocks a pass (NAV present but no DEX price, gap or depth)", async () => {
+  const { checkStatus } = await import("../src/api/assetCheck.ts");
+  // TSLAc on 2026-11-30: identity, issuance, NAV, freshness, session, corporate action pass; DEX price, gap, liquidity unknown
+  assert.equal(checkStatus(["pass", "pass", "pass", "pass", "pass", "unknown", "unknown", "unknown", "pass", "info"], true, false), "insufficient_information");
+  assert.equal(checkStatus(["pass", "pass", "pass", "pass", "pass", "pass", "pass", "info", "pass", "info"], true, true), "all_checks_passed");
+  assert.equal(checkStatus(["pass", "pass", "pass", "pass", "pass", "pass", "pass", "review", "pass", "info"], true, true), "review_required");
+  assert.equal(checkStatus(["pass", "fail", "unknown"], true, true), "verification_failed");
+});

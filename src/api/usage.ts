@@ -31,8 +31,11 @@ export function clientKind(req: IncomingMessage, path: string): "website" | "bro
   return "unknown";
 }
 
+/** Self-declared client name: the x-keldrin-client header, or ?client= (easier from a browser or a shared link). */
 export function clientName(req: IncomingMessage): string | null {
-  const v = String(req.headers["x-keldrin-client"] ?? "").trim();
+  let q = "";
+  try { q = new URL(req.url ?? "/", "http://localhost").searchParams.get("client") ?? ""; } catch { /* malformed URL: no name */ }
+  const v = String(req.headers["x-keldrin-client"] ?? q).trim();
   return /^[A-Za-z0-9._/-]{1,40}$/.test(v) ? v : null;
 }
 

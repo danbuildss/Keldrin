@@ -58,3 +58,42 @@ test("usage: every request is logged without IP or content; internal checks and 
     await db.close();
   }
 });
+
+test("client name: x-keldrin-client header or ?client=; header wins; invalid names are dropped", async () => {
+  const { clientName } = await import("../src/api/usage.ts");
+  const req = (url: string, headers: Record<string, string> = {}) => ({ url, headers }) as never;
+  assert.equal(clientName(req("/v1/assets?client=my-app")), "my-app");
+  assert.equal(clientName(req("/v1/assets?client=my-app", { "x-keldrin-client": "hdr" })), "hdr");
+  assert.equal(clientName(req("/v1/assets?client=bad%20name!")), null);
+  assert.equal(clientName(req("/v1/assets")), null);
+});
+
+test("usage segments: internal, external, recurring and self-declared names (unverified) are kept apart", async () => {
+  const db = await openDb();
+  const srv = createServer((q, s) => void handle(db, q, s));
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+  const prev = process.env.KELDRIN_ADMIN_TOKEN;
+  try {
+    await fetch(`${base}/v1/assets?client=tester-one`, { headers: { "user-agent": "curl/8" } });
+    await fetch(`${base}/health`, { headers: { "user-agent": "node", "x-keldrin-internal": "1" } });
+    // an older external request from the same address on another day: recurring
+    const h = (await db.query<any>("SELECT client_hash FROM api_requests WHERE client_name = 'tester-one'")).rows[0].client_hash;
+    await db.query("INSERT INTO api_requests (at, route, method, status, ms, client_kind, client_name, tool, client_hash, internal) VALUES (now() - interval '2 days', '/v1/assets', 'GET', 200, 5, 'script', 'tester-one', NULL, $1, false)", [h]);
+    const s = (await (await fetch(`${base}/v1/stats`)).json()).data.usage;
+    assert.equal(s.segments.internal_testing.counted_as_usage, false);
+    assert.ok(s.segments.internal_testing.requests >= 1);
+    assert.equal(s.segments.recurring_external.clients_approx, 1);
+    assert.equal(s.segments.self_declared_names.names, 1);
+    assert.equal(s.segments.self_declared_names.names_on_2_or_more_days, 1);
+    assert.equal(s.segments.self_declared_names.verified, false);
+    assert.equal(s.named_clients, undefined, "names are never public");
+    process.env.KELDRIN_ADMIN_TOKEN = "t".repeat(32);
+    const priv = (await (await fetch(`${base}/v1/internal/usage?days=7`, { headers: { authorization: "Bearer " + "t".repeat(32) } })).json()).data;
+    assert.deepEqual([priv.named_clients[0].name, priv.named_clients[0].verified], ["tester-one", false]);
+  } finally {
+    if (prev === undefined) delete process.env.KELDRIN_ADMIN_TOKEN; else process.env.KELDRIN_ADMIN_TOKEN = prev;
+    srv.close();
+    await db.close();
+  }
+});

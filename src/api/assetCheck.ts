@@ -49,6 +49,15 @@ export const CODES: Record<string, string> = {
 const check = (id: string, result: Result, code: string, observed_at: string | null, evidence: Record<string, unknown> | null = null, extra = ""): Check =>
   ({ id, result, code, detail: CODES[code] + (extra ? ` (${extra})` : ""), observed_at, evidence });
 
+/** Overall status by fixed rules: fail > unknown > review > passed. Any unknown blocks a pass (2026-11-30: a token
+ *  with an official NAV but no usable DEX price, gap or depth was reported as all_checks_passed). */
+export function checkStatus(results: Result[], navOk: boolean, dexOk: boolean): "verification_failed" | "insufficient_information" | "review_required" | "all_checks_passed" {
+  if (results.includes("fail")) return "verification_failed";
+  if (results.includes("unknown") || (!navOk && !dexOk)) return "insufficient_information";
+  if (results.includes("review")) return "review_required";
+  return "all_checks_passed";
+}
+
 export async function assetCheck(db: PGlite, contract: string, now = new Date(), readRound: RoundReader = liveLatestRound, readDex: DexReader = liveDex): Promise<Out> {
   const a = (await db.query<{ contract_address: string; symbol: string; identity_state: string; multiplier_wad: string; total_supply_raw: string | null; observed_block: string; updated_at: string | null }>(
     "SELECT contract_address, symbol, identity_state, multiplier_wad::text, identity->>'total_supply_raw' AS total_supply_raw, observed_block::text, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at FROM assets WHERE lower(contract_address) = lower($1)",
@@ -117,17 +126,13 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
 
   // summary by fixed rules (documented): fail > insufficient > review > passed
   const by = (r: Result) => checks.filter((x) => x.result === r);
-  const core = ["identity", "issuance"];
-  const status = by("fail").length ? "verification_failed"
-    : checks.some((x) => core.includes(x.id) && x.result === "unknown") || (!navOk && !dexOk) ? "insufficient_information"
-    : by("review").length ? "review_required"
-    : "all_checks_passed";
+  const status = checkStatus(checks.map((x) => x.result), navOk, dexOk);
   return {
     status: 200,
     body: {
       data: {
         token: a.contract_address, symbol: a.symbol, status,
-        status_rule: "verification_failed if any check fails; insufficient_information if identity or issuance is unknown, or neither an official NAV nor a verified DEX price exists; review_required if any check needs review; otherwise all_checks_passed",
+        status_rule: "verification_failed if any check fails; insufficient_information if any check is unknown (keldrin could not establish it); review_required if any check needs review; all_checks_passed only when every check is pass or info",
         counts: { pass: by("pass").length, review: by("review").length, fail: by("fail").length, unknown: by("unknown").length, info: by("info").length },
         checks,
         missing: by("unknown").map((x) => ({ id: x.id, code: x.code, detail: x.detail })),
