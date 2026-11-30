@@ -6,7 +6,8 @@ name: Keldrin research (scheduled)
 # freshness is shown by /health, not promised.
 # Since 2026-11-28 the schedule is kept by cron-job.org, which starts this workflow through GitHub's
 # workflow_dispatch API with a key limited to Actions on this repository (founder set it up; test run 204).
-# GitHub's own schedule was removed because it skipped and delayed runs.
+# GitHub's own schedule was removed because it skipped and delayed runs. Current cadence: once a day, ~21:23 UTC
+# (scripts/status-check.mjs alerts when the last run is older than 30 h).
 on:
   workflow_dispatch:
     inputs:

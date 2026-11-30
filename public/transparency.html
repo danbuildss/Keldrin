@@ -39,7 +39,7 @@
     <li>Live values (NAV, DEX price) are read onchain at request time; if a read fails, the answer says "unknown" with a reason, never a guess.</li></ul></div>
   <div class="panel"><span class="label">Freshness and limits</span><ul class="note" style="margin:12px 0 0 18px;line-height:1.8">
     <li>Staleness is judged in NYSE trading time against each feed's own verified update rhythm: fresh, expected_closed, unexpectedly_stale or unknown.</li>
-    <li>Research runs every 8 hours on GitHub Actions (GitHub may delay a run).</li>
+    <li>Research runs once a day (around 21:23 UTC) on GitHub Actions; a run can start late. The last run's time is on <a href="/health">/health</a>.</li>
     <li>NAV history starts at each feed's first official round (August 2026; ANTc November 2026).</li>
     <li>The NAV is Chainlink's published reference, not a live equity price. Facts with provenance, not advice.</li></ul></div>
 </div></section>
