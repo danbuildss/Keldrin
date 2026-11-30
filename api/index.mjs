@@ -12667,6 +12667,12 @@ var CODES = {
   multiplier_reported: "Current multiplier (shares per token = multiplier / 1e18)"
 };
 var check = (id, result, code, observed_at, evidence = null, extra = "") => ({ id, result, code, detail: CODES[code] + (extra ? ` (${extra})` : ""), observed_at, evidence });
+function checkStatus(results, navOk, dexOk) {
+  if (results.includes("fail")) return "verification_failed";
+  if (results.includes("unknown") || !navOk && !dexOk) return "insufficient_information";
+  if (results.includes("review")) return "review_required";
+  return "all_checks_passed";
+}
 async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
   const a = (await db2.query(
     `SELECT contract_address, symbol, identity_state, multiplier_wad::text, identity->>'total_supply_raw' AS total_supply_raw, observed_block::text, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at FROM assets WHERE lower(contract_address) = lower($1)`,
@@ -12704,8 +12710,7 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
   }
   checks.push(check("multiplier", "info", "multiplier_reported", a.updated_at, { multiplier_wad: a.multiplier_wad, shares_per_token: (Number(BigInt(a.multiplier_wad) / 10n ** 9n) / 1e9).toFixed(9), observed_block: a.observed_block }));
   const by = (r) => checks.filter((x) => x.result === r);
-  const core = ["identity", "issuance"];
-  const status = by("fail").length ? "verification_failed" : checks.some((x) => core.includes(x.id) && x.result === "unknown") || !navOk && !dexOk ? "insufficient_information" : by("review").length ? "review_required" : "all_checks_passed";
+  const status = checkStatus(checks.map((x) => x.result), navOk, dexOk);
   return {
     status: 200,
     body: {
@@ -12713,7 +12718,7 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
         token: a.contract_address,
         symbol: a.symbol,
         status,
-        status_rule: "verification_failed if any check fails; insufficient_information if identity or issuance is unknown, or neither an official NAV nor a verified DEX price exists; review_required if any check needs review; otherwise all_checks_passed",
+        status_rule: "verification_failed if any check fails; insufficient_information if any check is unknown (keldrin could not establish it); review_required if any check needs review; all_checks_passed only when every check is pass or info",
         counts: { pass: by("pass").length, review: by("review").length, fail: by("fail").length, unknown: by("unknown").length, info: by("info").length },
         checks,
         missing: by("unknown").map((x) => ({ id: x.id, code: x.code, detail: x.detail })),
@@ -13372,7 +13377,12 @@ function clientKind(req, path) {
   return "unknown";
 }
 function clientName(req) {
-  const v = String(req.headers["x-keldrin-client"] ?? "").trim();
+  let q = "";
+  try {
+    q = new URL(req.url ?? "/", "http://localhost").searchParams.get("client") ?? "";
+  } catch {
+  }
+  const v = String(req.headers["x-keldrin-client"] ?? q).trim();
   return /^[A-Za-z0-9._/-]{1,40}$/.test(v) ? v : null;
 }
 async function logRequest(db2, row, ms = 250) {

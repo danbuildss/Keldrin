@@ -25,10 +25,10 @@ No new collectors, tables or infrastructure.
 
 ## Status (fixed rules, in order)
 1. `verification_failed`: any check fails.
-2. `insufficient_information`: identity or issuance is unknown, or there is neither an official NAV nor a verified DEX
-   price.
+2. `insufficient_information`: any check is unknown (keldrin could not establish it). Changed 2026-11-30: before, a
+   token with an official NAV but no usable DEX price, gap or depth (e.g. TSLAc) could reach `all_checks_passed`.
 3. `review_required`: any check needs review. This includes every stock while the US market is closed, by design.
-4. `all_checks_passed`: otherwise.
+4. `all_checks_passed`: only when every check is pass or info.
 
 ## Deliberate choices
 - **Checks come first.** The per-check list is the primary answer; status is a summary. A single "passed" headline
