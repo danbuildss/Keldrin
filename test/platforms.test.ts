@@ -24,7 +24,7 @@ function fakeRpc(logs = fx.logs, extra: Record<string, (p: any[]) => any> = {}) 
       const n = params[0] === "finalized" ? TX_BLOCK + 1000n : BigInt(params[0]);
       return { number: "0x" + n.toString(16), timestamp: "0x" + (TS + Number(n - TX_BLOCK) / 5).toString(16) };
     }
-    if (method === "eth_getTransactionReceipt") return { status: "0x1", blockNumber: fx.blockNumber, logs };
+    if (method === "eth_getTransactionReceipt") return { status: "0x1", blockNumber: fx.blockNumber, from: "0x2695a03acf8dd54d433275f65ca443abd7c4549d", logs }; // sender of the recorded launch tx (checked on chain 2026-11-30)
     if (method === "eth_getLogs") {
       const f = params[0];
       const from = BigInt(f.fromBlock), to = BigInt(f.toBlock);
@@ -273,4 +273,32 @@ test("adoption overview: sort=7d ranks by the last 7 days and reports launches_7
   } finally {
     await db.close();
   }
+});
+
+test("creatorStarted: the creator must send the launch itself or through its own smart wallet", async () => {
+  const { creatorStarted, USER_OP_EVENT } = await import("../src/pipeline/platforms/core.ts");
+  const c = "0x" + "ab".repeat(20), other = "0x" + "cd".repeat(20);
+  const pad = (a: string) => "0x" + a.slice(2).padStart(64, "0");
+  assert.equal(creatorStarted(c, c.toUpperCase().replace("0X", "0x"), []), true, "sent it directly");
+  assert.equal(creatorStarted(c, other, []), false, "another wallet named it");
+  assert.equal(creatorStarted(c, other, [{ address: "0xentry", topics: [USER_OP_EVENT, pad("0x01"), pad(c), pad("0x0")], data: "0x" } as never]), true, "its own smart wallet");
+  assert.equal(creatorStarted(c, other, [{ address: "0xentry", topics: [USER_OP_EVENT, pad("0x01"), pad(other), pad("0x0")], data: "0x" } as never]), false, "someone else's smart wallet");
+  assert.equal(creatorStarted("", c, []), false, "no creator recorded");
+});
+
+test("recordStarters: stores who started each launch once, insert-only", async () => {
+  const { recordStarters } = await import("../src/pipeline/platforms/core.ts");
+  const db = await openDb();
+  try {
+    const c = "0x" + "ab".repeat(20), other = "0x" + "cd".repeat(20);
+    for (const [i, cr] of [[1, c], [2, c]] as const) await db.query(
+      `INSERT INTO platform_launches (chain_id, platform, version, pool_ref, community_token, stock_token, creator, currency0, currency1, fee, tick_spacing, hooks, liquidity_model, launch_supply_raw, launch_block, launch_tx, launch_time, config, source)
+       VALUES (8453,'clanker','v5',$1,'0xt','0xs',$2,'0xs','0xt',0,200,'0xh','locked_single_sided',1,$3,$4,now(),'{}','test')`, ["0xpool" + i, cr, i, "0xtx" + i]);
+    const rpc = async (_m: string, p: any[]) => ({ from: p[0] === "0xtx1" ? c : other, logs: [] });
+    assert.deepEqual(await recordStarters(db as never, { chainId: 8453, platform: "clanker", version: "v5" }, rpc), { checked: 2, started: 1 });
+    assert.deepEqual(await recordStarters(db as never, { chainId: 8453, platform: "clanker", version: "v5" }, rpc), { checked: 0, started: 0 }, "already recorded");
+    const rows = (await db.query<any>("SELECT pool_ref, creator_started FROM platform_launch_starters ORDER BY pool_ref")).rows;
+    assert.deepEqual(rows.map((r) => r.creator_started), [true, false]);
+    await assert.rejects(db.query("UPDATE platform_launch_starters SET creator_started = true"), /append-only/);
+  } finally { await db.close(); }
 });

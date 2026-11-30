@@ -235,7 +235,7 @@ export async function pairs(db: PGlite, q: URLSearchParams): Promise<Out> {
                sum(CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw,0) END) AS vol,
                sum(COALESCE(s.tax_raw,0)) AS tax, max(s.block_number) AS last_trade_block
           FROM platform_swaps s JOIN ok ON ok.pool_ref = s.pool_ref WHERE s.block_number <= $4 GROUP BY 1)
-      SELECT l.pool_ref, l.community_token, l.stock_token, a.symbol AS stock_symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals, l.creator, l.launch_block::text AS launch_block, l.launch_tx,
+      SELECT l.pool_ref, l.community_token, l.stock_token, a.symbol AS stock_symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals, l.creator, (SELECT s.launched_by FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref) AS launched_by, (SELECT s.creator_started FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref) AS creator_started, l.launch_block::text AS launch_block, l.launch_tx,
               to_char(l.launch_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS launch_time, l.fee, l.tick_spacing, l.hooks, l.liquidity_model,
               l.config->'buy_tax_pct' AS buy_tax_pct, l.config->'sell_tax_pct' AS sell_tax_pct, l.config->'anti_snipe_enabled' AS anti_snipe_enabled,
               COALESCE(ps.swaps, 0) AS swaps, COALESCE(ps.vol, 0)::text AS vol, COALESCE(ps.tax, 0)::text AS tax, ps.last_trade_block::text AS last_trade_block

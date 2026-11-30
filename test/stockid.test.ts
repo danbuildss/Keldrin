@@ -177,3 +177,28 @@ test("campaign launch period: all history is kept; the launch block counts only 
     assert.equal(Number((await db.query<{ n: number }>("SELECT count(*)::int n FROM stockid_events")).rows[0].n), 5, "nothing deleted");
   } finally { await db.close(); }
 });
+
+test("stock id: Builder only for launches the wallet started; being named as creator by another wallet does not count", async () => {
+  const db = await seeded();
+  try {
+    const launch = (pool: string, creator: string, started: boolean | null) => db.query(
+      `INSERT INTO platform_launches (chain_id, platform, version, pool_ref, community_token, stock_token, creator, currency0, currency1, fee, tick_spacing, hooks, liquidity_model, launch_supply_raw, launch_block, launch_tx, launch_time, config, source)
+       VALUES (8453,'clanker','v5',$1,$2,$3,$4,$2,$3,0,200,'0xhook','locked_single_sided',1,60000000,'0xtx',now(),'{}','test')`,
+      [pool, "0x" + pool.slice(-40), T[1], creator]).then(() => started === null ? null : db.query("INSERT INTO platform_launch_starters (chain_id, platform, pool_ref, launched_by, creator_started, source) VALUES (8453,'clanker',$1,$2,$3,'test')", [pool, started ? creator : W(99), started]));
+    const review = (pool: string) => db.query("INSERT INTO platform_pool_reviews (review_id, chain_id, platform, pool_ref, verdict, detail) VALUES ($1 || 'r', 8453, 'clanker', $1, 'CONFIRMED', '{}')", [pool]);
+    const P = (n: number) => "0x" + n.toString(16).padStart(64, "0");
+    await launch(P(1), W(2), false); await review(P(1)); // someone else launched and named wallet 2
+    await launch(P(2), W(3), null); await review(P(2));  // not checked yet: never counted
+    await launch(P(3), W(7), true); await review(P(3));  // wallet 7 launched it itself
+    const named: any = ((await stockId(db, W(2), fakeRpc([0n, 3n]) as never)).body as any).data;
+    assert.notEqual(named.label, "builder");
+    assert.equal(named.clanker_launches, 0);
+    assert.equal(named.clanker_named_by_others, 1);
+    assert.match(named.steps.find((s: any) => s.id === "builder").result, /named as creator on 1 launch another wallet started/);
+    const unchecked: any = ((await stockId(db, W(3), fakeRpc([0n, 0n]) as never)).body as any).data;
+    assert.notEqual(unchecked.label, "builder");
+    const real: any = ((await stockId(db, W(7), fakeRpc([0n, 0n]) as never)).body as any).data;
+    assert.equal(real.label, "builder");
+    assert.equal(real.clanker_launches, 1);
+  } finally { await db.close(); }
+});

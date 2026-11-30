@@ -9,6 +9,16 @@ import type { LogFilter, PlatformAdapter, RawLog } from "./types.ts";
 // stored. Swaps and platform fee events are stored per log (primary key = tx hash + log index: never double-counted).
 
 export type Rpc = (method: string, params: unknown[]) => Promise<any>;
+/** ERC-4337 EntryPoint UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster, ...). */
+export const USER_OP_EVENT = "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f";
+/** Pure: did the named creator start this launch? Only if it sent the transaction itself, or a UserOperation from that
+ *  creator's own smart wallet ran in it. A launch that names someone else's wallet as creator does not count. */
+export function creatorStarted(creator: string, txFrom: string | undefined, logs: RawLog[]): boolean {
+  const c = creator.toLowerCase();
+  if (!c || !/^0x[0-9a-f]{40}$/.test(c)) return false;
+  if (txFrom && txFrom.toLowerCase() === c) return true;
+  return logs.some((l) => l.topics[0] === USER_OP_EVENT && l.topics[2] && "0x" + l.topics[2].slice(-40).toLowerCase() === c);
+}
 const hex = (n: bigint) => "0x" + n.toString(16);
 export const POOL_ID_GROUP = 100; // pool ids per eth_getLogs topic filter
 const MAX_SPAN = 2_000_000n;
@@ -106,6 +116,26 @@ export function pairFees<S extends { tx: string; pool: string; index: number }, 
   return out;
 }
 
+/** Record who started each stored launch that names a creator and has not been checked yet (insert-only). */
+export async function recordStarters(db: PGlite, a: Pick<PlatformAdapter, "chainId" | "platform" | "version">, rpc: Rpc, limit = 2000): Promise<{ checked: number; started: number }> {
+  const rows = (await db.query<{ pool_ref: string; creator: string; launch_tx: string }>(
+    `SELECT l.pool_ref, l.creator, l.launch_tx FROM platform_launches l
+      WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.creator <> ''
+        AND NOT EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id=l.chain_id AND s.platform=l.platform AND s.pool_ref=l.pool_ref)
+      ORDER BY l.launch_block LIMIT ${Math.max(1, Math.floor(limit))}`, [a.chainId, a.platform, a.version])).rows;
+  let started = 0;
+  for (const r of rows) {
+    const rc = (await rpc("eth_getTransactionReceipt", [r.launch_tx])) as { from?: string; logs: RawLog[] } | null;
+    const from = rc?.from?.toLowerCase();
+    if (!rc || !from || !/^0x[0-9a-f]{40}$/.test(from)) throw new Error(`receipt sender unavailable for ${r.launch_tx}`); // fail the run; retried next run
+    const ok = creatorStarted(r.creator, from, rc.logs);
+    if (ok) started++;
+    await db.query("INSERT INTO platform_launch_starters (chain_id, platform, pool_ref, launched_by, creator_started, source) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING",
+      [a.chainId, a.platform, r.pool_ref, from, ok, `receipt ${r.launch_tx}`]);
+  }
+  return { checked: rows.length, started };
+}
+
 export type IndexResult = { platform: string; version: string; from: bigint; to: bigint; skipped: boolean; launches: number; swaps: number; trades: number; rejected: { pool_ref: string; reason: string }[] };
 
 export async function indexPlatform(db: PGlite, a: PlatformAdapter, rpc: Rpc, rpcHost: string, opts: { maxBlocks?: bigint } = {}): Promise<IndexResult> {
@@ -142,7 +172,7 @@ export async function indexPlatform(db: PGlite, a: PlatformAdapter, rpc: Rpc, rp
     for (const l of launchLogs) {
       const b = a.decodeLaunch(l);
       if (!b || !stocks.has(b.quote)) continue;
-      const rc = (await rpc("eth_getTransactionReceipt", [l.transactionHash])) as { status?: string; logs: RawLog[] } | null;
+      const rc = (await rpc("eth_getTransactionReceipt", [l.transactionHash])) as { status?: string; from?: string; logs: RawLog[] } | null;
       if (!rc) throw new Error(`receipt unavailable for ${l.transactionHash}`); // fail the run; retried next run
       if (rc.status !== undefined && rc.status !== "0x1") continue;
       let d;
@@ -161,6 +191,9 @@ export async function indexPlatform(db: PGlite, a: PlatformAdapter, rpc: Rpc, rp
       launches += r.rows.length;
     }
   }
+
+  // 1b. who started each launch (append-only, its own table): fills every stored launch not checked yet
+  if (!a.discover) await recordStarters(db, a, rpc);
 
   // 2. activity in every stored pool of this platform version (including the ones just added)
   const pools = (await db.query<{ pool_ref: string; stock_token: string; currency0: string }>("SELECT pool_ref, stock_token, currency0 FROM platform_launches WHERE chain_id=$1 AND platform=$2 AND version=$3", [a.chainId, a.platform, a.version])).rows;
