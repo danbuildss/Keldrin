@@ -57,6 +57,7 @@ nav.kn .kn-dd.open .kn-chev{transform:rotate(225deg) translateY(-1px)}
 nav.kn .kn-dd{position:relative}
 nav.kn .kn-panel{display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:180px;background:#fff;border:1px solid #E3E6EC;border-radius:12px;box-shadow:0 6px 16px rgba(11,11,15,.06);padding:6px}
 nav.kn .kn-dd.open .kn-panel{display:block}
+nav.kn .kn-panel::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px}
 nav.kn .kn-panel a{display:block;padding:8px 12px;border-radius:8px;white-space:nowrap;text-decoration:none;color:#0B0B0F}
 nav.kn .kn-panel a:hover,nav.kn .kn-panel a:focus-visible{background:#F5F5F8;outline:none}
 nav.kn .kn-panel a.on b{color:#0000FF}
@@ -91,8 +92,10 @@ export function nav(active) {
     const b = d.querySelector(".kn-btn");
     // a hover opens the menu just before the click lands: a click right after a hover keeps it open instead of closing it
     b.addEventListener("click", () => { if (!wide()) return; if (d.classList.contains("open") && Date.now() - openedAt > 400) close(); else open(d); });
-    d.addEventListener("mouseenter", () => { if (wide() && matchMedia("(hover: hover)").matches) open(d); });
-    d.addEventListener("mouseleave", () => { if (wide() && matchMedia("(hover: hover)").matches) close(); });
+    // a short grace period before closing, so moving the pointer from the button into the panel never closes it
+    let t;
+    d.addEventListener("mouseenter", () => { clearTimeout(t); if (wide() && matchMedia("(hover: hover)").matches) open(d); });
+    d.addEventListener("mouseleave", () => { if (wide() && matchMedia("(hover: hover)").matches) t = setTimeout(() => { d.classList.remove("open"); d.querySelector(".kn-btn").setAttribute("aria-expanded", "false"); }, 250); });
   }
   const tog = el.querySelector(".kn-toggle");
   const setMobile = (o) => { el.classList.toggle("open", o); tog.setAttribute("aria-expanded", String(o)); tog.textContent = o ? "Close" : "Menu"; };
