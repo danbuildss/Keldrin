@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/hero.svg" alt="keldrin: intelligence for programmable equities. The verified record for tokenized stocks on Base." width="100%">
+  <img src="docs/assets/hero.svg" alt="keldrin: Know a tokenized stock is real before you act on it. The verified record for tokenized stocks on Base." width="100%">
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <strong>Intelligence for programmable equities.</strong> keldrin is the verified record for Coinbase tokenized stocks
+  <strong>Know a tokenized stock is real before you act on it.</strong> keldrin is the verified record for Coinbase tokenized stocks
   on Base: historical NAV (Chainlink, with the round id behind every point), corporate actions (dividends, splits,
   multiplier changes), freshness and onchain DEX prices, through one integration. Every value names its source, and you
   can re-check it yourself.<br/>
