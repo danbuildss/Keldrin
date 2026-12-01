@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>keldrin: Verified Records for Tokenized Equities on Base</title>
+<style>
+@font-face{font-family:Inter;src:url(../../assets/stockid/Inter_400Regular.ttf);font-weight:400}
+@font-face{font-family:Inter;src:url(../../assets/stockid/Inter_600SemiBold.ttf);font-weight:600}
+@font-face{font-family:Inter;src:url(../../assets/stockid/Inter_700Bold.ttf);font-weight:700}
+@font-face{font-family:Mono;src:url(../../assets/stockid/JetBrainsMono_400Regular.ttf)}
+@page{size:8.5in 11in;margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#777;font-family:Inter,sans-serif;color:#0B0B0F;-webkit-font-smoothing:antialiased}
+.page{width:816px;height:1056px;background:#fff;margin:0 auto 24px;padding:44px 56px 0;position:relative;overflow:hidden;font-size:12px;line-height:1.48}
+.top{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:2px solid #0B0B0F;margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;letter-spacing:-.02em}
+.brand svg{width:17px;height:17px}
+.lab{font-family:Mono,monospace;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#555}
+.foot{position:absolute;left:56px;right:56px;bottom:30px;display:flex;justify-content:space-between;border-top:1px solid #0B0B0F;padding-top:9px}
+.sec{display:grid;grid-template-columns:118px minmax(0,1fr);gap:0 26px;margin-bottom:15px}
+.sec .k{font-family:Mono,monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#555;padding-top:3px;border-top:1px solid #0B0B0F}
+.sec .k b{display:block;font-size:26px;letter-spacing:-.02em;color:#0B0B0F;font-weight:400;margin-bottom:4px;line-height:1.1}
+.sec .v{border-top:1px solid #0B0B0F;padding-top:8px}
+h2{font-size:16px;font-weight:700;letter-spacing:-.02em;margin:0 0 6px}
+p{margin:0 0 7px}
+code{font-family:Mono,monospace;font-size:11px}
+.hero{display:grid;grid-template-columns:118px minmax(0,1fr);gap:0 26px;margin-bottom:22px}
+.hero h1{font-size:34px;line-height:1.08;letter-spacing:-.035em;margin:0 0 12px;font-weight:700}
+.hero .meta{font-family:Mono,monospace;font-size:10.5px;color:#555;margin-bottom:16px;letter-spacing:.04em}
+.hero .meta b{color:#0B0B0F;font-weight:400}
+.abstract{background:#0B0B0F;color:#fff;padding:16px 18px;font-size:12.4px;line-height:1.55}
+.abstract .lab{color:#aaa;display:block;margin-bottom:6px}
+.rows{border-top:1px solid #0B0B0F;margin:6px 0 10px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:4px 0;border-bottom:1px dashed #bbb}
+.row:last-child{border-bottom:1px solid #0B0B0F}
+.row .l{flex:1}.row .l small{display:block;color:#666;font-size:10.5px}
+.row .r{font-family:Mono,monospace;font-size:12px;text-align:right;white-space:nowrap}
+.row.big .r{font-size:17px}
+.flow{display:flex;margin:2px 0 4px;font-family:Mono,monospace;font-size:9.6px;letter-spacing:.06em;text-transform:uppercase}
+.flow span{flex:1;border:1.5px solid #0B0B0F;padding:9px 6px;text-align:center;margin-right:-1.5px}
+.flow span.on{background:#0B0B0F;color:#fff}
+.callout{border-left:4px solid #0B0B0F;padding:4px 0 4px 14px;margin:8px 0 10px;font-size:13.2px;font-weight:600;letter-spacing:-.01em}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 10px}
+.tile{border:1.5px solid #0B0B0F;padding:7px 10px}
+.tile code{display:block;font-size:11.5px;margin-bottom:3px}
+.tile span{font-size:11.5px;color:#333}
+ul{margin:0 0 8px;padding-left:16px}li{margin-bottom:4px}
+.src{font-family:Mono,monospace;font-size:10.4px;line-height:1.7}
+</style></head><body>
+
+<div class="page">
+<div class="top"><div class="brand"><svg viewBox="0 0 32 32"><path fill="#0B0B0F" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</div><div class="lab">Research paper 01 · December 2026</div></div>
+<div class="hero"><div></div><div>
+<h1>Verified records for tokenized equities on Base</h1>
+<div class="meta">by <b>@danbuildss</b> · keldrin · @usekeldrin · usekeldrin.co<br>figures as of 1 December 2026</div>
+<div class="abstract"><span class="lab">Abstract</span>Coinbase has registered 435 tokenized stocks for Base, and 173 of them have been issued. Every wallet, app, agent and index built on them depends on the same facts: whether a token is the stock it claims to be, how many shares one token represents today, whether the official price is fresh or simply held because the market is closed, which corporate action is coming, and where the token trades. keldrin produces these facts as records. Each record is read from the chain or an issuer source, re-derived by a separate verifier with its own code and a different data provider, and served only when confirmed. Unknown is a valid answer: a fact that cannot be established is reported as missing, never filled in. This paper reports what the system holds on 1 December 2026, two corrections it made to its own outputs in its first week, a cross-check of a third party's data, and the system's limits.</div>
+</div></div>
+
+<div class="sec"><div class="k"><b>01</b>Why</div><div class="v">
+<h2>A tokenized stock looks like any other token</h2>
+<p>That is the problem. A look-alike can copy a name and an address pattern. A dividend does not arrive as cash but as a change in how many shares a token represents. An official price that has not moved since Friday can be correct, because the market is closed, or wrong, because a feed is late. On launch platforms, a field that anyone can set is easily mistaken for proof of who did what.</p>
+<p>Each of these errors is cheap to make and expensive to act on. An index that rebalances on a stale price, an agent that trades a look-alike, or a dashboard that credits the wrong wallet does damage that a missing value would not.</p>
+<div class="callout">So every fact is a claim that must be proven before it is served, and "we could not establish this" is an answer in its own right.</div>
+<p>The scope is deliberately narrow: Base only, Coinbase tokenized stocks only. Within it, keldrin aims to be the record other software can check rather than trust.</p>
+<p style="margin-top:12px" class="lab">How a fact reaches you</p>
+<div class="flow"><span>Chain + issuer</span><span>Indexer</span><span>Independent verifier</span><span class="on">Confirmed only</span><span>API · MCP · CLI</span></div>
+</div></div>
+<div class="foot"><span class="lab">usekeldrin.co · @danbuildss</span><span class="lab">01 / 05</span></div>
+</div>
+
+<div class="page">
+<div class="top"><div class="brand"><svg viewBox="0 0 32 32"><path fill="#0B0B0F" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</div><div class="lab">Verified records for tokenized equities</div></div>
+
+<div class="sec"><div class="k"><b>02</b>Records</div><div class="v">
+<h2>One fact, its exact value, its source, its state</h2>
+<p>Values are kept exact: multipliers as integers scaled by 10<sup>18</sup>, price points with their oracle round ids, market reads with the block they were read at, filings with their link. Storage is append-only, so a correction is a new revision, never an edit.</p>
+<div class="rows">
+<div class="row"><div class="l">Identity<small>Coinbase registry ↔ chain</small></div><div class="r">435 tokens</div></div>
+<div class="row"><div class="l">Issuance<small>token supply onchain</small></div><div class="r">173 issued</div></div>
+<div class="row"><div class="l">Official NAV<small>Chainlink NAV feeds</small></div><div class="r">13 feeds · 37,313 rounds</div></div>
+<div class="row"><div class="l">Corporate actions<small>multiplier events ↔ issuer ↔ SEC</small></div><div class="r">13 applied · 54 on calendar</div></div>
+<div class="row"><div class="l">DEX markets<small>independently verified pools</small></div><div class="r">759 pools · 82 tokens</div></div>
+<div class="row"><div class="l">Onchain adoption<small>launch platforms</small></div><div class="r">9,061 launches</div></div>
+<div class="row"><div class="l">Holders<small>every transfer since the first mint</small></div><div class="r">78,858 wallets</div></div>
+</div>
+</div></div>
+
+<div class="sec"><div class="k"><b>03</b>Identity</div><div class="v">
+<h2>The address prefix is never evidence</h2>
+<p>A token is treated as a stock only when Coinbase's registry and the chain agree on its contract, symbol, decimals and multiplier. Coinbase stocks have addresses beginning <code>0xB2000000…</code>, but so do tokens created through Base's B20 factory by other parties, including launchpad tokens.</p>
+<p>This rule decides real cases. On one launch platform, 55 launches are paired with a token named "Coinbase Global Inc." with the symbol COINc. It has zero supply and does not appear in Coinbase's registry, so keldrin does not count those launches until its identity is established. A token that fails its identity check receives nothing beyond its registry entry: no price, no events, no adoption figures.</p>
+</div></div>
+
+<div class="sec"><div class="k"><b>04</b>Freshness</div><div class="v">
+<h2>Closed market or late feed: two different answers</h2>
+<p>Official NAV feeds update during US market hours and hold their last value while the market is closed. A Saturday price that has not moved is expected; a Tuesday price that has not moved for hours is not. keldrin judges each feed against its own verified update rhythm.</p>
+<div class="grid2">
+<div class="tile"><code>expected_closed</code><span>Market closed. The NAV is held as designed.</span></div>
+<div class="tile"><code>unexpectedly_stale</code><span>The NAV should have updated and did not.</span></div>
+</div>
+<p>A NAV-to-DEX gap measured against a NAV that should have updated would mislead, so keldrin withholds it. A gap that opens while the market is closed is reported with <code>gap_reflects_market_closure</code>, so the consumer decides whether to act.</p>
+</div></div>
+<div class="foot"><span class="lab">usekeldrin.co · @danbuildss</span><span class="lab">02 / 05</span></div>
+</div>
+
+<div class="page">
+<div class="top"><div class="brand"><svg viewBox="0 0 32 32"><path fill="#0B0B0F" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</div><div class="lab">Verified records for tokenized equities</div></div>
+
+<div class="sec"><div class="k"><b>05</b>Corporate actions</div><div class="v">
+<h2>A dividend changes the multiplier, not your balance</h2>
+<p>A dividend on a Coinbase tokenized stock is not paid in cash. Holders keep the same number of tokens and the multiplier, the number of shares one token represents, rises. keldrin matches each multiplier change onchain to the issuer's record and the company's SEC filing, and quotes the filing.</p>
+<div class="rows">
+<div class="row"><div class="l"><b>CAKEc dividend</b><small>$0.30 per share · record 10 Nov · payable 24 Nov · SEC filing linked</small></div><div class="r">verified, matched</div></div>
+<div class="row"><div class="l">Multiplier before</div><div class="r">1.000000000000000000</div></div>
+<div class="row"><div class="l">Multiplier after</div><div class="r">1.001716356027849111</div></div>
+<div class="row"><div class="l">Applied onchain</div><div class="r">24 Nov 2026 · 17:39:53 UTC</div></div>
+</div>
+<p>The official NAV already includes the multiplier; software that applies it again counts the dividend twice. keldrin therefore publishes the multiplier history as its own record. All 435 registered stocks are monitored; 13 actions have been applied and confirmed, and the forward calendar holds 54 entries, 13 of them with a confirmed date.</p>
+</div></div>
+
+<div class="sec"><div class="k"><b>06</b>Verification</div><div class="v">
+<h2>A second opinion from the same code proves nothing</h2>
+<p>Two code paths produce every served fact. The indexer reads the chain and the issuer sources. A separate verifier re-derives each fact with its own code, its own pinned contract addresses, its own event decoding and its own database login, which can only add reviews. Pool, NAV and receipt checks use a different data provider from the indexer. Recounts are exact: the verifier counts launches and trades itself, compares them with what was stored, and re-reads a sample of stored trades from their receipts.</p>
+<div class="grid2">
+<div class="tile"><code>CONFIRMED</code><span>Served.</span></div>
+<div class="tile"><code>REJECTED · UNSURE</code><span>Never served. Unreadable sources are retried.</span></div>
+</div>
+<p>Anyone can repeat the checks: <code>npx keldrin verify-nav</code> and <code>verify-dex</code> re-derive published values from the chain, and every response names its source.</p>
+</div></div>
+
+<div class="sec"><div class="k"><b>07</b>Fail closed</div><div class="v">
+<h2>Missing data never produces a pass</h2>
+<p>keldrin's Asset Check answers in one call what an app or agent should know before acting on a token: identity, issuance, the official NAV and its freshness, the session, a verified DEX price, the NAV-to-DEX gap, liquidity, corporate actions within seven days and the multiplier. Its status follows fixed rules, in order: <code>verification_failed</code> if any check fails, <code>insufficient_information</code> if any is unknown, <code>review_required</code> if any needs review, and <code>all_checks_passed</code> only when every check passes.</p>
+<p>The second rule was tightened in launch week. A stock with an official NAV but no usable DEX price, gap or depth could reach a pass, which was true of TSLAc on 30 November. It now cannot. The check never states that a trade is safe; it reports facts, and the caller decides.</p>
+</div></div>
+<div class="foot"><span class="lab">usekeldrin.co · @danbuildss</span><span class="lab">03 / 05</span></div>
+</div>
+
+<div class="page">
+<div class="top"><div class="brand"><svg viewBox="0 0 32 32"><path fill="#0B0B0F" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</div><div class="lab">Verified records for tokenized equities</div></div>
+
+<div class="sec"><div class="k"><b>08</b>Attribution</div><div class="v">
+<h2>Credit goes to the wallet that acted</h2>
+<p>Launch platforms record a "creator" for each token. On Clanker, whoever starts a launch can name any wallet as its creator. When a builder told us his keldrin profile credited him with a launch he had not made, we checked every stock-paired Clanker launch against the wallet that actually sent it.</p>
+<div class="rows">
+<div class="row big"><div class="l">Launches started by a different wallet than the named creator<small>stock-paired Clanker launches, 30 Nov 2026</small></div><div class="r">104 / 551</div></div>
+<div class="row big"><div class="l">Wallets shown as builders that had never launched<small>corrected the same day</small></div><div class="r">79 / 295</div></div>
+<div class="row big"><div class="l">Wallets that started a launch themselves<small>Clanker and BaseStonk, today</small></div><div class="r">602</div></div>
+</div>
+<p>Third-party data is used to find and cross-check, never as the record. When BaseStonk shared its API, keldrin read all of BaseStonk's launches from the chain itself. The two agreed on 933 of 934 stock-paired launches with no field differences; the one launch missing from the API is on chain, and keldrin keeps it.</p>
+</div></div>
+
+<div class="sec"><div class="k"><b>09</b>Results</div><div class="v">
+<h2>What the record holds</h2>
+<div class="rows">
+<div class="row"><div class="l">Coinbase tokenized stocks registered for Base</div><div class="r">435</div></div>
+<div class="row"><div class="l">Issued onchain<small>Coinbase's own API agrees · 138 one week earlier</small></div><div class="r">173</div></div>
+<div class="row"><div class="l">Official NAV feeds, independently confirmed</div><div class="r">13 / 13</div></div>
+<div class="row"><div class="l">NAV rounds indexed since 3 Aug 2026</div><div class="r">37,313</div></div>
+<div class="row"><div class="l">Verified DEX pools</div><div class="r">759 · 82 stocks</div></div>
+<div class="row"><div class="l">Wallets that have held a Coinbase tokenized stock</div><div class="r">78,858</div></div>
+</div>
+<div class="rows">
+<div class="row"><div class="l"><b>Launch platform</b></div><div class="r"><b>launches · trades · stocks</b></div></div>
+<div class="row"><div class="l">Bankr</div><div class="r">7,574 · 132,562 · 37</div></div>
+<div class="row"><div class="l">BaseStonk</div><div class="r">934 · 11,242 · 55</div></div>
+<div class="row"><div class="l">Clanker v5</div><div class="r">553 · 5,630 · 53</div></div>
+<div class="row"><div class="l"><b>Total</b></div><div class="r"><b>9,061 · 149,434</b></div></div>
+</div>
+<p>Launch counts include only pools that passed independent review, within verified block windows. Two audits accompany the figures: profiles for 25 random wallets re-derived from raw chain data without keldrin's database matched 25 of 25, and a sample of 61 BaseStonk pools reviewed on a second data provider confirmed 61 of 61.</p>
+</div></div>
+<div class="foot"><span class="lab">usekeldrin.co · @danbuildss</span><span class="lab">04 / 05</span></div>
+</div>
+
+<div class="page">
+<div class="top"><div class="brand"><svg viewBox="0 0 32 32"><path fill="#0B0B0F" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</div><div class="lab">Verified records for tokenized equities</div></div>
+
+<div class="sec"><div class="k"><b>10</b>Limits</div><div class="v">
+<h2>Stated plainly</h2>
+<ul>
+<li>Base only, and Coinbase tokenized stocks only. Other issuers are not covered.</li>
+<li>Only 13 of the 173 issued stocks have an official Chainlink NAV feed. For the rest there is no official price to report, and keldrin does not invent one.</li>
+<li>Indexed facts refresh once a day, so they can be up to a day old. Prices, NAV freshness and the market session are read live at request time.</li>
+<li>Some newly listed stocks trade through a shared liquidity contract that settles through aggregators rather than pools. Those trades are not yet priced by keldrin.</li>
+<li>Launch volume is measured in stock tokens, not dollars; for Bankr and BaseStonk only gross volume is measured.</li>
+<li>An address is not a person: holder counts are counts of addresses.</li>
+<li>keldrin is not an oracle, an exchange or an adviser. Its records are facts with provenance, not investment advice.</li>
+</ul>
+</div></div>
+
+<div class="sec"><div class="k"><b>11</b>Access</div><div class="v">
+<h2>Free to read, no key</h2>
+<p>Records are served through a REST API, an MCP server with 13 tools for AI agents, and a command-line client. Two one-call answers, a snapshot of every verified stock and a full report on one stock, are free three times a day per client, then $0.05 in USDC on Base through x402. A weekly report, <i>State of Tokenized Equities</i>, is published from the same records, and its numbers are never edited by hand.</p>
+</div></div>
+
+<div class="sec"><div class="k"><b>12</b>Conclusion</div><div class="v">
+<h2>Smaller and more accurate</h2>
+<p>Tokenized equities move stock ownership onto a chain, but the facts about them still have to be established one by one. keldrin establishes them as records with their sources, re-derives each on a separate path, and serves only what it can prove. In its first week it corrected two of its own outputs, a pass that hid missing data and a badge that trusted a field anyone can set, and it found a launch that a third party's index had missed. Each correction made the record smaller and more accurate. That is the trade we intend to keep making.</p>
+</div></div>
+
+<div class="sec"><div class="k"><b>—</b>Sources</div><div class="v">
+<p class="src">Coinbase tokenized stocks registry · api.coinbase.com/v1/tokenized-stocks<br>Base mainnet (chain 8453): token contracts, Chainlink NAV feeds, Uniswap v4 PoolManager, launch platform contracts<br>SEC EDGAR: dividend declarations, linked from each corporate-action record<br>Live figures: usekeldrin.co/v1/stats · /v1/pairs/overview · /v1/calendar · /v1/stockid/stats<br>Methods: usekeldrin.co/docs#verification · research notes in the public repository</p>
+</div></div>
+<div class="foot"><span class="lab">usekeldrin.co · @danbuildss</span><span class="lab">05 / 05</span></div>
+</div>
+
+</body></html>
