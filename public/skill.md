@@ -1,11 +1,11 @@
 ---
 name: keldrin
-description: Intelligence for programmable equities. The verified record for Coinbase tokenized stocks on Base (chain 8453). Corporate actions (dividends, splits, multiplier changes) with SEC and onchain evidence, official Chainlink NAV history with round ids, market context (US session, NAV freshness, DEX gap) and live onchain DEX prices. Free API, remote MCP and CLI; one-call snapshot and report with 3 free tries a day, then $0.05 USDC on Base via x402. Facts with provenance, not advice.
+description: Know a tokenized stock is real before you act on it. The verified record for Coinbase tokenized stocks on Base (chain 8453). Corporate actions (dividends, splits, multiplier changes) with SEC and onchain evidence, official Chainlink NAV history with round ids, market context (US session, NAV freshness, DEX gap) and live onchain DEX prices. Free API, remote MCP and CLI; one-call snapshot and report with 3 free tries a day, then $0.05 USDC on Base via x402. Facts with provenance, not advice.
 ---
 
 # keldrin: the verified record for tokenized stocks on Base
 
-Intelligence for programmable equities. Research once, verify independently, serve many: historical NAV, corporate actions, market intelligence and verifiable financial data through one integration, so you don't rebuild that infrastructure yourself.
+Know a tokenized stock is real before you act on it. Research once, verify independently, serve many: historical NAV, corporate actions, market intelligence and verifiable financial data through one integration, so you don't rebuild that infrastructure yourself.
 
 keldrin tells you what happened, what is coming and what a Coinbase tokenized stock on Base is worth, and how fresh that is. Every value names its source (a Chainlink round id, an SEC filing, an onchain transaction or a DEX pool at a block). Corporate-action records are independently re-verified before they are served; NAV feeds and DEX pools are served only after an independent check of the feed or pool, and their live values are read onchain at request time (re-check them yourself with `verify-nav` / `verify-dex`).
 

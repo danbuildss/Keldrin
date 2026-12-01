@@ -1,6 +1,6 @@
 # keldrin developer quick start (5 minutes)
 
-Stop rebuilding financial data infrastructure. Integrate keldrin: intelligence for programmable equities.
+Stop rebuilding financial data infrastructure. Integrate keldrin: know a tokenized stock is real before you act on it.
 
 Free, keyless, server-side friendly. Base URL: `https://usekeldrin.co`. Tokens are addressed by contract
 address (preferred) or exact symbol where noted. Full field guide: [/skill.md](https://usekeldrin.co/skill.md) ·
