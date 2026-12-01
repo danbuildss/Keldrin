@@ -203,8 +203,9 @@ export async function indexPlatform(db: PGlite, a: PlatformAdapter, rpc: Rpc, rp
   let trades = 0;
   for (let i = 0; i < ids.length; i += POOL_ID_GROUP) {
     const group = ids.slice(i, i + POOL_ID_GROUP);
-    const sl: RawLog[] = [];
-    for (const f of [a.swapFilter, ...(a.extraSwapFilters ?? [])]) sl.push(...(await getLogsAdaptive(rpc, f, group, from, to)));
+    // concat, never push(...arr): one busy group can return more logs than a call's argument limit
+    let sl: RawLog[] = [];
+    for (const f of [a.swapFilter, ...(a.extraSwapFilters ?? [])]) sl = sl.concat(await getLogsAdaptive(rpc, f, group, from, to));
     const st = await blockTimes(rpc, sl);
     const fl = a.feeFilter ? await getLogsAdaptive(rpc, a.feeFilter, group, from, to) : [];
     const ft = await blockTimes(rpc, fl);
