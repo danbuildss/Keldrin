@@ -13161,13 +13161,21 @@ async function callTool(db2, name, args, client) {
       case "get_adoption": {
         const out = await assetAdoption(db2, await resolveToken(db2, args.token));
         return toolResult(out, (b) => {
-          const p = b.data.by_platform[0];
-          return p ? `${b.data.symbol}: ${p.launches} verified ${p.platform} ${p.version} launch(es) paired with it, ${p.pools_traded} traded; ${p.swaps.all} swaps (${p.swaps["24h"]} in 24h), stock-side volume ${p.stock_volume_gross.all} ${b.data.symbol} gross, through block ${b.meta.platforms[0]?.verified_through_block}. Not a price for the stock.` : `${b.data.symbol}: no verified platform launches${b.data.unavailable_reason ? ` (${b.data.unavailable_reason})` : ""}.`;
+          const ps = b.data.by_platform ?? [];
+          const p = ps[0];
+          const sum = (f) => ps.reduce((t, x) => t + (Number(f(x)) || 0), 0);
+          const vol2 = ps.reduce((t, x) => t + (Number(x.stock_volume_gross?.all) || 0), 0);
+          const blocks = (b.meta.platforms ?? []).map((x) => Number(x.verified_through_block)).filter((n2) => n2 > 0);
+          return p ? `${b.data.symbol}: ${sum((x) => x.launches)} verified launch(es) paired with it (${ps.map((x) => `${x.label ?? x.platform} ${x.launches}`).join(" \xB7 ")}), ${sum((x) => x.pools_traded)} traded; ${sum((x) => x.swaps.all)} swaps (${sum((x) => x.swaps["24h"])} in 24h), stock-side volume ${Number(vol2.toFixed(8))} ${b.data.symbol} gross${blocks.length ? `, through block ${Math.min(...blocks)}` : ""}. Not a price for the stock.` : `${b.data.symbol}: no verified platform launches${b.data.unavailable_reason ? ` (${b.data.unavailable_reason})` : ""}.`;
         });
       }
       case "list_stock_pairs": {
         const out = await pairsOverview(db2, new URLSearchParams(typeof args.platform === "string" ? { platform: args.platform } : {}));
-        return toolResult(out, (b) => `${b.meta.totals.stocks} stock(s) with verified launches: ${b.meta.totals.launches} launches, ${b.meta.totals.swaps_all} swaps. Top by swaps: ${b.data.slice(0, 5).map((r) => `${r.symbol} ${r.swaps.all}`).join(", ") || "none"}. Facts, not a ranking.`);
+        return toolResult(out, (b) => `${b.meta.totals.stocks} stock(s) with verified launches: ${b.meta.totals.launches} launches, ${b.meta.totals.swaps_all} swaps. Top by swaps: ${(() => {
+          const m = /* @__PURE__ */ new Map();
+          for (const r of b.data) m.set(r.symbol, (m.get(r.symbol) ?? 0) + Number(r.swaps.all || 0));
+          return [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5).map(([sym, n2]) => `${sym} ${n2}`).join(", ") || "none";
+        })()} (all platforms). Facts, not a ranking.`);
       }
       case "get_market_context": {
         if (!navOn) return toolResult(navOff, () => "");

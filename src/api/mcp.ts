@@ -100,13 +100,18 @@ async function callTool(db: PGlite, name: unknown, args: Record<string, unknown>
       case "get_adoption": {
         const out = await assetAdoption(db, await resolveToken(db, args.token));
         return toolResult(out, (b) => {
-          const p = b.data.by_platform[0];
-          return p ? `${b.data.symbol}: ${p.launches} verified ${p.platform} ${p.version} launch(es) paired with it, ${p.pools_traded} traded; ${p.swaps.all} swaps (${p.swaps["24h"]} in 24h), stock-side volume ${p.stock_volume_gross.all} ${b.data.symbol} gross, through block ${b.meta.platforms[0]?.verified_through_block}. Not a price for the stock.` : `${b.data.symbol}: no verified platform launches${b.data.unavailable_reason ? ` (${b.data.unavailable_reason})` : ""}.`;
+          // every platform, not only the first (2026-12-01: the summary named Clanker alone for NVDAc)
+          const ps: any[] = b.data.by_platform ?? [];
+          const p = ps[0];
+          const sum = (f: (x: any) => number) => ps.reduce((t, x) => t + (Number(f(x)) || 0), 0);
+          const vol = ps.reduce((t, x) => t + (Number(x.stock_volume_gross?.all) || 0), 0);
+          const blocks = (b.meta.platforms ?? []).map((x: any) => Number(x.verified_through_block)).filter((n: number) => n > 0);
+          return p ? `${b.data.symbol}: ${sum((x) => x.launches)} verified launch(es) paired with it (${ps.map((x) => `${x.label ?? x.platform} ${x.launches}`).join(" · ")}), ${sum((x) => x.pools_traded)} traded; ${sum((x) => x.swaps.all)} swaps (${sum((x) => x.swaps["24h"])} in 24h), stock-side volume ${Number(vol.toFixed(8))} ${b.data.symbol} gross${blocks.length ? `, through block ${Math.min(...blocks)}` : ""}. Not a price for the stock.` : `${b.data.symbol}: no verified platform launches${b.data.unavailable_reason ? ` (${b.data.unavailable_reason})` : ""}.`;
         });
       }
       case "list_stock_pairs": {
         const out = await pairsOverview(db, new URLSearchParams(typeof args.platform === "string" ? { platform: args.platform } : {}));
-        return toolResult(out, (b) => `${b.meta.totals.stocks} stock(s) with verified launches: ${b.meta.totals.launches} launches, ${b.meta.totals.swaps_all} swaps. Top by swaps: ${b.data.slice(0, 5).map((r: any) => `${r.symbol} ${r.swaps.all}`).join(", ") || "none"}. Facts, not a ranking.`);
+        return toolResult(out, (b) => `${b.meta.totals.stocks} stock(s) with verified launches: ${b.meta.totals.launches} launches, ${b.meta.totals.swaps_all} swaps. Top by swaps: ${(() => { const m = new Map<string, number>(); for (const r of b.data as any[]) m.set(r.symbol, (m.get(r.symbol) ?? 0) + Number(r.swaps.all || 0)); return [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5).map(([sym, n]) => `${sym} ${n}`).join(", ") || "none"; })()} (all platforms). Facts, not a ranking.`);
       }
       case "get_market_context": {
         if (!navOn) return toolResult(navOff, () => "");
