@@ -360,7 +360,7 @@ fetch("/v1/stockid/stats").then((r) => r.json()).then((j) => {
     // live count from the holder index (never a number typed into the page)
     $("#snaphead").textContent = `${fmt(s.wallets_ever)} wallets. Where do you fit?`;
     $("#snap").innerHTML = [
-      [s.wallets_ever, "wallets have held a Coinbase tokenized stock"], [s.pioneers, "Equity Pioneers (first 7 days)"], [s.builders, "Stock Builders (Clanker, BaseStonk)"],
+      [s.wallets_ever, "wallets have held a Coinbase tokenized stock"], [s.pioneers, "Equity Pioneers (first 7 days)"], [s.builders, "Stock Builders (Clanker, BaseStonk, o1, Sento)"],
       [s.diversified, "hold 5+ stocks now"], [s.holders, "hold 2–4 stocks"], [s.specialists, "hold exactly 1 stock"],
     ].map(([v, l]) => `<div><b data-to="${Number(v)}">${reduce ? fmt(v) : "0"}</b><span>${esc(l)}</span></div>`).join("");
     for (const b of $("#snap").querySelectorAll("b[data-to]")) seen.observe(b);

@@ -26,7 +26,9 @@ import { RPC_URL } from "./config.ts";
 import { indexPlatform } from "./pipeline/platforms/core.ts";
 import { ADAPTERS } from "./pipeline/platforms/registry.ts";
 import { verifyPools, verifyScans } from "./verify/platformVerify.ts";
-import { verifyBankrPools, verifyBankrScans } from "./verify/bankrVerify.ts";
+import { DOPPLER_APPS, verifyBankrPools, verifyBankrScans } from "./verify/bankrVerify.ts";
+import { verifyO1Pools, verifyO1Scans } from "./verify/o1Verify.ts";
+import { verifySentoMarkets, verifySentoScans } from "./verify/sentoVerify.ts";
 import { verifyBaseStonkPools, verifyBaseStonkScans } from "./verify/basestonkVerify.ts";
 
 const args = process.argv.slice(2);
@@ -408,11 +410,20 @@ async function platformsVerifyCmd() {
   const bPools = await verifyBankrPools(db);
   const bScans = await verifyBankrScans(db, (m, p) => chainRpc(m, p));
   console.log(`platforms-verify bankr:doppler: pools ${JSON.stringify(bPools)}; scan windows ${JSON.stringify(bScans)}`);
+  const fPools = await verifyBankrPools(db, undefined, undefined, DOPPLER_APPS.feelcash);
+  const fScans = await verifyBankrScans(db, (m, p) => chainRpc(m, p), undefined, undefined, undefined, DOPPLER_APPS.feelcash);
+  console.log(`platforms-verify feelcash:doppler: pools ${JSON.stringify(fPools)}; scan windows ${JSON.stringify(fScans)}`);
   const sPools = await verifyBaseStonkPools(db);
   const sScans = await verifyBaseStonkScans(db, (m, p) => chainRpc(m, p));
   console.log(`platforms-verify basestonk:launchers: pools ${JSON.stringify(sPools)}; scan windows ${JSON.stringify(sScans)}`);
+  const oPools = await verifyO1Pools(db);
+  const oScans = await verifyO1Scans(db, (m, p) => chainRpc(m, p));
+  console.log(`platforms-verify o1:launchpad: pools ${JSON.stringify(oPools)}; scan windows ${JSON.stringify(oScans)}`);
+  const nPools = await verifySentoMarkets(db);
+  const nScans = await verifySentoScans(db, (m, p) => chainRpc(m, p));
+  console.log(`platforms-verify sento:launchpad: markets ${JSON.stringify(nPools)}; scan windows ${JSON.stringify(nScans)}`);
   await db.close();
-  if (pools.REJECTED || scans.REJECTED || bPools.REJECTED || bScans.REJECTED || sPools.REJECTED || sScans.REJECTED) process.exit(1);
+  if (pools.REJECTED || scans.REJECTED || bPools.REJECTED || bScans.REJECTED || fPools.REJECTED || fScans.REJECTED || oPools.REJECTED || oScans.REJECTED || nPools.REJECTED || nScans.REJECTED || sPools.REJECTED || sScans.REJECTED) process.exit(1);
 }
 
 /** Strategy v2 Phase 5: generate the weekly "State of Tokenized Equities" dataset when the latest edition is older

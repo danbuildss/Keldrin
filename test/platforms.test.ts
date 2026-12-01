@@ -264,6 +264,24 @@ test("bankr verifier: a Bankr pool is CONFIRMED; another integrator, stock or ho
   assert.ok(judgeBankrPool(p, null, slot0).some((c) => c.verdict === "UNSURE"), "unreadable is UNSURE, never CONFIRMED");
 });
 
+test("feel.cash: same Doppler rails, its own integrator; each app's verifier rejects the other's launches", async () => {
+  const { FEELCASH_DOPPLER, feelcashDoppler, bankrDoppler } = await import("../src/pipeline/platforms/bankr.ts");
+  const { DOPPLER_APPS } = await import("../src/verify/bankrVerify.ts");
+  const { ADAPTERS } = await import("../src/pipeline/platforms/registry.ts");
+  assert.equal(ADAPTERS["feelcash:doppler"], feelcashDoppler);
+  assert.equal(feelcashDoppler.platform, "feelcash");
+  assert.equal(bankrDoppler.contracts.bankr_integrator, BANKR.integrator, "Bankr's pinned contracts unchanged");
+  // the indexer's pin and the verifier's own pin agree, and match Feel.cash's documented integrator
+  assert.equal(FEELCASH_DOPPLER.integrator, "0x3879b1ee8389ffefb7afd51b1bafb9faf23d6699");
+  assert.equal(DOPPLER_APPS.feelcash.integrator, FEELCASH_DOPPLER.integrator);
+  const [c0, c1] = [BK_TOKEN, BK_STOCK].sort();
+  const id = v4PoolId({ currency0: c0, currency1: c1, fee: 8388608, tickSpacing: 200, hooks: BK_HOOK });
+  const p = { pool_ref: id, community_token: BK_TOKEN, stock_token: BK_STOCK, currency0: c0, currency1: c1, fee: 8388608, tick_spacing: 200, hooks: BK_HOOK, stock_ok: true };
+  const slot0 = "0x" + hw(123n) + hw(0n);
+  assert.ok(judgeBankrPool(p, assetData(FEELCASH_DOPPLER.integrator), slot0, DOPPLER_APPS.feelcash).every((c) => c.verdict === "CONFIRMED"));
+  assert.ok(judgeBankrPool(p, assetData(BANKR.integrator), slot0, DOPPLER_APPS.feelcash).some((c) => c.verdict === "REJECTED" && /Feel\.cash's integrator/.test(c.claim)));
+});
+
 test("adoption overview: sort=7d ranks by the last 7 days and reports launches_7d", async () => {
   const { db } = await indexedAndReviewed();
   try {

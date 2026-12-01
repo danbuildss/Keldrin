@@ -1528,7 +1528,7 @@ var init_utils2 = __esm({
     init_assert();
     u32 = (arr) => new Uint32Array(arr.buffer, arr.byteOffset, Math.floor(arr.byteLength / 4));
     isLE = /* @__PURE__ */ (() => new Uint8Array(new Uint32Array([287454020]).buffer)[0] === 68)();
-    byteSwap = (word5) => word5 << 24 & 4278190080 | word5 << 8 & 16711680 | word5 >>> 8 & 65280 | word5 >>> 24 & 255;
+    byteSwap = (word7) => word7 << 24 & 4278190080 | word7 << 8 & 16711680 | word7 >>> 8 & 65280 | word7 >>> 24 & 255;
     Hash = class {
       // Safe version that clones internal state
       clone() {
@@ -12223,87 +12223,93 @@ function decodeCreate(l) {
   if (l.address.toLowerCase() !== BANKR.airlock || l.topics[0] !== BANKR_TOPICS.create || l.topics.length < 2) return null;
   return { asset: addrWord2(l.data, 0), numeraire: addrOf2(l.topics[1]), initializer: addrWord2(l.data, 1), block: BigInt(l.blockNumber), tx: l.transactionHash.toLowerCase(), time: l.blockTimestamp ? Number(BigInt(l.blockTimestamp)) : null, index: Number(BigInt(l.logIndex)) };
 }
-var bankrDoppler = {
-  platform: "bankr",
-  version: "doppler",
-  label: "Bankr",
-  chainId: 8453,
-  startBlock: BANKR.firstStockLaunchBlock,
-  liquidityModel: "doppler_v4_hook",
-  contracts: { airlock: BANKR.airlock, bankr_integrator: BANKR.integrator, pool_manager: BANKR.poolManager, state_view: BANKR.stateView },
-  launchFilter: { address: BANKR.airlock, topic0: BANKR_TOPICS.create },
-  decodeLaunch: () => null,
-  completeLaunch: () => {
-    throw new Error("bankr: launches are found by discover()");
-  },
-  async discover(ctx) {
-    const stockTopics = [...ctx.stocks].map(pad32);
-    const creates = [];
-    for (let i = 0; i < stockTopics.length; i += 100) {
-      for (const l of await ctx.getLogs({ address: BANKR.airlock, topic0: BANKR_TOPICS.create }, stockTopics.slice(i, i + 100), ctx.from, ctx.to, null)) {
-        const c = decodeCreate(l);
-        if (c && ctx.stocks.has(c.numeraire)) creates.push(c);
+var BANKR_DOPPLER = { platform: "bankr", label: "Bankr", integrator: BANKR.integrator, attribution: "Doppler integrator = Bankr (confirmed 2026-11-28 against Bankr's public launch API)" };
+var FEELCASH_DOPPLER = { platform: "feelcash", label: "Feel.cash", integrator: "0x3879b1ee8389ffefb7afd51b1bafb9faf23d6699", attribution: "Doppler integrator = Feel.cash (Feel.cash's contracts docs; 80 of 80 sampled launches official in its public API, 2026-12-01)" };
+function dopplerAdapter(app) {
+  return {
+    platform: app.platform,
+    version: "doppler",
+    label: app.label,
+    chainId: 8453,
+    startBlock: BANKR.firstStockLaunchBlock,
+    liquidityModel: "doppler_v4_hook",
+    contracts: { airlock: BANKR.airlock, [`${app.platform}_integrator`]: app.integrator, pool_manager: BANKR.poolManager, state_view: BANKR.stateView },
+    launchFilter: { address: BANKR.airlock, topic0: BANKR_TOPICS.create },
+    decodeLaunch: () => null,
+    completeLaunch: () => {
+      throw new Error(`${app.platform}: launches are found by discover()`);
+    },
+    async discover(ctx) {
+      const stockTopics = [...ctx.stocks].map(pad32);
+      const creates = [];
+      for (let i = 0; i < stockTopics.length; i += 100) {
+        for (const l of await ctx.getLogs({ address: BANKR.airlock, topic0: BANKR_TOPICS.create }, stockTopics.slice(i, i + 100), ctx.from, ctx.to, null)) {
+          const c = decodeCreate(l);
+          if (c && ctx.stocks.has(c.numeraire)) creates.push(c);
+        }
       }
-    }
-    if (!creates.length) return { launches: [], skipped: 0 };
-    const data = await assetDataMany(ctx.rpc, creates.map((c) => c.asset), ctx.to);
-    const mine = creates.map((c, i) => ({ c, d: data[i] })).filter((x) => x.d && x.d.integrator === BANKR.integrator && x.d.numeraire === x.c.numeraire && x.d.poolInitializer === x.c.initializer);
-    const skipped = creates.length - mine.length;
-    const pools = /* @__PURE__ */ new Map();
-    for (let i = 0; i < mine.length; i += 100) {
-      const g = mine.slice(i, i + 100);
-      const topics = g.map((x) => pad32(x.c.asset));
-      const lo = g.reduce((m, x) => x.c.block < m ? x.c.block : m, g[0].c.block), hi = g.reduce((m, x) => x.c.block > m ? x.c.block : m, g[0].c.block);
-      for (const order of [[BANKR_TOPICS.initialize, null, topics, null], [BANKR_TOPICS.initialize, null, null, topics]]) {
-        for (const l of await ctx.getLogs({ address: BANKR.poolManager, topic0: BANKR_TOPICS.initialize }, null, lo, hi, order)) pools.set(l.transactionHash.toLowerCase() + "|" + addrOf2(l.topics[2]) + "|" + addrOf2(l.topics[3]), l);
+      if (!creates.length) return { launches: [], skipped: 0 };
+      const data = await assetDataMany(ctx.rpc, creates.map((c) => c.asset), ctx.to);
+      const mine = creates.map((c, i) => ({ c, d: data[i] })).filter((x) => x.d && x.d.integrator === app.integrator && x.d.numeraire === x.c.numeraire && x.d.poolInitializer === x.c.initializer);
+      const skipped = creates.length - mine.length;
+      const pools = /* @__PURE__ */ new Map();
+      for (let i = 0; i < mine.length; i += 100) {
+        const g = mine.slice(i, i + 100);
+        const topics = g.map((x) => pad32(x.c.asset));
+        const lo = g.reduce((m, x) => x.c.block < m ? x.c.block : m, g[0].c.block), hi = g.reduce((m, x) => x.c.block > m ? x.c.block : m, g[0].c.block);
+        for (const order of [[BANKR_TOPICS.initialize, null, topics, null], [BANKR_TOPICS.initialize, null, null, topics]]) {
+          for (const l of await ctx.getLogs({ address: BANKR.poolManager, topic0: BANKR_TOPICS.initialize }, null, lo, hi, order)) pools.set(l.transactionHash.toLowerCase() + "|" + addrOf2(l.topics[2]) + "|" + addrOf2(l.topics[3]), l);
+        }
       }
-    }
-    const times = /* @__PURE__ */ new Map();
-    for (const x of mine) if (x.c.time !== null) times.set(x.c.block, x.c.time);
-    for (const b of new Set(mine.filter((x) => !times.has(x.c.block)).map((x) => x.c.block))) {
-      const blk = await ctx.rpc("eth_getBlockByNumber", ["0x" + b.toString(16), false]);
-      if (!blk) throw new Error(`block ${b} unavailable`);
-      times.set(b, Number(BigInt(blk.timestamp)));
-    }
-    const launches = [];
-    const rejected = [];
-    for (const { c, d } of mine) {
-      const [c0, c1] = [c.asset, c.numeraire].sort();
-      const init = pools.get(c.tx + "|" + c0 + "|" + c1);
-      if (!init || addrWord2(init.data, 2) !== c.initializer) {
-        rejected.push({ pool_ref: "asset:" + c.asset, reason: !init ? "no Uniswap v4 Initialize for the asset and stock in the launch transaction" : `pool hook ${addrWord2(init.data, 2)} is not the launch's initializer ${c.initializer}` });
-        continue;
+      const times = /* @__PURE__ */ new Map();
+      for (const x of mine) if (x.c.time !== null) times.set(x.c.block, x.c.time);
+      for (const b of new Set(mine.filter((x) => !times.has(x.c.block)).map((x) => x.c.block))) {
+        const blk = await ctx.rpc("eth_getBlockByNumber", ["0x" + b.toString(16), false]);
+        if (!blk) throw new Error(`block ${b} unavailable`);
+        times.set(b, Number(BigInt(blk.timestamp)));
       }
-      c.time = times.get(c.block);
-      launches.push({
-        community_token: c.asset,
-        quote: c.numeraire,
-        pool_ref: init.topics[1].toLowerCase(),
-        creator: "",
-        supply_raw: d.totalSupply,
-        currency0: c0,
-        currency1: c1,
-        fee: Number(word3(init.data, 0)),
-        tick_spacing: Number(int2562(word3(init.data, 1))),
-        hooks: c.initializer,
-        launch_block: c.block,
-        launch_tx: c.tx,
-        launch_time: c.time,
-        config: { integrator: d.integrator, pool_initializer: d.poolInitializer, liquidity_migrator: d.liquidityMigrator, migration_pool: d.migrationPool, num_tokens_to_sell_raw: d.numTokensToSell.toString(), dynamic_fee: (Number(word3(init.data, 0)) & 8388608) !== 0, attribution: "Doppler integrator = Bankr (confirmed 2026-11-28 against Bankr's public launch API)" },
-        source: `${BANKR.airlock} Create log ${c.tx}#${c.index}; getAssetData at block ${ctx.to}`
-      });
+      const launches = [];
+      const rejected = [];
+      for (const { c, d } of mine) {
+        const [c0, c1] = [c.asset, c.numeraire].sort();
+        const init = pools.get(c.tx + "|" + c0 + "|" + c1);
+        if (!init || addrWord2(init.data, 2) !== c.initializer) {
+          rejected.push({ pool_ref: "asset:" + c.asset, reason: !init ? "no Uniswap v4 Initialize for the asset and stock in the launch transaction" : `pool hook ${addrWord2(init.data, 2)} is not the launch's initializer ${c.initializer}` });
+          continue;
+        }
+        c.time = times.get(c.block);
+        launches.push({
+          community_token: c.asset,
+          quote: c.numeraire,
+          pool_ref: init.topics[1].toLowerCase(),
+          creator: "",
+          supply_raw: d.totalSupply,
+          currency0: c0,
+          currency1: c1,
+          fee: Number(word3(init.data, 0)),
+          tick_spacing: Number(int2562(word3(init.data, 1))),
+          hooks: c.initializer,
+          launch_block: c.block,
+          launch_tx: c.tx,
+          launch_time: c.time,
+          config: { integrator: d.integrator, pool_initializer: d.poolInitializer, liquidity_migrator: d.liquidityMigrator, migration_pool: d.migrationPool, num_tokens_to_sell_raw: d.numTokensToSell.toString(), dynamic_fee: (Number(word3(init.data, 0)) & 8388608) !== 0, attribution: app.attribution },
+          source: `${BANKR.airlock} Create log ${c.tx}#${c.index}; getAssetData at block ${ctx.to}`
+        });
+      }
+      return { launches, skipped, rejected };
+    },
+    swapFilter: { address: BANKR.poolManager, topic0: BANKR_TOPICS.swap },
+    decodeSwap(log) {
+      return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf2(log.topics[2]), amount0: int2562(word3(log.data, 0)), amount1: int2562(word3(log.data, 1)) };
+    },
+    feeFilter: null,
+    decodeFee: () => {
+      throw new Error(`${app.platform}: no fee events are indexed`);
     }
-    return { launches, skipped, rejected };
-  },
-  swapFilter: { address: BANKR.poolManager, topic0: BANKR_TOPICS.swap },
-  decodeSwap(log) {
-    return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf2(log.topics[2]), amount0: int2562(word3(log.data, 0)), amount1: int2562(word3(log.data, 1)) };
-  },
-  feeFilter: null,
-  decodeFee: () => {
-    throw new Error("bankr: no fee events are indexed");
-  }
-};
+  };
+}
+var bankrDoppler = dopplerAdapter(BANKR_DOPPLER);
+var feelcashDoppler = dopplerAdapter(FEELCASH_DOPPLER);
 
 // src/pipeline/platforms/basestonk.ts
 var BASESTONK = {
@@ -12458,8 +12464,282 @@ var basestonk = {
   }
 };
 
+// src/pipeline/platforms/o1.ts
+var O1 = {
+  poolManager: "0x498581ff718922c3f8e6a244956af099b2652b2b",
+  stateView: "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71",
+  firstBlock: 49121014n
+  // first block of the earliest suite with stock pairs (rwa-timestamp-v3), from o1's suite registry
+};
+var O1_SUITES = [
+  { suite: "base-mainnet-launchpad-v4-minimal", factory: "0x1176122eb77ad6a2339322cda7c4d7ea9bfa63dc", hook: "0x1f91c998e7c2f4b690d75bdbf6502bdcd6e02acc", firstBlock: 50579785n, status: "current" },
+  { suite: "base-mainnet-tax-token-v2", factory: "0x53c59d8d335681d58f564cf62073fa3c57cf81ee", hook: "0x9c7155d7216454d9d894f792c8b5c564f2c66acc", firstBlock: 51776790n, status: "current" },
+  { suite: "base-mainnet-pads-20261006", factory: "0xff6ff1dfa6938707db8dd78d7e74999e8177126f", hook: "0xfe97d6f3f59ec48f2953c702e55e0ca199392acc", firstBlock: 52233994n, status: "current" },
+  { suite: "base-mainnet-rwa-timestamp-v4", factory: "0xff70918ef17a2d74d683a8297813b177bafad1f4", hook: "0x3b2b979df21036cee51b8debb13100e2cb8deacc", firstBlock: 50137081n, status: "historical" },
+  { suite: "base-mainnet-rwa-timestamp-v3", factory: "0x1de58a6769526a03a504d9d59b8757cd8097dc57", hook: "0xbca7774615c74b7991a111f1c7b2d0efea61aacc", firstBlock: 49121014n, status: "historical" },
+  { suite: "base-mainnet-tax-token-v1", factory: "0x29cad997f3cf1aa9ca51e12be29c09e3e00f119a", hook: "0x0f519cb7c904063914c9440cba55deebeb0e6acc", firstBlock: 51657963n, status: "historical" }
+];
+var O1_TOPICS = {
+  launched: "0x207384e895174175cc774fe7f7457b37c382f27ebf53d37d5257b862f80eaf9c",
+  // Launched(token, poolId, creator, quote, supply, tickSpacing)
+  initialize: "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438",
+  swap: "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
+};
+var word5 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
+var addrWord4 = (data, i) => "0x" + data.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
+var addrOf4 = (t) => "0x" + t.slice(-40).toLowerCase();
+var int2564 = (u) => u >= 1n << 255n ? u - (1n << 256n) : u;
+var bySuiteFactory = new Map(O1_SUITES.map((s) => [s.factory, s]));
+function decodeO1Launch(l) {
+  const S = bySuiteFactory.get(l.address.toLowerCase());
+  if (!S || l.topics[0] !== O1_TOPICS.launched || l.topics.length < 4 || l.data.length < 2 + 64 * 3) return null;
+  return {
+    suite: S.suite,
+    factory: S.factory,
+    hook: S.hook,
+    token: addrOf4(l.topics[1]),
+    pool: l.topics[2].toLowerCase(),
+    creator: addrOf4(l.topics[3]),
+    quote: addrWord4(l.data, 0),
+    supply: word5(l.data, 1),
+    tickSpacing: Number(int2564(word5(l.data, 2))),
+    block: BigInt(l.blockNumber),
+    tx: l.transactionHash.toLowerCase(),
+    index: Number(BigInt(l.logIndex)),
+    time: l.blockTimestamp ? Number(BigInt(l.blockTimestamp)) : null
+  };
+}
+function completeO1Launch(c, init) {
+  if (!init) throw new Error(`no Uniswap v4 Initialize for pool ${c.pool}`);
+  if (init.transactionHash.toLowerCase() !== c.tx) throw new Error(`pool ${c.pool} was initialized in another transaction`);
+  const currency0 = addrOf4(init.topics[2]), currency1 = addrOf4(init.topics[3]);
+  const pair = [c.token, c.quote].sort();
+  if (currency0 !== pair[0] || currency1 !== pair[1]) throw new Error(`pool currencies ${currency0}/${currency1} are not the token and its quote`);
+  const hooks = addrWord4(init.data, 2);
+  if (hooks !== c.hook) throw new Error(`pool hook ${hooks} is not ${c.suite}'s hook ${c.hook}`);
+  const tick_spacing = Number(int2564(word5(init.data, 1)));
+  if (tick_spacing !== c.tickSpacing) throw new Error(`pool tick spacing ${tick_spacing} differs from the launch's ${c.tickSpacing}`);
+  return { currency0, currency1, fee: Number(word5(init.data, 0)), tick_spacing, hooks };
+}
+var o1 = {
+  platform: "o1",
+  version: "launchpad",
+  label: "o1 Exchange",
+  chainId: 8453,
+  startBlock: O1.firstBlock,
+  liquidityModel: "o1_v4_permanent",
+  contracts: { pool_manager: O1.poolManager, state_view: O1.stateView, ...Object.fromEntries(O1_SUITES.flatMap((s) => [[`factory_${s.suite}`, s.factory], [`hook_${s.suite}`, s.hook]])) },
+  launchFilter: { address: O1_SUITES[0].factory, topic0: O1_TOPICS.launched },
+  decodeLaunch: () => null,
+  completeLaunch: () => {
+    throw new Error("o1: launches are found by discover()");
+  },
+  async discover(ctx) {
+    const cands = [];
+    let skipped = 0;
+    for (const S of O1_SUITES) {
+      const from = ctx.from > S.firstBlock ? ctx.from : S.firstBlock;
+      if (from > ctx.to) continue;
+      for (const l of await ctx.getLogs({ address: S.factory, topic0: O1_TOPICS.launched }, null, from, ctx.to, null)) {
+        const c = decodeO1Launch(l);
+        if (!c) continue;
+        if (ctx.stocks.has(c.quote)) cands.push(c);
+        else skipped++;
+      }
+    }
+    const inits = /* @__PURE__ */ new Map();
+    for (let i = 0; i < cands.length; i += 100) {
+      const g = cands.slice(i, i + 100);
+      const lo = g.reduce((m, x) => x.block < m ? x.block : m, g[0].block), hi = g.reduce((m, x) => x.block > m ? x.block : m, g[0].block);
+      for (const l of await ctx.getLogs({ address: O1.poolManager, topic0: O1_TOPICS.initialize }, g.map((x) => x.pool), lo, hi, null)) inits.set(l.topics[1].toLowerCase(), l);
+    }
+    const times = /* @__PURE__ */ new Map();
+    for (const c of cands) if (c.time !== null) times.set(c.block, c.time);
+    for (const b of new Set(cands.filter((c) => !times.has(c.block)).map((c) => c.block))) {
+      const blk = await ctx.rpc("eth_getBlockByNumber", ["0x" + b.toString(16), false]);
+      if (!blk) throw new Error(`block ${b} unavailable`);
+      times.set(b, Number(BigInt(blk.timestamp)));
+    }
+    const launches = [];
+    const rejected = [];
+    for (const c of cands) {
+      let d;
+      try {
+        d = completeO1Launch(c, inits.get(c.pool));
+      } catch (e2) {
+        rejected.push({ pool_ref: c.pool, reason: String(e2.message).slice(0, 200) });
+        continue;
+      }
+      launches.push({
+        community_token: c.token,
+        quote: c.quote,
+        pool_ref: c.pool,
+        creator: c.creator,
+        supply_raw: c.supply,
+        currency0: d.currency0,
+        currency1: d.currency1,
+        fee: d.fee,
+        tick_spacing: d.tick_spacing,
+        hooks: d.hooks,
+        launch_block: c.block,
+        launch_tx: c.tx,
+        launch_time: times.get(c.block),
+        config: { suite: c.suite, factory: c.factory, suite_status: bySuiteFactory.get(c.factory).status, dynamic_fee: (d.fee & 8388608) !== 0 },
+        source: `${c.factory} Launched log ${c.tx}#${c.index}; PoolManager Initialize in the same transaction`
+      });
+    }
+    return { launches, skipped, rejected };
+  },
+  swapFilter: { address: O1.poolManager, topic0: O1_TOPICS.swap },
+  decodeSwap(log) {
+    return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf4(log.topics[2]), amount0: int2564(word5(log.data, 0)), amount1: int2564(word5(log.data, 1)) };
+  },
+  feeFilter: null,
+  decodeFee: () => {
+    throw new Error("o1: no fee events are indexed");
+  }
+};
+
+// src/pipeline/platforms/sento.ts
+var SENTO = {
+  launchpad: "0x0b23b93e451311c8e827d8f0e62df4a19112d6e0",
+  hook: "0xe778b16562835045bf1752b4359c9bb405cfe8cc",
+  migrator: "0x42d695e8e98ac164e26fefad9624c1815fd5f9cd",
+  feeDistributor: "0x588cbbd7d69821d05aeaf18237c44eea3c7261d5",
+  router: "0xaad8a275eaa647eab64727d2c7a435207b58f15d",
+  firstBlock: 55114700n
+  // team-stated deployment block
+};
+var SENTO_TOPICS = {
+  launched: "0xc8c4dedf89bcd492a49e06a9fbb1102fafadfc872d0360428000e9f7e399be84",
+  buy: "0xa32a723e0e0ccd1f6b2cda064be2605e2dd5b9ca55dfa9b3568023d9c6363190",
+  sell: "0xa652120ec8e6368ca90a17fb3f3ecb0564f2b3aae4d3bf9948ce56ee830e4417",
+  transfer: "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+};
+var word6 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
+var addrWord5 = (data, i) => "0x" + data.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
+var addrOf5 = (t) => "0x" + t.slice(-40).toLowerCase();
+var pad322 = (a) => "0x" + a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+var ZERO_TOPIC2 = "0x" + "0".repeat(64);
+var nwords = (data) => Math.floor((data.length - 2) / 64);
+function decodeSentoLaunch(l) {
+  if (l.address.toLowerCase() !== SENTO.launchpad || l.topics[0] !== SENTO_TOPICS.launched || l.topics.length < 3) return null;
+  const n2 = nwords(l.data);
+  const at = (i) => i < n2 ? word6(l.data, i) : -1n;
+  const sOff = Number(at(1)) / 32, qOff = Number(at(4)) / 32, wOff = Number(at(5)) / 32;
+  if (![sOff, qOff, wOff].every((x) => Number.isInteger(x) && x > 0 && x < n2)) throw new Error("TokenLaunched layout not recognized");
+  const qLen = at(qOff), wLen = at(wOff);
+  if (qLen !== 1n || wLen !== 1n) throw new Error(`launch names ${qLen} quote(s) and ${wLen} weight(s); only a single quote is supported`);
+  if (at(wOff + 1) !== 10000n) throw new Error(`quote weight ${at(wOff + 1)} bps, not 10000`);
+  const sLen = Number(at(sOff));
+  const uri = Buffer.from(l.data.slice(2 + (sOff + 1) * 64, 2 + (sOff + 1) * 64 + sLen * 2), "hex").toString("utf8");
+  return { token: addrOf5(l.topics[1]), creator: addrOf5(l.topics[2]), quote: addrWord5(l.data, qOff + 1), metadataUri: uri, block: BigInt(l.blockNumber), tx: l.transactionHash.toLowerCase(), index: Number(BigInt(l.logIndex)) };
+}
+function sentoMintedSupply(c, logs) {
+  const s = logs.filter((l) => l.address.toLowerCase() === c.token && l.topics[0] === SENTO_TOPICS.transfer && l.topics[1] === ZERO_TOPIC2 && addrOf5(l.topics[2] ?? ZERO_TOPIC2) === SENTO.launchpad).reduce((a, l) => a + word6(l.data, 0), 0n);
+  if (s === 0n) throw new Error(`no mint of ${c.token} to the Launchpad in the launch transaction`);
+  return s;
+}
+function decodeSentoTrade(l) {
+  const pool_ref = l.topics[1].toLowerCase(), sender = addrOf5(l.topics[2]);
+  if (l.topics[0] === SENTO_TOPICS.buy) {
+    return { pool_ref, sender, stock_delta: -word6(l.data, 0), token_delta: word6(l.data, 1), tax_raw: word6(l.data, 2) };
+  }
+  if (l.topics[0] === SENTO_TOPICS.sell) {
+    return { pool_ref, sender, stock_delta: word6(l.data, 1) + word6(l.data, 2), token_delta: -word6(l.data, 0), tax_raw: word6(l.data, 2) };
+  }
+  throw new Error(`not a Sento trade log: ${l.topics[0]}`);
+}
+var sento = {
+  platform: "sento",
+  version: "launchpad",
+  label: "Sento",
+  chainId: 8453,
+  startBlock: SENTO.firstBlock,
+  liquidityModel: "sento_bonding_curve",
+  protocol: "bonding_curve",
+  contracts: { launchpad: SENTO.launchpad, hook: SENTO.hook, migrator: SENTO.migrator, fee_distributor: SENTO.feeDistributor, router: SENTO.router },
+  launchFilter: { address: SENTO.launchpad, topic0: SENTO_TOPICS.launched },
+  decodeLaunch: () => null,
+  completeLaunch: () => {
+    throw new Error("sento: launches are found by discover()");
+  },
+  async discover(ctx) {
+    const cands = [];
+    const rejected = [];
+    let skipped = 0;
+    for (const l of await ctx.getLogs({ address: SENTO.launchpad, topic0: SENTO_TOPICS.launched }, null, ctx.from, ctx.to, null)) {
+      let c;
+      try {
+        c = decodeSentoLaunch(l);
+      } catch (e2) {
+        const words = (l.data.slice(2).match(/.{64}/g) ?? []).map((w) => "0x" + w.slice(24));
+        if (words.some((w) => ctx.stocks.has(w))) rejected.push({ pool_ref: pad322(l.topics[1] ?? ZERO_TOPIC2), reason: String(e2.message).slice(0, 200) });
+        else skipped++;
+        continue;
+      }
+      if (!c) continue;
+      if (ctx.stocks.has(c.quote)) cands.push(c);
+      else skipped++;
+    }
+    const launches = [];
+    const times = /* @__PURE__ */ new Map();
+    for (const c of cands) {
+      const rc = await ctx.rpc("eth_getTransactionReceipt", [c.tx]);
+      if (!rc) throw new Error(`receipt unavailable for ${c.tx}`);
+      if (rc.status !== void 0 && rc.status !== "0x1") {
+        rejected.push({ pool_ref: pad322(c.token), reason: "launch transaction failed" });
+        continue;
+      }
+      let supply;
+      try {
+        supply = sentoMintedSupply(c, rc.logs);
+      } catch (e2) {
+        rejected.push({ pool_ref: pad322(c.token), reason: String(e2.message).slice(0, 200) });
+        continue;
+      }
+      if (!times.has(c.block)) {
+        const blk = await ctx.rpc("eth_getBlockByNumber", ["0x" + c.block.toString(16), false]);
+        if (!blk) throw new Error(`block ${c.block} unavailable`);
+        times.set(c.block, Number(BigInt(blk.timestamp)));
+      }
+      const [currency0, currency1] = [c.token, c.quote].sort();
+      launches.push({
+        community_token: c.token,
+        quote: c.quote,
+        pool_ref: pad322(c.token),
+        creator: c.creator,
+        supply_raw: supply,
+        // a bonding-curve market, not a Uniswap pool: no pool fee or tick spacing; `hooks` holds the market contract
+        currency0,
+        currency1,
+        fee: 0,
+        tick_spacing: 0,
+        hooks: SENTO.launchpad,
+        launch_block: c.block,
+        launch_tx: c.tx,
+        launch_time: times.get(c.block),
+        config: { market: "bonding_curve", market_contract: SENTO.launchpad, metadata_uri: c.metadataUri.slice(0, 200), graduation_hook: SENTO.hook, post_graduation_swaps_indexed: false },
+        source: `${SENTO.launchpad} TokenLaunched log ${c.tx}#${c.index}; mint to the Launchpad in the same receipt`
+      });
+    }
+    return { launches, skipped, rejected };
+  },
+  swapFilter: { address: SENTO.launchpad, topic0: SENTO_TOPICS.buy },
+  extraSwapFilters: [{ address: SENTO.launchpad, topic0: SENTO_TOPICS.sell }],
+  taxInSwap: true,
+  decodeSwap(log) {
+    const t = decodeSentoTrade(log);
+    return { pool_ref: t.pool_ref, sender: t.sender, amount0: 0n, amount1: 0n, stock_delta: t.stock_delta, token_delta: t.token_delta, tax_raw: t.tax_raw };
+  },
+  feeFilter: null,
+  decodeFee: () => {
+    throw new Error("sento: the fee is read from each trade log");
+  }
+};
+
 // src/pipeline/platforms/registry.ts
-var ADAPTERS = { "clanker:v5": clankerV5, "bankr:doppler": bankrDoppler, "basestonk:launchers": basestonk };
+var ADAPTERS = { "clanker:v5": clankerV5, "bankr:doppler": bankrDoppler, "basestonk:launchers": basestonk, "feelcash:doppler": feelcashDoppler, "o1:launchpad": o1, "sento:launchpad": sento };
 
 // src/pipeline/platforms/core.ts
 var dead = (s) => s.verdict === "REJECTED" || s.verdict === "UNSURE" && s.unsure >= 3;
@@ -12598,7 +12878,7 @@ function shape(r, v, nav) {
   const gross = { all: amount((BigInt(r.vol_all) + BigInt(r.tax_all)).toString(), r.decimals), "7d": amount((BigInt(r.vol_7d) + BigInt(r.tax_7d)).toString(), r.decimals), "24h": amount((BigInt(r.vol_24h) + BigInt(r.tax_24h)).toString(), r.decimals) };
   const usd = (x) => Math.round(Number(x) * nav.nav * 100) / 100;
   const a = ADAPTERS[`${v.platform}:${v.version}`];
-  const taxKnown = !!a?.feeFilter;
+  const taxKnown = !!a?.feeFilter || !!a?.taxInSwap;
   return {
     platform: v.platform,
     version: v.version,
@@ -12619,7 +12899,7 @@ function shape(r, v, nav) {
     ...nav ? {} : { value_at_nav_unavailable_reason: r.coverage_nav ? "nav_not_available_now" : "no_verified_nav_feed" }
   };
 }
-var semantics = "Launches = tokens launched on the platform with this stock as the pair (quote) token. These pools price the community token in the stock; they are NOT a price for the stock (see /v1/assets/{contract}/dex). Per swap, in stock tokens: stock_volume_gross = the trade size including the platform tax (buys: what the trader paid; sells: what the pool released before tax); stock_volume_net = excluding the tax (buys: what reached the pool; sells: what the trader received); platform_tax_in_stock = the tax (Clanker v5 hook Trade event, paired with its swap). gross = net + tax. For Bankr (Doppler) and BaseStonk pools only gross is served (BaseStonk: the hook's tax sits inside the swap and its FeeTaken events are not indexed yet). For Bankr: buys log what the trader paid, sells what the pool released before Bankr's fee; net and fee are null. Windows (24h, 7d) end at verified_through. No wash-trade filtering; unique traders are not measured.";
+var semantics = "Launches = tokens launched on the platform with this stock as the pair (quote) token. These pools price the community token in the stock; they are NOT a price for the stock (see /v1/assets/{contract}/dex). Per swap, in stock tokens: stock_volume_gross = the trade size including the platform tax (buys: what the trader paid; sells: what the pool released before tax); stock_volume_net = excluding the tax (buys: what reached the pool; sells: what the trader received); platform_tax_in_stock = the tax (Clanker v5 hook Trade event, paired with its swap). gross = net + tax. Sento: net and fee are exact, from each bonding-curve Buy/Sell log (buys: stock into the curve + fee = what the buyer paid; sells: what the seller received + fee = what the curve released); Sento markets that graduated to Uniswap v4 trade there afterwards and those swaps are not indexed yet. For Bankr and Feel.cash (Doppler), BaseStonk and o1 Exchange pools only gross is served (the platform's fee sits inside the swap and is not indexed as a stock amount). For Doppler: buys log what the trader paid, sells what the pool released before the fee; net and fee are null. Windows (24h, 7d) end at verified_through. No wash-trade filtering; unique traders are not measured.";
 function metaFor(vs, extra = {}) {
   return {
     method: ADOPTION_METHOD,
@@ -12627,9 +12907,9 @@ function metaFor(vs, extra = {}) {
     disclaimer: NOT_AFFILIATED,
     platforms: Object.values(ADAPTERS).map((a) => {
       const v = vs.find((x) => x && x.platform === a.platform && x.version === a.version) ?? null;
-      return { platform: a.platform, version: a.version, label: a.label, protocol: "uniswap_v4", contracts: a.contracts, liquidity_model: a.liquidityModel, verified_through_block: v?.through_block ?? null, verified_through_time: v?.through_time ?? null };
+      return { platform: a.platform, version: a.version, label: a.label, protocol: a.protocol ?? "uniswap_v4", contracts: a.contracts, liquidity_model: a.liquidityModel, verified_through_block: v?.through_block ?? null, verified_through_time: v?.through_time ?? null };
     }),
-    verification: "Each pool independently re-derived on Base's public RPC (Clanker: pool id, pinned hook, factory launch, the hook's own pool config and frozen tax, launch receipt; Bankr: pool id, and Doppler's own launch record naming the stock, the pool's hook and Bankr's integrator; BaseStonk: pool id, pinned hook bound to its launcher, the launcher's own launch event naming the pool, token, stock and tax, and the pool's Initialize in the same receipt). Each indexer window recounted with independent decoding (logs read through the indexer's provider) and a sample of swaps re-read from their receipts on the public RPC. Unverified pools and windows are not counted.",
+    verification: "Each pool independently re-derived on Base's public RPC (Clanker: pool id, pinned hook, factory launch, the hook's own pool config and frozen tax, launch receipt; Bankr: pool id, and Doppler's own launch record naming the stock, the pool's hook and Bankr's integrator; BaseStonk: pool id, pinned hook bound to its launcher, the launcher's own launch event naming the pool, token, stock and tax, and the pool's Initialize in the same receipt; Feel.cash: as Bankr, with Feel.cash's documented integrator; o1 Exchange: pool id, a hook from o1's published suite registry, that hook's own factory's Launched event naming the pool, token and stock, and the Initialize in the same receipt; Sento: the Launchpad's TokenLaunched naming the token with the stock as its only quote, and the token's mint to the Launchpad equal to the stored supply). o1 windows are recounted by a different route than the indexer (PoolManager Initialize logs with an o1 hook); Sento windows by scanning launch logs for stock addresses and recounting Buy/Sell logs with their fees. Each indexer window recounted with independent decoding (logs read through the indexer's provider) and a sample of swaps re-read from their receipts on the public RPC. Unverified pools and windows are not counted.",
     ...extra
   };
 }
@@ -12711,7 +12991,7 @@ async function pairs(db2, q) {
     )).rows;
     for (const r of rows) {
       const { decimals, vol: vol2, tax, ...rest } = r;
-      const taxKnown = !!ADAPTERS[`${v.platform}:${v.version}`]?.feeFilter;
+      const taxKnown = !!ADAPTERS[`${v.platform}:${v.version}`]?.feeFilter || !!ADAPTERS[`${v.platform}:${v.version}`]?.taxInSwap;
       out.push({ platform: v.platform, version: v.version, label: ADAPTERS[`${v.platform}:${v.version}`]?.label ?? v.platform, ...rest, creator: rest.creator || null, stock_volume_net: taxKnown ? amount(vol2, decimals) : null, platform_tax_in_stock: taxKnown ? amount(tax, decimals) : null, stock_volume_gross: amount((BigInt(vol2) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
     }
   }
@@ -13093,8 +13373,8 @@ var TOOLS = [
   { name: "get_nav_history", title: "Chainlink NAV history with proof", description: "Official Chainlink total-return NAV history for one token, each point with feed, phase, aggregator and round id (re-readable with getRoundData). interval=daily gives the last official in-session round per NYSE trading day; interval=round gives every official round. Missing days are listed, never filled. The NAV already includes dividends and splits.", inputSchema: { type: "object", properties: { token: tokenArg, interval: { type: "string", enum: ["daily", "round"], default: "daily" }, from: { type: "string", description: "YYYY-MM-DD" }, to: { type: "string", description: "YYYY-MM-DD" }, limit: { type: "integer", minimum: 1, maximum: 1e3, description: "round interval only" } }, required: ["token"], additionalProperties: false }, annotations: ro },
   { name: "get_risk", title: "NAV-based risk for a token", description: "Volatility (30- and 60-day, annualized), max drawdown (since the first official close and over the last 90 closes, with peak and trough round ids) and 1/5/20-day returns, computed from official Chainlink total-return NAV daily closes. Facts from history, not a forecast or advice.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
   { name: "get_earnings", title: "Earnings releases from SEC filings", description: "The company's earnings releases for a tokenized stock: SEC Form 8-K filings listing item 2.02 (Results of Operations), with SEC's exact acceptance time and links to the filing. Each re-checked against the filing's own headers on www.sec.gov. Facts only: no estimates or predicted dates.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
-  { name: "get_adoption", title: "Onchain adoption of a stock token", description: "How a tokenized stock is used as a pair asset on launch platforms (Clanker v5, Bankr and BaseStonk): community tokens launched against it, pools traded, swaps and stock-side volume (net of the platform tax, the tax and gross) for 24h / 7d / all time, from independently verified pools. These pools price the community token in the stock; they are not a price for the stock. Facts, not recommendations.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
-  { name: "list_stock_pairs", title: "Stocks used as pairs, platform overview", description: "Every tokenized stock with verified launches on launch platforms (Clanker v5, Bankr and BaseStonk), with launches, pools traded, swaps and stock-side volume, sorted by swaps. A factual table, not a ranking or advice.", inputSchema: { type: "object", properties: { platform: { type: "string", enum: ["clanker", "bankr", "basestonk"] } }, additionalProperties: false }, annotations: ro },
+  { name: "get_adoption", title: "Onchain adoption of a stock token", description: "How a tokenized stock is used as a pair asset on launch platforms (Clanker v5, Bankr, BaseStonk, o1 Exchange, Feel.cash and Sento): community tokens launched against it, pools traded, swaps and stock-side volume (net of the platform tax, the tax and gross) for 24h / 7d / all time, from independently verified pools. These pools price the community token in the stock; they are not a price for the stock. Facts, not recommendations.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
+  { name: "list_stock_pairs", title: "Stocks used as pairs, platform overview", description: "Every tokenized stock with verified launches on launch platforms (Clanker v5, Bankr, BaseStonk, o1 Exchange, Feel.cash and Sento), with launches, pools traded, swaps and stock-side volume, sorted by swaps. A factual table, not a ranking or advice.", inputSchema: { type: "object", properties: { platform: { type: "string", enum: ["clanker", "bankr", "basestonk", "o1", "feelcash", "sento"] } }, additionalProperties: false }, annotations: ro },
   { name: "get_market_context", title: "Market context for a token", description: "US session now (open/pre/after/closed/weekend/holiday), next open/close, the latest Chainlink NAV read live with round id and age, staleness (fresh / expected_closed / unexpectedly_stale), and the main DEX price with its gap vs NAV. The NAV is the last published reference, not a live equity price.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_dex_price", title: "Live DEX price on Base", description: "Live DEX price of one token read onchain at one block from keldrin's verified pools (Uniswap v3, Aerodrome, Slipstream, plain Uniswap v4 vs USDC/WETH/ETH): price per token in USD, estimated 2% depth, the main (deepest usable) pool and every pool's status.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_snapshot", title: "All verified stocks in one answer", description: "Every Coinbase tokenized stock on Base with a verified Chainlink NAV feed: latest NAV with round id, freshness, main DEX price with gap vs NAV, next corporate action, plus the US session. Uses the caller's 3 free snapshots/reports per day; after that it returns the paid x402 link ($0.05 USDC on Base) and never pays by itself.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
@@ -13247,7 +13527,7 @@ async function handleMcp(db2, raw, client = "mcp") {
           protocolVersion: version3,
           capabilities: { tools: {} },
           serverInfo: { name: "keldrin", title: "keldrin", version: PACKAGE_VERSION },
-          instructions: "keldrin is the verified record for tokenized stocks on Base (today: those issued by Coinbase). Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5, Bankr and BaseStonk; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, check_asset for documented pre-execution checks in one call (never a 'safe to trade' verdict), get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer."
+          instructions: "keldrin is the verified record for tokenized stocks on Base (today: those issued by Coinbase). Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5, Bankr, BaseStonk, o1 Exchange, Feel.cash and Sento; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, check_asset for documented pre-execution checks in one call (never a 'safe to trade' verdict), get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer."
         });
       }
       case "ping":
@@ -13376,9 +13656,9 @@ async function stockId(db2, address, rpc = publicRpc) {
   }, (r) => r ? `Holder #${r.holder_rank.toLocaleString("en-US")}` : isContract ? "contracts are not ranked" : "not ranked (no stock received before the index block)");
   const lc = await step(
     "builder",
-    "Checking Clanker and BaseStonk launches",
+    "Checking Clanker, BaseStonk, o1 and Sento launches",
     async () => (await db2.query(
-      "SELECT count(*) FILTER (WHERE EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int started, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int named FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk') AND lower(l.creator) = $1 AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'",
+      "SELECT count(*) FILTER (WHERE EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int started, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int named FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk', 'o1', 'sento') AND lower(l.creator) = $1 AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'",
       [a]
     )).rows[0],
     (r) => r.started ? `${r.started} stock-paired launch${r.started === 1 ? "" : "es"}` : r.named ? `named as creator on ${r.named} launch${r.named === 1 ? "" : "es"} another wallet started` : "none"
@@ -13424,8 +13704,8 @@ async function stockId(db2, address, rpc = publicRpc) {
           day_joined: "Calendar day (UTC) of first_held counted from the first tokenized-stock mint on Base: 12 Aug 2026 is day 1.",
           holder_rank: "1 + the number of wallets that first received a tokenized stock in an earlier block. Wallets: no code, EIP-7702 accounts, ERC-4337 smart accounts (answer entryPoint()) or Safe multisigs (answer getThreshold()); app contracts are excluded. Ties share a rank.",
           more_stocks_than_pct: "Share of wallets holding at least one tokenized stock at index_block that hold fewer stocks than this address holds now.",
-          clanker_launches: "Verified Clanker v5 and BaseStonk launches (CONFIRMED pools) this address started: it sent the launch transaction, or its own ERC-4337 smart wallet did. Bankr does not record creators.",
-          clanker_named_by_others: "Verified Clanker v5 and BaseStonk launches that name this address as creator but were started by another wallet. Clanker lets a launcher name any wallet, so these are not counted as launches by this address.",
+          clanker_launches: "Verified Clanker v5, BaseStonk, o1 Exchange and Sento launches (CONFIRMED pools) this address started: it sent the launch transaction, or its own ERC-4337 smart wallet did. Bankr does not record creators.",
+          clanker_named_by_others: "Verified Clanker v5, BaseStonk, o1 Exchange and Sento launches that name this address as creator but were started by another wallet. Clanker lets a launcher name any wallet, so these are not counted as launches by this address.",
           labels: Object.fromEntries(Object.entries(LABELS).map(([k, v]) => [k, v.rule]))
         },
         context: "Base reported 100,000+ addresses holding tokenized stocks (Base, 28 Nov 2026). An address is not a person.",
@@ -13967,15 +14247,15 @@ Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app ser
 - GET /start.md \u2014 5-minute developer quick start (feeds, coverage, cURL)
 - GET /skill.md \u2014 the agent guide: when to use keldrin, how to read every field, safety and payment rules
 - GET /v1/assets/{contract}/earnings \u2014 the company's earnings releases: SEC Form 8-K filings listing item 2.02, with SEC's exact acceptance time, filing and index links; each re-checked against the filing's own headers on www.sec.gov. Facts only, complete since 2025-01-01; foreign issuers (6-K) not covered
-- GET /v1/assets/{contract}/adoption \u2014 onchain adoption of the stock on launch platforms (Clanker v5, Bankr and BaseStonk): tokens launched with the stock as their pair, pools traded, swaps and stock-side volume (net of the platform tax, the tax, and gross) over 24h / 7d / all time, last trade; valued at the latest official NAV close for NAV stocks (an estimate). Verified pools and recounted windows only. These pools price the community token in the stock, never the stock itself
-- GET /v1/pairs?platform=clanker|bankr|basestonk&stock=0x\u2026&sort=launch|swaps&limit=&offset= \u2014 verified stock-paired pools (Clanker v5, Bankr launches on Doppler, and BaseStonk launches): pool id, community token, stock, launch tx and time, tax settings, swaps, stock-side volume. Facts, not recommendations
-- GET /v1/pairs/overview?platform=clanker|bankr|basestonk&sort=all|7d \u2014 totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
+- GET /v1/assets/{contract}/adoption \u2014 onchain adoption of the stock on launch platforms (Clanker v5, Bankr, BaseStonk, o1 Exchange, Feel.cash and Sento): tokens launched with the stock as their pair, pools traded, swaps and stock-side volume (net of the platform tax, the tax, and gross) over 24h / 7d / all time, last trade; valued at the latest official NAV close for NAV stocks (an estimate). Verified pools and recounted windows only. These pools price the community token in the stock, never the stock itself
+- GET /v1/pairs?platform=clanker|bankr|basestonk|o1|feelcash|sento&stock=0x\u2026&sort=launch|swaps&limit=&offset= \u2014 verified stock-paired pools and markets (Clanker v5; Bankr and Feel.cash launches on Doppler; BaseStonk; o1 Exchange; Sento bonding-curve markets): pool id, community token, stock, launch tx and time, tax settings, swaps, stock-side volume. Facts, not recommendations
+- GET /v1/pairs/overview?platform=clanker|bankr|basestonk|o1|feelcash|sento&sort=all|7d \u2014 totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
 - GET /stocks/{symbol} (share page) and /stocks/{symbol}.png (1200\xD7630 link preview): a shareable card per stock with official NAV, DEX vs NAV and the next corporate action, each dated; not advice
 - GET /v1/assets/{contract}/check \u2014 Asset Check: documented pre-execution checks in one call (identity, issuance, official NAV + freshness, market session, verified DEX price, NAV/DEX gap, measured liquidity, upcoming corporate actions, multiplier), each with a result, reason code, timestamp and evidence, plus a rule-based status (all_checks_passed / review_required / insufficient_information / verification_failed). Not advice; never says a trade is safe
 - GET /paper \u2014 keldrin Research Paper 01, "Verified records for tokenized equities on Base" (by @danbuildss, figures as of 1 Dec 2026; PDF at /papers/01/keldrin-research-paper-01.pdf): how every fact is verified, results and limits
 - GET /research (page), /research/{date} (one edition), /research/latest.json (or .md), /research/index.json \u2014 keldrin Research: the weekly "State of Tokenized Equities on Base" from verified records, with sources, methodology and limits; published editions only (each approved by the founder)
 - GET /v1/stockid/{address} \u2014 Stock ID (Genesis Edition): for any Base address, Coinbase tokenized stocks held (live), first held, day joined, holder rank by first receipt among wallets, and an identity label from documented rules; card image at /stockid/{address}.png. Public chain data; no amounts
-- GET /v1/adoption/leaderboard \u2014 stocks ranked by builder activity in the last 7 days (swaps, then launches) on Clanker, Bankr and BaseStonk; sort=all for all time
+- GET /v1/adoption/leaderboard \u2014 stocks ranked by builder activity in the last 7 days (swaps, then launches) on Clanker, Bankr, BaseStonk, o1 Exchange, Feel.cash and Sento; sort=all for all time
 - GET /v1/events?within_days=7 \u2014 corporate actions expected to apply in the next N days across all stocks, plus overdue ones (each event carries status_description)
 - GET /v1/assets/{contract}/risk \u2014 NAV-based risk from official daily closes: 30- and 60-day annualized volatility, max drawdown (since the first official close and over the last 90 closes, with peak and trough round ids), 1/5/20-day and since-start returns. Verified feeds only; method risk-1; facts from history, not a forecast
 - GET /v1/assets/{contract}/nav/history?interval=daily|round&from=YYYY-MM-DD&to=YYYY-MM-DD \u2014 Chainlink NAV history with feed, phase and round id per point (re-readable onchain via getRoundData). Total-return NAV: already includes dividends and splits; never apply the multiplier again. Only independently verified feeds are served (503 NAV_NOT_VERIFIED otherwise); missing days are listed, never filled
@@ -14129,7 +14409,7 @@ async function handleRoute(db2, req, res) {
           count(*) FILTER (WHERE NOT is_contract AND stocks_now BETWEEN 2 AND 4)::int holders,
           count(*) FILTER (WHERE NOT is_contract AND stocks_now = 1)::int specialists,
           count(*) FILTER (WHERE NOT is_contract AND stocks_now = 0)::int former,
-          (SELECT count(DISTINCT lower(l.creator))::int FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk') AND l.creator <> '' AND EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started) AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') builders
+          (SELECT count(DISTINCT lower(l.creator))::int FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk', 'o1', 'sento') AND l.creator <> '' AND EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started) AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') builders
         FROM holder_index`).catch(() => ({ rows: [] }))).rows[0] ?? null;
       return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, series: typeof se === "string" ? JSON.parse(se) : se, holder_index: idx, genesis_snapshot: snap }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude app contracts (smart wallets count). series: cards revealed per UTC hour (last 24) and per UTC day (last 30), zero-filled. genesis_snapshot applies the identity rules to every indexed wallet at the index block (pioneers: first held in the first 7 days; holdings-based groups overlap with pioneers). An address is not a person." } }, void 0, "public, max-age=60, s-maxage=120");
     }

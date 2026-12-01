@@ -203,7 +203,8 @@ export async function indexPlatform(db: PGlite, a: PlatformAdapter, rpc: Rpc, rp
   let trades = 0;
   for (let i = 0; i < ids.length; i += POOL_ID_GROUP) {
     const group = ids.slice(i, i + POOL_ID_GROUP);
-    const sl = await getLogsAdaptive(rpc, a.swapFilter, group, from, to);
+    const sl: RawLog[] = [];
+    for (const f of [a.swapFilter, ...(a.extraSwapFilters ?? [])]) sl.push(...(await getLogsAdaptive(rpc, f, group, from, to)));
     const st = await blockTimes(rpc, sl);
     const fl = a.feeFilter ? await getLogsAdaptive(rpc, a.feeFilter, group, from, to) : [];
     const ft = await blockTimes(rpc, fl);
@@ -215,7 +216,8 @@ export async function indexPlatform(db: PGlite, a: PlatformAdapter, rpc: Rpc, rp
       sw.map((x) => {
         const isStock0 = stock0.get(x.pool)!;
         return [a.chainId, a.platform, x.pool, x.tx, x.index, BigInt(x.l.blockNumber).toString(), st.get(x.l.blockNumber),
-          (isStock0 ? x.s.amount0 : x.s.amount1).toString(), (isStock0 ? x.s.amount1 : x.s.amount0).toString(), x.s.sender, tax.has(x) ? tax.get(x)!.toString() : null];
+          (x.s.stock_delta ?? (isStock0 ? x.s.amount0 : x.s.amount1)).toString(), (x.s.token_delta ?? (isStock0 ? x.s.amount1 : x.s.amount0)).toString(), x.s.sender,
+          x.s.tax_raw !== undefined ? x.s.tax_raw.toString() : tax.has(x) ? tax.get(x)!.toString() : null];
       }), { 6: "to_timestamp(?)" });
     trades += await insertMany(db, "platform_trades", ["chain_id", "platform", "pool_ref", "tx_hash", "log_index", "block_number", "block_time", "quote_currency", "quote_fee_raw"],
       fe.map((x) => [a.chainId, a.platform, x.pool, x.tx, x.index, BigInt(x.l.blockNumber).toString(), ft.get(x.l.blockNumber), x.t.quote_currency, x.fee.toString()]), { 6: "to_timestamp(?)" });

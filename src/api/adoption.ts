@@ -136,7 +136,7 @@ function shape(r: Agg, v: NonNullable<Verified>, nav: { nav: number; round_id: s
   const gross = { all: amount((BigInt(r.vol_all) + BigInt(r.tax_all)).toString(), r.decimals), "7d": amount((BigInt(r.vol_7d) + BigInt(r.tax_7d)).toString(), r.decimals), "24h": amount((BigInt(r.vol_24h) + BigInt(r.tax_24h)).toString(), r.decimals) };
   const usd = (x: string) => Math.round(Number(x) * nav!.nav * 100) / 100;
   const a = ADAPTERS[`${v.platform}:${v.version}`];
-  const taxKnown = !!a?.feeFilter; // Bankr: the hook's fee is not emitted as a stock amount, so only gross is served
+  const taxKnown = !!a?.feeFilter || !!a?.taxInSwap; // Bankr: the hook's fee is not emitted as a stock amount, so only gross is served
   return {
     platform: v.platform, version: v.version, label: a?.label ?? v.platform,
     launches: r.launches, launches_7d: r.launches_7d, pools_pending_verification: r.pools_pending, pools_rejected: r.pools_rejected, pools_traded: r.pools_traded,
@@ -149,16 +149,16 @@ function shape(r: Agg, v: NonNullable<Verified>, nav: { nav: number; round_id: s
   };
 }
 
-const semantics = "Launches = tokens launched on the platform with this stock as the pair (quote) token. These pools price the community token in the stock; they are NOT a price for the stock (see /v1/assets/{contract}/dex). Per swap, in stock tokens: stock_volume_gross = the trade size including the platform tax (buys: what the trader paid; sells: what the pool released before tax); stock_volume_net = excluding the tax (buys: what reached the pool; sells: what the trader received); platform_tax_in_stock = the tax (Clanker v5 hook Trade event, paired with its swap). gross = net + tax. For Bankr (Doppler) and BaseStonk pools only gross is served (BaseStonk: the hook's tax sits inside the swap and its FeeTaken events are not indexed yet). For Bankr: buys log what the trader paid, sells what the pool released before Bankr's fee; net and fee are null. Windows (24h, 7d) end at verified_through. No wash-trade filtering; unique traders are not measured.";
+const semantics = "Launches = tokens launched on the platform with this stock as the pair (quote) token. These pools price the community token in the stock; they are NOT a price for the stock (see /v1/assets/{contract}/dex). Per swap, in stock tokens: stock_volume_gross = the trade size including the platform tax (buys: what the trader paid; sells: what the pool released before tax); stock_volume_net = excluding the tax (buys: what reached the pool; sells: what the trader received); platform_tax_in_stock = the tax (Clanker v5 hook Trade event, paired with its swap). gross = net + tax. Sento: net and fee are exact, from each bonding-curve Buy/Sell log (buys: stock into the curve + fee = what the buyer paid; sells: what the seller received + fee = what the curve released); Sento markets that graduated to Uniswap v4 trade there afterwards and those swaps are not indexed yet. For Bankr and Feel.cash (Doppler), BaseStonk and o1 Exchange pools only gross is served (the platform's fee sits inside the swap and is not indexed as a stock amount). For Doppler: buys log what the trader paid, sells what the pool released before the fee; net and fee are null. Windows (24h, 7d) end at verified_through. No wash-trade filtering; unique traders are not measured.";
 
 function metaFor(vs: Verified[], extra: Json = {}): Json {
   return {
     method: ADOPTION_METHOD, semantics, disclaimer: NOT_AFFILIATED,
     platforms: Object.values(ADAPTERS).map((a) => {
       const v = vs.find((x) => x && x.platform === a.platform && x.version === a.version) ?? null;
-      return { platform: a.platform, version: a.version, label: a.label, protocol: "uniswap_v4", contracts: a.contracts, liquidity_model: a.liquidityModel, verified_through_block: v?.through_block ?? null, verified_through_time: v?.through_time ?? null };
+      return { platform: a.platform, version: a.version, label: a.label, protocol: a.protocol ?? "uniswap_v4", contracts: a.contracts, liquidity_model: a.liquidityModel, verified_through_block: v?.through_block ?? null, verified_through_time: v?.through_time ?? null };
     }),
-    verification: "Each pool independently re-derived on Base's public RPC (Clanker: pool id, pinned hook, factory launch, the hook's own pool config and frozen tax, launch receipt; Bankr: pool id, and Doppler's own launch record naming the stock, the pool's hook and Bankr's integrator; BaseStonk: pool id, pinned hook bound to its launcher, the launcher's own launch event naming the pool, token, stock and tax, and the pool's Initialize in the same receipt). Each indexer window recounted with independent decoding (logs read through the indexer's provider) and a sample of swaps re-read from their receipts on the public RPC. Unverified pools and windows are not counted.",
+    verification: "Each pool independently re-derived on Base's public RPC (Clanker: pool id, pinned hook, factory launch, the hook's own pool config and frozen tax, launch receipt; Bankr: pool id, and Doppler's own launch record naming the stock, the pool's hook and Bankr's integrator; BaseStonk: pool id, pinned hook bound to its launcher, the launcher's own launch event naming the pool, token, stock and tax, and the pool's Initialize in the same receipt; Feel.cash: as Bankr, with Feel.cash's documented integrator; o1 Exchange: pool id, a hook from o1's published suite registry, that hook's own factory's Launched event naming the pool, token and stock, and the Initialize in the same receipt; Sento: the Launchpad's TokenLaunched naming the token with the stock as its only quote, and the token's mint to the Launchpad equal to the stored supply). o1 windows are recounted by a different route than the indexer (PoolManager Initialize logs with an o1 hook); Sento windows by scanning launch logs for stock addresses and recounting Buy/Sell logs with their fees. Each indexer window recounted with independent decoding (logs read through the indexer's provider) and a sample of swaps re-read from their receipts on the public RPC. Unverified pools and windows are not counted.",
     ...extra,
   };
 }
@@ -243,7 +243,7 @@ export async function pairs(db: PGlite, q: URLSearchParams): Promise<Out> {
         ORDER BY ${sort} LIMIT ${vs.length > 1 ? limit + offset : limit} OFFSET ${vs.length > 1 ? 0 : offset}`, args)).rows;
     for (const r of rows) {
       const { decimals, vol, tax, ...rest } = r;
-      const taxKnown = !!ADAPTERS[`${v.platform}:${v.version}`]?.feeFilter;
+      const taxKnown = !!ADAPTERS[`${v.platform}:${v.version}`]?.feeFilter || !!ADAPTERS[`${v.platform}:${v.version}`]?.taxInSwap;
       out.push({ platform: v.platform, version: v.version, label: ADAPTERS[`${v.platform}:${v.version}`]?.label ?? v.platform, ...rest, creator: rest.creator || null, stock_volume_net: taxKnown ? amount(vol, decimals) : null, platform_tax_in_stock: taxKnown ? amount(tax, decimals) : null, stock_volume_gross: amount((BigInt(vol) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
     }
   }
