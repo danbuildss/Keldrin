@@ -13,7 +13,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="500" v
 <path transform="translate(1150 70) scale(10)" fill="#fff" fill-opacity="0.08" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/>
 <text x="420" y="150" font-family="Inter" font-weight="700" font-size="64" letter-spacing="-2.4" fill="#fff">Know a tokenized stock is real</text>
 <text x="420" y="226" font-family="Inter" font-weight="700" font-size="64" letter-spacing="-2.4" fill="#fff">before you act on it.</text>
-<text x="420" y="290" font-family="Inter" font-size="27" fill="#fff" fill-opacity="0.92">Verified data for Coinbase stocks on Base, built for agents.</text>
+<text x="420" y="290" font-family="Inter" font-size="27" fill="#fff" fill-opacity="0.92">Verified data for tokenized stocks on Base, built for agents.</text>
 <text x="1440" y="470" text-anchor="end" font-family="JetBrains Mono" font-size="20" fill="#fff" fill-opacity="0.85">usekeldrin.co</text>
 </svg>`;
 
