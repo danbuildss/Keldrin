@@ -178,7 +178,7 @@ footer nav a{text-decoration:none;color:var(--dim)}footer nav a:hover{color:#fff
 
 <section class="s" style="padding-top:0" id="snapshot"><div class="wrap">
   <div class="kicker">The Genesis snapshot</div>
-  <h2>78,000 wallets. Where do you fit?</h2>
+  <h2 id="snaphead">Every wallet. Where do you fit?</h2>
   <p class="sub" id="snapsub">Every wallet that has held a Coinbase tokenized stock on Base, by identity.</p>
   <div class="snap" id="snap"><div><b>—</b><span>loading…</span></div></div>
   <p class="note" id="community"></p>
@@ -357,6 +357,8 @@ const seen = new IntersectionObserver((es) => { for (const e of es) if (e.isInte
 fetch("/v1/stockid/stats").then((r) => r.json()).then((j) => {
   const h = j.data?.holder_index, s = j.data?.genesis_snapshot, c = j.data?.campaign;
   if (s) {
+    // live count from the holder index (never a number typed into the page)
+    $("#snaphead").textContent = `${fmt(s.wallets_ever)} wallets. Where do you fit?`;
     $("#snap").innerHTML = [
       [s.wallets_ever, "wallets have held a Coinbase tokenized stock"], [s.pioneers, "Equity Pioneers (first 7 days)"], [s.builders, "Stock Builders (Clanker, BaseStonk)"],
       [s.diversified, "hold 5+ stocks now"], [s.holders, "hold 2–4 stocks"], [s.specialists, "hold exactly 1 stock"],
