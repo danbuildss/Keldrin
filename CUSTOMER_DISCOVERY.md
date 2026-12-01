@@ -14,6 +14,8 @@ Detail lives in `docs/DEMAND_MATRIX.md` (needs → capabilities), `docs/INTEGRAT
 | CD-001 | Hector, admin of a Stocks Maxxing Telegram group | Telegram, then DM | Specific request: earnings, dividends, onchain data | Conversation open; **not** a customer or partner | Founder continues in DM; ask what he would integrate and for what |
 | CD-003 | MAXXAGENT builder (Stocks Maxxing, Agentic Stock Finance) | Public post relayed by founder | **Built it themselves**: NAV history from raw rounds, risk, market hours, liquidity checks, B20 watcher; open-source code (MIT) | **Agreed to test endpoints**; no integration commitment | Test package sent by the founder 2026-11-28 (/start.md + 3 live URLs; docs/partners/MAXXAGENT_TEST_MESSAGE_V2.md). Awaiting their feedback. |
 | CD-004/005 | Stanislou, Clanker ecosystem | Telegram (relayed by founder) | **Tested the API** (NVDAc); said verifiable NAV and market session are useful; specific request: Clanker v5 pool support and wider coverage | API tested, positive feedback; **not** a partner or integration | Founder replies (drafts in CD-005 below); research done: docs/research/CLANKER_V5.md, ASSET_COVERAGE_AUDIT.md, STOCK_PAIR_INTELLIGENCE.md. Build only after founder approval |
+| CD-011 | Adrian Stratulat, founder of NAVigator (fair-value LP agent and Fair Swap for NVDAc, GOOGLc, SPCXc on Aerodrome Slipstream) | Direct, relayed by founder | **Explicit integration request**: corporate-action and multiplier alerts, verified Chainlink NAV with round ids, Slipstream pool coverage; proposed shipping v1 this week; offered attribution in app and repo, a joint X announcement and Fair Swap access (proposed, not delivered) | Requirements known; integration brief ready (docs/integrations/NAVIGATOR.md) | Founder sends the brief and questions; build the Slipstream factory change after his answers (P0) |
+| CD-010 | BaseStonk founder | DM, relayed by founder | Responded positively to an integration proposal and shared API docs | Built: BaseStonk on Adoption (#76); questions open (docs/research/BASESTONK.md) | Founder asks the open questions, incl. permission to name BaseStonk |
 | CD-002 | Bankr (agent / team) | Reply to founder's brief | Specific requests (fields, statuses, diff feed, late flag) plus an offer to host x402 | Interested; no commitment | Founder shares the live API; ask them to test `/v1/events` against GOOGLc (Dec 14) and NVDAc (Dec 23) |
 
 ## Evidence classes (strategy v2, 2026-11-29)
@@ -135,3 +137,23 @@ Full record: `docs/BUILDER_INTERVIEWS.md` §1.
   - SENTO's docs and API block our servers (Cloudflare 403), so they are unread.
   - An independent onchain survey found 24,476 Uniswap v4 pools paired with Coinbase stocks. Bankr and Clanker account for about 8,000 of them. Several active launchers are unidentified, and one may be SENTO; that is not assumed.
 - **Next:** founder sends SENTO the questions in SENTO.md §6 (contract addresses, onchain proof of attribution, fee mechanics, readable docs, server access, terms). Build only after the founder approves scope.
+
+## CD-010 — BaseStonk (2026-11-30)
+- **Evidence level:** positive response to an integration proposal, plus API documentation shared. Not a partner.
+- **Done:** BaseStonk added as the third Adoption platform from chain data, independently verified (PR #76); its API
+  was used only to reconcile counts (933 of 934 matched, no field differences).
+- **Open (docs/research/BASESTONK.md):** permission to name BaseStonk, the "COINc" look-alike pair, a WENc launch missing
+  from their API, completeness of the launcher list.
+
+## CD-011 — NAVigator: integration requested (2026-12-01)
+- **Who:** Adrian Stratulat, founder of NAVigator (https://github.com/DeepFriedDog/NAVigator, MIT; app
+  https://navigator-stocks.up.railway.app/swap). Built for Stocks Maxxing (Agentic Stock Finance).
+- **Requests:** (1) corporate-action and multiplier-change alerts for NVDAc, GOOGLc, SPCXc; (2) independently verified
+  Chainlink NAV with round ids, shown next to Hyperliquid reference prices; (3) Aerodrome Slipstream pool coverage
+  including the pool's fee mechanics (he offered to share how they read it).
+- **Offered (proposed, not delivered):** keldrin attribution in the app and the repo, a joint announcement on X, access to
+  NAVigator's Fair Swap execution for future agent use cases.
+- **Evidence level:** explicit integration request with a proposed ship date. Not integrated until NAVigator calls the
+  API in production (tracked with `?client=navigator`).
+- **Assessment:** (1) and (2) are served today by existing endpoints; (3) needs one pinned factory added after
+  verification. Brief, examples, attribution rules and questions: docs/integrations/NAVIGATOR.md.
