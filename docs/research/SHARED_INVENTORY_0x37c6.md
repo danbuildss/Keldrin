@@ -5,9 +5,11 @@ Base" (30 Nov 2026). keldrin showed 33 of those 50 with no verified DEX pool. Ba
 "stocks … with at least $50,000 in USDC-paired pool TVL".
 
 ## What keldrin already did on its own
-- The nightly run of 30 Nov (21:23 UTC, a few hours after Base's post) picked up the new issuance: issued stocks
-  138 → **173** of 435 registered. Coinbase's own API agrees: 173 entries with `total_supply` > 0 (two of them, PMc
-  and BMNRc, hold fractional supplies of 0.25 and 0.53 tokens).
+- All 50 stocks in Base's post were **already issued before 30 Nov** (Coinbase `first_mint_date`), so they were among
+  the 138 issued on 29 Nov; Base's news is that they became tradable, not that they were created.
+- Separately, **35 other stocks** were first minted after 29 Nov (none of them in Base's 50: e.g. TTDc, AXONc, OKLOc,
+  RGTIc, LUNRc, CAVAc, YETIc). The nightly run of 30 Nov picked them up: issued 138 → **173** of 435. Coinbase's own
+  API agrees: 173 entries with `total_supply` > 0 (PMc and BMNRc hold fractional supplies of 0.25 and 0.53 tokens).
 - All 50 stocks in Base's post are in keldrin and issued. 17 have a verified DEX pool (coverage `market`): CIFRc,
   CLSKc, HUTc, MARAc, RIOTc, SOUNc, WULFc, ASTSc, AEOc, DUOLc, KSSc, PTONc, VVVc, WENc, WWc, NVAXc, OPENc. 33 do not.
 - Stock ID reads all 173 issued stocks; holder index 78,858 wallets.
