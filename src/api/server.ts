@@ -62,7 +62,7 @@ const err = (code: string, message: string, hint?: string) => ({ error: { code, 
 const OPENAPI = OPENAPI_DOC as unknown as Json;
 
 export const LLMS_TXT = `# keldrin
-> Know a tokenized stock is real before you act on it. The verified record for Coinbase tokenized stocks (B20) on Base (chain 8453): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
+> Know a tokenized stock is real before you act on it. The verified record for tokenized stocks on Base (chain 8453); today it covers those issued by Coinbase (B20): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
 Corporate-action records are derived from chain state and independently re-verified; values are exact integers (WAD = 1e18). NAV and DEX values are read onchain at request time from independently checked feeds and pools.
 Records state what is unknown instead of guessing. Informational only: not an oracle, not advice.
 Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app serves the same API). A product of Somehow Internet. X: https://x.com/usekeldrin · Telegram: https://t.me/usekeldrin. keldrin has no official token; Stock ID is not associated with any airdrop or financial reward.

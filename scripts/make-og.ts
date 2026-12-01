@@ -16,7 +16,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" v
 <text x="140" y="138" font-family="Inter" font-weight="700" font-size="48" letter-spacing="-1.5" fill="#fff">keldrin</text>
 <text x="80" y="270" font-family="Inter" font-weight="700" font-size="66" letter-spacing="-2.4" fill="#fff">Know a tokenized stock is real</text>
 <text x="80" y="346" font-family="Inter" font-weight="700" font-size="66" letter-spacing="-2.4" fill="#fff">before you act on it.</text>
-<text x="80" y="416" font-family="Inter" font-size="27" fill="#fff" fill-opacity="0.92">Agents and apps trade Coinbase stocks on Base.</text>
+<text x="80" y="416" font-family="Inter" font-size="27" fill="#fff" fill-opacity="0.92">Agents and apps trade tokenized stocks on Base.</text>
 <text x="80" y="454" font-family="Inter" font-size="27" fill="#fff" fill-opacity="0.92">keldrin checks every fact first, with proof.</text>
 <line x1="80" y1="512" x2="1120" y2="512" stroke="#fff" stroke-opacity="0.35"/>
 <text x="80" y="562" font-family="JetBrains Mono" font-size="20" fill="#fff" fill-opacity="0.85">real token · fresh price · upcoming dividends · MCP for agents</text>
