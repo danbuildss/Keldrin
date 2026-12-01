@@ -13247,7 +13247,7 @@ async function handleMcp(db2, raw, client = "mcp") {
           protocolVersion: version3,
           capabilities: { tools: {} },
           serverInfo: { name: "keldrin", title: "keldrin", version: PACKAGE_VERSION },
-          instructions: "keldrin is the verified record for Coinbase tokenized stocks on Base. Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5, Bankr and BaseStonk; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, check_asset for documented pre-execution checks in one call (never a 'safe to trade' verdict), get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer."
+          instructions: "keldrin is the verified record for tokenized stocks on Base (today: those issued by Coinbase). Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5, Bankr and BaseStonk; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, check_asset for documented pre-execution checks in one call (never a 'safe to trade' verdict), get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer."
         });
       }
       case "ping":
@@ -13943,7 +13943,7 @@ var withMeta = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date())
 var err3 = (code, message, hint) => ({ error: { code, message, ...hint ? { hint } : {} } });
 var OPENAPI = keldrin_v1_default;
 var LLMS_TXT = `# keldrin
-> Know a tokenized stock is real before you act on it. The verified record for Coinbase tokenized stocks (B20) on Base (chain 8453): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
+> Know a tokenized stock is real before you act on it. The verified record for tokenized stocks on Base (chain 8453); today it covers those issued by Coinbase (B20): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
 Corporate-action records are derived from chain state and independently re-verified; values are exact integers (WAD = 1e18). NAV and DEX values are read onchain at request time from independently checked feeds and pools.
 Records state what is unknown instead of guessing. Informational only: not an oracle, not advice.
 Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app serves the same API). A product of Somehow Internet. X: https://x.com/usekeldrin \xB7 Telegram: https://t.me/usekeldrin. keldrin has no official token; Stock ID is not associated with any airdrop or financial reward.

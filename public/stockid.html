@@ -179,7 +179,7 @@ footer nav a{text-decoration:none;color:var(--dim)}footer nav a:hover{color:#fff
 <section class="s" style="padding-top:0" id="snapshot"><div class="wrap">
   <div class="kicker">The Genesis snapshot</div>
   <h2 id="snaphead">Every wallet. Where do you fit?</h2>
-  <p class="sub" id="snapsub">Every wallet that has held a Coinbase tokenized stock on Base, by identity.</p>
+  <p class="sub" id="snapsub">Every wallet that has held a tokenized stock on Base, by identity.</p>
   <div class="snap" id="snap"><div><b>—</b><span>loading…</span></div></div>
   <p class="note" id="community"></p>
 </div></section>
@@ -364,7 +364,7 @@ fetch("/v1/stockid/stats").then((r) => r.json()).then((j) => {
       [s.diversified, "hold 5+ stocks now"], [s.holders, "hold 2–4 stocks"], [s.specialists, "hold exactly 1 stock"],
     ].map(([v, l]) => `<div><b data-to="${Number(v)}">${reduce ? fmt(v) : "0"}</b><span>${esc(l)}</span></div>`).join("");
     for (const b of $("#snap").querySelectorAll("b[data-to]")) seen.observe(b);
-    $("#snapsub").textContent = `Every wallet that has held a Coinbase tokenized stock on Base, by identity. Block ${fmt(Number(h?.to_block))}, updated daily.`;
+    $("#snapsub").textContent = `Every wallet that has held a tokenized stock on Base, by identity. Block ${fmt(Number(h?.to_block))}, updated daily.`;
   }
   if (h) $("#honest").textContent = `Base reports 100,000+ addresses. keldrin counts ${fmt(h.wallets_ever)} wallets that have held a Coinbase tokenized stock (${fmt(h.wallets_now)} hold one now). Different scope, different question.`;
   if (h) $("#nums").insertAdjacentHTML("beforeend", `<tr><td><b>${fmt(h.wallets_ever)}</b></td><td>keldrin, block ${fmt(Number(h.to_block))}</td><td>Wallets that have ever received a Coinbase tokenized stock on Base (app contracts excluded).</td></tr>
