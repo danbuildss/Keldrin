@@ -53,3 +53,11 @@ The evidence column counts distinct builders (CUSTOMER_DISCOVERY.md). The availa
 | Pool liquidity | CD-005 (implied) | ❌ | Later | v4 per-pool accounting | Single-sided, locked; not comparable to a normal pool |
 | Demand-led coverage priority | CD-005 | ❌ | Rank research effort by launches and swaps | Above | MUc, TTWOc, GMEc lead among stocks without NAV |
 | SENTO launches paired with stocks on the Adoption page, API and MCP | CD-009 (SENTO team) | ❌ (Clanker v5 and Bankr live) | One adapter + verifier, same standard as Bankr (docs/research/SENTO.md §5) | Base chain (source of record); SENTO API for metadata only, if reachable server-to-server | Blocked on SENTO contract addresses and readable docs |
+
+## Added 2026-12-01 from CD-011 (NAVigator); details in docs/integrations/NAVIGATOR.md
+| Need | Requested by | Keldrin today | Feasible next | Data source and availability | Notes |
+|---|---|---|---|---|---|
+| Corporate-action and multiplier-change alerts per asset | CD-011 (also CD-002) | ✅ Pollable: `/v1/changes?since=&contract=`; records for all 435 | Push (webhooks) and faster-than-daily refresh: later | Base chain + issuer record + SEC | Records refresh daily (~21:23 UTC): an alert can lag an onchain change by up to ~24 h |
+| Independently verified Chainlink NAV with round ids | CD-011 (also CD-003) | ✅ `/market-context` (latest, live) and `/nav/history?interval=round` for the 13 verified feeds | — | Chainlink NAV feeds onchain | Per token, total-return: never apply the multiplier again |
+| Aerodrome Slipstream pools from the second CL factory (`0x9cb2…7a76`, dynamic fee, afterSwap hook) | CD-011 | ❌ Only the original factory `0x5e7B…809A` is scanned | Pin the second factory in discovery and verifier after confirming it is Aerodrome's (half a day) | Base chain (`getPool`, `slot0`, `fee()`) | Fee hook semantics to confirm with the builder |
+| "Verified by keldrin" attribution in a partner app | CD-011 | ✅ Wording rules in docs/integrations/NAVIGATOR.md | — | — | Covers only data keldrin verified; never fair value, pricing models or swap safety |
