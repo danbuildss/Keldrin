@@ -11331,7 +11331,11 @@ var keldrin_v1_default = {
             items: {
               type: "string"
             },
-            description: "Anything that does not add up beyond timing, e.g. multiplier_change_unusually_large_for_cash_dividend. Any warning lowers confidence."
+            description: "Anything that does not add up beyond timing, e.g. multiplier_change_unusually_large_for_cash_dividend or multiplier_change_does_not_fit_dividend_at_nav. Any warning lowers confidence."
+          },
+          amount_check: {
+            type: ["object", "null"],
+            description: "Applied cash dividends only: does the multiplier change fit the declared per-share amount at the official NAV (last Chainlink round at or before the adjustment)? result fits | does_not_fit | unknown, with observed_delta, expected_delta, observed_vs_expected (fits within [0.5, 1.5]), the NAV reference round and the method. verified_matched is a timing match; this is the size."
           }
         }
       },
@@ -11432,6 +11436,19 @@ var keldrin_v1_default = {
 };
 
 // src/api/events.ts
+var AMOUNT_FIT_BAND = { min: 0.5, max: 1.5 };
+var AMOUNT_METHOD = "expected = per_share / (NAV per token / multiplier_before), NAV = the last official Chainlink round at or before the adjustment; fits when observed / expected is within [0.5, 1.5]. Applies to cash dividends of tokens with a verified NAV feed.";
+function amountCheck(perShare, ratio, multBeforeWad, nav) {
+  const unknown = (reason) => ({ result: "unknown", observed_delta: null, expected_delta: null, observed_vs_expected: null, reason });
+  if (!perShare || !ratio) return unknown("no declared per-share amount or multiplier change");
+  if (!nav || !multBeforeWad) return unknown("no verified NAV for this token");
+  const navPerToken = Number(nav.answer) / 10 ** nav.decimals, mult = Number(BigInt(multBeforeWad) / 10n ** 9n) / 1e9;
+  const price = navPerToken / mult, observed = Number(ratio) - 1, expected = Number(perShare) / price;
+  if (!(price > 0) || !(expected > 0) || !Number.isFinite(observed)) return unknown("NAV or amount not usable");
+  const r = observed / expected;
+  const round2 = (x, d = 6) => Number(x.toPrecision(d));
+  return { result: r >= AMOUNT_FIT_BAND.min && r <= AMOUNT_FIT_BAND.max ? "fits" : "does_not_fit", observed_delta: round2(observed), expected_delta: round2(expected), observed_vs_expected: round2(r, 4) };
+}
 function eventType(description) {
   const d = (description ?? "").toLowerCase();
   if (/reverse/.test(d) && /split/.test(d)) return "reverse_split";
@@ -11459,7 +11476,7 @@ function statusDescription(e2) {
     case "late":
       return e2.adjusted_at ? `Applied onchain on ${day3(e2.adjusted_at)}, more than a day after the declared payable date ${day3(e2.payable_date) ?? "?"}.` : `Overdue: expected ${day3(e2.expected_adjustment_date) ?? "earlier"} but not yet applied onchain. Prices derived from the current multiplier may be stale.`;
     case "verified_matched":
-      return `Applied onchain on ${day3(e2.adjusted_at)}, matching the company's declared payable date.`;
+      return `Applied onchain on ${day3(e2.adjusted_at)}, matching the company's declared payable date (a timing match; see amount_check for the size).`;
     case "confirmed_onchain":
       return `Applied onchain on ${day3(e2.adjusted_at)} and independently verified; no dated company declaration was matched.`;
     default:
@@ -11481,11 +11498,26 @@ async function listEvents(db2, f = {}) {
       [applied.map((r) => r.record_id), applied.map((r) => r.payload_sha256)]
     )).rows) recons.set(x.record_id, x);
   }
+  const feeds = new Map((await db2.query("SELECT lower(token_address) AS k, feed_address, decimals FROM nav_feeds").catch(() => ({ rows: [] }))).rows.map((x) => [x.k, x]));
   for (const r of applied) {
     const recon = recons.get(r.record_id);
     const a = r.payload.action;
     const decl = recon?.payload?.declaration ?? null;
     const cls = classifyApplied(a.effective.time, decl, { type: eventType(a.operator_description), ratio: a.ratio });
+    let amount2 = null;
+    if (eventType(a.operator_description) === "dividend") {
+      const f2 = feeds.get(String(r.payload.asset.contract_address).toLowerCase());
+      const nr = f2 ? (await db2.query(
+        `SELECT round_id::text, answer::text, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at FROM nav_rounds WHERE feed_address=$1 AND updated_at <= $2 AND answer > 0 ORDER BY updated_at DESC LIMIT 1`,
+        [f2.feed_address, a.effective.time]
+      ).catch(() => ({ rows: [] }))).rows[0] : void 0;
+      const c = amountCheck(decl?.per_share ?? null, a.ratio ?? null, a.multiplier_before_wad ?? null, nr && f2 ? { answer: nr.answer, decimals: f2.decimals } : null);
+      amount2 = { ...c, reference: nr && f2 ? { feed: f2.feed_address, round_id: nr.round_id, nav: (Number(nr.answer) / 10 ** f2.decimals).toString(), updated_at: nr.updated_at } : null, method: AMOUNT_METHOD };
+      if (c.result === "does_not_fit") {
+        cls.warnings.push("multiplier_change_does_not_fit_dividend_at_nav");
+        if (cls.confidence === "high") cls.confidence = "medium";
+      }
+    }
     const applyTx = (r.payload.announcements ?? []).find((x) => (x.inner_events ?? []).some((e2) => /Multiplier/.test(e2)))?.tx_hash ?? null;
     out.push({
       event_id: r.record_id,
@@ -11510,6 +11542,7 @@ async function listEvents(db2, f = {}) {
       record_id: r.record_id,
       basis: cls.basis,
       warnings: cls.warnings,
+      amount_check: amount2,
       updated_at: new Date(Math.max(Date.parse(r.reviewed_at), recon ? Date.parse(recon.created_at) : 0)).toISOString()
     });
   }

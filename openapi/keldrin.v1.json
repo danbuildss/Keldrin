@@ -2183,7 +2183,11 @@
             "items": {
               "type": "string"
             },
-            "description": "Anything that does not add up beyond timing, e.g. multiplier_change_unusually_large_for_cash_dividend. Any warning lowers confidence."
+            "description": "Anything that does not add up beyond timing, e.g. multiplier_change_unusually_large_for_cash_dividend or multiplier_change_does_not_fit_dividend_at_nav. Any warning lowers confidence."
+          },
+          "amount_check": {
+            "type": ["object", "null"],
+            "description": "Applied cash dividends only: does the multiplier change fit the declared per-share amount at the official NAV (last Chainlink round at or before the adjustment)? result fits | does_not_fit | unknown, with observed_delta, expected_delta, observed_vs_expected (fits within [0.5, 1.5]), the NAV reference round and the method. verified_matched is a timing match; this is the size."
           }
         }
       },

@@ -34,8 +34,37 @@ export type ConsumerEvent = {
   record_id: string | null;
   basis: string;
   warnings: string[];
+  /** Does the multiplier change fit the declared cash dividend at the official NAV? Facts, not a verdict on the issuer. */
+  amount_check?: AmountCheck | null;
   updated_at: string;
 };
+
+export type AmountCheck = {
+  result: "fits" | "does_not_fit" | "unknown";
+  observed_delta: number | null; // multiplier_after / multiplier_before - 1
+  expected_delta: number | null; // per_share / share price, share price = NAV per token / multiplier_before
+  observed_vs_expected: number | null;
+  reference: { feed: string; round_id: string; nav: string; updated_at: string } | null;
+  reason?: string;
+  method: string;
+};
+
+/** Documented band for "fits": observed change between half and one-and-a-half times the change the dividend implies
+ *  (withholding or reinvestment pricing can lower it; it should never be several times larger). */
+export const AMOUNT_FIT_BAND = { min: 0.5, max: 1.5 } as const;
+const AMOUNT_METHOD = "expected = per_share / (NAV per token / multiplier_before), NAV = the last official Chainlink round at or before the adjustment; fits when observed / expected is within [0.5, 1.5]. Applies to cash dividends of tokens with a verified NAV feed.";
+
+export function amountCheck(perShare: string | null, ratio: string | null, multBeforeWad: string | null, nav: { answer: string; decimals: number } | null): Omit<AmountCheck, "reference" | "method"> {
+  const unknown = (reason: string) => ({ result: "unknown" as const, observed_delta: null, expected_delta: null, observed_vs_expected: null, reason });
+  if (!perShare || !ratio) return unknown("no declared per-share amount or multiplier change");
+  if (!nav || !multBeforeWad) return unknown("no verified NAV for this token");
+  const navPerToken = Number(nav.answer) / 10 ** nav.decimals, mult = Number(BigInt(multBeforeWad) / 10n ** 9n) / 1e9;
+  const price = navPerToken / mult, observed = Number(ratio) - 1, expected = Number(perShare) / price;
+  if (!(price > 0) || !(expected > 0) || !Number.isFinite(observed)) return unknown("NAV or amount not usable");
+  const r = observed / expected;
+  const round = (x: number, d = 6) => Number(x.toPrecision(d));
+  return { result: r >= AMOUNT_FIT_BAND.min && r <= AMOUNT_FIT_BAND.max ? "fits" : "does_not_fit", observed_delta: round(observed), expected_delta: round(expected), observed_vs_expected: round(r, 4) };
+}
 
 export function eventType(description: string | null | undefined): EventType {
   const d = (description ?? "").toLowerCase();
@@ -72,7 +101,7 @@ export function statusDescription(e: { status: EventStatus; expected_adjustment_
   switch (e.status) {
     case "predicted": return `Announced, expected to apply ${day(e.expected_adjustment_date) ? "on or around " + day(e.expected_adjustment_date) : "on a date not yet known"}; not yet applied onchain.`;
     case "late": return e.adjusted_at ? `Applied onchain on ${day(e.adjusted_at)}, more than a day after the declared payable date ${day(e.payable_date) ?? "?"}.` : `Overdue: expected ${day(e.expected_adjustment_date) ?? "earlier"} but not yet applied onchain. Prices derived from the current multiplier may be stale.`;
-    case "verified_matched": return `Applied onchain on ${day(e.adjusted_at)}, matching the company's declared payable date.`;
+    case "verified_matched": return `Applied onchain on ${day(e.adjusted_at)}, matching the company's declared payable date (a timing match; see amount_check for the size).`;
     case "confirmed_onchain": return `Applied onchain on ${day(e.adjusted_at)} and independently verified; no dated company declaration was matched.`;
     default: return "Status unknown: keldrin could not classify this event.";
   }
@@ -97,11 +126,26 @@ export async function listEvents(db: PGlite, f: { contract?: string | null; stat
       [applied.map((r) => r.record_id), applied.map((r) => r.payload_sha256)],
     )).rows) recons.set(x.record_id, x);
   }
+  // official NAV at the adjustment, per token with a verified feed (for the amount check)
+  const feeds = new Map((await db.query<{ k: string; feed_address: string; decimals: number }>("SELECT lower(token_address) AS k, feed_address, decimals FROM nav_feeds").catch(() => ({ rows: [] as { k: string; feed_address: string; decimals: number }[] }))).rows.map((x) => [x.k, x]));
   for (const r of applied) {
     const recon = recons.get(r.record_id);
     const a = r.payload.action;
     const decl = recon?.payload?.declaration ?? null;
     const cls = classifyApplied(a.effective.time, decl, { type: eventType(a.operator_description), ratio: a.ratio });
+    let amount: AmountCheck | null = null;
+    if (eventType(a.operator_description) === "dividend") {
+      const f = feeds.get(String(r.payload.asset.contract_address).toLowerCase());
+      const nr = f ? (await db.query<{ round_id: string; answer: string; updated_at: string }>(
+        "SELECT round_id::text, answer::text, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at FROM nav_rounds WHERE feed_address=$1 AND updated_at <= $2 AND answer > 0 ORDER BY updated_at DESC LIMIT 1",
+        [f.feed_address, a.effective.time]).catch(() => ({ rows: [] as { round_id: string; answer: string; updated_at: string }[] }))).rows[0] : undefined;
+      const c = amountCheck(decl?.per_share ?? null, a.ratio ?? null, a.multiplier_before_wad ?? null, nr && f ? { answer: nr.answer, decimals: f.decimals } : null);
+      amount = { ...c, reference: nr && f ? { feed: f.feed_address, round_id: nr.round_id, nav: (Number(nr.answer) / 10 ** f.decimals).toString(), updated_at: nr.updated_at } : null, method: AMOUNT_METHOD };
+      if (c.result === "does_not_fit") {
+        cls.warnings.push("multiplier_change_does_not_fit_dividend_at_nav");
+        if (cls.confidence === "high") cls.confidence = "medium";
+      }
+    }
     const applyTx = (r.payload.announcements ?? []).find((x: any) => (x.inner_events ?? []).some((e: string) => /Multiplier/.test(e)))?.tx_hash ?? null;
     out.push({
       event_id: r.record_id,
@@ -126,6 +170,7 @@ export async function listEvents(db: PGlite, f: { contract?: string | null; stat
       record_id: r.record_id,
       basis: cls.basis,
       warnings: cls.warnings,
+      amount_check: amount,
       updated_at: new Date(Math.max(Date.parse(r.reviewed_at), recon ? Date.parse(recon.created_at) : 0)).toISOString(),
     });
   }
