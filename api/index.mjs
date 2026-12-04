@@ -51,7 +51,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 var version;
 var init_version = __esm({
   "node_modules/abitype/dist/esm/version.js"() {
-    version = "1.0.7";
+    version = "1.2.3";
   }
 });
 
@@ -141,7 +141,7 @@ function formatAbiParameter(abiParameter) {
         type += ", ";
     }
     const result = execTyped(tupleRegex, abiParameter.type);
-    type += `)${result?.array ?? ""}`;
+    type += `)${result?.array || ""}`;
     return formatAbiParameter({
       ...abiParameter,
       type
@@ -232,6 +232,9 @@ function execConstructorSignature(signature) {
 }
 function isFallbackSignature(signature) {
   return fallbackSignatureRegex.test(signature);
+}
+function execFallbackSignature(signature) {
+  return execTyped(fallbackSignatureRegex, signature);
 }
 function isReceiveSignature(signature) {
   return receiveSignatureRegex.test(signature);
@@ -484,7 +487,7 @@ function getParameterCacheKey(param, type, structs) {
     }
   if (type)
     return `${type}:${param}${structKey}`;
-  return param;
+  return `${param}${structKey}`;
 }
 var parameterCache;
 var init_cache = __esm({
@@ -548,92 +551,106 @@ var init_cache = __esm({
 
 // node_modules/abitype/dist/esm/human-readable/runtime/utils.js
 function parseSignature(signature, structs = {}) {
-  if (isFunctionSignature(signature)) {
-    const match = execFunctionSignature(signature);
-    if (!match)
-      throw new InvalidSignatureError({ signature, type: "function" });
-    const inputParams = splitParameters(match.parameters);
-    const inputs = [];
-    const inputLength = inputParams.length;
-    for (let i = 0; i < inputLength; i++) {
-      inputs.push(parseAbiParameter(inputParams[i], {
-        modifiers: functionModifiers,
-        structs,
-        type: "function"
-      }));
-    }
-    const outputs = [];
-    if (match.returns) {
-      const outputParams = splitParameters(match.returns);
-      const outputLength = outputParams.length;
-      for (let i = 0; i < outputLength; i++) {
-        outputs.push(parseAbiParameter(outputParams[i], {
-          modifiers: functionModifiers,
-          structs,
-          type: "function"
-        }));
-      }
-    }
-    return {
-      name: match.name,
-      type: "function",
-      stateMutability: match.stateMutability ?? "nonpayable",
-      inputs,
-      outputs
-    };
-  }
-  if (isEventSignature(signature)) {
-    const match = execEventSignature(signature);
-    if (!match)
-      throw new InvalidSignatureError({ signature, type: "event" });
-    const params = splitParameters(match.parameters);
-    const abiParameters = [];
-    const length = params.length;
-    for (let i = 0; i < length; i++) {
-      abiParameters.push(parseAbiParameter(params[i], {
-        modifiers: eventModifiers,
-        structs,
-        type: "event"
-      }));
-    }
-    return { name: match.name, type: "event", inputs: abiParameters };
-  }
-  if (isErrorSignature(signature)) {
-    const match = execErrorSignature(signature);
-    if (!match)
-      throw new InvalidSignatureError({ signature, type: "error" });
-    const params = splitParameters(match.parameters);
-    const abiParameters = [];
-    const length = params.length;
-    for (let i = 0; i < length; i++) {
-      abiParameters.push(parseAbiParameter(params[i], { structs, type: "error" }));
-    }
-    return { name: match.name, type: "error", inputs: abiParameters };
-  }
-  if (isConstructorSignature(signature)) {
-    const match = execConstructorSignature(signature);
-    if (!match)
-      throw new InvalidSignatureError({ signature, type: "constructor" });
-    const params = splitParameters(match.parameters);
-    const abiParameters = [];
-    const length = params.length;
-    for (let i = 0; i < length; i++) {
-      abiParameters.push(parseAbiParameter(params[i], { structs, type: "constructor" }));
-    }
-    return {
-      type: "constructor",
-      stateMutability: match.stateMutability ?? "nonpayable",
-      inputs: abiParameters
-    };
-  }
+  if (isFunctionSignature(signature))
+    return parseFunctionSignature(signature, structs);
+  if (isEventSignature(signature))
+    return parseEventSignature(signature, structs);
+  if (isErrorSignature(signature))
+    return parseErrorSignature(signature, structs);
+  if (isConstructorSignature(signature))
+    return parseConstructorSignature(signature, structs);
   if (isFallbackSignature(signature))
-    return { type: "fallback" };
+    return parseFallbackSignature(signature);
   if (isReceiveSignature(signature))
     return {
       type: "receive",
       stateMutability: "payable"
     };
   throw new UnknownSignatureError({ signature });
+}
+function parseFunctionSignature(signature, structs = {}) {
+  const match = execFunctionSignature(signature);
+  if (!match)
+    throw new InvalidSignatureError({ signature, type: "function" });
+  const inputParams = splitParameters(match.parameters);
+  const inputs = [];
+  const inputLength = inputParams.length;
+  for (let i = 0; i < inputLength; i++) {
+    inputs.push(parseAbiParameter(inputParams[i], {
+      modifiers: functionModifiers,
+      structs,
+      type: "function"
+    }));
+  }
+  const outputs = [];
+  if (match.returns) {
+    const outputParams = splitParameters(match.returns);
+    const outputLength = outputParams.length;
+    for (let i = 0; i < outputLength; i++) {
+      outputs.push(parseAbiParameter(outputParams[i], {
+        modifiers: functionModifiers,
+        structs,
+        type: "function"
+      }));
+    }
+  }
+  return {
+    name: match.name,
+    type: "function",
+    stateMutability: match.stateMutability ?? "nonpayable",
+    inputs,
+    outputs
+  };
+}
+function parseEventSignature(signature, structs = {}) {
+  const match = execEventSignature(signature);
+  if (!match)
+    throw new InvalidSignatureError({ signature, type: "event" });
+  const params = splitParameters(match.parameters);
+  const abiParameters = [];
+  const length = params.length;
+  for (let i = 0; i < length; i++)
+    abiParameters.push(parseAbiParameter(params[i], {
+      modifiers: eventModifiers,
+      structs,
+      type: "event"
+    }));
+  return { name: match.name, type: "event", inputs: abiParameters };
+}
+function parseErrorSignature(signature, structs = {}) {
+  const match = execErrorSignature(signature);
+  if (!match)
+    throw new InvalidSignatureError({ signature, type: "error" });
+  const params = splitParameters(match.parameters);
+  const abiParameters = [];
+  const length = params.length;
+  for (let i = 0; i < length; i++)
+    abiParameters.push(parseAbiParameter(params[i], { structs, type: "error" }));
+  return { name: match.name, type: "error", inputs: abiParameters };
+}
+function parseConstructorSignature(signature, structs = {}) {
+  const match = execConstructorSignature(signature);
+  if (!match)
+    throw new InvalidSignatureError({ signature, type: "constructor" });
+  const params = splitParameters(match.parameters);
+  const abiParameters = [];
+  const length = params.length;
+  for (let i = 0; i < length; i++)
+    abiParameters.push(parseAbiParameter(params[i], { structs, type: "constructor" }));
+  return {
+    type: "constructor",
+    stateMutability: match.stateMutability ?? "nonpayable",
+    inputs: abiParameters
+  };
+}
+function parseFallbackSignature(signature) {
+  const match = execFallbackSignature(signature);
+  if (!match)
+    throw new InvalidSignatureError({ signature, type: "fallback" });
+  return {
+    type: "fallback",
+    stateMutability: match.stateMutability ?? "nonpayable"
+  };
 }
 function parseAbiParameter(param, options) {
   const parameterCacheKey = getParameterCacheKey(param, options?.type, options?.structs);
@@ -664,6 +681,8 @@ function parseAbiParameter(param, options) {
     components = { components: structs[match.type] };
   } else if (dynamicIntegerRegex.test(match.type)) {
     type = `${match.type}256`;
+  } else if (match.type === "address payable") {
+    type = "address";
   } else {
     type = match.type;
     if (!(options?.type === "struct") && !isSolidityType(type))
@@ -734,7 +753,7 @@ var init_utils = __esm({
     init_splitParameters();
     init_cache();
     init_signatures();
-    abiParameterWithoutTupleRegex = /^(?<type>[a-zA-Z$_][a-zA-Z0-9$_]*)(?<array>(?:\[\d*?\])+?)?(?:\s(?<modifier>calldata|indexed|memory|storage{1}))?(?:\s(?<name>[a-zA-Z$_][a-zA-Z0-9$_]*))?$/;
+    abiParameterWithoutTupleRegex = /^(?<type>[a-zA-Z$_][a-zA-Z0-9$_]*(?:\spayable)?)(?<array>(?:\[\d*?\])+?)?(?:\s(?<modifier>calldata|indexed|memory|storage{1}))?(?:\s(?<name>[a-zA-Z$_][a-zA-Z0-9$_]*))?$/;
     abiParameterWithTupleRegex = /^\((?<type>.+?)\)(?<array>(?:\[\d*?\])+?)?(?:\s(?<modifier>calldata|indexed|memory|storage{1}))?(?:\s(?<name>[a-zA-Z$_][a-zA-Z0-9$_]*))?$/;
     dynamicIntegerRegex = /^u?int$/;
     protectedKeywordsRegex = /^(?:after|alias|anonymous|apply|auto|byte|calldata|case|catch|constant|copyof|default|defined|error|event|external|false|final|function|immutable|implements|in|indexed|inline|internal|let|mapping|match|memory|mutable|null|of|override|partial|private|promise|public|pure|reference|relocatable|return|returns|sizeof|static|storage|struct|super|supports|switch|this|true|try|typedef|typeof|var|view|virtual)$/;
@@ -778,7 +797,7 @@ function parseStructs(signatures) {
   }
   return resolvedStructs;
 }
-function resolveStructs(abiParameters, structs, ancestors = /* @__PURE__ */ new Set()) {
+function resolveStructs(abiParameters = [], structs = {}, ancestors = /* @__PURE__ */ new Set()) {
   const components = [];
   const length = abiParameters.length;
   for (let i = 0; i < length; i++) {
@@ -797,7 +816,7 @@ function resolveStructs(abiParameters, structs, ancestors = /* @__PURE__ */ new 
         components.push({
           ...abiParameter,
           type: `tuple${array ?? ""}`,
-          components: resolveStructs(structs[type] ?? [], structs, /* @__PURE__ */ new Set([...ancestors, type]))
+          components: resolveStructs(structs[type], structs, /* @__PURE__ */ new Set([...ancestors, type]))
         });
       } else {
         if (isSolidityType(type))
@@ -875,28 +894,14 @@ var init_formatAbiItem2 = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/data/isHex.js
-function isHex(value, { strict = true } = {}) {
-  if (!value)
-    return false;
-  if (typeof value !== "string")
-    return false;
-  return strict ? /^0x[0-9a-fA-F]*$/.test(value) : value.startsWith("0x");
-}
-var init_isHex = __esm({
-  "node_modules/viem/_esm/utils/data/isHex.js"() {
-  }
-});
-
 // node_modules/viem/_esm/utils/data/size.js
 function size(value) {
-  if (isHex(value, { strict: false }))
+  if (typeof value === "string" && value.startsWith("0x"))
     return Math.ceil((value.length - 2) / 2);
   return value.length;
 }
 var init_size = __esm({
   "node_modules/viem/_esm/utils/data/size.js"() {
-    init_isHex();
   }
 });
 
@@ -904,7 +909,7 @@ var init_size = __esm({
 var version2;
 var init_version2 = __esm({
   "node_modules/viem/_esm/errors/version.js"() {
-    version2 = "2.21.54";
+    version2 = "2.58.2";
   }
 });
 
@@ -1038,9 +1043,10 @@ var init_abi = __esm({
       }
     };
     AbiDecodingZeroDataError = class extends BaseError2 {
-      constructor() {
+      constructor({ cause } = {}) {
         super('Cannot decode zero data ("0x") with ABI parameters.', {
-          name: "AbiDecodingZeroDataError"
+          name: "AbiDecodingZeroDataError",
+          cause
         });
       }
     };
@@ -1109,7 +1115,7 @@ var init_abi = __esm({
         super([
           `Type "${type}" is not a valid encoding type.`,
           "Please provide a valid ABI type."
-        ].join("\n"), { docsPath: docsPath3, name: "InvalidAbiEncodingType" });
+        ].join("\n"), { docsPath: docsPath3, name: "InvalidAbiEncodingTypeError" });
       }
     };
     InvalidAbiDecodingTypeError = class extends BaseError2 {
@@ -1117,7 +1123,7 @@ var init_abi = __esm({
         super([
           `Type "${type}" is not a valid decoding type.`,
           "Please provide a valid ABI type."
-        ].join("\n"), { docsPath: docsPath3, name: "InvalidAbiDecodingType" });
+        ].join("\n"), { docsPath: docsPath3, name: "InvalidAbiDecodingTypeError" });
       }
     };
     InvalidArrayError = class extends BaseError2 {
@@ -1135,6 +1141,21 @@ var init_abi = __esm({
         ].join("\n"), { name: "InvalidDefinitionTypeError" });
       }
     };
+  }
+});
+
+// node_modules/viem/_esm/utils/data/isHex.js
+function isHex(value, { even = false, strict = true } = {}) {
+  if (!value)
+    return false;
+  if (typeof value !== "string")
+    return false;
+  if (even && value.length % 2 !== 0)
+    return false;
+  return strict ? /^0x[0-9a-fA-F]*$/.test(value) : value.startsWith("0x");
+}
+var init_isHex = __esm({
+  "node_modules/viem/_esm/utils/data/isHex.js"() {
   }
 });
 
@@ -1165,7 +1186,7 @@ function pad(hexOrBytes, { dir, size: size2 = 32 } = {}) {
 function padHex(hex_, { dir, size: size2 = 32 } = {}) {
   if (size2 === null)
     return hex_;
-  const hex = hex_.replace("0x", "");
+  const hex = hex_.startsWith("0x") ? hex_.slice(2) : hex_.replace("0x", "");
   if (hex.length > size2 * 2)
     throw new SizeExceedsPaddingSizeError({
       size: Math.ceil(hex.length / 2),
@@ -1184,6 +1205,11 @@ function padBytes(bytes, { dir, size: size2 = 32 } = {}) {
       type: "bytes"
     });
   const paddedBytes = new Uint8Array(size2);
+  if (Number.isSafeInteger(size2)) {
+    if (bytes.length > 0)
+      paddedBytes.set(bytes, dir === "right" ? 0 : size2 - bytes.length);
+    return paddedBytes;
+  }
   for (let i = 0; i < size2; i++) {
     const padEnd = dir === "right";
     paddedBytes[padEnd ? i : size2 - i - 1] = bytes[padEnd ? i : bytes.length - i - 1];
@@ -1223,21 +1249,32 @@ var init_encoding = __esm({
 
 // node_modules/viem/_esm/utils/data/trim.js
 function trim(hexOrBytes, { dir = "left" } = {}) {
-  let data = typeof hexOrBytes === "string" ? hexOrBytes.replace("0x", "") : hexOrBytes;
-  let sliceLength = 0;
-  for (let i = 0; i < data.length - 1; i++) {
-    if (data[dir === "left" ? i : data.length - i - 1].toString() === "0")
-      sliceLength++;
-    else
-      break;
-  }
-  data = dir === "left" ? data.slice(sliceLength) : data.slice(0, data.length - sliceLength);
   if (typeof hexOrBytes === "string") {
-    if (data.length === 1 && dir === "right")
-      data = `${data}0`;
-    return `0x${data.length % 2 === 1 ? `0${data}` : data}`;
+    let data2 = hexOrBytes.startsWith("0x") ? hexOrBytes.slice(2) : hexOrBytes.replace("0x", "");
+    let count2 = 0;
+    if (dir === "left") {
+      while (count2 < data2.length - 1 && data2.charCodeAt(count2) === 48)
+        count2++;
+      data2 = data2.slice(count2);
+    } else {
+      while (count2 < data2.length - 2 && data2.charCodeAt(data2.length - count2 - 1) === 48 && data2.charCodeAt(data2.length - count2 - 2) === 48)
+        count2 += 2;
+      data2 = data2.slice(0, data2.length - count2);
+    }
+    if (data2.length === 1 && dir === "right")
+      data2 = `${data2}0`;
+    return `0x${data2.length % 2 === 1 ? `0${data2}` : data2}`;
   }
-  return data;
+  const data = hexOrBytes;
+  let count = 0;
+  if (dir === "left") {
+    while (count < data.length - 1 && data[count] === 0)
+      count++;
+    return data.slice(count);
+  }
+  while (count < data.length - 1 && data[data.length - count - 1] === 0)
+    count++;
+  return data.slice(0, data.length - count);
 }
 var init_trim = __esm({
   "node_modules/viem/_esm/utils/data/trim.js"() {
@@ -1259,14 +1296,32 @@ function hexToBigInt(hex, opts = {}) {
   const value = BigInt(hex);
   if (!signed)
     return value;
-  const size2 = (hex.length - 2) / 2;
+  const size2 = Math.ceil((hex.length - 2) / 2);
   const max = (1n << BigInt(size2) * 8n - 1n) - 1n;
   if (value <= max)
     return value;
+  if (typeof hex === "string" && hex.startsWith("0x"))
+    return BigInt.asIntN(size2 * 8, value);
   return value - BigInt(`0x${"f".padStart(size2 * 2, "f")}`) - 1n;
 }
 function hexToNumber(hex, opts = {}) {
-  return Number(hexToBigInt(hex, opts));
+  const { signed, size: size2 } = opts;
+  if (!signed && !size2 && typeof hex === "string" && hex.startsWith("0x")) {
+    const number2 = Number(hex);
+    if (Number.isSafeInteger(number2))
+      return number2;
+  }
+  const value = hexToBigInt(hex, opts);
+  const number = Number(value);
+  if (!Number.isSafeInteger(number))
+    throw new IntegerOutOfRangeError({
+      max: `${Number.MAX_SAFE_INTEGER}`,
+      min: `${Number.MIN_SAFE_INTEGER}`,
+      signed,
+      size: size2,
+      value: `${value}n`
+    });
+  return number;
 }
 var init_fromHex = __esm({
   "node_modules/viem/_esm/utils/encoding/fromHex.js"() {
@@ -1296,9 +1351,12 @@ function boolToHex(value, opts = {}) {
 }
 function bytesToHex(value, opts = {}) {
   let string = "";
-  for (let i = 0; i < value.length; i++) {
-    string += hexes[value[i]];
-  }
+  if (nativeToHex && value instanceof Uint8Array && value.length > 0)
+    string = nativeToHex.call(value);
+  else
+    for (let i = 0; i < value.length; i++) {
+      string += hexes[value[i]];
+    }
   const hex = `0x${string}`;
   if (typeof opts.size === "number") {
     assertSize(hex, { size: opts.size });
@@ -1308,6 +1366,13 @@ function bytesToHex(value, opts = {}) {
 }
 function numberToHex(value_, opts = {}) {
   const { signed, size: size2 } = opts;
+  if (!signed && (typeof value_ === "bigint" ? value_ >= 0n : Number.isSafeInteger(value_) && value_ >= 0)) {
+    const hex2 = value_.toString(16);
+    if (!size2)
+      return `0x${hex2}`;
+    if (Number.isSafeInteger(size2) && size2 > 0 && hex2.length <= size2 * 2)
+      return `0x${hex2.padStart(size2 * 2, "0")}`;
+  }
   const value = BigInt(value_);
   let maxValue;
   if (size2) {
@@ -1335,17 +1400,17 @@ function numberToHex(value_, opts = {}) {
   return hex;
 }
 function stringToHex(value_, opts = {}) {
-  const value = encoder.encode(value_);
-  return bytesToHex(value, opts);
+  return bytesToHex(stringToBytes(value_), opts);
 }
-var hexes, encoder;
+var hexes, nativeToHex;
 var init_toHex = __esm({
   "node_modules/viem/_esm/utils/encoding/toHex.js"() {
     init_encoding();
     init_pad();
     init_fromHex();
+    init_toBytes();
     hexes = /* @__PURE__ */ Array.from({ length: 256 }, (_v, i) => i.toString(16).padStart(2, "0"));
-    encoder = /* @__PURE__ */ new TextEncoder();
+    nativeToHex = /* @__PURE__ */ (() => Uint8Array.prototype.toHex)();
   }
 });
 
@@ -1355,6 +1420,11 @@ function toBytes(value, opts = {}) {
     return numberToBytes(value, opts);
   if (typeof value === "boolean")
     return boolToBytes(value, opts);
+  if (!opts.size && typeof value === "string" && value.startsWith("0x")) {
+    const bytes = decodeHex(value);
+    if (bytes)
+      return bytes;
+  }
   if (isHex(value))
     return hexToBytes(value, opts);
   return stringToBytes(value, opts);
@@ -1368,6 +1438,30 @@ function boolToBytes(value, opts = {}) {
   }
   return bytes;
 }
+function decodeHex(hex, size2) {
+  const odd = hex.length & 1;
+  const length = hex.length - 1 >> 1;
+  const bytes = new Uint8Array(size2 || length);
+  let i = 0;
+  let j = 2;
+  if (odd) {
+    const code = hex.charCodeAt(j++);
+    const nibble = code < 128 ? nibbles[code] : -1;
+    if (nibble < 0)
+      return void 0;
+    bytes[i++] = nibble;
+  }
+  for (; i < length; i++) {
+    const a = hex.charCodeAt(j++);
+    const b = hex.charCodeAt(j++);
+    const high = a < 128 ? nibbles[a] : -1;
+    const low = b < 128 ? nibbles[b] : -1;
+    if ((high | low) < 0)
+      return void 0;
+    bytes[i] = high << 4 | low;
+  }
+  return bytes;
+}
 function charCodeToBase16(char) {
   if (char >= charCodeMap.zero && char <= charCodeMap.nine)
     return char - charCodeMap.zero;
@@ -1377,15 +1471,22 @@ function charCodeToBase16(char) {
     return char - (charCodeMap.a - 10);
   return void 0;
 }
-function hexToBytes(hex_, opts = {}) {
-  let hex = hex_;
-  if (opts.size) {
-    assertSize(hex, { size: opts.size });
-    hex = pad(hex, { dir: "right", size: opts.size });
+function hexToBytes(hex, opts = {}) {
+  const size2 = opts.size;
+  if (typeof hex === "string" && hex.length >= 2 && (!size2 || Number.isSafeInteger(size2) && size2 > 0)) {
+    if (size2)
+      assertSize(hex, { size: size2 });
+    const bytes2 = decodeHex(hex, size2);
+    if (bytes2)
+      return bytes2;
   }
   let hexString = hex.slice(2);
   if (hexString.length % 2)
     hexString = `0${hexString}`;
+  if (opts.size) {
+    assertSize(hex, { size: opts.size });
+    hexString = hexString.padEnd(opts.size * 2, "0");
+  }
   const length = hexString.length / 2;
   const bytes = new Uint8Array(length);
   for (let index = 0, j = 0; index < length; index++) {
@@ -1403,14 +1504,28 @@ function numberToBytes(value, opts) {
   return hexToBytes(hex);
 }
 function stringToBytes(value, opts = {}) {
-  const bytes = encoder2.encode(value);
+  const bytes = (() => {
+    if (typeof value === "string" && value.length <= 64) {
+      const bytes2 = new Uint8Array(value.length);
+      let i = 0;
+      for (; i < value.length; i++) {
+        const code = value.charCodeAt(i);
+        if (code > 127)
+          break;
+        bytes2[i] = code;
+      }
+      if (i === value.length)
+        return bytes2;
+    }
+    return encoder.encode(value);
+  })();
   if (typeof opts.size === "number") {
     assertSize(bytes, { size: opts.size });
     return pad(bytes, { dir: "right", size: opts.size });
   }
   return bytes;
 }
-var encoder2, charCodeMap;
+var encoder, nibbles, charCodeMap;
 var init_toBytes = __esm({
   "node_modules/viem/_esm/utils/encoding/toBytes.js"() {
     init_base();
@@ -1418,7 +1533,15 @@ var init_toBytes = __esm({
     init_pad();
     init_fromHex();
     init_toHex();
-    encoder2 = /* @__PURE__ */ new TextEncoder();
+    encoder = /* @__PURE__ */ new TextEncoder();
+    nibbles = /* @__PURE__ */ (() => {
+      const table = new Int8Array(128).fill(-1);
+      for (let i = 0; i < 10; i++)
+        table[48 + i] = i;
+      for (let i = 0; i < 6; i++)
+        table[65 + i] = table[97 + i] = 10 + i;
+      return table;
+    })();
     charCodeMap = {
       zero: 48,
       nine: 57,
@@ -1430,13 +1553,41 @@ var init_toBytes = __esm({
   }
 });
 
-// node_modules/@noble/hashes/esm/_assert.js
+// node_modules/@noble/hashes/esm/_u64.js
+function fromBig(n2, le = false) {
+  if (le)
+    return { h: Number(n2 & U32_MASK64), l: Number(n2 >> _32n & U32_MASK64) };
+  return { h: Number(n2 >> _32n & U32_MASK64) | 0, l: Number(n2 & U32_MASK64) | 0 };
+}
+function split(lst, le = false) {
+  const len = lst.length;
+  let Ah = new Uint32Array(len);
+  let Al = new Uint32Array(len);
+  for (let i = 0; i < len; i++) {
+    const { h, l } = fromBig(lst[i], le);
+    [Ah[i], Al[i]] = [h, l];
+  }
+  return [Ah, Al];
+}
+var U32_MASK64, _32n, rotlSH, rotlSL, rotlBH, rotlBL;
+var init_u64 = __esm({
+  "node_modules/@noble/hashes/esm/_u64.js"() {
+    U32_MASK64 = /* @__PURE__ */ BigInt(2 ** 32 - 1);
+    _32n = /* @__PURE__ */ BigInt(32);
+    rotlSH = (h, l, s) => h << s | l >>> 32 - s;
+    rotlSL = (h, l, s) => l << s | h >>> 32 - s;
+    rotlBH = (h, l, s) => l << s - 32 | h >>> 64 - s;
+    rotlBL = (h, l, s) => h << s - 32 | l >>> 64 - s;
+  }
+});
+
+// node_modules/@noble/hashes/esm/utils.js
+function isBytes(a) {
+  return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
+}
 function anumber(n2) {
   if (!Number.isSafeInteger(n2) || n2 < 0)
     throw new Error("positive integer expected, got " + n2);
-}
-function isBytes(a) {
-  return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
 }
 function abytes(b, ...lengths) {
   if (!isBytes(b))
@@ -1457,47 +1608,26 @@ function aoutput(out, instance) {
     throw new Error("digestInto() expects output buffer of length at least " + min);
   }
 }
-var init_assert = __esm({
-  "node_modules/@noble/hashes/esm/_assert.js"() {
-  }
-});
-
-// node_modules/@noble/hashes/esm/_u64.js
-function fromBig(n2, le = false) {
-  if (le)
-    return { h: Number(n2 & U32_MASK64), l: Number(n2 >> _32n & U32_MASK64) };
-  return { h: Number(n2 >> _32n & U32_MASK64) | 0, l: Number(n2 & U32_MASK64) | 0 };
+function u32(arr) {
+  return new Uint32Array(arr.buffer, arr.byteOffset, Math.floor(arr.byteLength / 4));
 }
-function split(lst, le = false) {
-  let Ah = new Uint32Array(lst.length);
-  let Al = new Uint32Array(lst.length);
-  for (let i = 0; i < lst.length; i++) {
-    const { h, l } = fromBig(lst[i], le);
-    [Ah[i], Al[i]] = [h, l];
+function clean(...arrays) {
+  for (let i = 0; i < arrays.length; i++) {
+    arrays[i].fill(0);
   }
-  return [Ah, Al];
 }
-var U32_MASK64, _32n, rotlSH, rotlSL, rotlBH, rotlBL;
-var init_u64 = __esm({
-  "node_modules/@noble/hashes/esm/_u64.js"() {
-    U32_MASK64 = /* @__PURE__ */ BigInt(2 ** 32 - 1);
-    _32n = /* @__PURE__ */ BigInt(32);
-    rotlSH = (h, l, s) => h << s | l >>> 32 - s;
-    rotlSL = (h, l, s) => l << s | h >>> 32 - s;
-    rotlBH = (h, l, s) => l << s - 32 | h >>> 64 - s;
-    rotlBL = (h, l, s) => h << s - 32 | l >>> 64 - s;
-  }
-});
-
-// node_modules/@noble/hashes/esm/utils.js
+function byteSwap(word7) {
+  return word7 << 24 & 4278190080 | word7 << 8 & 16711680 | word7 >>> 8 & 65280 | word7 >>> 24 & 255;
+}
 function byteSwap32(arr) {
   for (let i = 0; i < arr.length; i++) {
     arr[i] = byteSwap(arr[i]);
   }
+  return arr;
 }
 function utf8ToBytes(str) {
   if (typeof str !== "string")
-    throw new Error("utf8ToBytes expected string, got " + typeof str);
+    throw new Error("string expected");
   return new Uint8Array(new TextEncoder().encode(str));
 }
 function toBytes2(data) {
@@ -1506,7 +1636,7 @@ function toBytes2(data) {
   abytes(data);
   return data;
 }
-function wrapConstructor(hashCons) {
+function createHasher(hashCons) {
   const hashC = (msg) => hashCons().update(toBytes2(msg)).digest();
   const tmp = hashCons();
   hashC.outputLen = tmp.outputLen;
@@ -1514,26 +1644,12 @@ function wrapConstructor(hashCons) {
   hashC.create = () => hashCons();
   return hashC;
 }
-function wrapXOFConstructorWithOpts(hashCons) {
-  const hashC = (msg, opts) => hashCons(opts).update(toBytes2(msg)).digest();
-  const tmp = hashCons({});
-  hashC.outputLen = tmp.outputLen;
-  hashC.blockLen = tmp.blockLen;
-  hashC.create = (opts) => hashCons(opts);
-  return hashC;
-}
-var u32, isLE, byteSwap, Hash;
+var isLE, swap32IfBE, Hash;
 var init_utils2 = __esm({
   "node_modules/@noble/hashes/esm/utils.js"() {
-    init_assert();
-    u32 = (arr) => new Uint32Array(arr.buffer, arr.byteOffset, Math.floor(arr.byteLength / 4));
     isLE = /* @__PURE__ */ (() => new Uint8Array(new Uint32Array([287454020]).buffer)[0] === 68)();
-    byteSwap = (word6) => word6 << 24 & 4278190080 | word6 << 8 & 16711680 | word6 >>> 8 & 65280 | word6 >>> 24 & 255;
+    swap32IfBE = isLE ? (u) => u : byteSwap32;
     Hash = class {
-      // Safe version that clones internal state
-      clone() {
-        return this._cloneInto();
-      }
     };
   }
 });
@@ -1577,23 +1693,22 @@ function keccakP(s, rounds = 24) {
     s[0] ^= SHA3_IOTA_H[round2];
     s[1] ^= SHA3_IOTA_L[round2];
   }
-  B.fill(0);
+  clean(B);
 }
-var SHA3_PI, SHA3_ROTL, _SHA3_IOTA, _0n, _1n, _2n, _7n, _256n, _0x71n, SHA3_IOTA_H, SHA3_IOTA_L, rotlH, rotlL, Keccak, gen, sha3_224, sha3_256, sha3_384, sha3_512, keccak_224, keccak_256, keccak_384, keccak_512, genShake, shake128, shake256;
+var _0n, _1n, _2n, _7n, _256n, _0x71n, SHA3_PI, SHA3_ROTL, _SHA3_IOTA, IOTAS, SHA3_IOTA_H, SHA3_IOTA_L, rotlH, rotlL, Keccak, gen, keccak_256;
 var init_sha3 = __esm({
   "node_modules/@noble/hashes/esm/sha3.js"() {
-    init_assert();
     init_u64();
     init_utils2();
+    _0n = BigInt(0);
+    _1n = BigInt(1);
+    _2n = BigInt(2);
+    _7n = BigInt(7);
+    _256n = BigInt(256);
+    _0x71n = BigInt(113);
     SHA3_PI = [];
     SHA3_ROTL = [];
     _SHA3_IOTA = [];
-    _0n = /* @__PURE__ */ BigInt(0);
-    _1n = /* @__PURE__ */ BigInt(1);
-    _2n = /* @__PURE__ */ BigInt(2);
-    _7n = /* @__PURE__ */ BigInt(7);
-    _256n = /* @__PURE__ */ BigInt(256);
-    _0x71n = /* @__PURE__ */ BigInt(113);
     for (let round2 = 0, R = _1n, x = 1, y = 0; round2 < 24; round2++) {
       [x, y] = [y, (2 * x + 3 * y) % 5];
       SHA3_PI.push(2 * (5 * y + x));
@@ -1606,41 +1721,46 @@ var init_sha3 = __esm({
       }
       _SHA3_IOTA.push(t);
     }
-    [SHA3_IOTA_H, SHA3_IOTA_L] = /* @__PURE__ */ split(_SHA3_IOTA, true);
+    IOTAS = split(_SHA3_IOTA, true);
+    SHA3_IOTA_H = IOTAS[0];
+    SHA3_IOTA_L = IOTAS[1];
     rotlH = (h, l, s) => s > 32 ? rotlBH(h, l, s) : rotlSH(h, l, s);
     rotlL = (h, l, s) => s > 32 ? rotlBL(h, l, s) : rotlSL(h, l, s);
     Keccak = class _Keccak extends Hash {
       // NOTE: we accept arguments in bytes instead of bits here.
       constructor(blockLen, suffix, outputLen, enableXOF = false, rounds = 24) {
         super();
+        this.pos = 0;
+        this.posOut = 0;
+        this.finished = false;
+        this.destroyed = false;
+        this.enableXOF = false;
         this.blockLen = blockLen;
         this.suffix = suffix;
         this.outputLen = outputLen;
         this.enableXOF = enableXOF;
         this.rounds = rounds;
-        this.pos = 0;
-        this.posOut = 0;
-        this.finished = false;
-        this.destroyed = false;
         anumber(outputLen);
-        if (0 >= this.blockLen || this.blockLen >= 200)
-          throw new Error("Sha3 supports only keccak-f1600 function");
+        if (!(0 < blockLen && blockLen < 200))
+          throw new Error("only keccak-f1600 function is supported");
         this.state = new Uint8Array(200);
         this.state32 = u32(this.state);
       }
+      clone() {
+        return this._cloneInto();
+      }
       keccak() {
-        if (!isLE)
-          byteSwap32(this.state32);
+        swap32IfBE(this.state32);
         keccakP(this.state32, this.rounds);
-        if (!isLE)
-          byteSwap32(this.state32);
+        swap32IfBE(this.state32);
         this.posOut = 0;
         this.pos = 0;
       }
       update(data) {
         aexists(this);
-        const { blockLen, state } = this;
         data = toBytes2(data);
+        abytes(data);
+        const { blockLen, state } = this;
         const len = data.length;
         for (let pos = 0; pos < len; ) {
           const take = Math.min(blockLen - this.pos, len - pos);
@@ -1700,7 +1820,7 @@ var init_sha3 = __esm({
       }
       destroy() {
         this.destroyed = true;
-        this.state.fill(0);
+        clean(this.state);
       }
       _cloneInto(to) {
         const { blockLen, suffix, outputLen, rounds, enableXOF } = this;
@@ -1717,18 +1837,8 @@ var init_sha3 = __esm({
         return to;
       }
     };
-    gen = (suffix, blockLen, outputLen) => wrapConstructor(() => new Keccak(blockLen, suffix, outputLen));
-    sha3_224 = /* @__PURE__ */ gen(6, 144, 224 / 8);
-    sha3_256 = /* @__PURE__ */ gen(6, 136, 256 / 8);
-    sha3_384 = /* @__PURE__ */ gen(6, 104, 384 / 8);
-    sha3_512 = /* @__PURE__ */ gen(6, 72, 512 / 8);
-    keccak_224 = /* @__PURE__ */ gen(1, 144, 224 / 8);
-    keccak_256 = /* @__PURE__ */ gen(1, 136, 256 / 8);
-    keccak_384 = /* @__PURE__ */ gen(1, 104, 384 / 8);
-    keccak_512 = /* @__PURE__ */ gen(1, 72, 512 / 8);
-    genShake = (suffix, blockLen, outputLen) => wrapXOFConstructorWithOpts((opts = {}) => new Keccak(blockLen, suffix, opts.dkLen === void 0 ? outputLen : opts.dkLen, true));
-    shake128 = /* @__PURE__ */ genShake(31, 168, 128 / 8);
-    shake256 = /* @__PURE__ */ genShake(31, 136, 256 / 8);
+    gen = (suffix, blockLen, outputLen) => createHasher(() => new Keccak(blockLen, suffix, outputLen));
+    keccak_256 = /* @__PURE__ */ (() => gen(1, 136, 256 / 8))();
   }
 });
 
@@ -1746,6 +1856,44 @@ var init_keccak256 = __esm({
     init_isHex();
     init_toBytes();
     init_toHex();
+  }
+});
+
+// node_modules/viem/_esm/utils/lru.js
+var LruMap;
+var init_lru = __esm({
+  "node_modules/viem/_esm/utils/lru.js"() {
+    LruMap = class extends Map {
+      constructor(size2) {
+        super();
+        Object.defineProperty(this, "maxSize", {
+          enumerable: true,
+          configurable: true,
+          writable: true,
+          value: void 0
+        });
+        this.maxSize = size2;
+      }
+      get(key) {
+        const value = super.get(key);
+        if (super.has(key)) {
+          super.delete(key);
+          super.set(key, value);
+        }
+        return value;
+      }
+      set(key, value) {
+        if (super.has(key))
+          super.delete(key);
+        super.set(key, value);
+        if (this.maxSize && this.size > this.maxSize) {
+          const firstKey = super.keys().next().value;
+          if (firstKey !== void 0)
+            super.delete(firstKey);
+        }
+        return this;
+      }
+    };
   }
 });
 
@@ -1771,7 +1919,7 @@ function normalizeSignature(signature) {
   let valid = false;
   for (let i = 0; i < signature.length; i++) {
     const char = signature[i];
-    if (["(", ")", ","].includes(char))
+    if (char === "(" || char === ")" || char === ",")
       active = true;
     if (char === "(")
       level++;
@@ -1780,7 +1928,7 @@ function normalizeSignature(signature) {
     if (!active)
       continue;
     if (level === 0) {
-      if (char === " " && ["event", "function", ""].includes(result))
+      if (char === " " && (result === "event" || result === "function" || result === "error" || result === ""))
         result = "";
       else {
         result += char;
@@ -1792,7 +1940,7 @@ function normalizeSignature(signature) {
       continue;
     }
     if (char === " ") {
-      if (signature[i - 1] !== "," && current !== "," && current !== ",(") {
+      if (!current.endsWith(",") && !current.endsWith("(")) {
         current = "";
         active = false;
       }
@@ -1830,12 +1978,22 @@ var init_toSignature = __esm({
 
 // node_modules/viem/_esm/utils/hash/toSignatureHash.js
 function toSignatureHash(fn) {
-  return hashSignature(toSignature(fn));
+  const definition = typeof fn === "string" ? fn : formatAbiItem(fn);
+  const cached = signatureHashCache.get(definition);
+  if (cached)
+    return cached;
+  const hash2 = hashSignature(toSignature(definition));
+  signatureHashCache.set(definition, hash2);
+  return hash2;
 }
+var signatureHashCache;
 var init_toSignatureHash = __esm({
   "node_modules/viem/_esm/utils/hash/toSignatureHash.js"() {
+    init_exports();
+    init_lru();
     init_hashSignature();
     init_toSignature();
+    signatureHashCache = /* @__PURE__ */ new LruMap(8192);
   }
 });
 
@@ -1867,47 +2025,14 @@ var init_address = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/lru.js
-var LruMap;
-var init_lru = __esm({
-  "node_modules/viem/_esm/utils/lru.js"() {
-    LruMap = class extends Map {
-      constructor(size2) {
-        super();
-        Object.defineProperty(this, "maxSize", {
-          enumerable: true,
-          configurable: true,
-          writable: true,
-          value: void 0
-        });
-        this.maxSize = size2;
-      }
-      get(key) {
-        const value = super.get(key);
-        if (super.has(key) && value !== void 0) {
-          this.delete(key);
-          super.set(key, value);
-        }
-        return value;
-      }
-      set(key, value) {
-        super.set(key, value);
-        if (this.maxSize && this.size > this.maxSize) {
-          const firstKey = this.keys().next().value;
-          if (firstKey)
-            this.delete(firstKey);
-        }
-        return this;
-      }
-    };
-  }
-});
-
 // node_modules/viem/_esm/utils/address/getAddress.js
 function checksumAddress(address_, chainId) {
-  if (checksumAddressCache.has(`${address_}.${chainId}`))
-    return checksumAddressCache.get(`${address_}.${chainId}`);
-  const hexAddress = chainId ? `${chainId}${address_.toLowerCase()}` : address_.substring(2).toLowerCase();
+  const lower = address_.toLowerCase();
+  const cacheKey = `${lower}.${chainId}`;
+  const cached = checksumAddressCache.get(cacheKey);
+  if (cached)
+    return cached;
+  const hexAddress = chainId ? `${chainId}${lower}` : lower.substring(2);
   const hash2 = keccak256(stringToBytes(hexAddress), "bytes");
   const address = (chainId ? hexAddress.substring(`${chainId}0x`.length) : hexAddress).split("");
   for (let i = 0; i < 40; i += 2) {
@@ -1919,7 +2044,7 @@ function checksumAddress(address_, chainId) {
     }
   }
   const result = `0x${address.join("")}`;
-  checksumAddressCache.set(`${address_}.${chainId}`, result);
+  checksumAddressCache.set(cacheKey, result);
   return result;
 }
 var checksumAddressCache;
@@ -1935,19 +2060,15 @@ var init_getAddress = __esm({
 // node_modules/viem/_esm/utils/address/isAddress.js
 function isAddress(address, options) {
   const { strict = true } = options ?? {};
-  const cacheKey = `${address}.${strict}`;
-  if (isAddressCache.has(cacheKey))
-    return isAddressCache.get(cacheKey);
-  const result = (() => {
-    if (!addressRegex.test(address))
-      return false;
-    if (address.toLowerCase() === address)
-      return true;
-    if (strict)
-      return checksumAddress(address) === address;
+  if (!addressRegex.test(address))
+    return false;
+  if (!strict || address.toLowerCase() === address)
     return true;
-  })();
-  isAddressCache.set(cacheKey, result);
+  let result = isAddressCache.get(address);
+  if (result === void 0) {
+    result = checksumAddress(address) === address;
+    isAddressCache.set(address, result);
+  }
   return result;
 }
 var addressRegex, isAddressCache;
@@ -1961,29 +2082,292 @@ var init_isAddress = __esm({
 });
 
 // node_modules/viem/_esm/utils/data/concat.js
-function concat(values) {
-  if (typeof values[0] === "string")
-    return concatHex(values);
-  return concatBytes(values);
-}
-function concatBytes(values) {
-  let length = 0;
-  for (const arr of values) {
-    length += arr.length;
-  }
-  const result = new Uint8Array(length);
-  let offset = 0;
-  for (const arr of values) {
-    result.set(arr, offset);
-    offset += arr.length;
-  }
-  return result;
-}
 function concatHex(values) {
-  return `0x${values.reduce((acc, x) => acc + x.replace("0x", ""), "")}`;
+  let result = "";
+  for (const value of values)
+    result += value.startsWith("0x") ? value.slice(2) : value.replace("0x", "");
+  return `0x${result}`;
 }
 var init_concat = __esm({
   "node_modules/viem/_esm/utils/data/concat.js"() {
+  }
+});
+
+// node_modules/viem/_esm/utils/regex.js
+var bytesRegex2, integerRegex2;
+var init_regex2 = __esm({
+  "node_modules/viem/_esm/utils/regex.js"() {
+    bytesRegex2 = /^bytes([1-9]|1[0-9]|2[0-9]|3[0-2])?$/;
+    integerRegex2 = /^(u?int)(8|16|24|32|40|48|56|64|72|80|88|96|104|112|120|128|136|144|152|160|168|176|184|192|200|208|216|224|232|240|248|256)?$/;
+  }
+});
+
+// node_modules/viem/_esm/utils/abi/encodeAbiParameters.js
+function encodeAbiParameters(params, values) {
+  if (params.length !== values.length)
+    throw new AbiEncodingLengthMismatchError({
+      expectedLength: params.length,
+      givenLength: values.length
+    });
+  const compiled = new Array(params.length);
+  const parts = new Array(params.length);
+  for (let i = 0; i < params.length; i++) {
+    compiled[i] = compile(params[i]);
+    parts[i] = encode(compiled[i], values[i]);
+  }
+  return ["0x", encodeParts(compiled, parts)].join("");
+}
+function compile(param) {
+  const compiled = {
+    child: void 0,
+    components: void 0,
+    dynamic: false,
+    kind: "other",
+    length: null,
+    max: 0n,
+    min: 0n,
+    param,
+    signed: false,
+    size: 0
+  };
+  if (typeof param !== "object" || param === null)
+    return compiled;
+  const { type } = param;
+  if (typeof type !== "string")
+    return compiled;
+  const arrayComponents = getArrayComponents(type);
+  if (arrayComponents) {
+    const [length, innerType] = arrayComponents;
+    const child = compile({ ...param, type: innerType });
+    compiled.kind = "array";
+    compiled.length = length;
+    compiled.child = child;
+    compiled.dynamic = length === null || child.dynamic;
+    return compiled;
+  }
+  if (type === "tuple") {
+    const { components } = param;
+    if (components === void 0 || components === null)
+      return compiled;
+    compiled.kind = "tuple";
+    compiled.components = Array.from({ length: components.length }, (_, i) => compile(components[i]));
+    compiled.dynamic = compiled.components.some(({ dynamic }) => dynamic);
+    return compiled;
+  }
+  if (type === "address")
+    compiled.kind = "address";
+  else if (type === "bool")
+    compiled.kind = "bool";
+  else if (type.startsWith("uint") || type.startsWith("int")) {
+    const signed = type.startsWith("int");
+    const [, , size2 = "256"] = integerRegex2.exec(type) ?? [];
+    const key = signed ? `i${size2}` : size2;
+    let bounds = integerBounds.get(key);
+    if (!bounds) {
+      const max = 2n ** (BigInt(size2) - (signed ? 1n : 0n)) - 1n;
+      bounds = [signed ? -max - 1n : 0n, max];
+      integerBounds.set(key, bounds);
+    }
+    compiled.kind = "number";
+    compiled.signed = signed;
+    compiled.size = Number(size2);
+    compiled.min = bounds[0];
+    compiled.max = bounds[1];
+  } else if (type.startsWith("bytes")) {
+    compiled.kind = "bytes";
+    compiled.size = bytesRegex2.test(type) ? Number(type.slice(5)) : -1;
+    compiled.dynamic = !type.split("bytes")[1];
+  } else if (type === "string") {
+    compiled.kind = "string";
+    compiled.dynamic = true;
+  }
+  return compiled;
+}
+function encode(compiled, value) {
+  const { kind, param } = compiled;
+  if (kind === "array")
+    return encodeArrayValue(compiled, value);
+  if (kind === "tuple")
+    return encodeTupleValue(compiled, value);
+  if (kind === "address") {
+    if (!isAddress(value))
+      throw new InvalidAddressError({ address: value });
+    return `000000000000000000000000${value.toLowerCase().slice(2)}`;
+  }
+  if (kind === "bool") {
+    if (typeof value !== "boolean")
+      throw new BaseError2(`Invalid boolean value: "${value}" (type: ${typeof value}). Expected: \`true\` or \`false\`.`);
+    return value ? `${zeros.slice(1)}1` : zeros;
+  }
+  if (kind === "bytes") {
+    const { size: size2 } = compiled;
+    if (typeof value === "string" && value.length % 2 === 0 && value.startsWith("0x") && value.indexOf("0x", 2) === -1) {
+      const data = value.slice(2);
+      const length = data.length / 2;
+      if (size2 === 0)
+        return word(length) + data.padEnd(Math.ceil(length / 32) * 64, "0");
+      if (length === size2)
+        return data.padEnd(64, "0");
+    }
+    return encodeBytes(value, { param }).encoded.slice(2);
+  }
+  if (kind === "number") {
+    const { max, min, signed, size: size2 } = compiled;
+    if (value > max || value < min)
+      throw new IntegerOutOfRangeError({
+        max: max.toString(),
+        min: min.toString(),
+        signed,
+        size: size2 / 8,
+        value: value.toString()
+      });
+    if (typeof value !== "bigint" && !(typeof value === "number" && Number.isSafeInteger(value)))
+      return numberToHex(value, { size: 32, signed }).slice(2);
+    const hex = (value < 0 ? (1n << 256n) + BigInt(value) : value).toString(16);
+    return zeros.slice(hex.length) + hex;
+  }
+  if (kind === "string") {
+    const data = stringToHex(value).slice(2);
+    const remainder = data.length % 64;
+    return word(data.length / 2) + data + (remainder ? zeros.slice(remainder) : "");
+  }
+  const type = param.type;
+  getArrayComponents(type);
+  if (type === "tuple")
+    param.components.length;
+  throw new InvalidAbiEncodingTypeError(type, {
+    docsPath: "/docs/contract/encodeAbiParameters"
+  });
+}
+function encodeArrayValue(compiled, value) {
+  const { length } = compiled;
+  const child = compiled.child;
+  if (!Array.isArray(value))
+    throw new InvalidArrayError(value);
+  if (length !== null && value.length !== length)
+    throw new AbiEncodingArrayLengthMismatchError({
+      expectedLength: length,
+      givenLength: value.length,
+      type: `${child.param.type}[${length}]`
+    });
+  const dynamicChild = value.length === 0 ? isDynamicType(child.param) : child.dynamic;
+  let data = "";
+  if (dynamicChild) {
+    let head = "";
+    let offset = value.length * 32;
+    for (let i = 0; i < value.length; i++) {
+      const part = encode(child, value[i]);
+      head += word(offset);
+      data += part;
+      offset += Math.ceil(part.length / 2);
+    }
+    data = head + data;
+  } else
+    for (let i = 0; i < value.length; i++)
+      data += encode(child, value[i]);
+  if (length === null)
+    return word(value.length) + data;
+  return data;
+}
+function encodeTupleValue(compiled, value) {
+  const components = compiled.components;
+  const isArray = Array.isArray(value);
+  const parts = new Array(components.length);
+  for (let i = 0; i < components.length; i++) {
+    const component = components[i];
+    parts[i] = encode(component, value[isArray ? i : component.param.name]);
+  }
+  if (compiled.dynamic)
+    return encodeParts(components, parts);
+  let data = "";
+  for (let i = 0; i < parts.length; i++)
+    data += parts[i];
+  return data;
+}
+function encodeParts(compiled, parts) {
+  let offset = 0;
+  for (let i = 0; i < parts.length; i++)
+    offset += compiled[i].dynamic ? 32 : Math.ceil(parts[i].length / 2);
+  let head = "";
+  let tail = "";
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (compiled[i].dynamic) {
+      head += word(offset);
+      tail += part;
+      offset += Math.ceil(part.length / 2);
+    } else
+      head += part;
+  }
+  return head + tail;
+}
+function word(value) {
+  const hex = value.toString(16);
+  return zeros.slice(hex.length) + hex;
+}
+function encodeBytes(value, { param }) {
+  const [, paramSize] = param.type.split("bytes");
+  const hex = value.length % 2 ? `0x0${value.slice(2)}` : value;
+  const bytesSize = size(hex);
+  if (!paramSize) {
+    let value_ = hex;
+    if (bytesSize % 32 !== 0)
+      value_ = padHex(value_, {
+        dir: "right",
+        size: Math.ceil(bytesSize / 32) * 32
+      });
+    return {
+      dynamic: true,
+      encoded: concatHex([
+        padHex(numberToHex(bytesSize, { size: 32 })),
+        value_
+      ])
+    };
+  }
+  if (bytesSize !== Number.parseInt(paramSize, 10))
+    throw new AbiEncodingBytesSizeMismatchError({
+      expectedSize: Number.parseInt(paramSize, 10),
+      value
+    });
+  return { dynamic: false, encoded: padHex(hex, { dir: "right" }) };
+}
+function getArrayComponents(type) {
+  const matches = type.match(/^(.*)\[(\d+)?\]$/);
+  return matches ? (
+    // Return `null` if the array is dynamic.
+    [matches[2] ? Number(matches[2]) : null, matches[1]]
+  ) : void 0;
+}
+function isDynamicType(param) {
+  const { type } = param;
+  if (type === "string")
+    return true;
+  if (type === "bytes")
+    return true;
+  if (type.endsWith("[]"))
+    return true;
+  if (type === "tuple")
+    return param.components.some(isDynamicType);
+  const arrayComponents = getArrayComponents(type);
+  if (arrayComponents)
+    return isDynamicType({ ...param, type: arrayComponents[1] });
+  return false;
+}
+var zeros, integerBounds;
+var init_encodeAbiParameters = __esm({
+  "node_modules/viem/_esm/utils/abi/encodeAbiParameters.js"() {
+    init_abi();
+    init_address();
+    init_base();
+    init_encoding();
+    init_isAddress();
+    init_concat();
+    init_pad();
+    init_size();
+    init_toHex();
+    init_regex2();
+    zeros = "0".repeat(64);
+    integerBounds = /* @__PURE__ */ new Map();
   }
 });
 
@@ -2023,7 +2407,8 @@ function sliceBytes(value_, start, end, { strict } = {}) {
 }
 function sliceHex(value_, start, end, { strict } = {}) {
   assertStartOffset(value_, start);
-  const value = `0x${value_.replace("0x", "").slice((start ?? 0) * 2, (end ?? value_.length) * 2)}`;
+  const hex = value_.startsWith("0x") ? value_.slice(2) : value_.replace("0x", "");
+  const value = `0x${hex.slice((start ?? 0) * 2, (end ?? value_.length) * 2)}`;
   if (strict)
     assertEndOffset(value, start, end);
   return value;
@@ -2033,243 +2418,6 @@ var init_slice = __esm({
     init_data();
     init_isHex();
     init_size();
-  }
-});
-
-// node_modules/viem/_esm/utils/regex.js
-var integerRegex2;
-var init_regex2 = __esm({
-  "node_modules/viem/_esm/utils/regex.js"() {
-    integerRegex2 = /^(u?int)(8|16|24|32|40|48|56|64|72|80|88|96|104|112|120|128|136|144|152|160|168|176|184|192|200|208|216|224|232|240|248|256)?$/;
-  }
-});
-
-// node_modules/viem/_esm/utils/abi/encodeAbiParameters.js
-function encodeAbiParameters(params, values) {
-  if (params.length !== values.length)
-    throw new AbiEncodingLengthMismatchError({
-      expectedLength: params.length,
-      givenLength: values.length
-    });
-  const preparedParams = prepareParams({
-    params,
-    values
-  });
-  const data = encodeParams(preparedParams);
-  if (data.length === 0)
-    return "0x";
-  return data;
-}
-function prepareParams({ params, values }) {
-  const preparedParams = [];
-  for (let i = 0; i < params.length; i++) {
-    preparedParams.push(prepareParam({ param: params[i], value: values[i] }));
-  }
-  return preparedParams;
-}
-function prepareParam({ param, value }) {
-  const arrayComponents = getArrayComponents(param.type);
-  if (arrayComponents) {
-    const [length, type] = arrayComponents;
-    return encodeArray(value, { length, param: { ...param, type } });
-  }
-  if (param.type === "tuple") {
-    return encodeTuple(value, {
-      param
-    });
-  }
-  if (param.type === "address") {
-    return encodeAddress(value);
-  }
-  if (param.type === "bool") {
-    return encodeBool(value);
-  }
-  if (param.type.startsWith("uint") || param.type.startsWith("int")) {
-    const signed = param.type.startsWith("int");
-    const [, , size2 = "256"] = integerRegex2.exec(param.type) ?? [];
-    return encodeNumber(value, {
-      signed,
-      size: Number(size2)
-    });
-  }
-  if (param.type.startsWith("bytes")) {
-    return encodeBytes(value, { param });
-  }
-  if (param.type === "string") {
-    return encodeString(value);
-  }
-  throw new InvalidAbiEncodingTypeError(param.type, {
-    docsPath: "/docs/contract/encodeAbiParameters"
-  });
-}
-function encodeParams(preparedParams) {
-  let staticSize = 0;
-  for (let i = 0; i < preparedParams.length; i++) {
-    const { dynamic, encoded } = preparedParams[i];
-    if (dynamic)
-      staticSize += 32;
-    else
-      staticSize += size(encoded);
-  }
-  const staticParams = [];
-  const dynamicParams = [];
-  let dynamicSize = 0;
-  for (let i = 0; i < preparedParams.length; i++) {
-    const { dynamic, encoded } = preparedParams[i];
-    if (dynamic) {
-      staticParams.push(numberToHex(staticSize + dynamicSize, { size: 32 }));
-      dynamicParams.push(encoded);
-      dynamicSize += size(encoded);
-    } else {
-      staticParams.push(encoded);
-    }
-  }
-  return concat([...staticParams, ...dynamicParams]);
-}
-function encodeAddress(value) {
-  if (!isAddress(value))
-    throw new InvalidAddressError({ address: value });
-  return { dynamic: false, encoded: padHex(value.toLowerCase()) };
-}
-function encodeArray(value, { length, param }) {
-  const dynamic = length === null;
-  if (!Array.isArray(value))
-    throw new InvalidArrayError(value);
-  if (!dynamic && value.length !== length)
-    throw new AbiEncodingArrayLengthMismatchError({
-      expectedLength: length,
-      givenLength: value.length,
-      type: `${param.type}[${length}]`
-    });
-  let dynamicChild = false;
-  const preparedParams = [];
-  for (let i = 0; i < value.length; i++) {
-    const preparedParam = prepareParam({ param, value: value[i] });
-    if (preparedParam.dynamic)
-      dynamicChild = true;
-    preparedParams.push(preparedParam);
-  }
-  if (dynamic || dynamicChild) {
-    const data = encodeParams(preparedParams);
-    if (dynamic) {
-      const length2 = numberToHex(preparedParams.length, { size: 32 });
-      return {
-        dynamic: true,
-        encoded: preparedParams.length > 0 ? concat([length2, data]) : length2
-      };
-    }
-    if (dynamicChild)
-      return { dynamic: true, encoded: data };
-  }
-  return {
-    dynamic: false,
-    encoded: concat(preparedParams.map(({ encoded }) => encoded))
-  };
-}
-function encodeBytes(value, { param }) {
-  const [, paramSize] = param.type.split("bytes");
-  const bytesSize = size(value);
-  if (!paramSize) {
-    let value_ = value;
-    if (bytesSize % 32 !== 0)
-      value_ = padHex(value_, {
-        dir: "right",
-        size: Math.ceil((value.length - 2) / 2 / 32) * 32
-      });
-    return {
-      dynamic: true,
-      encoded: concat([padHex(numberToHex(bytesSize, { size: 32 })), value_])
-    };
-  }
-  if (bytesSize !== Number.parseInt(paramSize))
-    throw new AbiEncodingBytesSizeMismatchError({
-      expectedSize: Number.parseInt(paramSize),
-      value
-    });
-  return { dynamic: false, encoded: padHex(value, { dir: "right" }) };
-}
-function encodeBool(value) {
-  if (typeof value !== "boolean")
-    throw new BaseError2(`Invalid boolean value: "${value}" (type: ${typeof value}). Expected: \`true\` or \`false\`.`);
-  return { dynamic: false, encoded: padHex(boolToHex(value)) };
-}
-function encodeNumber(value, { signed, size: size2 = 256 }) {
-  if (typeof size2 === "number") {
-    const max = 2n ** (BigInt(size2) - (signed ? 1n : 0n)) - 1n;
-    const min = signed ? -max - 1n : 0n;
-    if (value > max || value < min)
-      throw new IntegerOutOfRangeError({
-        max: max.toString(),
-        min: min.toString(),
-        signed,
-        size: size2 / 8,
-        value: value.toString()
-      });
-  }
-  return {
-    dynamic: false,
-    encoded: numberToHex(value, {
-      size: 32,
-      signed
-    })
-  };
-}
-function encodeString(value) {
-  const hexValue = stringToHex(value);
-  const partsLength = Math.ceil(size(hexValue) / 32);
-  const parts = [];
-  for (let i = 0; i < partsLength; i++) {
-    parts.push(padHex(slice(hexValue, i * 32, (i + 1) * 32), {
-      dir: "right"
-    }));
-  }
-  return {
-    dynamic: true,
-    encoded: concat([
-      padHex(numberToHex(size(hexValue), { size: 32 })),
-      ...parts
-    ])
-  };
-}
-function encodeTuple(value, { param }) {
-  let dynamic = false;
-  const preparedParams = [];
-  for (let i = 0; i < param.components.length; i++) {
-    const param_ = param.components[i];
-    const index = Array.isArray(value) ? i : param_.name;
-    const preparedParam = prepareParam({
-      param: param_,
-      value: value[index]
-    });
-    preparedParams.push(preparedParam);
-    if (preparedParam.dynamic)
-      dynamic = true;
-  }
-  return {
-    dynamic,
-    encoded: dynamic ? encodeParams(preparedParams) : concat(preparedParams.map(({ encoded }) => encoded))
-  };
-}
-function getArrayComponents(type) {
-  const matches = type.match(/^(.*)\[(\d+)?\]$/);
-  return matches ? (
-    // Return `null` if the array is dynamic.
-    [matches[2] ? Number(matches[2]) : null, matches[1]]
-  ) : void 0;
-}
-var init_encodeAbiParameters = __esm({
-  "node_modules/viem/_esm/utils/abi/encodeAbiParameters.js"() {
-    init_abi();
-    init_address();
-    init_base();
-    init_encoding();
-    init_isAddress();
-    init_concat();
-    init_pad();
-    init_size();
-    init_slice();
-    init_toHex();
-    init_regex2();
   }
 });
 
@@ -2301,7 +2449,7 @@ function getAbiItem(parameters) {
     return void 0;
   if (abiItems.length === 1)
     return abiItems[0];
-  let matchedAbiItem = void 0;
+  let matchedAbiItem;
   for (const abiItem of abiItems) {
     if (!("inputs" in abiItem))
       continue;
@@ -2356,18 +2504,33 @@ function isArgOfType(arg, abiParameter) {
     default: {
       if (abiParameterType === "tuple" && "components" in abiParameter)
         return Object.values(abiParameter.components).every((component, index) => {
-          return isArgOfType(Object.values(arg)[index], component);
+          return argType === "object" && isArgOfType(getComponentValue(arg, component, index), component);
         });
-      if (/^u?int(8|16|24|32|40|48|56|64|72|80|88|96|104|112|120|128|136|144|152|160|168|176|184|192|200|208|216|224|232|240|248|256)?$/.test(abiParameterType))
-        return argType === "number" || argType === "bigint";
-      if (/^bytes([1-9]|1[0-9]|2[0-9]|3[0-2])?$/.test(abiParameterType))
-        return argType === "string" || arg instanceof Uint8Array;
-      if (/[a-z]+[1-9]{0,3}(\[[0-9]{0,}\])+$/.test(abiParameterType)) {
-        return Array.isArray(arg) && arg.every((x) => isArgOfType(x, {
-          ...abiParameter,
-          // Pop off `[]` or `[M]` from end of type
-          type: abiParameterType.replace(/(\[[0-9]{0,}\])$/, "")
-        }));
+      if (/^u?int(8|16|24|32|40|48|56|64|72|80|88|96|104|112|120|128|136|144|152|160|168|176|184|192|200|208|216|224|232|240|248|256)?$/.test(abiParameterType)) {
+        if (typeof arg !== "bigint" && typeof arg !== "number")
+          return false;
+        if (typeof arg === "number" && !Number.isInteger(arg))
+          return false;
+        const signed = abiParameterType.startsWith("int");
+        const bits = Number.parseInt(abiParameterType.replace(/^u?int/, "") || "256", 10);
+        const max = 2n ** (BigInt(bits) - (signed ? 1n : 0n)) - 1n;
+        const min = signed ? -max - 1n : 0n;
+        return arg >= min && arg <= max;
+      }
+      if (/^bytes([1-9]|1[0-9]|2[0-9]|3[0-2])?$/.test(abiParameterType)) {
+        if (typeof arg !== "string" && !(arg instanceof Uint8Array))
+          return false;
+        const bytes = abiParameterType.slice(5);
+        if (!bytes)
+          return arg instanceof Uint8Array || isHex(arg);
+        if (typeof arg === "string" && !isHex(arg))
+          return false;
+        return size(arg) === Number.parseInt(bytes, 10);
+      }
+      const arrayComponents = getArrayComponents(abiParameterType);
+      if (arrayComponents) {
+        const [length, type] = arrayComponents;
+        return Array.isArray(arg) && (length === null || arg.length === length) && arg.every((x) => isArgOfType(x, { ...abiParameter, type }));
       }
       return false;
     }
@@ -2377,16 +2540,32 @@ function getAmbiguousTypes(sourceParameters, targetParameters, args) {
   for (const parameterIndex in sourceParameters) {
     const sourceParameter = sourceParameters[parameterIndex];
     const targetParameter = targetParameters[parameterIndex];
-    if (sourceParameter.type === "tuple" && targetParameter.type === "tuple" && "components" in sourceParameter && "components" in targetParameter)
-      return getAmbiguousTypes(sourceParameter.components, targetParameter.components, args[parameterIndex]);
+    if (!targetParameter)
+      continue;
+    if (sourceParameter.type === "tuple" && targetParameter.type === "tuple" && "components" in sourceParameter && "components" in targetParameter) {
+      const value2 = args[parameterIndex];
+      const types3 = getAmbiguousTypes(sourceParameter.components, targetParameter.components, sourceParameter.components.map((component, index) => getComponentValue(value2, component, index)));
+      if (types3)
+        return types3;
+      continue;
+    }
+    const sourceArray = getArrayComponents(sourceParameter.type);
+    const targetArray = getArrayComponents(targetParameter.type);
+    if (sourceArray && targetArray) {
+      const types3 = getAmbiguousTypes([{ ...sourceParameter, type: sourceArray[1] }], [{ ...targetParameter, type: targetArray[1] }], [args[parameterIndex]?.[0]]);
+      if (types3)
+        return types3;
+      if (sourceArray[1] === targetArray[1] && sourceParameter.type !== targetParameter.type)
+        return [sourceParameter.type, targetParameter.type];
+      continue;
+    }
     const types2 = [sourceParameter.type, targetParameter.type];
+    const value = args[parameterIndex];
     const ambiguous = (() => {
-      if (types2.includes("address") && types2.includes("bytes20"))
+      if (types2.includes("address") && (types2.includes("string") || types2.includes("bytes")))
+        return value === void 0 || isAddress(value, { strict: false });
+      if (sourceParameter.type !== targetParameter.type)
         return true;
-      if (types2.includes("address") && types2.includes("string"))
-        return isAddress(args[parameterIndex], { strict: false });
-      if (types2.includes("address") && types2.includes("bytes"))
-        return isAddress(args[parameterIndex], { strict: false });
       return false;
     })();
     if (ambiguous)
@@ -2394,13 +2573,20 @@ function getAmbiguousTypes(sourceParameters, targetParameters, args) {
   }
   return;
 }
+function getComponentValue(arg, component, index) {
+  if (Array.isArray(arg))
+    return arg[index];
+  return arg?.[component.name];
+}
 var init_getAbiItem = __esm({
   "node_modules/viem/_esm/utils/abi/getAbiItem.js"() {
     init_abi();
     init_isHex();
     init_isAddress();
+    init_size();
     init_toEventSelector();
     init_toFunctionSelector();
+    init_encodeAbiParameters();
   }
 });
 
@@ -2420,19 +2606,27 @@ function prepareEncodeFunctionData(parameters) {
   }
   if (abiItem.type !== "function")
     throw new AbiFunctionNotFoundError(void 0, { docsPath });
+  const signature = formatAbiItem2(abiItem);
+  let selector = selectors.get(signature);
+  if (!selector) {
+    selector = toFunctionSelector(signature);
+    selectors.set(signature, selector);
+  }
   return {
     abi: [abiItem],
-    functionName: toFunctionSelector(formatAbiItem2(abiItem))
+    functionName: selector
   };
 }
-var docsPath;
+var docsPath, selectors;
 var init_prepareEncodeFunctionData = __esm({
   "node_modules/viem/_esm/utils/abi/prepareEncodeFunctionData.js"() {
     init_abi();
     init_toFunctionSelector();
+    init_lru();
     init_formatAbiItem2();
     init_getAbiItem();
     docsPath = "/docs/contract/encodeFunctionData";
+    selectors = /* @__PURE__ */ new LruMap(1024);
   }
 });
 
@@ -2446,12 +2640,13 @@ function encodeFunctionData(parameters) {
   })();
   const abiItem = abi[0];
   const signature = functionName;
-  const data = "inputs" in abiItem && abiItem.inputs ? encodeAbiParameters(abiItem.inputs, args ?? []) : void 0;
-  return concatHex([signature, data ?? "0x"]);
+  if (!("inputs" in abiItem && abiItem.inputs))
+    return signature;
+  const data = encodeAbiParameters(abiItem.inputs, args ?? []);
+  return `${signature}${data.slice(2)}`;
 }
 var init_encodeFunctionData = __esm({
   "node_modules/viem/_esm/utils/abi/encodeFunctionData.js"() {
-    init_concat();
     init_encodeAbiParameters();
     init_prepareEncodeFunctionData();
   }
@@ -2486,8 +2681,8 @@ var init_cursor = __esm({
 function createCursor(bytes, { recursiveReadLimit = 8192 } = {}) {
   const cursor = Object.create(staticCursor);
   cursor.bytes = bytes;
-  cursor.dataView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  cursor.positionReadCount = /* @__PURE__ */ new Map();
+  cursor._dataView = void 0;
+  cursor.positionReads = void 0;
   cursor.recursiveReadLimit = recursiveReadLimit;
   return cursor;
 }
@@ -2497,9 +2692,14 @@ var init_cursor2 = __esm({
     init_cursor();
     staticCursor = {
       bytes: new Uint8Array(),
-      dataView: new DataView(new ArrayBuffer(0)),
+      // Created on first use: most cursors (e.g. ABI decoding) only read bytes.
+      get dataView() {
+        const cursor = this;
+        cursor._dataView ??= new DataView(this.bytes.buffer ?? this.bytes, this.bytes.byteOffset, this.bytes.byteLength);
+        return cursor._dataView;
+      },
       position: 0,
-      positionReadCount: /* @__PURE__ */ new Map(),
+      positionReads: void 0,
       recursiveReadCount: 0,
       recursiveReadLimit: Number.POSITIVE_INFINITY,
       assertReadLimit() {
@@ -2522,9 +2722,6 @@ var init_cursor2 = __esm({
         const position = this.position - offset;
         this.assertPosition(position);
         this.position = position;
-      },
-      getReadCount(position) {
-        return this.positionReadCount.get(position || this.position) || 0;
       },
       incrementPosition(offset) {
         if (offset < 0)
@@ -2648,22 +2845,25 @@ var init_cursor2 = __esm({
       _touch() {
         if (this.recursiveReadLimit === Number.POSITIVE_INFINITY)
           return;
-        const count = this.getReadCount();
-        this.positionReadCount.set(this.position, count + 1);
-        if (count > 0)
+        const index = this.position >>> 3;
+        let reads = this.positionReads;
+        if (!reads || index >= reads.length) {
+          const next = new Uint8Array(Math.max(index + 1, (reads?.length ?? 8) * 2));
+          if (reads)
+            next.set(reads);
+          reads = this.positionReads = next;
+        }
+        const mask = 1 << (this.position & 7);
+        if (reads[index] & mask)
           this.recursiveReadCount++;
+        else
+          reads[index] |= mask;
       }
     };
   }
 });
 
 // node_modules/viem/_esm/utils/encoding/fromBytes.js
-function bytesToBigInt(bytes, opts = {}) {
-  if (typeof opts.size !== "undefined")
-    assertSize(bytes, { size: opts.size });
-  const hex = bytesToHex(bytes, opts);
-  return hexToBigInt(hex, opts);
-}
 function bytesToBool(bytes_, opts = {}) {
   let bytes = bytes_;
   if (typeof opts.size !== "undefined") {
@@ -2677,16 +2877,19 @@ function bytesToBool(bytes_, opts = {}) {
 function bytesToNumber(bytes, opts = {}) {
   if (typeof opts.size !== "undefined")
     assertSize(bytes, { size: opts.size });
-  const hex = bytesToHex(bytes, opts);
-  return hexToNumber(hex, opts);
-}
-function bytesToString(bytes_, opts = {}) {
-  let bytes = bytes_;
-  if (typeof opts.size !== "undefined") {
-    assertSize(bytes, { size: opts.size });
-    bytes = trim(bytes, { dir: "right" });
+  if (!opts.signed && bytes.length > 0) {
+    let i = 0;
+    while (i < bytes.length && bytes[i] === 0)
+      i++;
+    if (bytes.length - i <= 6) {
+      let value = 0;
+      for (; i < bytes.length; i++)
+        value = value * 256 + bytes[i];
+      return value;
+    }
   }
-  return new TextDecoder().decode(bytes);
+  const hex = bytesToHex(bytes);
+  return hexToNumber(hex, opts);
 }
 var init_fromBytes = __esm({
   "node_modules/viem/_esm/utils/encoding/fromBytes.js"() {
@@ -2709,193 +2912,274 @@ function decodeAbiParameters(params, data) {
       params,
       size: size(data)
     });
+  const budget = { limit: bytes.length * 32, used: 0 };
   let consumed = 0;
   const values = [];
   for (let i = 0; i < params.length; ++i) {
-    const param = params[i];
-    cursor.setPosition(consumed);
-    const [data2, consumed_] = decodeParameter(cursor, param, {
-      staticPosition: 0
-    });
-    consumed += consumed_;
-    values.push(data2);
+    const param = compile2(params[i]);
+    cursor.position = consumed;
+    values.push(decodeParameter(cursor, param, budget, 0));
+    consumed += lastSize;
   }
   return values;
 }
-function decodeParameter(cursor, param, { staticPosition }) {
-  const arrayComponents = getArrayComponents(param.type);
+function compile2(param) {
+  const compiled = {
+    dynamic: false,
+    kind: "invalid",
+    param,
+    child: void 0,
+    length: null,
+    components: void 0,
+    unnamed: false,
+    size: 0,
+    signed: false
+  };
+  if (typeof param !== "object" || param === null)
+    return compiled;
+  const { type } = param;
+  if (typeof type !== "string")
+    return compiled;
+  const arrayComponents = getArrayComponents(type);
   if (arrayComponents) {
-    const [length, type] = arrayComponents;
-    return decodeArray(cursor, { ...param, type }, { length, staticPosition });
+    const [length, innerType] = arrayComponents;
+    compiled.kind = "array";
+    compiled.length = length;
+    compiled.child = compile2({ ...param, type: innerType });
+    compiled.dynamic = length === null || compiled.child.dynamic;
+    return compiled;
   }
-  if (param.type === "tuple")
-    return decodeTuple(cursor, param, { staticPosition });
-  if (param.type === "address")
-    return decodeAddress(cursor);
-  if (param.type === "bool")
-    return decodeBool(cursor);
-  if (param.type.startsWith("bytes"))
-    return decodeBytes(cursor, param, { staticPosition });
-  if (param.type.startsWith("uint") || param.type.startsWith("int"))
-    return decodeNumber(cursor, param);
-  if (param.type === "string")
-    return decodeString(cursor, { staticPosition });
-  throw new InvalidAbiDecodingTypeError(param.type, {
+  if (type === "tuple") {
+    compiled.kind = "tuple";
+    const { components } = param;
+    if (!Array.isArray(components) || !components.every((component) => typeof component === "object"))
+      return compiled;
+    compiled.components = components.map(compile2);
+    compiled.unnamed = components.length === 0 || components.some(({ name }) => !name);
+    compiled.dynamic = compiled.components.some(({ dynamic }) => dynamic);
+    return compiled;
+  }
+  if (type === "address")
+    compiled.kind = "address";
+  else if (type === "bool")
+    compiled.kind = "bool";
+  else if (type.startsWith("bytes")) {
+    const [_, size2] = type.split("bytes");
+    if (size2) {
+      compiled.kind = "fixedBytes";
+      compiled.size = Number.parseInt(size2, 10);
+    } else {
+      compiled.kind = "bytes";
+      compiled.dynamic = type === "bytes";
+    }
+  } else if (type.startsWith("uint") || type.startsWith("int")) {
+    compiled.kind = "number";
+    compiled.signed = type.startsWith("int");
+    compiled.size = Number.parseInt(type.split("int")[1] || "256", 10);
+  } else if (type === "string") {
+    compiled.kind = "string";
+    compiled.dynamic = true;
+  }
+  return compiled;
+}
+function decodeParameter(cursor, param, budget, staticPosition) {
+  lastSize = 32;
+  switch (param.kind) {
+    case "address":
+      return decodeAddress(cursor);
+    case "array":
+      return decodeArray(cursor, param, budget, staticPosition);
+    case "bool":
+      return decodeBool(cursor);
+    case "bytes":
+      return decodeBytes(cursor, budget, staticPosition);
+    case "fixedBytes":
+      return bytesToHex(cursor.readBytes(param.size, 32));
+    case "number":
+      return decodeNumber(cursor, param);
+    case "string":
+      return decodeString(cursor, budget, staticPosition);
+    case "tuple":
+      return decodeTuple(cursor, param, budget, staticPosition);
+  }
+  const type = param.param.type;
+  getArrayComponents(type);
+  throw new InvalidAbiDecodingTypeError(type, {
     docsPath: "/docs/contract/decodeAbiParameters"
   });
 }
+function readNumber(cursor) {
+  return wordToNumber(cursor.readBytes(32));
+}
+function wordToNumber(word7, signed) {
+  let high = 0;
+  for (let i = 0; i < 25; i++)
+    high |= word7[i];
+  if (high === 0 && word7[25] < 32)
+    return (word7[25] << 16 | word7[26] << 8 | word7[27]) * 4294967296 + ((word7[28] << 24 | word7[29] << 16 | word7[30] << 8 | word7[31]) >>> 0);
+  return bytesToNumber(word7, { signed });
+}
 function decodeAddress(cursor) {
   const value = cursor.readBytes(32);
-  return [checksumAddress(bytesToHex(sliceBytes(value, -20))), 32];
+  return checksumAddress(bytesToHex(value.subarray(12)));
 }
-function decodeArray(cursor, param, { length, staticPosition }) {
-  if (!length) {
-    const offset = bytesToNumber(cursor.readBytes(sizeOfOffset));
+function decodeArray(cursor, param, budget, staticPosition) {
+  const child = param.child;
+  if (param.length === null) {
+    const offset = readNumber(cursor);
     const start = staticPosition + offset;
-    const startOfData = start + sizeOfLength;
+    const startOfData = start + 32;
     cursor.setPosition(start);
-    const length2 = bytesToNumber(cursor.readBytes(sizeOfLength));
-    const dynamicChild = hasDynamicChild(param);
+    const length = readNumber(cursor);
     let consumed2 = 0;
     const value2 = [];
-    for (let i = 0; i < length2; ++i) {
-      cursor.setPosition(startOfData + (dynamicChild ? i * 32 : consumed2));
-      const [data, consumed_] = decodeParameter(cursor, param, {
-        staticPosition: startOfData
-      });
-      consumed2 += consumed_;
-      value2.push(data);
+    for (let i = 0; i < length; ++i) {
+      cursor.setPosition(startOfData + (child.dynamic ? i * 32 : consumed2));
+      value2.push(decodeParameter(cursor, child, budget, startOfData));
+      consumed2 += lastSize;
+      if (lastSize === 0) {
+        cursor.assertReadLimit();
+        cursor._touch();
+      }
     }
     cursor.setPosition(staticPosition + 32);
-    return [value2, 32];
+    lastSize = 32;
+    return value2;
   }
-  if (hasDynamicChild(param)) {
-    const offset = bytesToNumber(cursor.readBytes(sizeOfOffset));
+  if (child.dynamic) {
+    const offset = readNumber(cursor);
     const start = staticPosition + offset;
     const value2 = [];
-    for (let i = 0; i < length; ++i) {
+    for (let i = 0; i < param.length; ++i) {
       cursor.setPosition(start + i * 32);
-      const [data] = decodeParameter(cursor, param, {
-        staticPosition: start
-      });
-      value2.push(data);
+      value2.push(decodeParameter(cursor, child, budget, start));
     }
     cursor.setPosition(staticPosition + 32);
-    return [value2, 32];
+    lastSize = 32;
+    return value2;
   }
   let consumed = 0;
   const value = [];
-  for (let i = 0; i < length; ++i) {
-    const [data, consumed_] = decodeParameter(cursor, param, {
-      staticPosition: staticPosition + consumed
-    });
-    consumed += consumed_;
-    value.push(data);
+  for (let i = 0; i < param.length; ++i) {
+    value.push(decodeParameter(cursor, child, budget, staticPosition + consumed));
+    consumed += lastSize;
+    if (lastSize === 0) {
+      cursor.assertReadLimit();
+      cursor._touch();
+    }
   }
-  return [value, consumed];
+  lastSize = consumed;
+  return value;
 }
 function decodeBool(cursor) {
-  return [bytesToBool(cursor.readBytes(32), { size: 32 }), 32];
-}
-function decodeBytes(cursor, param, { staticPosition }) {
-  const [_, size2] = param.type.split("bytes");
-  if (!size2) {
-    const offset = bytesToNumber(cursor.readBytes(32));
-    cursor.setPosition(staticPosition + offset);
-    const length = bytesToNumber(cursor.readBytes(32));
-    if (length === 0) {
-      cursor.setPosition(staticPosition + 32);
-      return ["0x", 32];
-    }
-    const data = cursor.readBytes(length);
-    cursor.setPosition(staticPosition + 32);
-    return [bytesToHex(data), 32];
-  }
-  const value = bytesToHex(cursor.readBytes(Number.parseInt(size2), 32));
-  return [value, 32];
-}
-function decodeNumber(cursor, param) {
-  const signed = param.type.startsWith("int");
-  const size2 = Number.parseInt(param.type.split("int")[1] || "256");
   const value = cursor.readBytes(32);
-  return [
-    size2 > 48 ? bytesToBigInt(value, { signed }) : bytesToNumber(value, { signed }),
-    32
-  ];
+  let high = 0;
+  for (let i = 0; i < 31; i++)
+    high |= value[i];
+  if (high === 0 && value[31] <= 1)
+    return value[31] === 1;
+  return bytesToBool(value, { size: 32 });
 }
-function decodeTuple(cursor, param, { staticPosition }) {
-  const hasUnnamedChild = param.components.length === 0 || param.components.some(({ name }) => !name);
-  const value = hasUnnamedChild ? [] : {};
-  let consumed = 0;
-  if (hasDynamicChild(param)) {
-    const offset = bytesToNumber(cursor.readBytes(sizeOfOffset));
-    const start = staticPosition + offset;
-    for (let i = 0; i < param.components.length; ++i) {
-      const component = param.components[i];
-      cursor.setPosition(start + consumed);
-      const [data, consumed_] = decodeParameter(cursor, component, {
-        staticPosition: start
-      });
-      consumed += consumed_;
-      value[hasUnnamedChild ? i : component?.name] = data;
-    }
-    cursor.setPosition(staticPosition + 32);
-    return [value, 32];
-  }
-  for (let i = 0; i < param.components.length; ++i) {
-    const component = param.components[i];
-    const [data, consumed_] = decodeParameter(cursor, component, {
-      staticPosition
-    });
-    value[hasUnnamedChild ? i : component?.name] = data;
-    consumed += consumed_;
-  }
-  return [value, consumed];
-}
-function decodeString(cursor, { staticPosition }) {
-  const offset = bytesToNumber(cursor.readBytes(32));
-  const start = staticPosition + offset;
-  cursor.setPosition(start);
-  const length = bytesToNumber(cursor.readBytes(32));
+function decodeBytes(cursor, budget, staticPosition) {
+  const offset = readNumber(cursor);
+  cursor.setPosition(staticPosition + offset);
+  const length = readNumber(cursor);
   if (length === 0) {
     cursor.setPosition(staticPosition + 32);
-    return ["", 32];
+    return "0x";
+  }
+  const data = cursor.readBytes(length);
+  budget.used += length;
+  if (budget.used > budget.limit)
+    throw new AbiDecodingSizeLimitExceededError({ limit: budget.limit });
+  cursor.setPosition(staticPosition + 32);
+  return bytesToHex(data);
+}
+function decodeNumber(cursor, param) {
+  const { signed, size: size2 } = param;
+  const position = cursor.position;
+  const value = cursor.readBytes(32);
+  if (!(size2 > 48))
+    return wordToNumber(value, signed);
+  const view = cursor.dataView;
+  const result = view.getBigUint64(position) << 192n | view.getBigUint64(position + 8) << 128n | view.getBigUint64(position + 16) << 64n | view.getBigUint64(position + 24);
+  if (signed && value[0] >= 128)
+    return result - (1n << 256n);
+  return result;
+}
+function decodeTuple(cursor, param, budget, staticPosition) {
+  const { components, unnamed } = param;
+  if (!components) {
+    readComponents(param.param);
+    throw new InvalidAbiDecodingTypeError(param.param.type, {
+      docsPath: "/docs/contract/decodeAbiParameters"
+    });
+  }
+  const value = unnamed ? [] : {};
+  let consumed = 0;
+  if (param.dynamic) {
+    const offset = readNumber(cursor);
+    const start = staticPosition + offset;
+    for (let i = 0; i < components.length; ++i) {
+      const component = components[i];
+      cursor.setPosition(start + consumed);
+      const data = decodeParameter(cursor, component, budget, start);
+      consumed += lastSize;
+      value[unnamed ? i : component.param.name] = data;
+    }
+    cursor.setPosition(staticPosition + 32);
+    lastSize = 32;
+    return value;
+  }
+  for (let i = 0; i < components.length; ++i) {
+    const component = components[i];
+    const data = decodeParameter(cursor, component, budget, staticPosition);
+    value[unnamed ? i : component.param.name] = data;
+    consumed += lastSize;
+  }
+  lastSize = consumed;
+  return value;
+}
+function readComponents(param) {
+  return param.components.length === 0 || param.components.some(({ name }) => !name);
+}
+function decodeString(cursor, budget, staticPosition) {
+  const offset = readNumber(cursor);
+  const start = staticPosition + offset;
+  cursor.setPosition(start);
+  const length = readNumber(cursor);
+  if (length === 0) {
+    cursor.setPosition(staticPosition + 32);
+    return "";
   }
   const data = cursor.readBytes(length, 32);
-  const value = bytesToString(trim(data));
+  budget.used += length;
+  if (budget.used > budget.limit)
+    throw new AbiDecodingSizeLimitExceededError({ limit: budget.limit });
+  const value = (decoder ??= new TextDecoder("utf-8", {
+    ignoreBOM: true
+  })).decode(data);
   cursor.setPosition(staticPosition + 32);
-  return [value, 32];
+  return value;
 }
-function hasDynamicChild(param) {
-  const { type } = param;
-  if (type === "string")
-    return true;
-  if (type === "bytes")
-    return true;
-  if (type.endsWith("[]"))
-    return true;
-  if (type === "tuple")
-    return param.components?.some(hasDynamicChild);
-  const arrayComponents = getArrayComponents(param.type);
-  if (arrayComponents && hasDynamicChild({ ...param, type: arrayComponents[1] }))
-    return true;
-  return false;
-}
-var sizeOfLength, sizeOfOffset;
+var lastSize, decoder, AbiDecodingSizeLimitExceededError;
 var init_decodeAbiParameters = __esm({
   "node_modules/viem/_esm/utils/abi/decodeAbiParameters.js"() {
     init_abi();
+    init_base();
     init_getAddress();
     init_cursor2();
     init_size();
-    init_slice();
-    init_trim();
     init_fromBytes();
     init_toBytes();
     init_toHex();
     init_encodeAbiParameters();
-    sizeOfLength = 32;
-    sizeOfOffset = 32;
+    lastSize = 0;
+    AbiDecodingSizeLimitExceededError = class extends BaseError2 {
+      constructor({ limit }) {
+        super(`Decoded \`bytes\` and \`string\` values exceed the size limit of ${limit} bytes.`, { name: "AbiDecodingSizeLimitExceededError" });
+      }
+    };
   }
 });
 
@@ -8299,7 +8583,7 @@ function passStringToWasm0(arg, malloc, realloc) {
     }
     ptr = realloc(ptr, len, len = offset + arg.length * 3, 1) >>> 0;
     const view = getUint8Memory0().subarray(ptr + offset, ptr + len);
-    const ret2 = encodeString2(arg, view);
+    const ret2 = encodeString(arg, view);
     offset += ret2.written;
     ptr = realloc(ptr, len, offset, 1) >>> 0;
   }
@@ -8468,7 +8752,7 @@ async function __wbg_init(input) {
 function isCustomFontsOptions(value) {
   return Object.prototype.hasOwnProperty.call(value, "fontBuffers");
 }
-var wasm, heap, heap_next, WASM_VECTOR_LEN, cachedUint8Memory0, cachedTextEncoder, encodeString2, cachedInt32Memory0, cachedTextDecoder, BBoxFinalization, BBox, RenderedImageFinalization, RenderedImage, ResvgFinalization, Resvg, dist_default, initialized, initWasm, Resvg2;
+var wasm, heap, heap_next, WASM_VECTOR_LEN, cachedUint8Memory0, cachedTextEncoder, encodeString, cachedInt32Memory0, cachedTextDecoder, BBoxFinalization, BBox, RenderedImageFinalization, RenderedImage, ResvgFinalization, Resvg, dist_default, initialized, initWasm, Resvg2;
 var init_resvg_wasm = __esm({
   "node_modules/@resvg/resvg-wasm/index.mjs"() {
     heap = new Array(128).fill(void 0);
@@ -8479,7 +8763,7 @@ var init_resvg_wasm = __esm({
     cachedTextEncoder = typeof TextEncoder !== "undefined" ? new TextEncoder("utf-8") : { encode: () => {
       throw Error("TextEncoder not available");
     } };
-    encodeString2 = typeof cachedTextEncoder.encodeInto === "function" ? function(arg, view) {
+    encodeString = typeof cachedTextEncoder.encodeInto === "function" ? function(arg, view) {
       return cachedTextEncoder.encodeInto(arg, view);
     } : function(arg, view) {
       const buf = cachedTextEncoder.encode(arg);
@@ -10800,6 +11084,26 @@ var keldrin_v1_default = {
               },
               hint: {
                 type: "string"
+              },
+              did_you_mean: {
+                type: "object",
+                description: "BAD_ADDRESS when a ticker was sent: the verified token it names (never guessed when ambiguous)",
+                properties: {
+                  symbol: {
+                    type: "string"
+                  },
+                  contract: {
+                    type: "string"
+                  },
+                  url: {
+                    type: "string",
+                    description: "the same request with the contract address"
+                  }
+                }
+              },
+              endpoint: {
+                type: "string",
+                description: "WRONG_MCP_PATH: the MCP endpoint (POST)"
               }
             }
           }
@@ -11829,7 +12133,7 @@ async function batchRead(db2, tokens, feeds, rpc = publicRpc) {
 var PUBLIC_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.base.org";
 var cache2 = /* @__PURE__ */ new Map();
 var CACHE_MS2 = 3e4;
-var word = (hex, i) => BigInt("0x" + hex.slice(2 + i * 64, 2 + (i + 1) * 64));
+var word2 = (hex, i) => BigInt("0x" + hex.slice(2 + i * 64, 2 + (i + 1) * 64));
 var liveLatestRound = async (feed) => {
   const hit = cache2.get(feed);
   if (hit && Date.now() - hit.at < CACHE_MS2) return hit.value;
@@ -11845,8 +12149,8 @@ var liveLatestRound = async (feed) => {
     return j2.result;
   });
   const j = { result };
-  const a = word(j.result, 1);
-  const value = { round_id: word(j.result, 0).toString(), answer_raw: (a >= 1n << 255n ? a - (1n << 256n) : a).toString(), updated_unix: Number(word(j.result, 3)), read_at: (/* @__PURE__ */ new Date()).toISOString() };
+  const a = word2(j.result, 1);
+  const value = { round_id: word2(j.result, 0).toString(), answer_raw: (a >= 1n << 255n ? a - (1n << 256n) : a).toString(), updated_unix: Number(word2(j.result, 3)), read_at: (/* @__PURE__ */ new Date()).toISOString() };
   cache2.set(feed, { at: Date.now(), value });
   return value;
 };
@@ -12124,7 +12428,7 @@ var TOPICS = {
   trade: "0x94828ef2a4522ef87a2b6e4888550121212246d1a5b67ae9e967ce88210742ea"
 };
 var SCALE = 1e8;
-var word2 = (data, i) => BigInt("0x" + data.slice(2 + i * 64, 2 + (i + 1) * 64));
+var word3 = (data, i) => BigInt("0x" + data.slice(2 + i * 64, 2 + (i + 1) * 64));
 var addrOf = (hex32) => "0x" + hex32.slice(-40).toLowerCase();
 var addrWord = (data, i) => "0x" + data.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
 var int256 = (u) => u >= 1n << 255n ? u - (1n << 256n) : u;
@@ -12140,22 +12444,22 @@ var clankerV5 = {
   launchFilter: { address: CLANKER_V5.factory, topic0: TOPICS.launched },
   decodeLaunch(log) {
     if (log.address.toLowerCase() !== CLANKER_V5.factory || log.topics[0] !== TOPICS.launched || log.topics.length < 4) return null;
-    return { community_token: addrOf(log.topics[1]), pool_ref: log.topics[2].toLowerCase(), creator: addrOf(log.topics[3]), quote: addrWord(log.data, 0), supply_raw: word2(log.data, 1) };
+    return { community_token: addrOf(log.topics[1]), pool_ref: log.topics[2].toLowerCase(), creator: addrOf(log.topics[3]), quote: addrWord(log.data, 0), supply_raw: word3(log.data, 1) };
   },
   completeLaunch(base, txLogs) {
     const init = txLogs.find((l) => l.address.toLowerCase() === CLANKER_V5.poolManager && l.topics[0] === TOPICS.initialize && l.topics[1]?.toLowerCase() === base.pool_ref);
     if (!init) throw new Error(`clanker v5: no Initialize for pool ${base.pool_ref} in its launch tx`);
     const currency0 = addrOf(init.topics[2]);
     const currency1 = addrOf(init.topics[3]);
-    const fee = Number(word2(init.data, 0));
-    const tick_spacing = Number(int256(word2(init.data, 1)));
+    const fee = Number(word3(init.data, 0));
+    const tick_spacing = Number(int256(word3(init.data, 1)));
     const hooks = addrWord(init.data, 2);
     if (hooks !== CLANKER_V5.hook) throw new Error(`clanker v5: pool ${base.pool_ref} hook ${hooks} is not the v5 hook`);
     const pair = [base.community_token, base.quote].sort();
     if (currency0 !== pair[0] || currency1 !== pair[1]) throw new Error(`clanker v5: pool ${base.pool_ref} currencies ${currency0}/${currency1} do not match the launch`);
     const tax = txLogs.find((l) => l.address.toLowerCase() === CLANKER_V5.factory && l.topics[0] === TOPICS.launchTaxConfigured && l.topics[1]?.toLowerCase() === base.pool_ref);
     if (!tax) throw new Error(`clanker v5: no LaunchTaxConfigured for pool ${base.pool_ref}`);
-    const w = (i) => word2(tax.data, i);
+    const w = (i) => word3(tax.data, i);
     const config = {
       config_version: Number(BigInt(tax.topics[3] ?? "0x0")),
       buy_tax_pct: pct(w(11)),
@@ -12173,11 +12477,11 @@ var clankerV5 = {
   },
   swapFilter: { address: CLANKER_V5.poolManager, topic0: TOPICS.swap },
   decodeSwap(log) {
-    return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf(log.topics[2]), amount0: int256(word2(log.data, 0)), amount1: int256(word2(log.data, 1)) };
+    return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf(log.topics[2]), amount0: int256(word3(log.data, 0)), amount1: int256(word3(log.data, 1)) };
   },
   feeFilter: { address: CLANKER_V5.hook, topic0: TOPICS.trade },
   decodeFee(log) {
-    return { pool_ref: log.topics[1].toLowerCase(), quote_currency: addrWord(log.data, 0), fee_raw: word2(log.data, 1) };
+    return { pool_ref: log.topics[1].toLowerCase(), quote_currency: addrWord(log.data, 0), fee_raw: word3(log.data, 1) };
   }
 };
 
@@ -12199,14 +12503,14 @@ var BANKR_TOPICS = {
 };
 var GET_ASSET_DATA = "0x1652e7b7";
 var MULTICALL = parseAbi(["function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])"]);
-var word3 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
+var word4 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
 var addrWord2 = (data, i) => "0x" + data.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
 var addrOf2 = (t) => "0x" + t.slice(-40).toLowerCase();
 var int2562 = (u) => u >= 1n << 255n ? u - (1n << 256n) : u;
 var pad32 = (a) => "0x" + a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
 function decodeAssetData(ret2) {
   if (!ret2 || ret2.length < 2 + 64 * 10) return null;
-  return { numeraire: addrWord2(ret2, 0), liquidityMigrator: addrWord2(ret2, 3), poolInitializer: addrWord2(ret2, 4), pool: addrWord2(ret2, 5), migrationPool: addrWord2(ret2, 6), numTokensToSell: word3(ret2, 7), totalSupply: word3(ret2, 8), integrator: addrWord2(ret2, 9) };
+  return { numeraire: addrWord2(ret2, 0), liquidityMigrator: addrWord2(ret2, 3), poolInitializer: addrWord2(ret2, 4), pool: addrWord2(ret2, 5), migrationPool: addrWord2(ret2, 6), numTokensToSell: word4(ret2, 7), totalSupply: word4(ret2, 8), integrator: addrWord2(ret2, 9) };
 }
 async function assetDataMany(rpc, assets2, block) {
   const out = [];
@@ -12286,13 +12590,13 @@ function dopplerAdapter(app) {
           supply_raw: d.totalSupply,
           currency0: c0,
           currency1: c1,
-          fee: Number(word3(init.data, 0)),
-          tick_spacing: Number(int2562(word3(init.data, 1))),
+          fee: Number(word4(init.data, 0)),
+          tick_spacing: Number(int2562(word4(init.data, 1))),
           hooks: c.initializer,
           launch_block: c.block,
           launch_tx: c.tx,
           launch_time: c.time,
-          config: { integrator: d.integrator, pool_initializer: d.poolInitializer, liquidity_migrator: d.liquidityMigrator, migration_pool: d.migrationPool, num_tokens_to_sell_raw: d.numTokensToSell.toString(), dynamic_fee: (Number(word3(init.data, 0)) & 8388608) !== 0, attribution: app.attribution },
+          config: { integrator: d.integrator, pool_initializer: d.poolInitializer, liquidity_migrator: d.liquidityMigrator, migration_pool: d.migrationPool, num_tokens_to_sell_raw: d.numTokensToSell.toString(), dynamic_fee: (Number(word4(init.data, 0)) & 8388608) !== 0, attribution: app.attribution },
           source: `${BANKR.airlock} Create log ${c.tx}#${c.index}; getAssetData at block ${ctx.to}`
         });
       }
@@ -12300,7 +12604,7 @@ function dopplerAdapter(app) {
     },
     swapFilter: { address: BANKR.poolManager, topic0: BANKR_TOPICS.swap },
     decodeSwap(log) {
-      return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf2(log.topics[2]), amount0: int2562(word3(log.data, 0)), amount1: int2562(word3(log.data, 1)) };
+      return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf2(log.topics[2]), amount0: int2562(word4(log.data, 0)), amount1: int2562(word4(log.data, 1)) };
     },
     feeFilter: null,
     decodeFee: () => {
@@ -12340,7 +12644,7 @@ var BASESTONK_TOPICS = {
   swap: "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
   transfer: "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 };
-var word4 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
+var word5 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
 var addrWord3 = (data, i) => "0x" + data.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
 var addrOf3 = (t) => "0x" + t.slice(-40).toLowerCase();
 var int2563 = (u) => u >= 1n << 255n ? u - (1n << 256n) : u;
@@ -12352,7 +12656,7 @@ function decodeBsLaunch(l) {
   if (!L || l.topics.length < 4 || t0 !== BASESTONK_TOPICS.launchedSplit && t0 !== BASESTONK_TOPICS.launchedSingle) return null;
   const split2 = t0 === BASESTONK_TOPICS.launchedSplit;
   if (l.data.length < 2 + 64 * (split2 ? 6 : 5)) return null;
-  const tax = Number(word4(l.data, 2));
+  const tax = Number(word5(l.data, 2));
   return {
     launcher: L.launcher,
     generation: L.name,
@@ -12360,11 +12664,11 @@ function decodeBsLaunch(l) {
     creator: addrOf3(l.topics[2]),
     pool: l.topics[3].toLowerCase(),
     pair: addrWord3(l.data, 0),
-    sqrtPriceX96: word4(l.data, 1),
+    sqrtPriceX96: word5(l.data, 1),
     buyTaxBps: tax,
-    sellTaxBps: split2 ? Number(word4(l.data, 3)) : tax,
-    burnBps: Number(word4(l.data, split2 ? 4 : 3)),
-    liquidityBps: Number(word4(l.data, split2 ? 5 : 4)),
+    sellTaxBps: split2 ? Number(word5(l.data, 3)) : tax,
+    burnBps: Number(word5(l.data, split2 ? 4 : 3)),
+    liquidityBps: Number(word5(l.data, split2 ? 5 : 4)),
     shape: split2 ? "split" : "single",
     block: BigInt(l.blockNumber),
     tx: l.transactionHash.toLowerCase(),
@@ -12380,9 +12684,9 @@ function completeBsLaunch(c, logs) {
   if (currency0 !== pair[0] || currency1 !== pair[1]) throw new Error(`pool currencies ${currency0}/${currency1} are not the token and its pair`);
   const hooks = addrWord3(init.data, 2);
   if (hooks !== L.hook) throw new Error(`pool hook ${hooks} is not ${L.name}'s hook ${L.hook}`);
-  const supply_raw = logs.filter((l) => l.address.toLowerCase() === c.token && l.topics[0] === BASESTONK_TOPICS.transfer && l.topics[1] === ZERO_TOPIC).reduce((s, l) => s + word4(l.data, 0), 0n);
+  const supply_raw = logs.filter((l) => l.address.toLowerCase() === c.token && l.topics[0] === BASESTONK_TOPICS.transfer && l.topics[1] === ZERO_TOPIC).reduce((s, l) => s + word5(l.data, 0), 0n);
   if (supply_raw === 0n) throw new Error(`no mint of ${c.token} in the launch transaction`);
-  return { currency0, currency1, fee: Number(word4(init.data, 0)), tick_spacing: Number(int2563(word4(init.data, 1))), hooks, supply_raw };
+  return { currency0, currency1, fee: Number(word5(init.data, 0)), tick_spacing: Number(int2563(word5(init.data, 1))), hooks, supply_raw };
 }
 var basestonk = {
   platform: "basestonk",
@@ -12455,7 +12759,7 @@ var basestonk = {
   },
   swapFilter: { address: BASESTONK.poolManager, topic0: BASESTONK_TOPICS.swap },
   decodeSwap(log) {
-    return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf3(log.topics[2]), amount0: int2563(word4(log.data, 0)), amount1: int2563(word4(log.data, 1)) };
+    return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf3(log.topics[2]), amount0: int2563(word5(log.data, 0)), amount1: int2563(word5(log.data, 1)) };
   },
   // the hooks' FeeTaken events are not indexed yet: volume is served gross (the tax is inside the swap), like Bankr
   feeFilter: null,
@@ -12480,7 +12784,7 @@ var SENTO_TOPICS = {
   sell: "0xa652120ec8e6368ca90a17fb3f3ecb0564f2b3aae4d3bf9948ce56ee830e4417",
   transfer: "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 };
-var word5 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
+var word6 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
 var addrWord4 = (data, i) => "0x" + data.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
 var addrOf4 = (t) => "0x" + t.slice(-40).toLowerCase();
 var pad322 = (a) => "0x" + a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
@@ -12489,7 +12793,7 @@ var nwords = (data) => Math.floor((data.length - 2) / 64);
 function decodeSentoLaunch(l) {
   if (l.address.toLowerCase() !== SENTO.launchpad || l.topics[0] !== SENTO_TOPICS.launched || l.topics.length < 3) return null;
   const n2 = nwords(l.data);
-  const at = (i) => i < n2 ? word5(l.data, i) : -1n;
+  const at = (i) => i < n2 ? word6(l.data, i) : -1n;
   const sOff = Number(at(1)) / 32, qOff = Number(at(4)) / 32, wOff = Number(at(5)) / 32;
   if (![sOff, qOff, wOff].every((x) => Number.isInteger(x) && x > 0 && x < n2)) throw new Error("TokenLaunched layout not recognized");
   const qLen = at(qOff), wLen = at(wOff);
@@ -12500,17 +12804,17 @@ function decodeSentoLaunch(l) {
   return { token: addrOf4(l.topics[1]), creator: addrOf4(l.topics[2]), quote: addrWord4(l.data, qOff + 1), metadataUri: uri, block: BigInt(l.blockNumber), tx: l.transactionHash.toLowerCase(), index: Number(BigInt(l.logIndex)) };
 }
 function sentoMintedSupply(c, logs) {
-  const s = logs.filter((l) => l.address.toLowerCase() === c.token && l.topics[0] === SENTO_TOPICS.transfer && l.topics[1] === ZERO_TOPIC2 && addrOf4(l.topics[2] ?? ZERO_TOPIC2) === SENTO.launchpad).reduce((a, l) => a + word5(l.data, 0), 0n);
+  const s = logs.filter((l) => l.address.toLowerCase() === c.token && l.topics[0] === SENTO_TOPICS.transfer && l.topics[1] === ZERO_TOPIC2 && addrOf4(l.topics[2] ?? ZERO_TOPIC2) === SENTO.launchpad).reduce((a, l) => a + word6(l.data, 0), 0n);
   if (s === 0n) throw new Error(`no mint of ${c.token} to the Launchpad in the launch transaction`);
   return s;
 }
 function decodeSentoTrade(l) {
   const pool_ref = l.topics[1].toLowerCase(), sender = addrOf4(l.topics[2]);
   if (l.topics[0] === SENTO_TOPICS.buy) {
-    return { pool_ref, sender, stock_delta: -word5(l.data, 0), token_delta: word5(l.data, 1), tax_raw: word5(l.data, 2) };
+    return { pool_ref, sender, stock_delta: -word6(l.data, 0), token_delta: word6(l.data, 1), tax_raw: word6(l.data, 2) };
   }
   if (l.topics[0] === SENTO_TOPICS.sell) {
-    return { pool_ref, sender, stock_delta: word5(l.data, 1) + word5(l.data, 2), token_delta: -word5(l.data, 0), tax_raw: word5(l.data, 2) };
+    return { pool_ref, sender, stock_delta: word6(l.data, 1) + word6(l.data, 2), token_delta: -word6(l.data, 0), tax_raw: word6(l.data, 2) };
   }
   throw new Error(`not a Sento trade log: ${l.topics[0]}`);
 }
@@ -13699,13 +14003,90 @@ async function campaignPng() {
   return new Resvg3(campaignSvg(), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
 }
 
+// src/api/helpErrors.ts
+var SYMBOL = /^[A-Za-z][A-Za-z0-9.]{0,11}$/;
+var PLACEHOLDER = /^(%7B|\{).*(%7D|\})$/i;
+var MCP_ENDPOINT = "POST https://usekeldrin.co/mcp";
+function isMcpGuess(p) {
+  if (p === "/mcp") return false;
+  return /^\/(api\/|v1\/)?(mcp|sse|a2a)(\/|:|$)/i.test(p) || /^\/messages?$/i.test(p);
+}
+function mcpWrongPath() {
+  return {
+    error: {
+      code: "WRONG_MCP_PATH",
+      message: "keldrin's MCP server has one endpoint: POST /mcp (Streamable HTTP, stateless JSON responses; no SSE stream)",
+      hint: `${MCP_ENDPOINT} with one JSON-RPC message, e.g. {"jsonrpc":"2.0","id":1,"method":"tools/list"}. Claude Code: claude mcp add --transport http keldrin https://usekeldrin.co/mcp. Local stdio: npx -y keldrin mcp`,
+      endpoint: "https://usekeldrin.co/mcp"
+    }
+  };
+}
+async function badAddress(db2, value, path) {
+  const base = { code: "BAD_ADDRESS", message: "contract must be a 0x-prefixed 20-byte address" };
+  let v = value;
+  try {
+    v = decodeURIComponent(value);
+  } catch {
+  }
+  if (PLACEHOLDER.test(value) || PLACEHOLDER.test(v)) {
+    return { error: { ...base, message: "{contract} is a placeholder from the docs: replace it with a token's contract address", hint: "GET /v1/assets lists every tracked token with its contract address" } };
+  }
+  if (SYMBOL.test(v)) {
+    const m = await findBySymbol(db2, v);
+    if (m && m !== "ambiguous") {
+      const parts = path.split("/");
+      const fixed = parts[1] === "v1" && parts[2] === "assets" && parts[3] === value ? [...parts.slice(0, 3), m.contract, ...parts.slice(4)].join("/") : null;
+      return {
+        error: {
+          ...base,
+          message: `"${m.given}" is a ticker; this route takes the token's contract address`,
+          hint: fixed ? `GET ${fixed}` : `use contract=${m.contract}`,
+          did_you_mean: { symbol: m.symbol, contract: m.contract, ...fixed ? { url: fixed } : {} }
+        }
+      };
+    }
+    const why = m === null ? "no tracked token has that ticker" : "more than one tracked token has that ticker";
+    return { error: { ...base, message: `"${v}" is not a contract address, and ${why}`, hint: "GET /v1/assets lists every tracked token with its contract address" } };
+  }
+  return { error: { ...base, hint: "GET /v1/assets lists every tracked token with its contract address" } };
+}
+async function findBySymbol(db2, s) {
+  try {
+    const rows = (await db2.query(
+      "SELECT symbol, contract_address FROM assets WHERE chain_id=$1 AND identity_state='verified' AND (lower(symbol)=lower($2) OR lower(symbol)=lower($2)||'c') ORDER BY (lower(symbol)=lower($2)) DESC, symbol LIMIT 2",
+      [CHAIN_ID, s]
+    )).rows;
+    if (!rows.length) return null;
+    if (rows.length > 1 && rows[0].symbol.toLowerCase() === rows[1].symbol.toLowerCase()) return "ambiguous";
+    return { symbol: rows[0].symbol, contract: rows[0].contract_address, given: s };
+  } catch {
+    return null;
+  }
+}
+var V1_WORDS = /* @__PURE__ */ new Set(["assets", "asset", "actions", "events", "changes", "calendar", "pairs", "adoption", "market", "overview", "stats", "snapshot", "report", "stockid", "tokens", "token", "stocks", "stock", "prices", "price", "quote", "quotes", "nav", "dex", "risk", "earnings", "check", "search", "docs", "health", "mcp", "openapi", "symbols", "dividends", "splits", "corporate-actions", "corporate_actions", "news", "history"]);
+function notFoundKind(path) {
+  if (isMcpGuess(path)) return "(not found: MCP path)";
+  if (/\.(php|env|git|asp|aspx|cgi|bak|sql|ini|yml|yaml)\b|wp-|wordpress|xmlrpc|phpmyadmin|(^|\/)(admin|login|cgi-bin|\.git|\.env)(\/|$)/i.test(path)) return "(not found: scanner probe)";
+  if (/%7B|\{/i.test(path)) return "(not found: docs placeholder)";
+  const v1 = path.match(/^\/v1\/([^/]+)/);
+  if (v1) return V1_WORDS.has(v1[1].toLowerCase()) ? `(not found: /v1/${v1[1].toLowerCase()})` : "(not found: /v1/?)";
+  return "(not found: other)";
+}
+
 // src/api/usage.ts
 var ADDR4 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
+var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/usage", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}"]);
+var KNOWN_RE = [
+  /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
+  /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
+  /^\/stockid\/\{contract\}(\.png)?$/,
+  /^\/research\/(latest|index|\{date\})\.(json|md|png)$/
+];
 function routeTemplate(path, status) {
-  const t = path.replace(ADDR4, "{contract}").slice(0, 120);
-  if (status === 404 && !/^\/v1\/(assets|actions)\/\{contract\}/.test(t) && !/^\/v1\/actions\/[A-Za-z0-9:_.-]+$/.test(t)) return "(not found)";
-  return /^\/v1\/actions\/[^/]+$/.test(t) ? "/v1/actions/{record_id}" : t;
+  const t = path.replace(ADDR4, "{contract}").replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg) => seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`).replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}").replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png) => `/stocks/{symbol}${png ?? ""}`).replace(/^\/research\/preview\/[^/]+$/, "/research/preview/{token}").replace(/^\/research\/\d{4}-\d{2}-\d{2}/, "/research/{date}");
+  if (KNOWN.has(t) || KNOWN_RE.some((r) => r.test(t))) return t;
+  return status >= 400 ? notFoundKind(path) : "(other)";
 }
 function clientKind(req, path) {
   const ua = String(req.headers["user-agent"] ?? "");
@@ -14227,13 +14608,14 @@ async function handleRoute(db2, req, res) {
     const isMcp = p === "/mcp" && req.method === "POST";
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     const retry = rateLimited(fwd || req.socket?.remoteAddress || "unknown");
     if (retry !== null) {
       res.setHeader("retry-after", String(retry));
       return send(res, 429, err3("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
     }
+    if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), void 0, "no-store");
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
       const raw = await readBody(req, max);
@@ -14267,7 +14649,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
-      if (contract && !ADDR6.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR6.test(contract)) return send(res, 400, await badAddress(db2, contract, p));
       const status = url.searchParams.get("status");
       if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err3("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
       let since = null;
@@ -14445,7 +14827,7 @@ async function handleRoute(db2, req, res) {
     }
     if (p === "/v1/calendar") {
       const contract = url.searchParams.get("contract");
-      if (contract && !ADDR6.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR6.test(contract)) return send(res, 400, await badAddress(db2, contract, p));
       const state = url.searchParams.get("state");
       if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err3("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
       const snap = (await db2.query("SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY 2 DESC LIMIT 1")).rows[0];
@@ -14489,32 +14871,32 @@ async function handleRoute(db2, req, res) {
     }
     const ck = p.match(/^\/v1\/assets\/([^/]+)\/check$/);
     if (ck) {
-      if (!ADDR6.test(ck[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(ck[1])) return send(res, 400, await badAddress(db2, ck[1], p));
       const out = await assetCheck(db2, ck[1]);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, "no-store");
     }
     const dm = p.match(/^\/v1\/assets\/([^/]+)\/dex$/);
     if (dm) {
-      if (!ADDR6.test(dm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(dm[1])) return send(res, 400, await badAddress(db2, dm[1], p));
       const out = await liveDex(db2, dm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body, void 0, "no-store");
     }
     const cm = p.match(/^\/v1\/assets\/([^/]+)\/(market-context|corporate-actions)$/);
     if (cm) {
-      if (!ADDR6.test(cm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(cm[1])) return send(res, 400, await badAddress(db2, cm[1], p));
       if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
       const out = cm[2] === "market-context" ? await marketContext(db2, cm[1]) : await assetCorporateActions(db2, cm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body, void 0, cm[2] === "market-context" ? "no-store" : void 0);
     }
     const em = p.match(/^\/v1\/assets\/([^/]+)\/earnings$/);
     if (em) {
-      if (!ADDR6.test(em[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(em[1])) return send(res, 400, await badAddress(db2, em[1], p));
       const out = await assetEarnings(db2, em[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const adm = p.match(/^\/v1\/assets\/([^/]+)\/adoption$/);
     if (adm) {
-      if (!ADDR6.test(adm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(adm[1])) return send(res, 400, await badAddress(db2, adm[1], p));
       const out = await assetAdoption(db2, adm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
@@ -14527,14 +14909,14 @@ async function handleRoute(db2, req, res) {
     }
     const rm = p.match(/^\/v1\/assets\/([^/]+)\/risk$/);
     if (rm) {
-      if (!ADDR6.test(rm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(rm[1])) return send(res, 400, await badAddress(db2, rm[1], p));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
       const out = await assetRisk(db2, rm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const nm = p.match(/^\/v1\/assets\/([^/]+)\/nav\/history$/);
     if (nm) {
-      if (!ADDR6.test(nm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(nm[1])) return send(res, 400, await badAddress(db2, nm[1], p));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
       const out = await navHistory(db2, nm[1], url.searchParams);
       const body = out.status === 200 ? { ...out.body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...out.body.meta } } : out.body;
@@ -14542,7 +14924,7 @@ async function handleRoute(db2, req, res) {
     }
     const am = p.match(/^\/v1\/assets\/([^/]+)$/);
     if (am) {
-      if (!ADDR6.test(am[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(am[1])) return send(res, 400, await badAddress(db2, am[1], p));
       const row = (await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [am[1]])).rows[0];
       if (!row) return send(res, 404, err3("UNKNOWN_ASSET", `no tracked asset ${am[1]}`, "GET /v1/assets lists tracked tokens"));
       return send(res, 200, ok(row));
@@ -14550,7 +14932,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/v1/actions") {
       let contract = url.searchParams.get("contract");
       const symbol = url.searchParams.get("symbol");
-      if (contract && !ADDR6.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR6.test(contract)) return send(res, 400, await badAddress(db2, contract, p));
       if (!contract && symbol) {
         const m = (await db2.query("SELECT contract_address FROM assets WHERE symbol = $1", [symbol])).rows;
         if (m.length === 0) return send(res, 404, err3("UNKNOWN_SYMBOL", `no token with exact symbol ${symbol}`, "symbols are exact token symbols such as GOOGLc; prefer contract="));
@@ -14603,6 +14985,7 @@ async function handleRoute(db2, req, res) {
       )).rows[0];
       return send(res, 200, ok({ company_context: recon ? { ...recon.payload, review: recon.review, reconciled_at: recon.created_at } : null, record: { ...rec.payload, verification: { ...rec.payload.verification, state: "confirmed", review_id: rec.review_id, reviewed_at: rec.reviewed_at } }, review, revisions }));
     }
+    if (/%7B|\{/i.test(p)) return send(res, 404, err3("NOT_FOUND", "the path contains a {placeholder} from the docs", "replace {contract} with a token's contract address; GET /v1/assets lists them"));
     return send(res, 404, err3("NOT_FOUND", `no route ${p}`, "see /llms.txt"));
   } catch (e2) {
     console.error("keldrin api error:", e2.stack ?? e2);

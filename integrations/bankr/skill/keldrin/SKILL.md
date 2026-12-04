@@ -86,7 +86,8 @@ Rules:
 
 | HTTP | `error.code` | Meaning |
 |---|---|---|
-| 400 | `TOKEN_REQUIRED` (snapshot/report), `BAD_ADDRESS` (`/v1/assets/{contract}/…`) | Pass an exact symbol or a 0x address |
+| 400 | `TOKEN_REQUIRED` (snapshot/report), `BAD_ADDRESS` (`/v1/assets/{contract}/…`) | Snapshot/report: pass an exact symbol or a 0x address. `/v1/assets/{contract}/…` takes the 0x address only; if you sent a ticker, `error.did_you_mean.url` is the same request with its address |
+| 404 | `WRONG_MCP_PATH` | MCP is only `POST https://usekeldrin.co/mcp` (no SSE); `error.endpoint` |
 | 404 | `UNKNOWN_ASSET`, `NO_NAV_FEED` | Not tracked, or no verified Chainlink NAV feed for this token |
 | 402 | `FREE_TRIES_USED` | The 3 free snapshots/reports for today are used; `pay` lists the x402 links |
 | 409 | `AMBIGUOUS_SYMBOL` | Several tokens share the symbol; pass the address |

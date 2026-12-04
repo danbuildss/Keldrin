@@ -133,6 +133,48 @@ test("API input errors are structured and specific", async () => {
   }
 });
 
+test("helpful errors: a ticker gets its contract address, a docs placeholder and a wrong MCP path say what to send", async () => {
+  const { db, srv, get } = await setup();
+  const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+  try {
+    await upsertAsset(db, asset("0xb200000000000000000000000000000000000001", "DUPc"));
+    await upsertAsset(db, asset("0xb200000000000000000000000000000000000002", "DUPc"));
+    const sym = (await db.query<{ symbol: string }>("SELECT symbol FROM assets WHERE lower(contract_address)=lower($1)", [GOOGL])).rows[0].symbol;
+    for (const given of [sym, sym.toLowerCase(), sym.replace(/c$/, "")]) {
+      const r = await get(`/v1/assets/${given}/check`);
+      assert.equal(r.status, 400, given);
+      assert.equal(r.body.error.code, "BAD_ADDRESS");
+      assert.equal(r.body.error.did_you_mean.contract.toLowerCase(), GOOGL.toLowerCase(), given);
+      assert.equal(r.body.error.did_you_mean.url, `/v1/assets/${r.body.error.did_you_mean.contract}/check`);
+    }
+    assert.equal((await get(`/v1/events?contract=${sym}`)).body.error.did_you_mean.contract.toLowerCase(), GOOGL.toLowerCase());
+    const amb = (await get("/v1/assets/DUPc/risk")).body.error;
+    assert.equal(amb.did_you_mean, undefined, "two tokens share the ticker: no guess");
+    assert.match(amb.message, /more than one/);
+    assert.match((await get("/v1/assets/NOPEc/check")).body.error.message, /no tracked token/);
+    assert.match((await get("/v1/assets/%7Bcontract%7D/nav/history")).body.error.message, /placeholder/);
+    assert.match((await get("/v1/assets/0x123/check")).body.error.hint, /GET \/v1\/assets/);
+    for (const [path, method] of [["/sse", "GET"], ["/api/mcp", "POST"], ["/mcp/v1", "POST"], ["/mcp/sse", "GET"], ["/mcp/v1/message:send", "POST"]] as const) {
+      const r = await fetch(base + path, { method, ...(method === "POST" ? { body: "{}", headers: { "content-type": "application/json" } } : {}) });
+      assert.equal(r.status, 404, path);
+      const b = (await r.json()) as any;
+      assert.equal(b.error.code, "WRONG_MCP_PATH", path);
+      assert.equal(b.error.endpoint, "https://usekeldrin.co/mcp");
+    }
+    assert.notEqual(((await (await fetch(base + "/mcp-demo.mjs")).json()) as any).error.code, "WRONG_MCP_PATH");
+    assert.notEqual(((await (await fetch(base + "/.well-known/mcp.json")).json()) as any).error.code, "WRONG_MCP_PATH");
+    // a ticker in a query parameter: the address, but never a rewritten URL
+    const q = (await get(`/v1/events?contract=${sym}`)).body.error.did_you_mean;
+    assert.equal(q.url, undefined);
+    // the real endpoint is untouched
+    assert.equal((await fetch(base + "/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }), headers: { "content-type": "application/json" } })).status, 200);
+    assert.equal((await get(`/v1/assets/${GOOGL}`)).status, 200);
+  } finally {
+    srv.close();
+    await db.close();
+  }
+});
+
 test("pagination never skips records sharing a block, and reaches pending (null-block) records", async () => {
   const { db, srv, get } = await setup();
   try {

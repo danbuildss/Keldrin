@@ -244,3 +244,9 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
 - **Independent review** (separate context): no blocker. Fixed both should-fix items: `refresh_pool_totals` now refuses any point without a stored scan window ending exactly there whose latest review is CONFIRMED (the robot cannot freeze early or incomplete totals); the run is matched inside the same statement and a mismatch is answered from the live sum (no mixed-snapshot answers). Nit fixed: totals join swaps by pool only, exactly as the live sum. Tests added for both.
 - **Tests:** 243 run, 237 pass, 0 fail.
 - **Not yet in production:** the founder's SQL step (029 + 034 + 035); until then the API keeps the live sum.
+
+## 2026-12-04 — Helpful errors and dependency update (T089)
+- Ticker in an address slot → 400 with `did_you_mean` (contract and corrected URL, built only from the /v1/assets/<x> segment); ambiguous tickers never guessed; NVDA → NVDAc tolerated. Docs placeholder → told to fill it in. Guessed MCP paths → 404 WRONG_MCP_PATH (rate limit applies first). Tests: test/db-api.test.ts "helpful errors", test/usage.test.ts.
+- Private log: only known route shapes are stored; anything else is stored as a kind (MCP path, scanner probe, docs placeholder, /v1/<listed word>, other). Preview tokens, dates and tickers are templated.
+- viem 2.21.54 → 2.58.2 (released 2026-11-19), ws overridden to 8.23.0 (2026-11-12): npm audit 0 vulnerabilities. Two test helpers updated for viem's single-output encoding; a live multicall read on Base decoded correctly.
+- Independent review: no blocker; all should-fix items fixed. Tests: 244 run, 238 pass, 0 fail.
