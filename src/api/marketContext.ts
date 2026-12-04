@@ -1,7 +1,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { CHAIN_ID } from "../config.ts";
 import { retryOnce } from "../lib/retry.ts";
-import { classifyStaleness, marketNow, STALENESS_METHOD } from "../lib/marketSession.ts";
+import { classifyExtendedStaleness, classifyStaleness, EXTENDED_STALENESS_METHOD, marketNow, STALENESS_METHOD } from "../lib/marketSession.ts";
 import { formatNav } from "./nav.ts";
 import { liveDex } from "./dex.ts";
 
@@ -63,7 +63,7 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
   const base = { token: asset.contract_address, symbol: asset.symbol, market, dex };
   if (!feed) return { status: 200, body: { data: { ...base, feed: null, nav: null, nav_unavailable_reason: "no_nav_feed", staleness: { state: "unknown", threshold_s: null } } } };
 
-  const rev = (await db.query<{ verdict: string; checked_at: string; detail: { covered?: { phase: number }[]; stats?: { p99_in_session_gap_s?: number | null; max_in_session_gap_s?: number | null } | null } }>(
+  const rev = (await db.query<{ verdict: string; checked_at: string; detail: { covered?: { phase: number }[]; stats?: { p99_in_session_gap_s?: number | null; max_in_session_gap_s?: number | null; p99_extended_gap_s?: number | null; max_extended_gap_s?: number | null } | null } }>(
     "SELECT verdict, detail, checked_at::text AS checked_at FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
     [CHAIN_ID, feed.feed_address],
   )).rows[0];
@@ -96,6 +96,8 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
   )).rows[0];
   if (!reviewed || !ph?.ok) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: !reviewed ? "phase_not_reviewed" : "aggregator_decimals_differ_from_proxy", staleness: { state: "unknown", threshold_s: null } } } };
   const st = classifyStaleness(nowSec, round.updated_unix, p99);
+  // phase 3: a second rhythm for the feed's extended update windows (undefined until the robot has measured it)
+  const xs = classifyExtendedStaleness(nowSec, round.updated_unix, detail?.stats?.p99_extended_gap_s, detail?.stats?.max_extended_gap_s ?? null);
   if (dex.price_usd && st.state !== "fresh" && st.state !== "expected_closed") {
     // a gap against a NAV that should have updated (or whose rhythm is unknown) would mislead: withhold it
     dex.nav_premium_pct = null;
@@ -120,7 +122,8 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
           source: "latestRoundData() on the Chainlink proxy, read live from Base's public RPC (reused for up to 30 s inside the server; responses are not CDN-cached)",
           label: "Last published total-return reference per token, not a live equity price. It already includes dividends and splits.",
         },
-        staleness: { state: st.state, threshold_s: st.threshold_s, trading_seconds_since_round: st.trading_seconds_since_round, p99_in_session_gap_s: p99, method: STALENESS_METHOD },
+        staleness: { state: st.state, threshold_s: st.threshold_s, trading_seconds_since_round: st.trading_seconds_since_round, p99_in_session_gap_s: p99, method: STALENESS_METHOD,
+          extended: { ...xs, p99_extended_gap_s: detail?.stats?.p99_extended_gap_s ?? null, max_extended_gap_s: detail?.stats?.max_extended_gap_s ?? null, method: EXTENDED_STALENESS_METHOD } },
       },
     },
   };

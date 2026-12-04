@@ -27,7 +27,8 @@ export const CODES: Record<string, string> = {
   nav_feed_verified: "An official Chainlink NAV feed exists and passed keldrin's independent check",
   no_nav_feed: "No official NAV feed is published or verified for this token",
   nav_fresh: "The NAV updated within its normal in-session rhythm",
-  nav_held_market_closed: "The regular session is closed and the NAV is within its regular-session rhythm (extended-hours updates are not checked; the NAV may update then, or be held on weekends and holidays)",
+  nav_held_market_closed: "The regular session is closed and the NAV is within its regular-session rhythm (it may update in extended hours, or be held on weekends and holidays; extended hours are checked against the feed's own extended-hours rhythm once measured, see staleness.extended)",
+  nav_stale_extended_hours: "The NAV has been quiet in its extended-hours update windows for longer than this feed has ever been quiet there",
   nav_unexpectedly_stale: "The NAV should have updated during the session and has not",
   nav_freshness_unknown: "NAV freshness cannot be judged (no feed, or rhythm unknown)",
   market_open: "The US regular session is open",
@@ -96,6 +97,8 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
   // 4. NAV freshness
   const st = m?.staleness?.state;
   checks.push(!navOk || !st || st === "unknown" || st === "calendar_not_covered" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, st === "calendar_not_covered" ? "date outside keldrin's market calendar" : "")
+    // phase 3: within the regular-session rhythm but past the extended-hours one is a review, not a pass
+    : (st === "fresh" || st === "expected_closed") && m!.staleness?.extended?.state === "unexpectedly_stale" ? check("nav_freshness", "review", "nav_stale_extended_hours", at, { nav: m!.nav.nav, updated_at: m!.nav.updated_at, age_s: m!.nav.age_s, extended_threshold_s: m!.staleness.extended.threshold_s, window_seconds_since_round: m!.staleness.extended.window_seconds_since_round })
     : st === "fresh" ? check("nav_freshness", "pass", "nav_fresh", at, { nav: m!.nav.nav, updated_at: m!.nav.updated_at, age_s: m!.nav.age_s })
     : st === "expected_closed" ? check("nav_freshness", "pass", "nav_held_market_closed", at, { nav: m!.nav.nav, updated_at: m!.nav.updated_at, age_s: m!.nav.age_s })
     : st !== "unexpectedly_stale" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, String(st))

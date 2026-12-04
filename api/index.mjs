@@ -10000,6 +10000,44 @@ var keldrin_v1_default = {
                         },
                         calendar_version: {
                           type: "string"
+                        },
+                        extended_session: {
+                          type: "string",
+                          enum: [
+                            "regular",
+                            "pre",
+                            "post",
+                            "pause",
+                            "overnight",
+                            "weekend",
+                            "holiday",
+                            "calendar_not_covered"
+                          ],
+                          description: "Added 2026-12 (phase 3); `session` is unchanged. Time-of-day label in New York: overnight 21:00-04:00 ET before a trading day, pause 20:00-21:00 ET before it (17:00-21:00 after an early close), pre 04:00-09:30, regular, post close-20:00 (close-17:00 on early-close days). A label is not a statement that an exchange is trading: see overnight_session."
+                        },
+                        overnight_session: {
+                          type: "object",
+                          description: "Status of the Nasdaq / NYSE Arca 23/5 overnight session: not_started before its announced start (6 Dec 2026 21:00 ET), announced_not_confirmed after it until keldrin has checked a primary source, then confirmed_live.",
+                          properties: {
+                            status: {
+                              type: "string",
+                              enum: [
+                                "not_started",
+                                "announced_not_confirmed",
+                                "confirmed_live"
+                              ]
+                            },
+                            expected_from: {
+                              type: "string",
+                              format: "date-time"
+                            },
+                            venues: {
+                              type: "string"
+                            },
+                            note: {
+                              type: "string"
+                            }
+                          }
                         }
                       }
                     }
@@ -10028,7 +10066,7 @@ var keldrin_v1_default = {
         ],
         responses: {
           "200": {
-            description: "Market context"
+            description: "Market context staleness.extended (added 2026-12, phase 3) is a second check beside staleness.state, which is unchanged: seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) against threshold = max(2 \xD7 the feed's p99 gap inside one window, the longest such gap observed, 30 min): fresh | expected_quiet | unexpectedly_stale | unknown (reason extended_rhythm_not_measured_yet or too_few_extended_rounds) | calendar_not_covered. These feeds are quiet for hours on their own (up to ~14 h inside a window for the slowest), so only silence longer than any normal quiet spell is flagged."
           },
           "400": {
             description: "Bad address",
@@ -11334,7 +11372,10 @@ var keldrin_v1_default = {
             description: "Anything that does not add up beyond timing, e.g. multiplier_change_unusually_large_for_cash_dividend or multiplier_change_does_not_fit_dividend_at_nav. Any warning lowers confidence."
           },
           amount_check: {
-            type: ["object", "null"],
+            type: [
+              "object",
+              "null"
+            ],
             description: "Applied cash dividends only: does the multiplier change fit the declared per-share amount at the official NAV (last Chainlink round at or before the adjustment)? result fits | does_not_fit | unknown, with observed_delta, expected_delta, observed_vs_expected (fits within [0.5, 1.5]), the NAV reference round and the method. verified_matched is a timing match; this is the size."
           }
         }
@@ -11887,7 +11928,7 @@ function marketNow(nowSec) {
   const early = EARLY_CLOSES.has(p.date);
   const hhmm = `${String(Math.floor(p.minutes / 60)).padStart(2, "0")}:${String(p.minutes % 60).padStart(2, "0")}`;
   const base = { ny_date: p.date, ny_time: hhmm, is_trading_day: td, early_close: early, calendar_version: CALENDAR_VERSION, calendar_coverage: { from: COVERAGE.from, to: COVERAGE.to } };
-  if (td === null) return { ...base, session: "calendar_not_covered", next_open: null, next_close: null, last_close: null, note: "date outside the maintained NYSE calendar" };
+  if (td === null) return { ...base, session: "calendar_not_covered", next_open: null, next_close: null, last_close: null, note: "date outside the maintained NYSE calendar", ...extendedSession(nowSec) };
   let session;
   if (!td) session = p.weekday === "Sat" || p.weekday === "Sun" ? "weekend" : "holiday";
   else if (nowSec >= sessionOpen(p.date) && nowSec < sessionClose(p.date)) session = "open";
@@ -11903,7 +11944,8 @@ function marketNow(nowSec) {
     next_open: isoS(nxt?.open ?? null),
     next_close: isoS(nextClose),
     last_close: isoS(lc),
-    note: !nxt || lc === null ? "a neighbouring date is outside the maintained NYSE calendar (" + COVERAGE.from + " to " + COVERAGE.to + "); null means unknown, not none" : null
+    note: !nxt || lc === null ? "a neighbouring date is outside the maintained NYSE calendar (" + COVERAGE.from + " to " + COVERAGE.to + "); null means unknown, not none" : null,
+    ...extendedSession(nowSec)
   };
 }
 var STALENESS_METHOD = "v2: count only regular-session (trading) seconds between the last round and now, across days. threshold = max(2 \xD7 the feed's p99 in-session gap between official rounds, 30 min). fresh (market open) / expected_closed (market closed) while that trading time is within the threshold; unexpectedly_stale once it exceeds it, open or closed. A NAV stuck through whole sessions accumulates trading time and is flagged.";
@@ -11931,6 +11973,71 @@ function classifyStaleness(nowSec, updatedSec, p99GapS) {
   if (elapsed === null) return { state: "calendar_not_covered", threshold_s: threshold, trading_seconds_since_round: null };
   if (elapsed > threshold) return { state: "unexpectedly_stale", threshold_s: threshold, trading_seconds_since_round: elapsed };
   return { state: m.session === "open" ? "fresh" : "expected_closed", threshold_s: threshold, trading_seconds_since_round: elapsed };
+}
+function extendedWindow(date) {
+  if (isTradingDay(date) !== true) return null;
+  const prev = dayShift(date, -1);
+  if (isTradingDay(prev) === null) return null;
+  return { from: nyTime(prev, 20, 0), to: EARLY_CLOSES.has(date) ? sessionClose(date) + 2 * 3600 : nyTime(date, 20, 0) };
+}
+function extendedWindowOf(t) {
+  const p = nyParts(t);
+  for (const d of [p.date, dayShift(p.date, 1)]) {
+    const w = extendedWindow(d);
+    if (w && t >= w.from && t < w.to) return d;
+  }
+  return null;
+}
+function extendedSecondsBetween(fromSec, toSec) {
+  if (toSec <= fromSec) return 0;
+  let total = 0;
+  const first = nyParts(fromSec).date;
+  const last = dayShift(nyParts(toSec).date, 1);
+  for (let d = first, i = 0; d <= last && i < 400; d = dayShift(d, 1), i++) {
+    const td = isTradingDay(d);
+    if (td === null) return null;
+    const w = extendedWindow(d);
+    if (!w) continue;
+    const a = Math.max(fromSec, w.from);
+    const b = Math.min(toSec, w.to);
+    if (b > a) total += b - a;
+  }
+  return total;
+}
+var EXTENDED_STALENESS_METHOD = "v1: count only seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) between the last round and now. threshold = max(2 \xD7 the feed's p99 gap between official rounds inside one window, the longest such gap observed, 30 min); at least 50 gaps since 1 Nov 2026 are needed, else unknown. fresh (inside a window) / expected_quiet (outside every window) while within the threshold; unexpectedly_stale once it exceeds it. Measured from keldrin's stored rounds; the windows are an observation, not a published Chainlink schedule.";
+function classifyExtendedStaleness(nowSec, updatedSec, p99GapS, maxGapS = null) {
+  if (isTradingDay(nyParts(nowSec).date) === null) return { state: "calendar_not_covered", threshold_s: null, window_seconds_since_round: null };
+  if (p99GapS === void 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "extended_rhythm_not_measured_yet" };
+  if (p99GapS === null || p99GapS <= 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "too_few_extended_rounds" };
+  const threshold = Math.max(2 * p99GapS, maxGapS ?? 0, 1800);
+  const elapsed = extendedSecondsBetween(updatedSec, nowSec);
+  if (elapsed === null) return { state: "calendar_not_covered", threshold_s: threshold, window_seconds_since_round: null };
+  if (elapsed > threshold) return { state: "unexpectedly_stale", threshold_s: threshold, window_seconds_since_round: elapsed };
+  return { state: extendedWindowOf(nowSec) ? "fresh" : "expected_quiet", threshold_s: threshold, window_seconds_since_round: elapsed };
+}
+var OVERNIGHT_EXPECTED_FROM = "2026-12-07T02:00:00Z";
+var OVERNIGHT_STATUS = "announced_not_confirmed";
+function extendedSession(nowSec) {
+  const overnight_session = {
+    status: nowSec < Date.parse(OVERNIGHT_EXPECTED_FROM) / 1e3 ? "not_started" : OVERNIGHT_STATUS,
+    expected_from: OVERNIGHT_EXPECTED_FROM,
+    venues: "Nasdaq and NYSE Arca (23/5)",
+    note: "Labels are times of day in New York, not a statement that an exchange is trading. The overnight session was announced for 6 Dec 2026 21:00 ET pending SIP readiness; keldrin shows confirmed_live only after checking a primary source."
+  };
+  const p = nyParts(nowSec);
+  const td = isTradingDay(p.date);
+  if (td === null) return { extended_session: "calendar_not_covered", overnight_session };
+  const next = dayShift(p.date, 1);
+  const nextTd = isTradingDay(next) === true;
+  const early = EARLY_CLOSES.has(p.date);
+  if (td && nowSec < nyTime(p.date, 4, 0)) return { extended_session: "overnight", overnight_session };
+  if (td && nowSec < sessionOpen(p.date)) return { extended_session: "pre", overnight_session };
+  if (td && nowSec < sessionClose(p.date)) return { extended_session: "regular", overnight_session };
+  if (td && nowSec < (early ? nyTime(p.date, 17, 0) : nyTime(p.date, 20, 0))) return { extended_session: "post", overnight_session };
+  if (nextTd && nowSec >= nyTime(p.date, 21, 0)) return { extended_session: "overnight", overnight_session };
+  if (nextTd && nowSec >= nyTime(p.date, td ? early ? 17 : 20 : 20, 0)) return { extended_session: "pause", overnight_session };
+  if (td) return { extended_session: p.weekday === "Fri" ? "weekend" : "holiday", overnight_session };
+  return { extended_session: p.weekday === "Sat" || p.weekday === "Sun" ? "weekend" : "holiday", overnight_session };
 }
 
 // node_modules/viem/_esm/index.js
@@ -12238,6 +12345,7 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
   )).rows[0];
   if (!reviewed || !ph?.ok) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: !reviewed ? "phase_not_reviewed" : "aggregator_decimals_differ_from_proxy", staleness: { state: "unknown", threshold_s: null } } } };
   const st = classifyStaleness(nowSec, round2.updated_unix, p99);
+  const xs = classifyExtendedStaleness(nowSec, round2.updated_unix, detail?.stats?.p99_extended_gap_s, detail?.stats?.max_extended_gap_s ?? null);
   if (dex.price_usd && st.state !== "fresh" && st.state !== "expected_closed") {
     dex.nav_premium_pct = null;
     dex.premium_unavailable_reason = `nav_${st.state}`;
@@ -12266,7 +12374,14 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
           source: "latestRoundData() on the Chainlink proxy, read live from Base's public RPC (reused for up to 30 s inside the server; responses are not CDN-cached)",
           label: "Last published total-return reference per token, not a live equity price. It already includes dividends and splits."
         },
-        staleness: { state: st.state, threshold_s: st.threshold_s, trading_seconds_since_round: st.trading_seconds_since_round, p99_in_session_gap_s: p99, method: STALENESS_METHOD }
+        staleness: {
+          state: st.state,
+          threshold_s: st.threshold_s,
+          trading_seconds_since_round: st.trading_seconds_since_round,
+          p99_in_session_gap_s: p99,
+          method: STALENESS_METHOD,
+          extended: { ...xs, p99_extended_gap_s: detail?.stats?.p99_extended_gap_s ?? null, max_extended_gap_s: detail?.stats?.max_extended_gap_s ?? null, method: EXTENDED_STALENESS_METHOD }
+        }
       }
     }
   };
@@ -13325,7 +13440,8 @@ var CODES = {
   nav_feed_verified: "An official Chainlink NAV feed exists and passed keldrin's independent check",
   no_nav_feed: "No official NAV feed is published or verified for this token",
   nav_fresh: "The NAV updated within its normal in-session rhythm",
-  nav_held_market_closed: "The regular session is closed and the NAV is within its regular-session rhythm (extended-hours updates are not checked; the NAV may update then, or be held on weekends and holidays)",
+  nav_held_market_closed: "The regular session is closed and the NAV is within its regular-session rhythm (it may update in extended hours, or be held on weekends and holidays; extended hours are checked against the feed's own extended-hours rhythm once measured, see staleness.extended)",
+  nav_stale_extended_hours: "The NAV has been quiet in its extended-hours update windows for longer than this feed has ever been quiet there",
   nav_unexpectedly_stale: "The NAV should have updated during the session and has not",
   nav_freshness_unknown: "NAV freshness cannot be judged (no feed, or rhythm unknown)",
   market_open: "The US regular session is open",
@@ -13375,7 +13491,7 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
   const navOk = !!m?.nav && !!m?.feed;
   checks.push(navOk ? check("nav_feed", "pass", "nav_feed_verified", m.nav.read_at ?? at, { feed: m.feed, round_id: m.nav.round_id, phase_id: m.nav.phase_id }) : check("nav_feed", "unknown", "no_nav_feed", at, null, String(m?.nav_unavailable_reason ?? c?.missing?.nav_history ?? "no_nav_feed")));
   const st = m?.staleness?.state;
-  checks.push(!navOk || !st || st === "unknown" || st === "calendar_not_covered" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, st === "calendar_not_covered" ? "date outside keldrin's market calendar" : "") : st === "fresh" ? check("nav_freshness", "pass", "nav_fresh", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : st === "expected_closed" ? check("nav_freshness", "pass", "nav_held_market_closed", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : st !== "unexpectedly_stale" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, String(st)) : check("nav_freshness", "review", "nav_unexpectedly_stale", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s, threshold_s: m.staleness.threshold_s }));
+  checks.push(!navOk || !st || st === "unknown" || st === "calendar_not_covered" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, st === "calendar_not_covered" ? "date outside keldrin's market calendar" : "") : (st === "fresh" || st === "expected_closed") && m.staleness?.extended?.state === "unexpectedly_stale" ? check("nav_freshness", "review", "nav_stale_extended_hours", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s, extended_threshold_s: m.staleness.extended.threshold_s, window_seconds_since_round: m.staleness.extended.window_seconds_since_round }) : st === "fresh" ? check("nav_freshness", "pass", "nav_fresh", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : st === "expected_closed" ? check("nav_freshness", "pass", "nav_held_market_closed", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : st !== "unexpectedly_stale" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, String(st)) : check("nav_freshness", "review", "nav_unexpectedly_stale", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s, threshold_s: m.staleness.threshold_s }));
   const ses = m?.market?.session;
   checks.push(!ses ? check("market_session", "unknown", "market_calendar_not_covered", at) : ses === "open" ? check("market_session", "pass", "market_open", at, { session: ses, next_close: m.market.next_close }) : ses === "calendar_not_covered" ? check("market_session", "unknown", "market_calendar_not_covered", at, { session: ses }) : check("market_session", "review", "market_closed", at, { session: ses, next_open: m.market.next_open }));
   const dex = m?.dex;

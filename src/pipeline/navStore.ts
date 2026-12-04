@@ -1,6 +1,9 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { CHAIN_ID } from "../config.ts";
 import { isTradingDay, nyParts, sessionClose, sessionOpen } from "../lib/sessions.ts";
+import { extendedWindowOf } from "../lib/marketSession.ts";
+
+export const EXTENDED_SINCE = Date.parse("2026-11-01T00:00:00Z") / 1000;
 import type { NavReview, NavReviewInput, StoredPhase, StoredRound } from "../verify/navVerify.ts";
 
 /** Build the verifier's input from storage: phase summaries (with live windows) plus a random sample and every phase's first/last round. */
@@ -30,7 +33,7 @@ export async function loadReviewInput(db: PGlite, feed: string, sampleN = 50): P
   return { token: f.token_address, symbol: f.symbol, feed, decimals: f.decimals, phases, sample: [...byId.values()], rounds_indexed };
 }
 
-export type NavStats = { official_rounds: number; missing_round_ids: string[]; max_in_session_gap_s: number | null; p99_in_session_gap_s: number | null; overlap_rounds_excluded: number; decimals_conflict_phases: number[] };
+export type NavStats = { official_rounds: number; missing_round_ids: string[]; max_in_session_gap_s: number | null; p99_in_session_gap_s: number | null; max_extended_gap_s: number | null; p99_extended_gap_s: number | null; extended_gaps: number; overlap_rounds_excluded: number; decimals_conflict_phases: number[] };
 
 /** Quality statistics computed by Keldrin from its stored rounds (not part of the independent verification). */
 export async function computeNavStats(db: PGlite, feed: string): Promise<NavStats> {
@@ -60,12 +63,28 @@ export async function computeNavStats(db: PGlite, feed: string): Promise<NavStat
     if (nyParts(b).date === day && isTradingDay(day) === true && a >= sessionOpen(day) && b <= sessionClose(day)) gapsS.push(b - a);
   }
   gapsS.sort((x, y) => x - y);
+  // phase 3: the same rhythm inside the feed's extended update windows (20:00 ET the evening before each trading day
+  // to 20:00 ET on it); only gaps with both rounds inside one window count, so weekends and holidays are excluded.
+  // Only rounds since EXTENDED_SINCE count: the windows were observed from 1 Nov 2026 (docs/research/SESSION_23_5.md).
+  const ext: number[] = [];
+  for (let i = 1; i < off.length; i++) {
+    const a = Number(off[i - 1].t);
+    const b = Number(off[i].t);
+    if (a < EXTENDED_SINCE) continue;
+    const w = extendedWindowOf(a);
+    if (w && extendedWindowOf(b) === w) ext.push(b - a);
+  }
+  ext.sort((x, y) => x - y);
   const decConflict = [...new Set(rows.filter((r) => !r.dec_ok).map((r) => r.phase_id))];
   return {
     official_rounds: off.length,
     missing_round_ids: missing,
     max_in_session_gap_s: gapsS.length ? gapsS[gapsS.length - 1] : null,
     p99_in_session_gap_s: gapsS.length ? gapsS[Math.min(gapsS.length - 1, Math.floor(gapsS.length * 0.99))] : null,
+    max_extended_gap_s: ext.length ? ext[ext.length - 1] : null,
+    // fewer than 50 gaps is too little to call a rhythm: unknown, not a guess
+    p99_extended_gap_s: ext.length >= 50 ? ext[Math.min(ext.length - 1, Math.floor(ext.length * 0.99))] : null,
+    extended_gaps: ext.length,
     overlap_rounds_excluded: rows.filter((r) => !r.official && r.dec_ok).length,
     decimals_conflict_phases: decConflict,
   };

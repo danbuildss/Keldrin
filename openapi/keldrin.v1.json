@@ -852,6 +852,44 @@
                         },
                         "calendar_version": {
                           "type": "string"
+                        },
+                        "extended_session": {
+                          "type": "string",
+                          "enum": [
+                            "regular",
+                            "pre",
+                            "post",
+                            "pause",
+                            "overnight",
+                            "weekend",
+                            "holiday",
+                            "calendar_not_covered"
+                          ],
+                          "description": "Added 2026-12 (phase 3); `session` is unchanged. Time-of-day label in New York: overnight 21:00-04:00 ET before a trading day, pause 20:00-21:00 ET before it (17:00-21:00 after an early close), pre 04:00-09:30, regular, post close-20:00 (close-17:00 on early-close days). A label is not a statement that an exchange is trading: see overnight_session."
+                        },
+                        "overnight_session": {
+                          "type": "object",
+                          "description": "Status of the Nasdaq / NYSE Arca 23/5 overnight session: not_started before its announced start (6 Dec 2026 21:00 ET), announced_not_confirmed after it until keldrin has checked a primary source, then confirmed_live.",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_started",
+                                "announced_not_confirmed",
+                                "confirmed_live"
+                              ]
+                            },
+                            "expected_from": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "venues": {
+                              "type": "string"
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          }
                         }
                       }
                     }
@@ -880,7 +918,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Market context"
+            "description": "Market context staleness.extended (added 2026-12, phase 3) is a second check beside staleness.state, which is unchanged: seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) against threshold = max(2 × the feed's p99 gap inside one window, the longest such gap observed, 30 min): fresh | expected_quiet | unexpectedly_stale | unknown (reason extended_rhythm_not_measured_yet or too_few_extended_rounds) | calendar_not_covered. These feeds are quiet for hours on their own (up to ~14 h inside a window for the slowest), so only silence longer than any normal quiet spell is flagged."
           },
           "400": {
             "description": "Bad address",
@@ -2186,7 +2224,10 @@
             "description": "Anything that does not add up beyond timing, e.g. multiplier_change_unusually_large_for_cash_dividend or multiplier_change_does_not_fit_dividend_at_nav. Any warning lowers confidence."
           },
           "amount_check": {
-            "type": ["object", "null"],
+            "type": [
+              "object",
+              "null"
+            ],
             "description": "Applied cash dividends only: does the multiplier change fit the declared per-share amount at the official NAV (last Chainlink round at or before the adjustment)? result fits | does_not_fit | unknown, with observed_delta, expected_delta, observed_vs_expected (fits within [0.5, 1.5]), the NAV reference round and the method. verified_matched is a timing match; this is the size."
           }
         }

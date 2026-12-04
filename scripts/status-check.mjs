@@ -133,10 +133,11 @@ await check("no NAV feed unexpectedly stale", async () => {
   const o = (await json("/v1/overview")).data;
   // an RPC hiccup is not a data fault; these reasons are keldrin's own checks failing closed
   const OWN = new Set(["no_nav_feed", "feed_review_stale", "feed_not_verified", "phase_not_reviewed", "aggregator_decimals_differ_from_proxy"]);
-  const stale = o.stocks.filter((s) => s.staleness?.state === "unexpectedly_stale").map((s) => s.symbol);
+  // regular-session rhythm, plus (phase 3) the extended-hours rhythm once the robot has measured it
+  const stale = o.stocks.filter((s) => s.staleness?.state === "unexpectedly_stale" || s.staleness?.extended?.state === "unexpectedly_stale").map((s) => s.symbol + (s.staleness?.state === "unexpectedly_stale" ? "" : " (extended hours)"));
   const own = o.stocks.filter((s) => OWN.has(s.nav_unavailable_reason)).map((s) => `${s.symbol} ${s.nav_unavailable_reason}`);
   must(!stale.length && !own.length, [stale.length ? `unexpectedly stale: ${stale.join(", ")}` : "", own.join(", ")].filter(Boolean).join("; "));
-  return `${o.stocks.length} feeds, session ${o.market?.session}`;
+  return `${o.stocks.length} feeds, session ${o.market?.session}${o.market?.extended_session ? ` (${o.market.extended_session})` : ""}`;
 });
 
 const bad = results.filter((r) => !r.ok);
