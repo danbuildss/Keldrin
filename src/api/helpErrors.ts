@@ -15,8 +15,10 @@ export const MCP_ENDPOINT = "POST https://usekeldrin.co/mcp";
 
 /** A path that looks like someone looking for an MCP server somewhere other than POST /mcp. */
 export function isMcpGuess(p: string): boolean {
+  // exact guesses only (seen in the log: /sse, /api/mcp, /mcp/v1, /mcp/sse, /mcp/v1/message:send, /mcp/a2a); page and
+  // file routes (/stocks/…, /mcp-demo.mjs, /.well-known/…) are never caught
   if (p === "/mcp") return false;
-  return /(^|\/)(sse|mcp|a2a)([/:.-]|$)/i.test(p) || /^\/(api\/)?mcp/i.test(p) || /^\/messages?$/i.test(p);
+  return /^\/(api\/|v1\/)?(mcp|sse|a2a)(\/|:|$)/i.test(p) || /^\/messages?$/i.test(p);
 }
 
 export function mcpWrongPath(): Json {
@@ -42,7 +44,9 @@ export async function badAddress(db: PGlite, value: string, path: string): Promi
   if (SYMBOL.test(v)) {
     const m = await findBySymbol(db, v);
     if (m && m !== "ambiguous") {
-      const fixed = path.includes(`/${value}`) ? path.replace(`/${value}`, `/${m.contract}`) : null;
+      // the corrected URL only when the ticker is the address segment of /v1/assets/<x>/… (never for a query parameter)
+      const parts = path.split("/");
+      const fixed = parts[1] === "v1" && parts[2] === "assets" && parts[3] === value ? [...parts.slice(0, 3), m.contract, ...parts.slice(4)].join("/") : null;
       return {
         error: {
           ...base,
@@ -78,12 +82,15 @@ export function isAddress(v: string): boolean {
   return ADDR.test(v);
 }
 
+const V1_WORDS = new Set(["assets", "asset", "actions", "events", "changes", "calendar", "pairs", "adoption", "market", "overview", "stats", "snapshot", "report", "stockid", "tokens", "token", "stocks", "stock", "prices", "price", "quote", "quotes", "nav", "dex", "risk", "earnings", "check", "search", "docs", "health", "mcp", "openapi", "symbols", "dividends", "splits", "corporate-actions", "corporate_actions", "news", "history"]);
+
 /** Kind of an unknown path for the private request log: never the path itself, only a coarse, filtered label. */
 export function notFoundKind(path: string): string {
   if (isMcpGuess(path)) return "(not found: MCP path)";
   if (/\.(php|env|git|asp|aspx|cgi|bak|sql|ini|yml|yaml)\b|wp-|wordpress|xmlrpc|phpmyadmin|(^|\/)(admin|login|cgi-bin|\.git|\.env)(\/|$)/i.test(path)) return "(not found: scanner probe)";
   if (/%7B|\{/i.test(path)) return "(not found: docs placeholder)";
+  // a /v1 word is kept only from a fixed list (real resources and common guesses), never free text
   const v1 = path.match(/^\/v1\/([^/]+)/);
-  if (v1) return /^[a-z][a-z0-9_-]{0,24}$/.test(v1[1]) ? `(not found: /v1/${v1[1]})` : "(not found: /v1/?)";
+  if (v1) return V1_WORDS.has(v1[1].toLowerCase()) ? `(not found: /v1/${v1[1].toLowerCase()})` : "(not found: /v1/?)";
   return "(not found: other)";
 }

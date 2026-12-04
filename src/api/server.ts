@@ -171,15 +171,15 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     const isMcp = p === "/mcp" && req.method === "POST";
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
-    // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work
-    if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), undefined, "no-store");
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     const retry = rateLimited(fwd || req.socket?.remoteAddress || "unknown");
     if (retry !== null) {
       res.setHeader("retry-after", String(retry));
       return send(res, 429, err("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
     }
+    if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), undefined, "no-store");
+    // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
       const raw = await readBody(req, max);

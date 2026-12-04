@@ -866,7 +866,7 @@
     "/v1/assets/{contract}/market-context": {
       "get": {
         "summary": "Session, latest Chainlink NAV (live, with round id and age) and staleness for one token",
-        "description": "The latest round is read live from Base's public RPC (reused up to 30 s in the server; responses are not CDN-cached) and served only if its phase was covered by the latest CONFIRMED review with matching decimals. staleness (method v2): trading (regular-session) seconds since the round, across days, against threshold = max(2 \u00d7 the feed's p99 in-session gap, 30 min): fresh | expected_closed | unexpectedly_stale | unknown | calendar_not_covered. Failures degrade to nav: null with nav_unavailable_reason (no_nav_feed, feed_not_verified, rpc_unavailable, rpc_result_invalid, phase_not_reviewed, aggregator_decimals_differ_from_proxy). dex: the main verified pool's price, venue, pool, block, 2% depth and nav_premium_pct (DEX vs last published NAV), with a note when the market is closed. Returns 503 NAV_NOT_ENABLED until enabled. When the DEX-vs-NAV gap is shown, dex.gap_reflects_market_closure is true outside the regular session (the NAV is held at its last value).",
+        "description": "The latest round is read live from Base's public RPC (reused up to 30 s in the server; responses are not CDN-cached) and served only if its phase was covered by the latest CONFIRMED review with matching decimals. staleness (method v2): trading (regular-session) seconds since the round, across days, against threshold = max(2 × the feed's p99 in-session gap, 30 min): fresh | expected_closed | unexpectedly_stale | unknown | calendar_not_covered. Failures degrade to nav: null with nav_unavailable_reason (no_nav_feed, feed_not_verified, rpc_unavailable, rpc_result_invalid, phase_not_reviewed, aggregator_decimals_differ_from_proxy). dex: the main verified pool's price, venue, pool, block, 2% depth and nav_premium_pct (DEX vs last published NAV), with a note when the market is closed. Returns 503 NAV_NOT_ENABLED until enabled. When the DEX-vs-NAV gap is shown, dex.gap_reflects_market_closure is true outside the regular session (the NAV is held at its last value).",
         "parameters": [
           {
             "name": "contract",
@@ -1936,6 +1936,26 @@
               },
               "hint": {
                 "type": "string"
+              },
+              "did_you_mean": {
+                "type": "object",
+                "description": "BAD_ADDRESS when a ticker was sent: the verified token it names (never guessed when ambiguous)",
+                "properties": {
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "contract": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "the same request with the contract address"
+                  }
+                }
+              },
+              "endpoint": {
+                "type": "string",
+                "description": "WRONG_MCP_PATH: the MCP endpoint (POST)"
               }
             }
           }

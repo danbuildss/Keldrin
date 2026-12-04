@@ -161,6 +161,11 @@ test("helpful errors: a ticker gets its contract address, a docs placeholder and
       assert.equal(b.error.code, "WRONG_MCP_PATH", path);
       assert.equal(b.error.endpoint, "https://usekeldrin.co/mcp");
     }
+    assert.notEqual(((await (await fetch(base + "/mcp-demo.mjs")).json()) as any).error.code, "WRONG_MCP_PATH");
+    assert.notEqual(((await (await fetch(base + "/.well-known/mcp.json")).json()) as any).error.code, "WRONG_MCP_PATH");
+    // a ticker in a query parameter: the address, but never a rewritten URL
+    const q = (await get(`/v1/events?contract=${sym}`)).body.error.did_you_mean;
+    assert.equal(q.url, undefined);
     // the real endpoint is untouched
     assert.equal((await fetch(base + "/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }), headers: { "content-type": "application/json" } })).status, 200);
     assert.equal((await get(`/v1/assets/${GOOGL}`)).status, 200);

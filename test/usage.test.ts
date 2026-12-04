@@ -19,6 +19,17 @@ test("usage: route templates hide addresses and unknown paths; client kinds from
   assert.equal(routeTemplate("/xmlrpc.php", 404), "(not found: scanner probe)");
   assert.equal(routeTemplate("/v1/prices/secret-thing", 404), "(not found: /v1/prices)");
   assert.equal(routeTemplate("/v1/AB%20cd", 404), "(not found: /v1/?)");
+  assert.equal(routeTemplate("/v1/johnsmith", 404), "(not found: /v1/?)", "a /v1 word is kept only from a fixed list");
+  // only known route shapes are stored, whatever the status
+  assert.equal(routeTemplate("/v1/anything-free-text", 405), "(not found: /v1/?)");
+  assert.equal(routeTemplate(`/v1/assets/${NV}/foo/bar/secretstuff`, 404), "(not found: /v1/assets)");
+  assert.equal(routeTemplate("/v1/assets/NVDAc/johnsmith", 405), "(not found: /v1/assets)");
+  assert.equal(routeTemplate(`/v1/assets/${NV}`, 404), "/v1/assets/{contract}", "an untracked token is demand worth seeing");
+  assert.equal(routeTemplate("/research/preview/0123456789abcdef0123456789abcdef", 200), "/research/preview/{token}");
+  assert.equal(routeTemplate("/research/2026-11-29.png", 200), "/research/{date}.png");
+  assert.equal(routeTemplate("/stocks/NVDAc.png", 200), "/stocks/{symbol}.png");
+  assert.equal(routeTemplate("/v1/actions/kld:8453:x", 404), "/v1/actions/{record_id}");
+  assert.equal(routeTemplate("/mcp-demo.mjs", 404), "(not found: other)", "the demo file is not an MCP guess");
   assert.equal(routeTemplate("/v1/assets/NVDAc/check", 400), "/v1/assets/{symbol}/check");
   assert.equal(routeTemplate("/v1/assets/%7Bcontract%7D/nav/history", 400), "/v1/assets/{placeholder}/nav/history");
   assert.equal(routeTemplate("/v1/assets/0xZZ!/check", 400), "/v1/assets/{invalid}/check");

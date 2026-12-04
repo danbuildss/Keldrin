@@ -14,7 +14,7 @@ function fakeRpc(balances: bigint[], contract = false) {
   return async (method: string) => {
     if (method === "eth_blockNumber") return "0x3d0b6c0";
     if (method === "eth_getCode") return contract ? "0x6080" : "0x";
-    if (method === "eth_call") return encodeFunctionResult({ abi: MC, functionName: "aggregate3", result: [balances.map((b) => ({ success: true, returnData: word(b) as `0x${string}` }))] as never });
+    if (method === "eth_call") return encodeFunctionResult({ abi: MC, functionName: "aggregate3", result: balances.map((b) => ({ success: true, returnData: word(b) as `0x${string}` })) as never });
     throw new Error(method);
   };
 }

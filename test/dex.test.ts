@@ -118,7 +118,7 @@ function fakeDexRpc(prices: { stockSqrt: bigint; stockL: bigint; stockBal?: bigi
       else ret = encodeFunctionResult({ abi: MC, functionName: "getLiquidity", result: 0n });
       return { success: true, returnData: ret };
     });
-    return encodeFunctionResult({ abi: MC, functionName: "aggregate3", result: [results] as never });
+    return encodeFunctionResult({ abi: MC, functionName: "aggregate3", result: results as never });
     } catch (e) {
       console.log("FAKE RPC ERROR", (e as Error).message.slice(0, 300));
       throw e;
