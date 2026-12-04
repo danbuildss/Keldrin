@@ -12,7 +12,16 @@ const req = (h: Record<string, string>, method = "GET") => ({ headers: h, method
 
 test("usage: route templates hide addresses and unknown paths; client kinds from headers", () => {
   assert.equal(routeTemplate(`/v1/assets/${NV}/market-context`, 200), "/v1/assets/{contract}/market-context");
-  assert.equal(routeTemplate("/some/secret/path", 404), "(not found)");
+  assert.equal(routeTemplate("/some/secret/path", 404), "(not found: other)");
+  assert.equal(routeTemplate("/sse", 404), "(not found: MCP path)");
+  assert.equal(routeTemplate("/api/mcp", 404), "(not found: MCP path)");
+  assert.equal(routeTemplate("/mcp/v1/message:send", 404), "(not found: MCP path)");
+  assert.equal(routeTemplate("/xmlrpc.php", 404), "(not found: scanner probe)");
+  assert.equal(routeTemplate("/v1/prices/secret-thing", 404), "(not found: /v1/prices)");
+  assert.equal(routeTemplate("/v1/AB%20cd", 404), "(not found: /v1/?)");
+  assert.equal(routeTemplate("/v1/assets/NVDAc/check", 400), "/v1/assets/{symbol}/check");
+  assert.equal(routeTemplate("/v1/assets/%7Bcontract%7D/nav/history", 400), "/v1/assets/{placeholder}/nav/history");
+  assert.equal(routeTemplate("/v1/assets/0xZZ!/check", 400), "/v1/assets/{invalid}/check");
   assert.equal(clientKind(req({ "user-agent": "curl/8.5.0" }), "/v1/assets"), "script");
   assert.equal(clientKind(req({ "user-agent": "keldrin-cli/0.7.3" }), "/v1/assets"), "cli");
   assert.equal(clientKind(req({ "user-agent": "Mozilla/5.0", referer: "https://usekeldrin.co/explorer" }), "/v1/overview"), "website");
@@ -34,7 +43,7 @@ test("usage: every request is logged without IP or content; internal checks and 
     await fetch(`${base}/nope/123`);
     const rows = (await db.query<any>("SELECT route, method, status, client_kind, client_name, tool, client_hash, internal FROM api_requests ORDER BY id")).rows;
     assert.equal(rows.length, 5);
-    assert.deepEqual(rows.map((r) => r.route), ["/v1/assets/{contract}/corporate-actions", "/health", "/v1/stats", "/mcp", "(not found)"]);
+    assert.deepEqual(rows.map((r) => r.route), ["/v1/assets/{contract}/corporate-actions", "/health", "/v1/stats", "/mcp", "(not found: other)"]);
     assert.equal(rows[0].client_name, "my-app");
     assert.equal(rows[1].internal, true);
     assert.equal(rows[2].client_kind, "website");

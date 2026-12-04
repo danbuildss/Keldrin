@@ -14,6 +14,7 @@ import { assetCheck } from "./assetCheck.ts";
 import { campaignPng, cardPng, stockId } from "./stockid.ts";
 import { stockIdEvent } from "./usage.ts";
 import { clientKind, clientName, logRequest, routeTemplate, usageSummary } from "./usage.ts";
+import { badAddress, isMcpGuess, mcpWrongPath } from "./helpErrors.ts";
 import { submitContact, submitFeedback } from "./feedback.ts";
 import { overview, stats } from "./stats.ts";
 import { assetRisk } from "./risk.ts";
@@ -171,6 +172,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
     // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work
+    if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), undefined, "no-store");
     if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     const retry = rateLimited(fwd || req.socket?.remoteAddress || "unknown");
@@ -214,7 +216,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
 
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
-      if (contract && !ADDR.test(contract)) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR.test(contract)) return send(res, 400, await badAddress(db, contract, p));
       const status = url.searchParams.get("status");
       if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
       let since: number | null = null;
@@ -398,7 +400,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
 
     if (p === "/v1/calendar") {
       const contract = url.searchParams.get("contract");
-      if (contract && !ADDR.test(contract)) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR.test(contract)) return send(res, 400, await badAddress(db, contract, p));
       const state = url.searchParams.get("state");
       if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
       const snap = (await db.query<{ snapshot_id: string; as_of: string }>("SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY 2 DESC LIMIT 1")).rows[0];
@@ -446,32 +448,32 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     // Asset Check (strategy v2 Phase 4): documented pre-execution checks composed from verified answers; read live, never cached
     const ck = p.match(/^\/v1\/assets\/([^/]+)\/check$/);
     if (ck) {
-      if (!ADDR.test(ck[1])) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR.test(ck[1])) return send(res, 400, await badAddress(db, ck[1], p));
       const out = await assetCheck(db, ck[1]);
       return send(res, out.status, out.status === 200 ? withMeta(out.body as Json) : (out.body as Json), undefined, "no-store");
     }
     const dm = p.match(/^\/v1\/assets\/([^/]+)\/dex$/);
     if (dm) {
-      if (!ADDR.test(dm[1])) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR.test(dm[1])) return send(res, 400, await badAddress(db, dm[1], p));
       const out = await liveDex(db, dm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json), undefined, "no-store"); // live onchain read
     }
     const cm = p.match(/^\/v1\/assets\/([^/]+)\/(market-context|corporate-actions)$/);
     if (cm) {
-      if (!ADDR.test(cm[1])) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR.test(cm[1])) return send(res, 400, await badAddress(db, cm[1], p));
       if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
       const out = cm[2] === "market-context" ? await marketContext(db, cm[1]) : await assetCorporateActions(db, cm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json), undefined, cm[2] === "market-context" ? "no-store" : undefined);
     }
     const em = p.match(/^\/v1\/assets\/([^/]+)\/earnings$/);
     if (em) {
-      if (!ADDR.test(em[1])) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR.test(em[1])) return send(res, 400, await badAddress(db, em[1], p));
       const out = await assetEarnings(db as never, em[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json));
     }
     const adm = p.match(/^\/v1\/assets\/([^/]+)\/adoption$/);
     if (adm) {
-      if (!ADDR.test(adm[1])) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR.test(adm[1])) return send(res, 400, await badAddress(db, adm[1], p));
       const out = await assetAdoption(db, adm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json));
     }
@@ -485,14 +487,14 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     const rm = p.match(/^\/v1\/assets\/([^/]+)\/risk$/);
     if (rm) {
-      if (!ADDR.test(rm[1])) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR.test(rm[1])) return send(res, 400, await badAddress(db, rm[1], p));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
       const out = await assetRisk(db, rm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json));
     }
     const nm = p.match(/^\/v1\/assets\/([^/]+)\/nav\/history$/);
     if (nm) {
-      if (!ADDR.test(nm[1])) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR.test(nm[1])) return send(res, 400, await badAddress(db, nm[1], p));
       // Off until the founder records a decision on Chainlink data rights (DECISIONS.md); set NAV_HISTORY_PUBLIC=true to serve.
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
       const out = await navHistory(db, nm[1], url.searchParams);
@@ -501,7 +503,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     const am = p.match(/^\/v1\/assets\/([^/]+)$/);
     if (am) {
-      if (!ADDR.test(am[1])) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR.test(am[1])) return send(res, 400, await badAddress(db, am[1], p));
       const row = (await db.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [am[1]])).rows[0];
       if (!row) return send(res, 404, err("UNKNOWN_ASSET", `no tracked asset ${am[1]}`, "GET /v1/assets lists tracked tokens"));
       return send(res, 200, ok(row));
@@ -510,7 +512,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (p === "/v1/actions") {
       let contract = url.searchParams.get("contract");
       const symbol = url.searchParams.get("symbol");
-      if (contract && !ADDR.test(contract)) return send(res, 400, err("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR.test(contract)) return send(res, 400, await badAddress(db, contract, p));
       if (!contract && symbol) {
         const m = (await db.query<{ contract_address: string }>("SELECT contract_address FROM assets WHERE symbol = $1", [symbol])).rows;
         if (m.length === 0) return send(res, 404, err("UNKNOWN_SYMBOL", `no token with exact symbol ${symbol}`, "symbols are exact token symbols such as GOOGLc; prefer contract="));
@@ -566,6 +568,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       )).rows[0];
       return send(res, 200, ok({ company_context: recon ? { ...recon.payload, review: recon.review, reconciled_at: recon.created_at } : null, record: { ...rec.payload, verification: { ...(rec.payload.verification as Json), state: "confirmed", review_id: rec.review_id, reviewed_at: rec.reviewed_at } }, review, revisions }));
     }
+    if (/%7B|\{/i.test(p)) return send(res, 404, err("NOT_FOUND", "the path contains a {placeholder} from the docs", "replace {contract} with a token's contract address; GET /v1/assets lists them"));
     return send(res, 404, err("NOT_FOUND", `no route ${p}`, "see /llms.txt"));
   } catch (e) {
     // Never return internal details (SQL, hosts) to clients; log them server-side.

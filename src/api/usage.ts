@@ -2,6 +2,7 @@ import type { IncomingMessage } from "node:http";
 import type { PGlite } from "@electric-sql/pglite";
 import { REQUEST_LOG_SQL, STOCKID_EVENT_SQL } from "../db/pg.ts";
 import { clientHash } from "./trial.ts";
+import { notFoundKind } from "./helpErrors.ts";
 
 // Strategy v2 Phase 3: measure genuine external usage without accounts or keys. One row per request that reaches the
 // function (CDN-cached answers never do, so counts undercount the busiest routes). No request content and no IP address
@@ -12,12 +13,15 @@ import { clientHash } from "./trial.ts";
 const ADDR = /0x[0-9a-fA-F]{40}/g;
 const SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
 
-/** Route template: contract addresses become {contract}; unknown routes are not recorded verbatim. */
+/** Route template: contract addresses become {contract}; a non-address in the address slot becomes {symbol},
+ *  {placeholder} or {invalid} (never its text); unknown routes are recorded only by kind (helpErrors.notFoundKind). */
 export function routeTemplate(path: string, status: number): string {
-  const t = path.replace(ADDR, "{contract}").slice(0, 120);
-  // a 404 on a real route (e.g. a token keldrin doesn't track) is demand worth seeing; a 404 on an unknown path is
-  // recorded only as "(not found)" so arbitrary paths never enter the log
-  if (status === 404 && !/^\/v1\/(assets|actions)\/\{contract\}/.test(t) && !/^\/v1\/actions\/[A-Za-z0-9:_.-]+$/.test(t)) return "(not found)";
+  const t = path.replace(ADDR, "{contract}")
+    .replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg: string) => (seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`))
+    .slice(0, 120);
+  // a 404 on a real route (e.g. a token keldrin doesn't track) is demand worth seeing; any other 404 is recorded only
+  // as its kind, so arbitrary paths never enter the log
+  if (status === 404 && !/^\/v1\/(assets|actions)\/\{contract\}/.test(t) && !/^\/v1\/actions\/[A-Za-z0-9:_.-]+$/.test(t)) return notFoundKind(path);
   return /^\/v1\/actions\/[^/]+$/.test(t) ? "/v1/actions/{record_id}" : t;
 }
 

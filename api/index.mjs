@@ -13699,12 +13699,80 @@ async function campaignPng() {
   return new Resvg3(campaignSvg(), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
 }
 
+// src/api/helpErrors.ts
+var SYMBOL = /^[A-Za-z][A-Za-z0-9.]{0,11}$/;
+var PLACEHOLDER = /^(%7B|\{).*(%7D|\})$/i;
+var MCP_ENDPOINT = "POST https://usekeldrin.co/mcp";
+function isMcpGuess(p) {
+  if (p === "/mcp") return false;
+  return /(^|\/)(sse|mcp|a2a)([/:.-]|$)/i.test(p) || /^\/(api\/)?mcp/i.test(p) || /^\/messages?$/i.test(p);
+}
+function mcpWrongPath() {
+  return {
+    error: {
+      code: "WRONG_MCP_PATH",
+      message: "keldrin's MCP server has one endpoint: POST /mcp (Streamable HTTP, stateless JSON responses; no SSE stream)",
+      hint: `${MCP_ENDPOINT} with one JSON-RPC message, e.g. {"jsonrpc":"2.0","id":1,"method":"tools/list"}. Claude Code: claude mcp add --transport http keldrin https://usekeldrin.co/mcp. Local stdio: npx -y keldrin mcp`,
+      endpoint: "https://usekeldrin.co/mcp"
+    }
+  };
+}
+async function badAddress(db2, value, path) {
+  const base = { code: "BAD_ADDRESS", message: "contract must be a 0x-prefixed 20-byte address" };
+  let v = value;
+  try {
+    v = decodeURIComponent(value);
+  } catch {
+  }
+  if (PLACEHOLDER.test(value) || PLACEHOLDER.test(v)) {
+    return { error: { ...base, message: "{contract} is a placeholder from the docs: replace it with a token's contract address", hint: "GET /v1/assets lists every tracked token with its contract address" } };
+  }
+  if (SYMBOL.test(v)) {
+    const m = await findBySymbol(db2, v);
+    if (m && m !== "ambiguous") {
+      const fixed = path.includes(`/${value}`) ? path.replace(`/${value}`, `/${m.contract}`) : null;
+      return {
+        error: {
+          ...base,
+          message: `"${m.given}" is a ticker; this route takes the token's contract address`,
+          hint: fixed ? `GET ${fixed}` : `use contract=${m.contract}`,
+          did_you_mean: { symbol: m.symbol, contract: m.contract, ...fixed ? { url: fixed } : {} }
+        }
+      };
+    }
+    const why = m === null ? "no tracked token has that ticker" : "more than one tracked token has that ticker";
+    return { error: { ...base, message: `"${v}" is not a contract address, and ${why}`, hint: "GET /v1/assets lists every tracked token with its contract address" } };
+  }
+  return { error: { ...base, hint: "GET /v1/assets lists every tracked token with its contract address" } };
+}
+async function findBySymbol(db2, s) {
+  try {
+    const rows = (await db2.query(
+      "SELECT symbol, contract_address FROM assets WHERE chain_id=$1 AND identity_state='verified' AND (lower(symbol)=lower($2) OR lower(symbol)=lower($2)||'c') ORDER BY (lower(symbol)=lower($2)) DESC, symbol LIMIT 2",
+      [CHAIN_ID, s]
+    )).rows;
+    if (!rows.length) return null;
+    if (rows.length > 1 && rows[0].symbol.toLowerCase() === rows[1].symbol.toLowerCase()) return "ambiguous";
+    return { symbol: rows[0].symbol, contract: rows[0].contract_address, given: s };
+  } catch {
+    return null;
+  }
+}
+function notFoundKind(path) {
+  if (isMcpGuess(path)) return "(not found: MCP path)";
+  if (/\.(php|env|git|asp|aspx|cgi|bak|sql|ini|yml|yaml)\b|wp-|wordpress|xmlrpc|phpmyadmin|(^|\/)(admin|login|cgi-bin|\.git|\.env)(\/|$)/i.test(path)) return "(not found: scanner probe)";
+  if (/%7B|\{/i.test(path)) return "(not found: docs placeholder)";
+  const v1 = path.match(/^\/v1\/([^/]+)/);
+  if (v1) return /^[a-z][a-z0-9_-]{0,24}$/.test(v1[1]) ? `(not found: /v1/${v1[1]})` : "(not found: /v1/?)";
+  return "(not found: other)";
+}
+
 // src/api/usage.ts
 var ADDR4 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
 function routeTemplate(path, status) {
-  const t = path.replace(ADDR4, "{contract}").slice(0, 120);
-  if (status === 404 && !/^\/v1\/(assets|actions)\/\{contract\}/.test(t) && !/^\/v1\/actions\/[A-Za-z0-9:_.-]+$/.test(t)) return "(not found)";
+  const t = path.replace(ADDR4, "{contract}").replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg) => seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`).slice(0, 120);
+  if (status === 404 && !/^\/v1\/(assets|actions)\/\{contract\}/.test(t) && !/^\/v1\/actions\/[A-Za-z0-9:_.-]+$/.test(t)) return notFoundKind(path);
   return /^\/v1\/actions\/[^/]+$/.test(t) ? "/v1/actions/{record_id}" : t;
 }
 function clientKind(req, path) {
@@ -14227,6 +14295,7 @@ async function handleRoute(db2, req, res) {
     const isMcp = p === "/mcp" && req.method === "POST";
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
+    if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), void 0, "no-store");
     if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     const retry = rateLimited(fwd || req.socket?.remoteAddress || "unknown");
@@ -14267,7 +14336,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
-      if (contract && !ADDR6.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR6.test(contract)) return send(res, 400, await badAddress(db2, contract, p));
       const status = url.searchParams.get("status");
       if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err3("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
       let since = null;
@@ -14445,7 +14514,7 @@ async function handleRoute(db2, req, res) {
     }
     if (p === "/v1/calendar") {
       const contract = url.searchParams.get("contract");
-      if (contract && !ADDR6.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR6.test(contract)) return send(res, 400, await badAddress(db2, contract, p));
       const state = url.searchParams.get("state");
       if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err3("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
       const snap = (await db2.query("SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY 2 DESC LIMIT 1")).rows[0];
@@ -14489,32 +14558,32 @@ async function handleRoute(db2, req, res) {
     }
     const ck = p.match(/^\/v1\/assets\/([^/]+)\/check$/);
     if (ck) {
-      if (!ADDR6.test(ck[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(ck[1])) return send(res, 400, await badAddress(db2, ck[1], p));
       const out = await assetCheck(db2, ck[1]);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, "no-store");
     }
     const dm = p.match(/^\/v1\/assets\/([^/]+)\/dex$/);
     if (dm) {
-      if (!ADDR6.test(dm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(dm[1])) return send(res, 400, await badAddress(db2, dm[1], p));
       const out = await liveDex(db2, dm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body, void 0, "no-store");
     }
     const cm = p.match(/^\/v1\/assets\/([^/]+)\/(market-context|corporate-actions)$/);
     if (cm) {
-      if (!ADDR6.test(cm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(cm[1])) return send(res, 400, await badAddress(db2, cm[1], p));
       if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
       const out = cm[2] === "market-context" ? await marketContext(db2, cm[1]) : await assetCorporateActions(db2, cm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body, void 0, cm[2] === "market-context" ? "no-store" : void 0);
     }
     const em = p.match(/^\/v1\/assets\/([^/]+)\/earnings$/);
     if (em) {
-      if (!ADDR6.test(em[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(em[1])) return send(res, 400, await badAddress(db2, em[1], p));
       const out = await assetEarnings(db2, em[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const adm = p.match(/^\/v1\/assets\/([^/]+)\/adoption$/);
     if (adm) {
-      if (!ADDR6.test(adm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(adm[1])) return send(res, 400, await badAddress(db2, adm[1], p));
       const out = await assetAdoption(db2, adm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
@@ -14527,14 +14596,14 @@ async function handleRoute(db2, req, res) {
     }
     const rm = p.match(/^\/v1\/assets\/([^/]+)\/risk$/);
     if (rm) {
-      if (!ADDR6.test(rm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(rm[1])) return send(res, 400, await badAddress(db2, rm[1], p));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
       const out = await assetRisk(db2, rm[1]);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const nm = p.match(/^\/v1\/assets\/([^/]+)\/nav\/history$/);
     if (nm) {
-      if (!ADDR6.test(nm[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(nm[1])) return send(res, 400, await badAddress(db2, nm[1], p));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
       const out = await navHistory(db2, nm[1], url.searchParams);
       const body = out.status === 200 ? { ...out.body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...out.body.meta } } : out.body;
@@ -14542,7 +14611,7 @@ async function handleRoute(db2, req, res) {
     }
     const am = p.match(/^\/v1\/assets\/([^/]+)$/);
     if (am) {
-      if (!ADDR6.test(am[1])) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (!ADDR6.test(am[1])) return send(res, 400, await badAddress(db2, am[1], p));
       const row = (await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [am[1]])).rows[0];
       if (!row) return send(res, 404, err3("UNKNOWN_ASSET", `no tracked asset ${am[1]}`, "GET /v1/assets lists tracked tokens"));
       return send(res, 200, ok(row));
@@ -14550,7 +14619,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/v1/actions") {
       let contract = url.searchParams.get("contract");
       const symbol = url.searchParams.get("symbol");
-      if (contract && !ADDR6.test(contract)) return send(res, 400, err3("BAD_ADDRESS", "contract must be a 0x-prefixed 20-byte address"));
+      if (contract && !ADDR6.test(contract)) return send(res, 400, await badAddress(db2, contract, p));
       if (!contract && symbol) {
         const m = (await db2.query("SELECT contract_address FROM assets WHERE symbol = $1", [symbol])).rows;
         if (m.length === 0) return send(res, 404, err3("UNKNOWN_SYMBOL", `no token with exact symbol ${symbol}`, "symbols are exact token symbols such as GOOGLc; prefer contract="));
@@ -14603,6 +14672,7 @@ async function handleRoute(db2, req, res) {
       )).rows[0];
       return send(res, 200, ok({ company_context: recon ? { ...recon.payload, review: recon.review, reconciled_at: recon.created_at } : null, record: { ...rec.payload, verification: { ...rec.payload.verification, state: "confirmed", review_id: rec.review_id, reviewed_at: rec.reviewed_at } }, review, revisions }));
     }
+    if (/%7B|\{/i.test(p)) return send(res, 404, err3("NOT_FOUND", "the path contains a {placeholder} from the docs", "replace {contract} with a token's contract address; GET /v1/assets lists them"));
     return send(res, 404, err3("NOT_FOUND", `no route ${p}`, "see /llms.txt"));
   } catch (e2) {
     console.error("keldrin api error:", e2.stack ?? e2);
