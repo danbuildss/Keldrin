@@ -106,7 +106,7 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
     const when = `DEX at block ${dex.block} vs the NAV round updated ${new Date(round.updated_unix * 1000).toISOString()}.`;
     // explicit flag so an agent can't misread a closed-market gap as mispricing (Bankr agent review)
     dex.gap_reflects_market_closure = market.session !== "open";
-    dex.premium_note = (market.session === "open" ? "DEX price vs the last published NAV during the regular session. " : "Market closed: the NAV is held at its last value while the DEX keeps trading, so the gap reflects the closure, not necessarily mispricing. ") + when;
+    dex.premium_note = (market.session === "open" ? "DEX price vs the last published NAV during the regular session. " : "Outside the regular session: the NAV may still update in extended hours (observed Sunday 20:00 to Friday 20:00 ET) or be held at its last value (weekends, holidays), while the DEX keeps trading, so the gap may reflect the session, not necessarily mispricing. ") + when;
   }
   return {
     status: 200,

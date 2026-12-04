@@ -82,7 +82,7 @@ export async function buildWeekly(db: PGlite, now = new Date(), opts: { live?: b
         nav_backed_tokens: stocks.length, with_gap: gaps.length, median_abs_gap_pct: gaps.length ? round(gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 2)]) : null,
         over_2pct: stocks.filter((x) => x.gap_pct !== null && Math.abs(x.gap_pct as number) > 2).map((x) => ({ symbol: x.symbol, gap_pct: x.gap_pct })),
         stocks,
-        method: "Main verified DEX price vs the latest official Chainlink NAV, read live. Withheld when the NAV is unexpectedly stale. Outside the regular session the NAV is held, so gaps reflect the closure.",
+        method: "Main verified DEX price vs the latest official Chainlink NAV, read live. Withheld when the NAV is unexpectedly stale. Outside the regular session the NAV may still update in extended hours (observed Sunday 20:00 to Friday 20:00 ET) or be held (weekends, holidays), so a gap may reflect the session rather than mispricing.",
       };
     } else divergence = { unavailable_reason: "live snapshot incomplete at generation time" };
   }
@@ -144,7 +144,7 @@ export function renderMarkdown(r: J): string {
   const v = r.nav_dex_divergence;
   L.push("", "## NAV vs DEX (point in time)", "");
   if (v.unavailable_reason) L.push(`Not available: ${v.unavailable_reason}.`);
-  else L.push(`Market session at generation: ${v.market_session}${v.gap_reflects_market_closure ? " (closed: the NAV is held, so gaps reflect the closure)" : ""}. ${n(v.with_gap)} of ${n(v.nav_backed_tokens)} NAV-backed tokens had a comparable DEX price; median absolute gap ${v.median_abs_gap_pct ?? "n/a"}%.${v.over_2pct.length ? " Over 2%: " + v.over_2pct.map((x: J) => `${x.symbol} ${x.gap_pct}%`).join(", ") + "." : " None over 2%."}`);
+  else L.push(`Market session at generation: ${v.market_session}${v.gap_reflects_market_closure ? " (outside the regular session: the NAV may update in extended hours or be held, so gaps may reflect the session)" : ""}. ${n(v.with_gap)} of ${n(v.nav_backed_tokens)} NAV-backed tokens had a comparable DEX price; median absolute gap ${v.median_abs_gap_pct ?? "n/a"}%.${v.over_2pct.length ? " Over 2%: " + v.over_2pct.map((x: J) => `${x.symbol} ${x.gap_pct}%`).join(", ") + "." : " None over 2%."}`);
   L.push("", "## Corporate actions", "");
   L.push(r.corporate_actions.applied_in_period.length ? "Applied this period:" : "None applied onchain this period.");
   for (const e of r.corporate_actions.applied_in_period) L.push(`- ${e.ticker}: ${e.event_type}${e.per_share ? ` $${e.per_share}/share` : ""}, applied ${String(e.adjusted_at).slice(0, 10)}${e.sec_filing_url ? ` ([SEC filing](${e.sec_filing_url}))` : ""}`);

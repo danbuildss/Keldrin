@@ -10014,7 +10014,7 @@ var keldrin_v1_default = {
     "/v1/assets/{contract}/market-context": {
       get: {
         summary: "Session, latest Chainlink NAV (live, with round id and age) and staleness for one token",
-        description: "The latest round is read live from Base's public RPC (reused up to 30 s in the server; responses are not CDN-cached) and served only if its phase was covered by the latest CONFIRMED review (at most 72 h old) with matching decimals. staleness (method v2): trading (regular-session) seconds since the round, across days, against threshold = max(2 \xD7 the feed's p99 in-session gap, 30 min): fresh | expected_closed | unexpectedly_stale | unknown | calendar_not_covered. Failures degrade to nav: null with nav_unavailable_reason (no_nav_feed, feed_not_verified, rpc_unavailable, rpc_result_invalid, phase_not_reviewed, aggregator_decimals_differ_from_proxy, feed_review_stale). dex: the main verified pool's price, venue, pool, block, 2% depth and nav_premium_pct (DEX vs last published NAV), with a note when the market is closed. Returns 503 NAV_NOT_ENABLED until enabled. When the DEX-vs-NAV gap is shown, dex.gap_reflects_market_closure is true outside the regular session (the NAV is held at its last value).",
+        description: "The latest round is read live from Base's public RPC (reused up to 30 s in the server; responses are not CDN-cached) and served only if its phase was covered by the latest CONFIRMED review (at most 72 h old) with matching decimals. staleness (method v2): trading (regular-session) seconds since the round, across days, against threshold = max(2 \xD7 the feed's p99 in-session gap, 30 min): fresh | expected_closed | unexpectedly_stale | unknown | calendar_not_covered. Failures degrade to nav: null with nav_unavailable_reason (no_nav_feed, feed_not_verified, rpc_unavailable, rpc_result_invalid, phase_not_reviewed, aggregator_decimals_differ_from_proxy, feed_review_stale). dex: the main verified pool's price, venue, pool, block, 2% depth and nav_premium_pct (DEX vs last published NAV), with a note when the market is closed. Returns 503 NAV_NOT_ENABLED until enabled. When the DEX-vs-NAV gap is shown, dex.gap_reflects_market_closure is true outside the regular session (the NAV may update in extended hours, observed Sunday 20:00 to Friday 20:00 ET, or be held on weekends and holidays).",
         parameters: [
           {
             name: "contract",
@@ -12213,7 +12213,7 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
     dex.nav_premium_pct = Number(((Number(dex.price_usd) / navNum - 1) * 100).toFixed(4));
     const when = `DEX at block ${dex.block} vs the NAV round updated ${new Date(round2.updated_unix * 1e3).toISOString()}.`;
     dex.gap_reflects_market_closure = market.session !== "open";
-    dex.premium_note = (market.session === "open" ? "DEX price vs the last published NAV during the regular session. " : "Market closed: the NAV is held at its last value while the DEX keeps trading, so the gap reflects the closure, not necessarily mispricing. ") + when;
+    dex.premium_note = (market.session === "open" ? "DEX price vs the last published NAV during the regular session. " : "Outside the regular session: the NAV may still update in extended hours (observed Sunday 20:00 to Friday 20:00 ET) or be held at its last value (weekends, holidays), while the DEX keeps trading, so the gap may reflect the session, not necessarily mispricing. ") + when;
   }
   return {
     status: 200,
@@ -13292,11 +13292,11 @@ var CODES = {
   nav_feed_verified: "An official Chainlink NAV feed exists and passed keldrin's independent check",
   no_nav_feed: "No official NAV feed is published or verified for this token",
   nav_fresh: "The NAV updated within its normal in-session rhythm",
-  nav_held_market_closed: "The market is closed; the NAV is held at its last official value, as expected",
+  nav_held_market_closed: "The regular session is closed and the NAV is within its regular-session rhythm (extended-hours updates are not checked; the NAV may update then, or be held on weekends and holidays)",
   nav_unexpectedly_stale: "The NAV should have updated during the session and has not",
   nav_freshness_unknown: "NAV freshness cannot be judged (no feed, or rhythm unknown)",
   market_open: "The US regular session is open",
-  market_closed: "The US market is closed (pre/after hours, weekend or holiday): the NAV does not move, the DEX may",
+  market_closed: "The US regular session is closed (pre/after hours, overnight, weekend or holiday): the NAV may update in extended hours or be held, and the DEX may trade",
   market_calendar_not_covered: "The date is outside keldrin's NYSE calendar",
   dex_price_verified: "A live DEX price was read from an independently verified pool",
   no_verified_dex_price: "No verified DEX pool gave a usable price",
