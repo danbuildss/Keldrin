@@ -1,0 +1,113 @@
+// Weekly independent verification (phase 3, founder-approved 2026-12-04). Re-checks served facts at their source:
+//   1. NAV: `keldrin verify-nav` on 3 stocks (rotating weekly through every NAV feed): served rounds vs getRoundData
+//      on Base's public RPC, which is not the provider the robot indexes with.
+//   2. DEX: `keldrin verify-dex` on the same 3 stocks: served pool price vs slot0 at the same block.
+//   3. SEC: every SEC filing linked from /v1/events opens (HTTP 200 on sec.gov, with keldrin's configured contact as
+//      SEC asks) and still contains the quoted clause the event cites.
+//   4. Roadmap: every proof link in data/roadmap.json (if present) resolves.
+// Writes STATUS_RESULTS_FILE (stored by scripts/status-record.ts as kind "weekly"); exits 1 on any failure so
+// GitHub emails the owner. Read-only: no secrets beyond the public SEC contact, no payments, no writes.
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { htmlToText } from "../src/pipeline/declarations.ts";
+
+const SITE = process.env.KELDRIN_SITE || "https://usekeldrin.co";
+const UA = process.env.SEC_USER_AGENT || "";
+type R = { name: string; ok: boolean; detail: string };
+const results: R[] = [];
+const push = (name: string, ok: boolean, detail: string) => {
+  results.push({ name, ok, detail: detail.slice(0, 300) });
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}: ${detail}`);
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const json = async (p: string) => {
+  const r = await fetch(SITE + p, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(45_000) });
+  if (!r.ok) throw new Error(`${p} HTTP ${r.status}`);
+  return (await r.json()) as any;
+};
+
+/** Three NAV stocks for this ISO week, cycling through all of them. */
+export function pickWeek(symbols: string[], now = new Date()): string[] {
+  const s = [...symbols].sort();
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const week = Math.floor((d.getTime() / 864e5 + 3) / 7); // weeks since 1970-01-01 (a Thursday), stable within a week
+  return [0, 1, 2].map((i) => s[(week * 3 + i) % s.length]).filter((x, i, a) => a.indexOf(x) === i);
+}
+
+/** Every part of a quoted clause (parts joined by " … ") appears in the filing's normalised text. */
+export function quoteFound(text: string, quote: string): boolean {
+  const norm = (x: string) => x.replace(/\s+/g, " ").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').trim().toLowerCase();
+  const t = norm(text);
+  return quote.split(" … ").map(norm).filter(Boolean).every((p) => t.includes(p));
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const env = { ...process.env };
+  delete env.BASE_RPC_URL; // Base's public RPC: not the provider the robot indexes with
+  const cli = (args: string[]) => {
+    try {
+      return { code: 0, out: execFileSync(process.execPath, ["src/npm/cli.ts", ...args, `--api=${SITE}`, "--json"], { encoding: "utf8", timeout: 120_000, env, stdio: ["ignore", "pipe", "pipe"] }) };
+    } catch (e: any) {
+      const err = String(e.stderr ?? e.message ?? "").split("\n").filter((l) => l && !/^\(node:|--trace-warnings/.test(l)).join(" ");
+      return { code: e.status ?? 2, out: (String(e.stdout ?? "") + " " + err).trim() };
+    }
+  };
+  // 1-2: NAV and DEX
+  try {
+    const stocks = (await json("/v1/overview")).data.stocks.filter((s: any) => s.nav || s.nav_unavailable_reason !== "no_nav_feed").map((s: any) => s.symbol);
+    for (const sym of pickWeek(stocks)) {
+      const n = cli(["verify-nav", sym, "--n=10"]);
+      push(`verify-nav ${sym}`.toLowerCase(), n.code === 0, n.out.replace(/\s+/g, " ").slice(0, 200));
+      const d = cli(["verify-dex", sym]);
+      // a stock with no pool deep enough to price has nothing to verify: recorded as skipped, not as a failure
+      const none = /no main pool to verify/.test(d.out);
+      push(`verify-dex ${sym}`.toLowerCase(), d.code === 0 || none, (none ? "skipped: " : "") + d.out.replace(/\s+/g, " ").slice(0, 200));
+    }
+  } catch (e) {
+    push("verify-nav/dex", false, String((e as Error).message ?? e));
+  }
+  // 3: SEC filings
+  try {
+    if (!UA || /contact pending/i.test(UA)) throw new Error("SEC_USER_AGENT (repository variable) is not set; sec.gov refuses anonymous clients");
+    const events = (await json("/v1/events")).data as any[];
+    const byUrl = new Map<string, string[]>();
+    for (const e of events) if (e.sec_filing_url) byUrl.set(e.sec_filing_url, [...(byUrl.get(e.sec_filing_url) ?? []), ...(e.quoted_text ? [e.quoted_text] : [])]);
+    const bad: string[] = [];
+    for (const [url, quotes] of byUrl) {
+      await sleep(250); // SEC fair access: well under 10 requests a second
+      try {
+        if (new URL(url).host !== "www.sec.gov") throw new Error("not sec.gov");
+        const r = await fetch(url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(30_000) });
+        if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
+        const text = htmlToText(await r.text());
+        const missing = quotes.filter((q) => !quoteFound(text, q));
+        if (missing.length) throw new Error(`${missing.length} quoted clause(s) not found`);
+      } catch (e) {
+        bad.push(`${url.split("/").slice(-1)[0]}: ${(e as Error).message}`);
+      }
+    }
+    push("sec filings open and match quotes", !bad.length, bad.length ? `${bad.length} of ${byUrl.size}: ${bad.slice(0, 4).join("; ")}` : `${byUrl.size} filings, every quoted clause found`);
+  } catch (e) {
+    push("sec filings open and match quotes", false, String((e as Error).message ?? e));
+  }
+  // 4: roadmap proof links
+  if (existsSync("data/roadmap.json")) {
+    const rm = JSON.parse(readFileSync("data/roadmap.json", "utf8"));
+    const urls = [...new Set([...(rm.items ?? []), ...(rm.changelog ?? [])].flatMap((x: any) => (x.proof ?? []).map((p: any) => p.url)).filter(Boolean))] as string[];
+    const bad: string[] = [];
+    for (const u of urls) {
+      await sleep(200);
+      try {
+        const r = await fetch(u.startsWith("/") ? SITE + u : u, { redirect: "follow", signal: AbortSignal.timeout(30_000) });
+        if (r.status >= 400) bad.push(`${u} HTTP ${r.status}`);
+      } catch (e) {
+        bad.push(`${u} ${(e as Error).message}`);
+      }
+    }
+    push("roadmap proof links", !bad.length, bad.length ? `${bad.length} of ${urls.length} broken: ${bad.slice(0, 4).join("; ")}` : `${urls.length} links resolve`);
+  }
+  if (process.env.STATUS_RESULTS_FILE) writeFileSync(process.env.STATUS_RESULTS_FILE, JSON.stringify({ checked_at: new Date().toISOString(), results, metrics: {} }, null, 1));
+  const bad = results.filter((r) => !r.ok).length;
+  console.log(bad ? `\n${bad} check(s) failed` : `\nall ${results.length} checks passed`);
+  process.exit(bad ? 1 : 0);
+}
