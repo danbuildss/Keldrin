@@ -11513,7 +11513,7 @@ async function listEvents(db2, f = {}) {
       updated_at: new Date(Math.max(Date.parse(r.reviewed_at), recon ? Date.parse(recon.created_at) : 0)).toISOString()
     });
   }
-  const snap = (await db2.query("SELECT snapshot_id FROM calendar_entries GROUP BY snapshot_id ORDER BY max(as_of) DESC LIMIT 1")).rows[0];
+  const snap = f.snapshot ? { snapshot_id: f.snapshot } : await latestCalendarSnapshot(db2);
   if (snap) {
     const rows = (await db2.query(
       `SELECT c.payload, (SELECT min(x.as_of) FROM calendar_entries x WHERE x.entry_id = c.entry_id AND x.state = c.state AND x.review_verdict = 'CONFIRMED') AS first_seen
@@ -11555,6 +11555,11 @@ async function listEvents(db2, f = {}) {
   const appliedUuids = new Set(out.filter((x) => x.adjusted_at).map((x) => x.issuer_corporate_action_uuid));
   for (const x of out) x.status_description = statusDescription(x);
   return out.filter((x) => x.adjusted_at || !x.issuer_corporate_action_uuid || !appliedUuids.has(x.issuer_corporate_action_uuid)).filter((x) => !f.contract || x.contract_address.toLowerCase() === f.contract.toLowerCase()).filter((x) => !f.status || x.status === f.status).sort((a, b) => (b.adjusted_at ?? b.expected_adjustment_date ?? "").localeCompare(a.adjusted_at ?? a.expected_adjustment_date ?? "") || a.ticker.localeCompare(b.ticker));
+}
+async function latestCalendarSnapshot(db2) {
+  const marked = (await db2.query("SELECT summary->>'snapshot_id' AS snapshot_id FROM runs WHERE kind='calendar' ORDER BY started_at DESC LIMIT 1")).rows[0];
+  if (marked?.snapshot_id) return marked;
+  return (await db2.query("SELECT snapshot_id FROM calendar_entries GROUP BY snapshot_id ORDER BY max(as_of) DESC LIMIT 1")).rows[0];
 }
 
 // src/lib/sessions.ts
@@ -12172,7 +12177,7 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
   const base = { token: asset.contract_address, symbol: asset.symbol, market, dex };
   if (!feed) return { status: 200, body: { data: { ...base, feed: null, nav: null, nav_unavailable_reason: "no_nav_feed", staleness: { state: "unknown", threshold_s: null } } } };
   const rev = (await db2.query(
-    "SELECT verdict, detail, checked_at FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
+    "SELECT verdict, detail, checked_at::text AS checked_at FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
     [CHAIN_ID, feed.feed_address]
   )).rows[0];
   const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail) : rev?.detail;
@@ -13323,7 +13328,8 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
   )).rows[0];
   if (!a) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
   const at = now.toISOString();
-  const [mc, cov, events] = await Promise.all([marketContext(db2, a.contract_address, now, readRound, readDex), coverageMap(db2).catch(() => null), listEvents(db2, { contract: a.contract_address }).catch(() => null)]);
+  const cal = await calendarHealth(db2, a.contract_address, a.symbol).catch(() => null);
+  const [mc, cov, events] = await Promise.all([marketContext(db2, a.contract_address, now, readRound, readDex), coverageMap(db2).catch(() => null), listEvents(db2, { contract: a.contract_address, snapshot: cal?.snapshot_id ?? null }).catch(() => null)]);
   const c = cov?.get(a.contract_address.toLowerCase()) ?? null;
   const m = mc.status === 200 ? mc.body.data : null;
   const checks = [];
@@ -13345,9 +13351,8 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
   const gap = typeof dex?.nav_premium_pct === "number" ? dex.nav_premium_pct : null;
   checks.push(gap === null ? check("nav_dex_gap", "unknown", "gap_unavailable", at, null, dex?.premium_unavailable_reason ?? "") : Math.abs(gap) <= THRESHOLDS.nav_dex_gap_review_pct ? check("nav_dex_gap", "pass", "gap_within_threshold", at, { gap_pct: gap, threshold_pct: THRESHOLDS.nav_dex_gap_review_pct, gap_reflects_market_closure: dex.gap_reflects_market_closure ?? null }) : check("nav_dex_gap", "review", "gap_over_threshold", at, { gap_pct: gap, threshold_pct: THRESHOLDS.nav_dex_gap_review_pct, gap_reflects_market_closure: dex.gap_reflects_market_closure ?? null }, dex.gap_reflects_market_closure ? "the market is closed, so the gap may reflect the closure" : ""));
   checks.push(!dexOk || typeof dex.depth_2pct_usd !== "number" || typeof dex.thin_market !== "boolean" ? check("liquidity", "unknown", "liquidity_unknown", at) : dex.thin_market ? check("liquidity", "review", "thin_market", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool }) : check("liquidity", "info", "liquidity_measured", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool }));
-  const cal = events === null ? null : await calendarHealth(db2, a.contract_address).catch(() => null);
-  if (events === null || cal === null || tooOld(cal.as_of) || cal.unreviewed > 0) {
-    const why = events === null || cal === null ? "corporate actions unavailable right now" : cal.as_of === null ? "no calendar snapshot" : tooOld(cal.as_of) ? `latest calendar older than ${THRESHOLDS.max_record_age_hours} h` : "an entry for this token did not pass review";
+  if (events === null || cal === null || cal.snapshot_id === null || !cal.complete || tooOld(cal.as_of) || cal.unreviewed > 0) {
+    const why = events === null || cal === null ? "corporate actions unavailable right now" : cal.snapshot_id === null ? "no completed calendar run" : !cal.complete ? "the latest calendar run did not check issuer announcements" : tooOld(cal.as_of) ? `latest calendar older than ${THRESHOLDS.max_record_age_hours} h` : "an entry for this token did not pass review";
     checks.push(check("corporate_action", "unknown", "corporate_actions_unknown", cal?.as_of ?? null, null, why));
   } else {
     const today = at.slice(0, 10), until = new Date(now.getTime() + THRESHOLDS.corporate_action_window_days * 864e5).toISOString().slice(0, 10);
@@ -13356,7 +13361,7 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
     const soon = pending.filter((e2) => e2.expected_adjustment_date && e2.expected_adjustment_date <= until).sort((x, y) => String(x.expected_adjustment_date).localeCompare(String(y.expected_adjustment_date)))[0];
     const undated = pending.find((e2) => !e2.expected_adjustment_date);
     const ev = (e2) => e2 ? { event_type: e2.event_type, expected_adjustment_date: e2.expected_adjustment_date, per_share: e2.per_share, sec_filing_url: e2.sec_filing_url, status_description: e2.status_description } : null;
-    checks.push(late ? check("corporate_action", "review", "corporate_action_overdue", at, ev(late)) : soon ? check("corporate_action", "review", "corporate_action_within_window", at, { ...ev(soon), window_days: THRESHOLDS.corporate_action_window_days, today }) : undated ? check("corporate_action", "review", "corporate_action_announced_undated", at, ev(undated)) : check("corporate_action", "pass", "no_corporate_action_soon", cal.as_of, { window_days: THRESHOLDS.corporate_action_window_days, calendar_as_of: cal.as_of }));
+    checks.push(late ? check("corporate_action", "review", "corporate_action_overdue", at, ev(late)) : soon ? check("corporate_action", "review", "corporate_action_within_window", at, { ...ev(soon), window_days: THRESHOLDS.corporate_action_window_days, today }) : undated ? check("corporate_action", "review", "corporate_action_announced_undated", at, ev(undated)) : check("corporate_action", "pass", "no_corporate_action_soon", cal.as_of, { window_days: THRESHOLDS.corporate_action_window_days, calendar_as_of: cal.as_of, snapshot_id: cal.snapshot_id, sec_declarations_checked: cal.sec_scope }));
   }
   const lastApplied = (events ?? []).filter((e2) => e2.adjusted_at && e2.multiplier_after_wad).sort((x, y) => String(y.adjusted_at).localeCompare(String(x.adjusted_at)))[0];
   const mEv = { multiplier_wad: a.multiplier_wad, shares_per_token: (Number(BigInt(a.multiplier_wad) / 10n ** 9n) / 1e9).toFixed(9), observed_block: a.observed_block };
@@ -13386,14 +13391,18 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
     }
   };
 }
-async function calendarHealth(db2, contract) {
-  const r = (await db2.query(
-    `WITH s AS (SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY max(as_of) DESC LIMIT 1)
-     SELECT to_char((SELECT as_of FROM s) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS as_of,
-            (SELECT count(*) FROM calendar_entries c, s WHERE c.snapshot_id = s.snapshot_id AND lower(c.contract_address) = lower($1) AND c.review_verdict <> 'CONFIRMED')::int AS unreviewed`,
-    [contract]
+async function calendarHealth(db2, contract, symbol) {
+  const run = (await db2.query(
+    `SELECT summary->>'snapshot_id' AS snapshot_id, to_char(started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS as_of, outcome, summary FROM runs WHERE kind='calendar' ORDER BY started_at DESC LIMIT 1`
   )).rows[0];
-  return { as_of: r?.as_of ?? null, unreviewed: Number(r?.unreviewed ?? 0) };
+  if (!run?.snapshot_id) return { snapshot_id: null, as_of: null, complete: false, sec_scope: false, unreviewed: 0 };
+  const summary = typeof run.summary === "string" ? JSON.parse(run.summary) : run.summary;
+  const unreviewed = (await db2.query(
+    "SELECT count(*)::int AS n FROM calendar_entries WHERE snapshot_id=$1 AND lower(contract_address)=lower($2) AND state <> 'applied' AND review_verdict <> 'CONFIRMED'",
+    [run.snapshot_id, contract]
+  )).rows[0];
+  const scope = summary?.sec_scope;
+  return { snapshot_id: run.snapshot_id, as_of: run.as_of, complete: run.outcome === "complete" && summary?.issuer_side_ok === true, sec_scope: Array.isArray(scope) && scope.includes(symbol), unreviewed: Number(unreviewed?.n ?? 0) };
 }
 
 // src/api/trial.ts

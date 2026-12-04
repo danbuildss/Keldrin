@@ -50,10 +50,18 @@ now fixed and has a test that failed before the fix:
 - **A missing thin-market flag** read as "not thin". It is now unknown.
 - **Outside keldrin's market calendar** the NAV/DEX gap was still computed. It is now withheld, and freshness is unknown.
 
+A second independent review found two more gaps, also fixed. A calendar run that skipped the issuer-announced side (an RPC
+error is logged and the run carries on) still looked complete. A run that stopped halfway left a partial snapshot that
+became the "latest". The robot now writes a completion marker (a `runs` row of kind `calendar`, after every entry, with
+`issuer_side_ok`, the SEC scope and the skipped list). Asset Check uses only the latest marked run, and only if its
+issuer side ran; `/v1/events` uses the same snapshot. The pass now shows `sec_declarations_checked`: whether SEC
+declarations were scanned for this token. Until the first marked run after deploy, corporate_action is unknown.
+
 The 72 h limit follows the daily run (about 21:25 UTC) and allows one missed run.
 
-Known limitation: the calendar lists only tokens that have an entry, so it cannot show that a run skipped one
-particular token. A fresh calendar with no entry for a token is read as "no action soon".
+Known limitation (founder decision pending): SEC declarations are scanned only for tokens that already had an applied
+action or an issuer announcement (about 60 of 236 issued). For the others, "no action soon" rests on the issuer's
+onchain announcements alone; the pass says so with `sec_declarations_checked: false`.
 
 ## Deliberate choices
 - **Checks come first.** The per-check list is the primary answer; status is a summary. A single "passed" headline

@@ -78,7 +78,7 @@ export function statusDescription(e: { status: EventStatus; expected_adjustment_
   }
 }
 
-export async function listEvents(db: PGlite, f: { contract?: string | null; status?: string | null } = {}): Promise<ConsumerEvent[]> {
+export async function listEvents(db: PGlite, f: { contract?: string | null; status?: string | null; snapshot?: string | null } = {}): Promise<ConsumerEvent[]> {
   const out: ConsumerEvent[] = [];
 
   // Applied actions
@@ -131,7 +131,8 @@ export async function listEvents(db: PGlite, f: { contract?: string | null; stat
   }
 
   // Upcoming / announced from the latest calendar snapshot; first_seen = when this entry first appeared in this state.
-  const snap = (await db.query<{ snapshot_id: string }>("SELECT snapshot_id FROM calendar_entries GROUP BY snapshot_id ORDER BY max(as_of) DESC LIMIT 1")).rows[0];
+  // the latest snapshot whose run finished (completion marker in runs); before the first marked run, the latest snapshot
+  const snap = f.snapshot ? { snapshot_id: f.snapshot } : await latestCalendarSnapshot(db);
   if (snap) {
     const rows = (await db.query<{ payload: any; first_seen: string }>(
       `SELECT c.payload, (SELECT min(x.as_of) FROM calendar_entries x WHERE x.entry_id = c.entry_id AND x.state = c.state AND x.review_verdict = 'CONFIRMED') AS first_seen
@@ -178,4 +179,11 @@ export async function listEvents(db: PGlite, f: { contract?: string | null; stat
     .filter((x) => !f.contract || x.contract_address.toLowerCase() === f.contract.toLowerCase())
     .filter((x) => !f.status || x.status === f.status)
     .sort((a, b) => (b.adjusted_at ?? b.expected_adjustment_date ?? "").localeCompare(a.adjusted_at ?? a.expected_adjustment_date ?? "") || a.ticker.localeCompare(b.ticker));
+}
+
+/** Latest calendar snapshot whose run wrote its completion marker; the latest snapshot if no run has written one yet. */
+export async function latestCalendarSnapshot(db: PGlite): Promise<{ snapshot_id: string } | undefined> {
+  const marked = (await db.query<{ snapshot_id: string }>("SELECT summary->>'snapshot_id' AS snapshot_id FROM runs WHERE kind='calendar' ORDER BY started_at DESC LIMIT 1")).rows[0];
+  if (marked?.snapshot_id) return marked;
+  return (await db.query<{ snapshot_id: string }>("SELECT snapshot_id FROM calendar_entries GROUP BY snapshot_id ORDER BY max(as_of) DESC LIMIT 1")).rows[0];
 }

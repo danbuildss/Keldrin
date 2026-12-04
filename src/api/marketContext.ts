@@ -64,7 +64,7 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
   if (!feed) return { status: 200, body: { data: { ...base, feed: null, nav: null, nav_unavailable_reason: "no_nav_feed", staleness: { state: "unknown", threshold_s: null } } } };
 
   const rev = (await db.query<{ verdict: string; checked_at: string; detail: { covered?: { phase: number }[]; stats?: { p99_in_session_gap_s?: number | null; max_in_session_gap_s?: number | null } | null } }>(
-    "SELECT verdict, detail, checked_at FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
+    "SELECT verdict, detail, checked_at::text AS checked_at FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
     [CHAIN_ID, feed.feed_address],
   )).rows[0];
   const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail as unknown as string) : rev?.detail;

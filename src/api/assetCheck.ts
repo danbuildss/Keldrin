@@ -69,7 +69,9 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
   )).rows[0];
   if (!a) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
   const at = now.toISOString();
-  const [mc, cov, events] = await Promise.all([marketContext(db, a.contract_address, now, readRound, readDex), coverageMap(db).catch(() => null), listEvents(db, { contract: a.contract_address }).catch(() => null)]);
+  // the calendar snapshot is chosen once, so the health check and the events read the same one
+  const cal = await calendarHealth(db, a.contract_address, a.symbol).catch(() => null);
+  const [mc, cov, events] = await Promise.all([marketContext(db, a.contract_address, now, readRound, readDex), coverageMap(db).catch(() => null), listEvents(db, { contract: a.contract_address, snapshot: cal?.snapshot_id ?? null }).catch(() => null)]);
   const c = cov?.get(a.contract_address.toLowerCase()) ?? null;
   const m = mc.status === 200 ? (mc.body as { data: Record<string, any> }).data : null;
   const checks: Check[] = [];
@@ -121,9 +123,8 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
   // 9. corporate actions. "Nothing soon" is claimed only from a recent calendar in which no entry for this token was
   // left unreviewed; an announced action without an evidenced date may apply at any time, so it is never "not soon".
   // Limitation: the calendar lists only tokens with an entry, so a token the run missed cannot be told apart.
-  const cal = events === null ? null : await calendarHealth(db, a.contract_address).catch(() => null);
-  if (events === null || cal === null || tooOld(cal.as_of) || cal.unreviewed > 0) {
-    const why = events === null || cal === null ? "corporate actions unavailable right now" : cal.as_of === null ? "no calendar snapshot" : tooOld(cal.as_of) ? `latest calendar older than ${THRESHOLDS.max_record_age_hours} h` : "an entry for this token did not pass review";
+  if (events === null || cal === null || cal.snapshot_id === null || !cal.complete || tooOld(cal.as_of) || cal.unreviewed > 0) {
+    const why = events === null || cal === null ? "corporate actions unavailable right now" : cal.snapshot_id === null ? "no completed calendar run" : !cal.complete ? "the latest calendar run did not check issuer announcements" : tooOld(cal.as_of) ? `latest calendar older than ${THRESHOLDS.max_record_age_hours} h` : "an entry for this token did not pass review";
     checks.push(check("corporate_action", "unknown", "corporate_actions_unknown", cal?.as_of ?? null, null, why));
   } else {
     const today = at.slice(0, 10), until = new Date(now.getTime() + THRESHOLDS.corporate_action_window_days * 86_400_000).toISOString().slice(0, 10);
@@ -135,7 +136,7 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
     checks.push(late ? check("corporate_action", "review", "corporate_action_overdue", at, ev(late))
       : soon ? check("corporate_action", "review", "corporate_action_within_window", at, { ...ev(soon), window_days: THRESHOLDS.corporate_action_window_days, today })
       : undated ? check("corporate_action", "review", "corporate_action_announced_undated", at, ev(undated))
-      : check("corporate_action", "pass", "no_corporate_action_soon", cal.as_of, { window_days: THRESHOLDS.corporate_action_window_days, calendar_as_of: cal.as_of }));
+      : check("corporate_action", "pass", "no_corporate_action_soon", cal.as_of, { window_days: THRESHOLDS.corporate_action_window_days, calendar_as_of: cal.as_of, snapshot_id: cal.snapshot_id, sec_declarations_checked: cal.sec_scope }));
   }
   // 10. multiplier: reported, but never passed when it disagrees with the latest verified applied action
   const lastApplied = (events ?? []).filter((e) => e.adjusted_at && e.multiplier_after_wad).sort((x, y) => String(y.adjusted_at).localeCompare(String(x.adjusted_at)))[0];
@@ -169,13 +170,19 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
   };
 }
 
-/** Age of the latest calendar snapshot, and how many of its entries for this token did not pass review. */
-async function calendarHealth(db: PGlite, contract: string): Promise<{ as_of: string | null; unreviewed: number }> {
-  const r = (await db.query<{ as_of: string | null; unreviewed: number }>(
-    `WITH s AS (SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY max(as_of) DESC LIMIT 1)
-     SELECT to_char((SELECT as_of FROM s) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS as_of,
-            (SELECT count(*) FROM calendar_entries c, s WHERE c.snapshot_id = s.snapshot_id AND lower(c.contract_address) = lower($1) AND c.review_verdict <> 'CONFIRMED')::int AS unreviewed`,
-    [contract],
+/** The latest calendar run that finished (completion marker in runs): its age, whether the issuer-announced side ran,
+ *  whether SEC declarations were scanned for this token, and how many of its pending entries did not pass review. */
+async function calendarHealth(db: PGlite, contract: string, symbol: string): Promise<{ snapshot_id: string | null; as_of: string | null; complete: boolean; sec_scope: boolean; unreviewed: number }> {
+  const run = (await db.query<{ snapshot_id: string | null; as_of: string; outcome: string | null; summary: any }>(
+    "SELECT summary->>'snapshot_id' AS snapshot_id, to_char(started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS as_of, outcome, summary FROM runs WHERE kind='calendar' ORDER BY started_at DESC LIMIT 1",
   )).rows[0];
-  return { as_of: r?.as_of ?? null, unreviewed: Number(r?.unreviewed ?? 0) };
+  if (!run?.snapshot_id) return { snapshot_id: null, as_of: null, complete: false, sec_scope: false, unreviewed: 0 };
+  const summary = typeof run.summary === "string" ? JSON.parse(run.summary) : run.summary;
+  // an entry for an action already applied is not pending, so its review does not block the check
+  const unreviewed = (await db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM calendar_entries WHERE snapshot_id=$1 AND lower(contract_address)=lower($2) AND state <> 'applied' AND review_verdict <> 'CONFIRMED'",
+    [run.snapshot_id, contract],
+  )).rows[0];
+  const scope: unknown = summary?.sec_scope;
+  return { snapshot_id: run.snapshot_id, as_of: run.as_of, complete: run.outcome === "complete" && summary?.issuer_side_ok === true, sec_scope: Array.isArray(scope) && scope.includes(symbol), unreviewed: Number(unreviewed?.n ?? 0) };
 }

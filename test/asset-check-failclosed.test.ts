@@ -20,11 +20,12 @@ const dexAt = (price: string | null, extra: Record<string, unknown> = {}) => asy
 
 const HOUR = 3_600_000;
 const iso = (d: Date) => d.toISOString();
-type Cal = { state: "upcoming" | "announced" | "not_observed"; verdict?: "CONFIRMED" | "UNSURE" | "REJECTED"; date?: string | null };
+type Cal = { state: "upcoming" | "announced" | "not_observed" | "applied"; verdict?: "CONFIRMED" | "UNSURE" | "REJECTED"; date?: string | null };
 type Opts = {
   identity?: "verified" | "mismatch" | "incomplete"; feed?: boolean; review?: "CONFIRMED" | "REJECTED" | "UNSURE" | null; coveredPhase?: number;
   aggDecimals?: number | null; feedDecimals?: number; p99?: number | null; reviewAgeH?: number; assetAgeH?: number;
   calendar?: false; calendarAgeH?: number; entry?: Cal; multiplier?: string; applied?: boolean;
+  calendarRun?: "complete" | "issuer_side_skipped" | "none"; partialNewer?: boolean; secScope?: string[];
 };
 const fx = JSON.parse(readFileSync(new URL("../fixtures/recorded/googlc-e82812a6.json", import.meta.url), "utf8"));
 // every age is measured from the test's own "now", so the result never depends on the day the suite runs
@@ -40,6 +41,18 @@ async function fixture(o: Opts = {}) {
       [snap, id, asOf, contract, c.state, JSON.stringify({ entry_id: id, state: c.state, token: { symbol: "X", contract_address: contract }, issuer_announcement: { description: "Cash Dividend" }, declaration: null, expected_adjustment_date: c.date ?? null }), c.verdict ?? "CONFIRMED"]);
     await ins("other", "0xb200000000000000000000000000000000000001", { state: "announced" });
     if (o.entry) await ins("mine", A, o.entry);
+    // the run's completion marker, written by the robot only after every entry
+    if ((o.calendarRun ?? "complete") !== "none") {
+      const outcome = o.calendarRun ?? "complete";
+      await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ($1,'calendar',$2,$2,$3,$4)",
+        ["calendar:" + snap, asOf, outcome, JSON.stringify({ snapshot_id: snap, entries: o.entry ? 2 : 1, issuer_side_ok: outcome === "complete", sec_scope: o.secScope ?? ["TESTc"], skipped: [] })]);
+    }
+    if (o.partialNewer) {
+      // a later run that stopped halfway: its rows exist, its marker does not
+      const later = iso(new Date(at.getTime() - HOUR));
+      await db.query("INSERT INTO calendar_entries (snapshot_id, entry_id, as_of, contract_address, state, payable_date, payload, review_verdict, review) VALUES ($1,'p1',$2,$3,'announced',NULL,$4,'CONFIRMED','{}')",
+        ["snap-partial", later, "0xb200000000000000000000000000000000000001", JSON.stringify({ entry_id: "p1", state: "announced", token: { symbol: "X", contract_address: "0xb200000000000000000000000000000000000001" }, expected_adjustment_date: null })]);
+    }
   }
   if (o.applied) {
     const r = await insertRecord(db, structuredClone(fx.record));
@@ -75,6 +88,7 @@ test("asset check fixture: a fully healthy token in an open session is all_check
   assert.equal(by.nav_dex_gap.code, "gap_within_threshold");
   assert.equal(d.missing.length, 0);
   assert.equal(by.corporate_action.code, "no_corporate_action_soon");
+  assert.equal(by.corporate_action.evidence.sec_declarations_checked, true);
   assert.equal(by.multiplier.result, "info");
 });
 
@@ -110,7 +124,10 @@ const cases: [string, Opts, Date, any, any, string, string, string, RegExp?][] =
   ["NAV feed decimals disagree with the proxy", { feedDecimals: 6 }, OPEN, roundAt(OPEN), dexAt("15000.00"), "insufficient_information", "nav_feed", "no_nav_feed", /aggregator_decimals_differ_from_proxy/],
   ["identity record not refreshed for over 72 h", { assetAgeH: 80 }, OPEN, roundAt(OPEN), dexAt("150.30"), "insufficient_information", "identity", "identity_stale"],
   ["DEX pool without a thin-market flag", {}, OPEN, roundAt(OPEN), dexAt("150.30", { thin_market: undefined }), "insufficient_information", "liquidity", "liquidity_unknown"],
-  ["no corporate-action calendar at all", { calendar: false }, OPEN, roundAt(OPEN), dexAt("150.30"), "insufficient_information", "corporate_action", "corporate_actions_unknown", /no calendar snapshot/],
+  ["no corporate-action calendar at all", { calendar: false }, OPEN, roundAt(OPEN), dexAt("150.30"), "insufficient_information", "corporate_action", "corporate_actions_unknown", /no completed calendar run/],
+  ["calendar rows without a completion marker (run stopped halfway)", { calendarRun: "none" }, OPEN, roundAt(OPEN), dexAt("150.30"), "insufficient_information", "corporate_action", "corporate_actions_unknown", /no completed calendar run/],
+  ["calendar run that skipped issuer announcements", { calendarRun: "issuer_side_skipped" }, OPEN, roundAt(OPEN), dexAt("150.30"), "insufficient_information", "corporate_action", "corporate_actions_unknown", /did not check issuer announcements/],
+  ["a newer half-written snapshot never hides the completed run's announced action", { entry: { state: "announced" }, partialNewer: true }, OPEN, roundAt(OPEN), dexAt("150.30"), "review_required", "corporate_action", "corporate_action_announced_undated"],
   ["corporate-action calendar older than 72 h", { calendarAgeH: 80 }, OPEN, roundAt(OPEN), dexAt("150.30"), "insufficient_information", "corporate_action", "corporate_actions_unknown", /older than 72 h/],
   ["this token's calendar entry did not pass review (UNSURE)", { entry: { state: "upcoming", verdict: "UNSURE", date: "2026-12-04" } }, OPEN, roundAt(OPEN), dexAt("150.30"), "insufficient_information", "corporate_action", "corporate_actions_unknown", /did not pass review/],
   ["this token's calendar entry REJECTED", { entry: { state: "upcoming", verdict: "REJECTED", date: "2026-12-04" } }, OPEN, roundAt(OPEN), dexAt("150.30"), "insufficient_information", "corporate_action", "corporate_actions_unknown"],
@@ -136,6 +153,12 @@ for (const [name, o, now, rr, rd, status, id, code, why] of cases) {
     assert.deepEqual(d.missing.map((m: any) => m.id).sort(), d.checks.filter((x: any) => x.result === "unknown").map((x: any) => x.id).sort());
   });
 }
+
+test("asset check fixture: a failed review of an already-applied calendar entry does not block the check", async () => {
+  const { d, by } = await run({ entry: { state: "applied", verdict: "UNSURE" } }, ...healthy());
+  assert.equal(by.corporate_action.code, "no_corporate_action_soon");
+  assert.equal(d.status, "all_checks_passed");
+});
 
 test("asset check never passes: a stale NAV withholds the NAV/DEX gap instead of computing it against an old value", async () => {
   const { by } = await run({}, OPEN, roundAt(new Date("2026-11-28T16:00:00Z")), dexAt("150.30"));
