@@ -1,6 +1,9 @@
 name: keldrin status
 # Read-only checks of what users and agents rely on (site, API freshness, MCP, agent guide, live chain read, and the
-# x402 terms of both paid endpoints). No secrets, no payments. A failed run emails the repository owner.
+# x402 terms of both paid endpoints), plus the phase 3 data-integrity checks (founder-approved 2026-12-04). The checks
+# use no secrets and make no payments. A last step stores the results in keldrin.status_checks through the robot's
+# least-privilege login (it may only call status_check_record; supabase/036), for public uptime, and runs the
+# issued-count jump check. A failed run emails the repository owner.
 # Every 6 hours, offset from the research run, to keep Actions minutes low.
 # Started by cron-job.org through workflow_dispatch since 2026-11-28 (GitHub's own schedule removed: it skipped runs).
 on:
@@ -10,6 +13,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    environment: keldrin-research # only the store step reads its secrets
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -19,5 +23,12 @@ jobs:
       - run: node scripts/status-check.mjs
         env:
           NODE_OPTIONS: --import ./scripts/internal-preload.mjs  # keldrin's own check: excluded from usage counts
+          STATUS_RESULTS_FILE: status-results.json # in the checkout, so hashFiles below can see it
       # every example on the docs page, run as a developer would paste it (curl, npx, Node fetch, Python stdlib)
       - run: node scripts/docs-examples.mjs
+      - name: Store results (writer login) and check the issued count against the last run
+        if: always() && hashFiles('status-results.json') != ''
+        run: npm ci --omit=dev --ignore-scripts && node scripts/status-record.ts status-results.json status
+        env:
+          KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}

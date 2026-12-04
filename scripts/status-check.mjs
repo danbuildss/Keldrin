@@ -2,11 +2,18 @@
 // hand: `node scripts/status-check.mjs`. Exits 1 if anything a user or agent relies on is broken, so GitHub notifies
 // the owner. Checks the live site, API freshness, MCP, the agent guide, and that both paid x402 endpoints still ask
 // for exactly the documented terms (an unpaid request only reads the 402; nothing is signed).
+// Phase 3 (founder-approved 2026-12-04): data-integrity checks read from the same public endpoints (robot run ok,
+// coverage and corporate-action sums add up, no NAV feed unexpectedly stale, external 5xx under 0.5%, no corporate
+// action past its payable date that was never applied). With STATUS_RESULTS_FILE set, every result is also written
+// to that file; scripts/status-record.mjs stores it (and runs the issued-count jump check, which needs history).
 const SITE = process.env.KELDRIN_SITE || "https://usekeldrin.co";
 const BANKR = "https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91";
 const TERMS = { x402Version: 2, scheme: "exact", network: "eip155:8453", amount: "50000", asset: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", payTo: "0x8aee621035d93deb3c0c1177fac252dc2dd501a0" };
 const MAX_RUN_AGE_H = 30; // the research run is once a day (cron-job.org, ~21:23 UTC, ~25 min) plus room for one late start
+const MAX_5XX_SHARE = 0.005; // external server errors over external requests, in the usage window /v1/stats reports
+const OVERDUE_GRACE_DAYS = 1; // the robot runs once a day (~21:23 UTC); an action applied on its payable date is seen that night
 const results = [];
+const metrics = {}; // numbers stored with the results (assets_issued feeds the issued-count jump check)
 const check = async (name, fn) => {
   try {
     const detail = await fn();
@@ -14,6 +21,11 @@ const check = async (name, fn) => {
   } catch (e) {
     results.push({ name, ok: false, detail: String(e.message ?? e).slice(0, 200) });
   }
+};
+const json = async (path) => {
+  const r = await get(SITE + path);
+  must(r.status === 200, `${path} HTTP ${r.status}`);
+  return JSON.parse(r.text);
 };
 const get = async (url, init) => {
   const r = await fetch(url, { ...init, signal: AbortSignal.timeout(20000) });
@@ -69,7 +81,69 @@ for (const [name, url] of [["paid snapshot terms", `${BANKR}/keldrin-snapshot`],
     return `402 · $0.05 USDC · payTo Bankr router`;
   });
 }
+
+// ---- data integrity (phase 3) ----
+const stats = await json("/v1/stats").catch((e) => ({ err: e }));
+const need = () => {
+  if (stats.err) throw stats.err;
+  return stats.data;
+};
+await check("robot runs ok", async () => {
+  const r = need().research_runs ?? {};
+  must(r.last_outcome === "ok", `last outcome ${r.last_outcome}`);
+  // only the latest run decides (one old failure must not alarm forever); the totals are shown for the record
+  return `last run ok; ${r.ok} of ${r.total} runs ok in total`;
+});
+await check("coverage adds up", async () => {
+  const d = need();
+  metrics.assets_issued = d.assets_issued;
+  metrics.assets_tracked = d.assets_tracked;
+  must([d.assets_tracked, d.assets_issued, d.assets_registered_not_issued].every(Number.isInteger), "coverage counts missing");
+  must(d.assets_issued + d.assets_registered_not_issued === d.assets_tracked, `issued ${d.assets_issued} + not issued ${d.assets_registered_not_issued} != tracked ${d.assets_tracked}`);
+  return `${d.assets_issued} + ${d.assets_registered_not_issued} = ${d.assets_tracked}`;
+});
+await check("external 5xx under 0.5%", async () => {
+  const u = need().usage ?? {};
+  must(Number.isInteger(u.requests_external) && Number.isInteger(u.external_errors), "usage counts missing");
+  const share = u.requests_external ? u.external_errors / u.requests_external : 0;
+  metrics.external_5xx_share = share;
+  must(share < MAX_5XX_SHARE, `${u.external_errors} of ${u.requests_external} external requests were 5xx (${(share * 100).toFixed(2)}%)`);
+  return `${u.external_errors} of ${u.requests_external} (${(share * 100).toFixed(2)}%, ${u.window_days} days)`;
+});
+const events = await json("/v1/events").catch((e) => ({ err: e }));
+await check("corporate-action timing adds up", async () => {
+  if (events.err) throw events.err;
+  const applied = events.data.filter((e) => e.adjusted_at);
+  const by = (s) => applied.filter((e) => e.status === s).length;
+  const sum = by("verified_matched") + by("late") + by("confirmed_onchain");
+  const confirmed = need().corporate_action_records_confirmed;
+  must(Number.isInteger(confirmed), "confirmed record count missing");
+  must(sum === applied.length, `${applied.length - sum} applied event(s) with another status`);
+  must(sum === confirmed, `on time ${by("verified_matched")} + late ${by("late")} + undated ${by("confirmed_onchain")} = ${sum}, confirmed records ${confirmed}`);
+  return `${by("verified_matched")} + ${by("late")} + ${by("confirmed_onchain")} = ${confirmed}`;
+});
+await check("no corporate action overdue", async () => {
+  if (events.err) throw events.err;
+  const cut = new Date(Date.now() - OVERDUE_GRACE_DAYS * 864e5).toISOString().slice(0, 10);
+  const overdue = events.data.filter((e) => !e.adjusted_at && (e.status === "late" || (e.payable_date && e.payable_date < cut)));
+  must(!overdue.length, overdue.slice(0, 5).map((e) => `${e.ticker} ${e.event_type} payable ${e.payable_date}`).join("; ") + " not applied onchain");
+  return `${events.data.filter((e) => !e.adjusted_at).length} upcoming, none past payable date + ${OVERDUE_GRACE_DAYS} day`;
+});
+await check("no NAV feed unexpectedly stale", async () => {
+  const o = (await json("/v1/overview")).data;
+  // an RPC hiccup is not a data fault; these reasons are keldrin's own checks failing closed
+  const OWN = new Set(["no_nav_feed", "feed_review_stale", "feed_not_verified", "phase_not_reviewed", "aggregator_decimals_differ_from_proxy"]);
+  const stale = o.stocks.filter((s) => s.staleness?.state === "unexpectedly_stale").map((s) => s.symbol);
+  const own = o.stocks.filter((s) => OWN.has(s.nav_unavailable_reason)).map((s) => `${s.symbol} ${s.nav_unavailable_reason}`);
+  must(!stale.length && !own.length, [stale.length ? `unexpectedly stale: ${stale.join(", ")}` : "", own.join(", ")].filter(Boolean).join("; "));
+  return `${o.stocks.length} feeds, session ${o.market?.session}`;
+});
+
 const bad = results.filter((r) => !r.ok);
+if (process.env.STATUS_RESULTS_FILE) {
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(process.env.STATUS_RESULTS_FILE, JSON.stringify({ checked_at: new Date().toISOString(), results, metrics }, null, 1));
+}
 for (const r of results) console.log(`${r.ok ? "ok  " : "FAIL"} ${r.name}: ${r.detail}`);
 console.log(bad.length ? `\n${bad.length} check(s) failed` : `\nall ${results.length} checks passed`);
 process.exit(bad.length ? 1 : 0);
