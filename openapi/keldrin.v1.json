@@ -1287,7 +1287,7 @@
     "/v1/analytics": {
       "get": {
         "summary": "Every public metric in one dated object (phase 3)",
-        "description": "Coverage, verified data, corporate-action timing (applied on the payable date, late, no dated declaration, upcoming, overdue, amount does not fit), NAV freshness (regular-session and extended-hours rhythms, session labels), uptime from stored status-check runs (not_yet_measured until stored), usage as requests and hashed network addresses (not people), payments, confirmed integrations and Stock ID counters, each with its source; checks.invariants gives the consistency checks. A failed source is null with unavailable_reason, never 0. Cached up to about 10 min.",
+        "description": "Coverage, verified data, corporate-action timing (applied on the payable date, late, no dated declaration, upcoming, overdue, amount does not fit), NAV freshness (regular-session and extended-hours rhythms, session labels), uptime = share of completely stored status-check runs in which every check passed (label all checks passed; data checks such as a late corporate action count too; not_yet_measured until stored), usage as requests and hashed network addresses (not people), payments, confirmed integrations and Stock ID counters, each with its source; checks.invariants gives the consistency checks. A failed source is null with unavailable_reason, never 0. Cached up to about 10 min.",
         "responses": {
           "200": {
             "description": "Analytics",
@@ -2383,7 +2383,7 @@
               "object",
               "null"
             ],
-            "description": "Applied cash dividends only: does the multiplier change fit the declared per-share amount at the official NAV (last Chainlink round at or before the adjustment)? result fits | does_not_fit | unknown, with observed_delta, expected_delta, observed_vs_expected (fits within [0.5, 1.5]), the NAV reference round and the method. verified_matched is a timing match; this is the size."
+            "description": "Applied cash dividends only: does the multiplier change fit the declared per-share amount at the official NAV (last official Chainlink round of a CONFIRMED feed at or before the adjustment, at most 4 days older)? result fits | does_not_fit | unknown, with observed_delta, expected_delta, observed_vs_expected (fits within [0.25, 2]: wide on purpose, since measured events sit at 0.50 to 0.66, cause not established), the NAV reference round and the method. verified_matched is a timing match; this is the size."
           }
         }
       },

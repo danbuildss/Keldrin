@@ -425,7 +425,7 @@
    "column": "shipped",
    "status": "shipped",
    "approval": "approved",
-   "date": "2026-12-01",
+   "date": "2026-12-04",
    "target": null,
    "why": "More stock-paired launches on Base, each with its own independent verifier.",
    "proof": [
@@ -680,6 +680,26 @@
    ]
   },
   {
+   "id": "cl-2026-12-04-more-platforms",
+   "date": "2026-12-04",
+   "title": "Feel.cash and Sento as Adoption platforms",
+   "summary": "More stock-paired launches on Base, each with its own independent verifier.",
+   "type": "data",
+   "roadmap_item_id": "rm-more-platforms",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit bb51831",
+     "url": "https://github.com/danbuildss/Keldrin/commit/bb51831"
+    },
+    {
+     "type": "commit",
+     "label": "Commit 5184cae",
+     "url": "https://github.com/danbuildss/Keldrin/commit/5184cae"
+    }
+   ]
+  },
+  {
    "id": "cl-2026-12-01-paper",
    "date": "2026-12-01",
    "title": "Research Paper 01",
@@ -696,26 +716,6 @@
      "type": "research",
      "label": "Live: /paper",
      "url": "https://usekeldrin.co/paper"
-    }
-   ]
-  },
-  {
-   "id": "cl-2026-12-01-more-platforms",
-   "date": "2026-12-01",
-   "title": "Feel.cash and Sento as Adoption platforms",
-   "summary": "More stock-paired launches on Base, each with its own independent verifier.",
-   "type": "data",
-   "roadmap_item_id": "rm-more-platforms",
-   "proof": [
-    {
-     "type": "commit",
-     "label": "Commit bb51831",
-     "url": "https://github.com/danbuildss/Keldrin/commit/bb51831"
-    },
-    {
-     "type": "commit",
-     "label": "Commit 5184cae",
-     "url": "https://github.com/danbuildss/Keldrin/commit/5184cae"
     }
    ]
   },

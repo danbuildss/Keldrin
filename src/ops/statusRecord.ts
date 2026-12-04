@@ -1,6 +1,6 @@
 // Stores one status-check run (phase 3, founder-approved 2026-12-04) and runs the one check that needs history:
 // no unexplained jump in the issued-token count. Called by scripts/status-record.ts in .github/workflows/status.yml.
-// The robot's login may only call status_check_record() / status_check_last_value() (supabase/036).
+// Only these two functions touch the table for writing (supabase/036); see the workflow for which login calls them.
 export type Result = { name: string; ok: boolean; detail: string };
 export type Run = { checked_at: string; results: Result[]; metrics: Record<string, number | undefined> };
 type Db = { query<T>(sql: string, params?: unknown[]): Promise<{ rows: T[] }> };
@@ -19,6 +19,10 @@ export function issuedJump(prev: number | null, cur: number | undefined): Result
 
 export const METRIC_FOR: Record<string, string> = { "coverage adds up": "assets_issued", "external 5xx under 0.5%": "external_5xx_share" };
 
+/** Written last in every run, with the number of results stored before it. Uptime counts a run only when this row is
+ *  present and the count matches, so a run whose storage stopped halfway (hourly cap, database error) never counts as
+ *  passed (independent review 2026-12-04). */
+export const RUN_STORED = "run stored";
 /** Returns every stored result, including the jump check. Throws only on a database error. */
 export async function recordRun(db: Db, runId: string, kind: "status" | "weekly", run: Run): Promise<Result[]> {
   const out = [...run.results];
@@ -31,5 +35,6 @@ export async function recordRun(db: Db, runId: string, kind: "status" | "weekly"
     const v = m && Number.isFinite(run.metrics[m]) ? run.metrics[m] : null;
     await db.query("SELECT status_check_record($1, $2, $3, $4, $5, $6) AS n", [runId, kind, r.name, r.ok, r.detail ?? "", v]);
   }
+  await db.query("SELECT status_check_record($1, $2, $3, $4, $5, $6) AS n", [runId, kind, RUN_STORED, true, `${out.length} results stored`, out.length]);
   return out;
 }

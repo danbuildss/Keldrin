@@ -31,7 +31,8 @@ test("recordRun stores each result once with its number, and compares with the p
     const b = await recordRun(db, "gh-2-1", "status", run(230));
     assert.equal(b.at(-1)!.ok, false, "a fall from 236 to 230 needs a person");
     const rows = (await db.query<{ run_id: string; name: string; value: string | null }>("SELECT run_id, name, value::text FROM status_checks ORDER BY id")).rows;
-    assert.equal(rows.filter((r) => r.run_id === "gh-1-1").length, 4);
+    assert.equal(rows.filter((r) => r.run_id === "gh-1-1").length, 5, "3 checks + jump check + run stored");
+    assert.equal(rows.filter((r) => r.run_id === "gh-1-1").at(-1)!.name, "run stored");
     assert.equal(rows.find((r) => r.run_id === "gh-2-1" && r.name === "coverage adds up")!.value, "230");
     assert.equal(rows.find((r) => r.name === "website")!.value, null);
     assert.equal(Number(rows.find((r) => r.name === "external 5xx under 0.5%")!.value), 0.0012);

@@ -7,11 +7,14 @@ import type { PGlite } from "@electric-sql/pglite";
 import { coverageMap } from "./coverage.ts";
 import { listEvents } from "./events.ts";
 import { stats } from "./stats.ts";
+import { RUN_STORED } from "../ops/statusRecord.ts";
 
 type J = Record<string, unknown>;
 type Out = { status: number; body: unknown };
 export const UPTIME_WINDOW_DAYS = 30;
-export const ISSUED_NOTE = "The issued count rose from 138 (29 Nov 2026 research edition) to 236 (3 Dec 2026); the cause is not yet explained here, so changes between dates should not be read as a trend.";
+export const ISSUED_NOTE = "Coinbase issues new tokens over time. The issued count rose from 138 (29 Nov 2026) to 173 on 30 Nov, when 35 newly minted tokens were picked up (docs/research/SHARED_INVENTORY_0x37c6.md), and to 236 by 3 Dec; the 173 to 236 rise is not yet broken down token by token here.";
+/** Same grace as the status check (scripts/status-check.mjs): the robot runs once a day, so an action applied on its payable date is seen that night. */
+export const OVERDUE_GRACE_DAYS = 1;
 
 const section = async <T>(fn: () => Promise<T>): Promise<{ v: T | null; reason?: string }> => {
   try {
@@ -23,17 +26,25 @@ const section = async <T>(fn: () => Promise<T>): Promise<{ v: T | null; reason?:
 const withReason = <T extends J>(s: { v: T | null; reason?: string }, unavailable: string): T | { value: null; unavailable_reason: string } =>
   s.v ?? { value: null, unavailable_reason: s.reason ? `${unavailable} (${s.reason})` : unavailable };
 
+/** "(not found)" is read from the top-10 route list; when it is not in that list the count is unknown, never 0. */
+function notFound(top: unknown): { not_found_requests: number | null; not_found_unavailable_reason?: string } {
+  const hit = (Array.isArray(top) ? (top as { route: string; requests: number }[]) : []).find((r) => r.route === "(not found)");
+  return hit ? { not_found_requests: hit.requests } : { not_found_requests: null, not_found_unavailable_reason: "not in the top 10 routes of /v1/stats this window, so the exact count is not published" };
+}
+
 /** Share of status-check runs (every 6 h) where every check passed, over the last 30 days. */
 export async function uptime(db: PGlite, nowIso = new Date().toISOString()): Promise<J> {
-  const base = { window_days: UPTIME_WINDOW_DAYS, method: "Share of keldrin's own status-check runs (every 6 hours: site, API freshness, MCP, agent guide, live chain read, payment terms, data-integrity checks) in which every check passed. Stored in keldrin.status_checks since phase 3. A run that did not happen is not counted." };
+  const base = { window_days: UPTIME_WINDOW_DAYS, label: "all checks passed", method: "Not classic uptime: a run fails if any check fails, including data-integrity checks such as an issuer applying a corporate action late or the 7-day external 5xx share. Share of keldrin's own status-check runs (every 6 hours: site, API freshness, MCP, agent guide, live chain read, payment terms, data-integrity checks) in which every check passed. Stored in keldrin.status_checks since phase 3. A run that did not happen, or was only partly stored, is not counted." };
   let rows: { runs: number; ok_runs: number; first: string | null; last: string | null }[];
   try {
     rows = (await db.query<{ runs: number; ok_runs: number; first: string | null; last: string | null }>(
       `SELECT count(*)::int AS runs, count(*) FILTER (WHERE all_ok)::int AS ok_runs,
               to_char(min(t) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first, to_char(max(t) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last
        FROM (SELECT run_id, bool_and(ok) AS all_ok, min(checked_at) AS t FROM status_checks
-             WHERE kind = 'status' AND checked_at > $1::timestamptz - make_interval(days => $2) GROUP BY run_id) r`,
-      [nowIso, UPTIME_WINDOW_DAYS],
+             WHERE kind = 'status' AND checked_at > $1::timestamptz - make_interval(days => $2) GROUP BY run_id
+             -- only completely stored runs: the last row says how many results came before it
+             HAVING count(*) FILTER (WHERE name = $3) = 1 AND max(value) FILTER (WHERE name = $3) = count(*) - 1) r`,
+      [nowIso, UPTIME_WINDOW_DAYS, RUN_STORED],
     )).rows;
   } catch {
     return { value: null, status: "not_yet_measured", reason: "status-check storage is not set up yet", ...base };
@@ -80,14 +91,16 @@ export async function analytics(db: PGlite, getOverview: () => Promise<Out>, now
     const applied = ev.v.filter((e) => e.adjusted_at);
     const by = (s: string) => applied.filter((e) => e.status === s);
     const cut = new Date(now.getTime() + 30 * 864e5).toISOString().slice(0, 10);
-    const today = now.toISOString().slice(0, 10);
+    const graceCut = new Date(now.getTime() - OVERDUE_GRACE_DAYS * 864e5).toISOString().slice(0, 10);
     ca = {
       confirmed_records: d.corporate_action_records_confirmed,
       applied_on_payable_date: by("verified_matched").length,
       late: by("late").length,
       applied_no_dated_declaration: by("confirmed_onchain").length,
-      upcoming_30d: ev.v.filter((e) => !e.adjusted_at && e.status === "predicted" && (!e.expected_adjustment_date || e.expected_adjustment_date <= cut)).length,
-      overdue_not_applied: ev.v.filter((e) => !e.adjusted_at && (e.status === "late" || (e.payable_date && e.payable_date < today))).length,
+      upcoming_30d: ev.v.filter((e) => !e.adjusted_at && e.status === "predicted" && !!e.expected_adjustment_date && e.expected_adjustment_date <= cut).length,
+      announced_no_date: ev.v.filter((e) => !e.adjusted_at && e.status === "predicted" && !e.expected_adjustment_date).length,
+      overdue_not_applied: ev.v.filter((e) => !e.adjusted_at && (e.status === "late" || (e.payable_date && e.payable_date < graceCut))).length,
+      overdue_grace_days: OVERDUE_GRACE_DAYS,
       amount_does_not_fit: applied.filter((e) => (e as J & { amount_check?: { result?: string } }).amount_check?.result === "does_not_fit").length,
       late_items: by("late").map((e) => ({ ticker: e.ticker, event_type: e.event_type, payable_date: e.payable_date, adjusted_at: e.adjusted_at, onchain_tx: e.onchain_tx ?? null })),
       source: "/v1/events",
@@ -134,7 +147,7 @@ export async function analytics(db: PGlite, getOverview: () => Promise<Out>, now
         freshness: fresh,
         uptime: up.v ?? { value: null, status: "not_yet_measured", reason: up.reason },
         usage: u
-          ? { window_days: u.window_days, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, not_found_requests: ((u.top_routes as { route: string; requests: number }[] | undefined) ?? []).find((r) => r.route === "(not found)")?.requests ?? 0, since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." }
+          ? { window_days: u.window_days, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, ...notFound(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." }
           : { value: null, unavailable_reason: "usage log unavailable right now" },
         payments: pay ? { x402_payments: pay.payments, internal_test_payments: pay.internal_test_payments, external_payments: pay.external_payments, external_paying_wallets: pay.external_paying_wallets, counted_at: pay.counted_at, source: "/v1/stats#x402_payments", note: "Payments from keldrin's own wallets are internal tests, not revenue." } : { value: null, unavailable_reason: String(d?.x402_payments_unavailable_reason ?? "payment records unavailable right now") },
         integrations: d ? { confirmed_external_integrations: (d.confirmed_external_integrations as unknown[]).length, source: "/v1/stats#confirmed_external_integrations", note: "Counted only when the other team confirms in writing." } : { value: null, unavailable_reason: "counts unavailable right now" },

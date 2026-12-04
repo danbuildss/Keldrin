@@ -10435,7 +10435,7 @@ var keldrin_v1_default = {
     "/v1/analytics": {
       get: {
         summary: "Every public metric in one dated object (phase 3)",
-        description: "Coverage, verified data, corporate-action timing (applied on the payable date, late, no dated declaration, upcoming, overdue, amount does not fit), NAV freshness (regular-session and extended-hours rhythms, session labels), uptime from stored status-check runs (not_yet_measured until stored), usage as requests and hashed network addresses (not people), payments, confirmed integrations and Stock ID counters, each with its source; checks.invariants gives the consistency checks. A failed source is null with unavailable_reason, never 0. Cached up to about 10 min.",
+        description: "Coverage, verified data, corporate-action timing (applied on the payable date, late, no dated declaration, upcoming, overdue, amount does not fit), NAV freshness (regular-session and extended-hours rhythms, session labels), uptime = share of completely stored status-check runs in which every check passed (label all checks passed; data checks such as a late corporate action count too; not_yet_measured until stored), usage as requests and hashed network addresses (not people), payments, confirmed integrations and Stock ID counters, each with its source; checks.invariants gives the consistency checks. A failed source is null with unavailable_reason, never 0. Cached up to about 10 min.",
         responses: {
           "200": {
             description: "Analytics",
@@ -11531,7 +11531,7 @@ var keldrin_v1_default = {
               "object",
               "null"
             ],
-            description: "Applied cash dividends only: does the multiplier change fit the declared per-share amount at the official NAV (last Chainlink round at or before the adjustment)? result fits | does_not_fit | unknown, with observed_delta, expected_delta, observed_vs_expected (fits within [0.5, 1.5]), the NAV reference round and the method. verified_matched is a timing match; this is the size."
+            description: "Applied cash dividends only: does the multiplier change fit the declared per-share amount at the official NAV (last official Chainlink round of a CONFIRMED feed at or before the adjustment, at most 4 days older)? result fits | does_not_fit | unknown, with observed_delta, expected_delta, observed_vs_expected (fits within [0.25, 2]: wide on purpose, since measured events sit at 0.50 to 0.66, cause not established), the NAV reference round and the method. verified_matched is a timing match; this is the size."
           }
         }
       },
@@ -11632,12 +11632,13 @@ var keldrin_v1_default = {
 };
 
 // src/api/events.ts
-var AMOUNT_FIT_BAND = { min: 0.5, max: 1.5 };
-var AMOUNT_METHOD = "expected = per_share / (NAV per token / multiplier_before), NAV = the last official Chainlink round at or before the adjustment; fits when observed / expected is within [0.5, 1.5]. Applies to cash dividends of tokens with a verified NAV feed.";
+var AMOUNT_FIT_BAND = { min: 0.25, max: 2 };
+var AMOUNT_NAV_MAX_AGE_S = 4 * 86400;
+var AMOUNT_METHOD = "expected = per_share / (NAV per token / multiplier_before), NAV = the last official Chainlink round (live phase, decimals matching the proxy) at or before the adjustment and at most 4 days older, of a feed whose latest independent review is CONFIRMED; fits when observed / expected is within [0.25, 2]. The band is wide on purpose: on the measurable events to 4 Dec 2026 the ratio was 0.50 to 0.66 (consistently below 1, cause not established), so only gross mismatches are flagged.";
 function amountCheck(perShare, ratio, multBeforeWad, nav) {
   const unknown = (reason) => ({ result: "unknown", observed_delta: null, expected_delta: null, observed_vs_expected: null, reason });
   if (!perShare || !ratio) return unknown("no declared per-share amount or multiplier change");
-  if (!nav || !multBeforeWad) return unknown("no verified NAV for this token");
+  if (!nav || !multBeforeWad) return unknown("no verified official NAV round within 4 days before the adjustment");
   const navPerToken = Number(nav.answer) / 10 ** nav.decimals, mult = Number(BigInt(multBeforeWad) / 10n ** 9n) / 1e9;
   const price = navPerToken / mult, observed = Number(ratio) - 1, expected = Number(perShare) / price;
   if (!(price > 0) || !(expected > 0) || !Number.isFinite(observed)) return unknown("NAV or amount not usable");
@@ -11694,7 +11695,10 @@ async function listEvents(db2, f = {}) {
       [applied.map((r) => r.record_id), applied.map((r) => r.payload_sha256)]
     )).rows) recons.set(x.record_id, x);
   }
-  const feeds = new Map((await db2.query("SELECT lower(token_address) AS k, feed_address, decimals FROM nav_feeds").catch(() => ({ rows: [] }))).rows.map((x) => [x.k, x]));
+  const feeds = new Map((await db2.query(
+    `SELECT lower(f.token_address) AS k, f.feed_address, f.decimals FROM nav_feeds f
+       JOIN LATERAL (SELECT verdict FROM nav_reviews n WHERE n.chain_id = f.chain_id AND n.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) v ON v.verdict = 'CONFIRMED'`
+  ).catch(() => ({ rows: [] }))).rows.map((x) => [x.k, x]));
   for (const r of applied) {
     const recon = recons.get(r.record_id);
     const a = r.payload.action;
@@ -11704,8 +11708,15 @@ async function listEvents(db2, f = {}) {
     if (eventType(a.operator_description) === "dividend") {
       const f2 = feeds.get(String(r.payload.asset.contract_address).toLowerCase());
       const nr = f2 ? (await db2.query(
-        `SELECT round_id::text, answer::text, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at FROM nav_rounds WHERE feed_address=$1 AND updated_at <= $2 AND answer > 0 ORDER BY updated_at DESC LIMIT 1`,
-        [f2.feed_address, a.effective.time]
+        // an official round: its phase was live at that time and the aggregator's decimals match the proxy (as navStore)
+        `WITH ph AS (SELECT DISTINCT ON (phase_id) phase_id, live_from_time, live_to_time, (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals) AS dec_ok
+                     FROM nav_phases WHERE feed_address = $1 ORDER BY phase_id, observed_block DESC)
+         SELECT r.round_id::text, r.answer::text, to_char(r.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at
+           FROM nav_rounds r JOIN ph ON ph.phase_id = r.phase_id AND ph.dec_ok
+                AND (ph.live_from_time IS NULL OR r.updated_at >= ph.live_from_time) AND (ph.live_to_time IS NULL OR r.updated_at < ph.live_to_time)
+          WHERE r.feed_address = $1 AND r.updated_at <= $2::timestamptz AND r.updated_at >= $2::timestamptz - make_interval(secs => $3) AND r.answer > 0
+          ORDER BY r.updated_at DESC LIMIT 1`,
+        [f2.feed_address, a.effective.time, AMOUNT_NAV_MAX_AGE_S]
       ).catch(() => ({ rows: [] }))).rows[0] : void 0;
       const c = amountCheck(decl?.per_share ?? null, a.ratio ?? null, a.multiplier_before_wad ?? null, nr && f2 ? { answer: nr.answer, decimals: f2.decimals } : null);
       amount2 = { ...c, reference: nr && f2 ? { feed: f2.feed_address, round_id: nr.round_id, nav: (Number(nr.answer) / 10 ** f2.decimals).toString(), updated_at: nr.updated_at } : null, method: AMOUNT_METHOD };
@@ -12159,12 +12170,13 @@ function extendedSecondsBetween(fromSec, toSec) {
   }
   return total;
 }
-var EXTENDED_STALENESS_METHOD = "v1: count only seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) between the last round and now. threshold = max(2 \xD7 the feed's p99 gap between official rounds inside one window, the longest such gap observed, 30 min); at least 50 gaps since 1 Nov 2026 are needed, else unknown. fresh (inside a window) / expected_quiet (outside every window) while within the threshold; unexpectedly_stale once it exceeds it. Measured from keldrin's stored rounds; the windows are an observation, not a published Chainlink schedule.";
+var EXTENDED_MAX_GAP_CAP_S = 16 * 3600;
+var EXTENDED_STALENESS_METHOD = "v1: count only seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) between the last round and now. threshold = max(2 \xD7 the feed's p99 gap between official rounds inside one window, the longest such gap observed but at most 16 h, 30 min); at least 50 gaps since 1 Nov 2026 are needed, else unknown. fresh (inside a window) / expected_quiet (outside every window) while within the threshold; unexpectedly_stale once it exceeds it. Measured from keldrin's stored rounds; the windows are an observation, not a published Chainlink schedule.";
 function classifyExtendedStaleness(nowSec, updatedSec, p99GapS, maxGapS = null) {
   if (isTradingDay(nyParts(nowSec).date) === null) return { state: "calendar_not_covered", threshold_s: null, window_seconds_since_round: null };
   if (p99GapS === void 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "extended_rhythm_not_measured_yet" };
   if (p99GapS === null || p99GapS <= 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "too_few_extended_rounds" };
-  const threshold = Math.max(2 * p99GapS, maxGapS ?? 0, 1800);
+  const threshold = Math.max(2 * p99GapS, Math.min(maxGapS ?? 0, EXTENDED_MAX_GAP_CAP_S), 1800);
   const elapsed = extendedSecondsBetween(updatedSec, nowSec);
   if (elapsed === null) return { state: "calendar_not_covered", threshold_s: threshold, window_seconds_since_round: null };
   if (elapsed > threshold) return { state: "unexpectedly_stale", threshold_s: threshold, window_seconds_since_round: elapsed };
@@ -14592,9 +14604,13 @@ async function overview(db2) {
   return { status: 200, body: { data: b.data, meta: { ...b.meta ?? {}, freshness: "cached at the CDN and refreshed in the background: normally a few minutes old, at most about 30 minutes (market session included); the paid snapshot (x402) and the per-stock routes are read live" } } };
 }
 
+// src/ops/statusRecord.ts
+var RUN_STORED = "run stored";
+
 // src/api/analytics.ts
 var UPTIME_WINDOW_DAYS = 30;
-var ISSUED_NOTE = "The issued count rose from 138 (29 Nov 2026 research edition) to 236 (3 Dec 2026); the cause is not yet explained here, so changes between dates should not be read as a trend.";
+var ISSUED_NOTE = "Coinbase issues new tokens over time. The issued count rose from 138 (29 Nov 2026) to 173 on 30 Nov, when 35 newly minted tokens were picked up (docs/research/SHARED_INVENTORY_0x37c6.md), and to 236 by 3 Dec; the 173 to 236 rise is not yet broken down token by token here.";
+var OVERDUE_GRACE_DAYS = 1;
 var section = async (fn) => {
   try {
     return { v: await fn() };
@@ -14603,16 +14619,22 @@ var section = async (fn) => {
   }
 };
 var withReason = (s, unavailable) => s.v ?? { value: null, unavailable_reason: s.reason ? `${unavailable} (${s.reason})` : unavailable };
+function notFound(top) {
+  const hit = (Array.isArray(top) ? top : []).find((r) => r.route === "(not found)");
+  return hit ? { not_found_requests: hit.requests } : { not_found_requests: null, not_found_unavailable_reason: "not in the top 10 routes of /v1/stats this window, so the exact count is not published" };
+}
 async function uptime(db2, nowIso = (/* @__PURE__ */ new Date()).toISOString()) {
-  const base = { window_days: UPTIME_WINDOW_DAYS, method: "Share of keldrin's own status-check runs (every 6 hours: site, API freshness, MCP, agent guide, live chain read, payment terms, data-integrity checks) in which every check passed. Stored in keldrin.status_checks since phase 3. A run that did not happen is not counted." };
+  const base = { window_days: UPTIME_WINDOW_DAYS, label: "all checks passed", method: "Not classic uptime: a run fails if any check fails, including data-integrity checks such as an issuer applying a corporate action late or the 7-day external 5xx share. Share of keldrin's own status-check runs (every 6 hours: site, API freshness, MCP, agent guide, live chain read, payment terms, data-integrity checks) in which every check passed. Stored in keldrin.status_checks since phase 3. A run that did not happen, or was only partly stored, is not counted." };
   let rows;
   try {
     rows = (await db2.query(
       `SELECT count(*)::int AS runs, count(*) FILTER (WHERE all_ok)::int AS ok_runs,
               to_char(min(t) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first, to_char(max(t) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last
        FROM (SELECT run_id, bool_and(ok) AS all_ok, min(checked_at) AS t FROM status_checks
-             WHERE kind = 'status' AND checked_at > $1::timestamptz - make_interval(days => $2) GROUP BY run_id) r`,
-      [nowIso, UPTIME_WINDOW_DAYS]
+             WHERE kind = 'status' AND checked_at > $1::timestamptz - make_interval(days => $2) GROUP BY run_id
+             -- only completely stored runs: the last row says how many results came before it
+             HAVING count(*) FILTER (WHERE name = $3) = 1 AND max(value) FILTER (WHERE name = $3) = count(*) - 1) r`,
+      [nowIso, UPTIME_WINDOW_DAYS, RUN_STORED]
     )).rows;
   } catch {
     return { value: null, status: "not_yet_measured", reason: "status-check storage is not set up yet", ...base };
@@ -14656,14 +14678,16 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
     const applied = ev.v.filter((e2) => e2.adjusted_at);
     const by = (s) => applied.filter((e2) => e2.status === s);
     const cut = new Date(now.getTime() + 30 * 864e5).toISOString().slice(0, 10);
-    const today = now.toISOString().slice(0, 10);
+    const graceCut = new Date(now.getTime() - OVERDUE_GRACE_DAYS * 864e5).toISOString().slice(0, 10);
     ca = {
       confirmed_records: d.corporate_action_records_confirmed,
       applied_on_payable_date: by("verified_matched").length,
       late: by("late").length,
       applied_no_dated_declaration: by("confirmed_onchain").length,
-      upcoming_30d: ev.v.filter((e2) => !e2.adjusted_at && e2.status === "predicted" && (!e2.expected_adjustment_date || e2.expected_adjustment_date <= cut)).length,
-      overdue_not_applied: ev.v.filter((e2) => !e2.adjusted_at && (e2.status === "late" || e2.payable_date && e2.payable_date < today)).length,
+      upcoming_30d: ev.v.filter((e2) => !e2.adjusted_at && e2.status === "predicted" && !!e2.expected_adjustment_date && e2.expected_adjustment_date <= cut).length,
+      announced_no_date: ev.v.filter((e2) => !e2.adjusted_at && e2.status === "predicted" && !e2.expected_adjustment_date).length,
+      overdue_not_applied: ev.v.filter((e2) => !e2.adjusted_at && (e2.status === "late" || e2.payable_date && e2.payable_date < graceCut)).length,
+      overdue_grace_days: OVERDUE_GRACE_DAYS,
       amount_does_not_fit: applied.filter((e2) => e2.amount_check?.result === "does_not_fit").length,
       late_items: by("late").map((e2) => ({ ticker: e2.ticker, event_type: e2.event_type, payable_date: e2.payable_date, adjusted_at: e2.adjusted_at, onchain_tx: e2.onchain_tx ?? null })),
       source: "/v1/events",
@@ -14704,7 +14728,7 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
         corporate_actions: ca,
         freshness: fresh,
         uptime: up.v ?? { value: null, status: "not_yet_measured", reason: up.reason },
-        usage: u ? { window_days: u.window_days, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, not_found_requests: (u.top_routes ?? []).find((r) => r.route === "(not found)")?.requests ?? 0, since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." } : { value: null, unavailable_reason: "usage log unavailable right now" },
+        usage: u ? { window_days: u.window_days, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, ...notFound(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." } : { value: null, unavailable_reason: "usage log unavailable right now" },
         payments: pay ? { x402_payments: pay.payments, internal_test_payments: pay.internal_test_payments, external_payments: pay.external_payments, external_paying_wallets: pay.external_paying_wallets, counted_at: pay.counted_at, source: "/v1/stats#x402_payments", note: "Payments from keldrin's own wallets are internal tests, not revenue." } : { value: null, unavailable_reason: String(d?.x402_payments_unavailable_reason ?? "payment records unavailable right now") },
         integrations: d ? { confirmed_external_integrations: d.confirmed_external_integrations.length, source: "/v1/stats#confirmed_external_integrations", note: "Counted only when the other team confirms in writing." } : { value: null, unavailable_reason: "counts unavailable right now" },
         stockid: sid.v ? { cards_generated: sid.v.cards_generated ?? null, share_clicks: sid.v.share_clicks ?? null, downloads: sid.v.downloads ?? null, page_views: sid.v.page_views ?? null, since: sid.v.since ?? null, source: "/v1/stockid/stats", note: "Includes team testing. Share clicks are button clicks, not confirmed posts." } : { value: null, unavailable_reason: `Stock ID counters unavailable right now${sid.reason ? ` (${sid.reason})` : ""}` },

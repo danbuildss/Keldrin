@@ -1,5 +1,5 @@
 // Store a status-check run (written by scripts/status-check.mjs with STATUS_RESULTS_FILE) through the robot's
-// least-privilege login, and run the issued-count jump check. Usage in .github/workflows/status.yml:
+// writer login, and run the issued-count jump check. Usage in .github/workflows/status.yml:
 //   node scripts/status-record.ts <results.json> <status|weekly>
 // Needs KELDRIN_WRITER_URL (+ DATABASE_CA_CERT). Exits 1 if the jump check fails or storing fails, so GitHub emails
 // the owner. Before the founder has run supabase/036 (the function does not exist yet) it prints a notice and
@@ -24,7 +24,9 @@ try {
   process.exitCode = extra.some((r) => !r.ok) ? 1 : 0;
 } catch (e) {
   const code = (e as { code?: string }).code;
-  if (code === "42883" || code === "42P01") {
+  // only "the storage itself does not exist yet"; any other missing-function or type error is a real failure
+  const msg = String((e as Error)?.message ?? "");
+  if ((code === "42883" && /status_check_(record|last_value)\(/.test(msg) && !/argument types|operator/.test(msg)) || (code === "42P01" && /status_checks/.test(msg))) {
     console.log("notice: status_checks storage is not set up yet (founder SQL step supabase/036 pending); results not stored");
   } else {
     console.error(`storing results failed: ${String((e as Error).message ?? e).slice(0, 200)}`);

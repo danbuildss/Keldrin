@@ -49,15 +49,17 @@ test("roadmap.json: schema, proof for every shipped item, commit links only to t
   for (const b of BANNED) assert.doesNotMatch(text, b, String(b));
 });
 
-test("roadmap commits exist in this repository's history", async () => {
+test("roadmap commits exist in this repository's history, and each shipped item is dated by its newest commit", async () => {
   const { execFileSync } = await import("node:child_process");
   let haveGit = true;
   try { execFileSync("git", ["rev-parse", "--git-dir"], { stdio: "ignore" }); } catch { haveGit = false; }
-  if (!haveGit) return;
-  for (const p of rm.items.flatMap((i: any) => i.proof).filter((p: any) => p.type === "commit")) {
-    const sha = p.url.split("/").pop();
-    try { execFileSync("git", ["cat-file", "-e", `${sha}^{commit}`], { stdio: "ignore" }); }
-    catch { if (!process.env.CI) assert.fail(`commit ${sha} not found`); } // shallow CI clones may lack old commits
+  if (!haveGit) return; // CI checks out full history (fetch-depth: 0), so this runs there
+  const day = (sha: string) => execFileSync("git", ["log", "-1", "--format=%as", `${sha}^{commit}`], { encoding: "utf8" }).trim();
+  for (const it of [...rm.items, ...rm.changelog]) {
+    const shas = (it.proof ?? []).filter((p: any) => p.type === "commit").map((p: any) => p.url.split("/").pop());
+    if (!shas.length) continue;
+    const days = shas.map((sha: string) => { try { return day(sha); } catch { assert.fail(`commit ${sha} not found (${it.id})`); } });
+    if (it.column === "shipped" || it.roadmap_item_id) assert.equal(it.date, [...days].sort().at(-1), `${it.id}: date should be its newest commit's date`);
   }
 });
 
@@ -119,7 +121,12 @@ test("GET /v1/analytics: live sections, invariants, failed sources null with a r
     for (const [run, okk] of [["gh-1-1", true], ["gh-2-1", false], ["gh-3-1", true]] as const) {
       await db.query("SELECT status_check_record($1, 'status', 'website', true, '', null)", [run]);
       await db.query("SELECT status_check_record($1, 'status', 'coverage adds up', $2, '', 236)", [run, okk]);
+      await db.query("SELECT status_check_record($1, 'status', 'run stored', true, '2 results stored', 2)", [run]);
     }
+    // a run whose storage stopped halfway (no "run stored" row, or a count that does not match) never counts
+    await db.query("SELECT status_check_record('gh-5-1', 'status', 'website', true, '', null)");
+    await db.query("SELECT status_check_record('gh-6-1', 'status', 'website', true, '', null)");
+    await db.query("SELECT status_check_record('gh-6-1', 'status', 'run stored', true, '3 results stored', 3)");
     await db.query("SELECT status_check_record('gh-4-1', 'weekly', 'verify-nav nvdac', false, '', null)"); // weekly runs are not uptime
     const u = await uptime(db, new Date(Date.now() + 60_000).toISOString());
     assert.equal(u.status, "measured");

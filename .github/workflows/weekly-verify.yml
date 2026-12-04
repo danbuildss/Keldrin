@@ -2,8 +2,8 @@ name: keldrin weekly verification
 # Phase 3 (founder-approved 2026-12-04): independent re-checks at the source, once a week. verify-nav / verify-dex on
 # 3 stocks (rotating through every NAV feed) against Base's public RPC, every linked SEC filing still contains its
 # quoted clause (keldrin's configured public SEC contact, repository variable SEC_USER_AGENT), and every roadmap
-# proof link resolves. Read-only. Results are stored in keldrin.status_checks (kind "weekly") through the robot's
-# least-privilege login. A failed run emails the repository owner.
+# proof link resolves. Read-only. A separate job stores the results in keldrin.status_checks (kind "weekly") with
+# the robot's writer login; the verify job has no secrets (same split as status.yml). A failed run emails the owner.
 # GitHub's schedule can be late or skipped; a missing week is visible in the stored results.
 on:
   schedule:
@@ -14,8 +14,9 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    environment: keldrin-research # only the store step reads its secrets
     timeout-minutes: 20
+    outputs:
+      results: ${{ steps.out.outputs.results }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -27,9 +28,24 @@ jobs:
           NODE_OPTIONS: --import ./scripts/internal-preload.mjs  # keldrin's own check: excluded from usage counts
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
           STATUS_RESULTS_FILE: weekly-results.json
-      - name: Store results (writer login)
+      - id: out
         if: always() && hashFiles('weekly-results.json') != ''
-        run: node scripts/status-record.ts weekly-results.json weekly
+        run: echo "results=$(base64 -w0 weekly-results.json)" >> "$GITHUB_OUTPUT"
+  store:
+    needs: verify
+    if: always() && needs.verify.outputs.results != ''
+    runs-on: ubuntu-latest
+    environment: keldrin-research
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - run: npm ci --omit=dev --ignore-scripts # before any secret is in the environment
+      - name: Store results (writer login)
+        run: printf '%s' "$RESULTS" | base64 -d > weekly-results.json && node scripts/status-record.ts weekly-results.json weekly
         env:
+          RESULTS: ${{ needs.verify.outputs.results }}
           KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}

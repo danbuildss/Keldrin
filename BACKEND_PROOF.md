@@ -256,3 +256,9 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
 - Proof the tests bite: with the source changes stashed, 11 of them fail on the old code; with the fixes, all pass. A second review found two calendar-completeness gaps (skipped issuer side, half-written snapshot); fixed with a completion marker in `runs` (no new table, no SQL step); 6 more tests, which fail without the fix. Full suite: 280 pass, 0 fail.
 - Production checks (read-only, 2026-12-04): calendar, NAV reviews and asset rows are all refreshed daily at ~21:25 UTC (so 72 h is safe); 13/13 tokens with an applied action have a matching stored multiplier; no nav_feeds row disagrees with its proxy decimals; 42 announced entries have no dated declaration.
 
+## 2026-12-04 — Phase 3 (T096–T099, roadmap + analytics)
+- Amount check: unit + DB tests (fits, does not fit, unknown; unreviewed/REJECTED feed and a 6-day-old round give unknown). Band [0.25, 2] chosen from the independent review's live measurement (AAPLc 0.66, GOOGLc 0.60, NVDAc 0.50).
+- status_checks: PGlite tests (stored once per run id, numbers kept, details cut to 300, 120 rows/hour cap, half-stored runs excluded from uptime) and real Postgres 16 (writer stores only through status_check_record and reads history through status_check_last_value; no direct INSERT/UPDATE/DELETE/SELECT; the reader cannot store). Founder SQL step tested twice on a fresh Postgres (idempotent).
+- status-check.mjs run against production: 14/14 checks passed. Weekly verifier dry run: NAV 30/30 matched, DEX 2 matched + 1 skipped, SEC 22/22 quoted clauses found, roadmap links ok.
+- Not yet proven in production: the store job (needs the SQL step), /v1/analytics (deploys on merge), the extended-hours rhythm (measured from the robot's next run).
+- Full suite: 306 tests, 299 pass, 0 fail, 7 skipped (Postgres tests, run separately: 7/7).

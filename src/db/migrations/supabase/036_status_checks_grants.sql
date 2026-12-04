@@ -1,6 +1,7 @@
--- Status check results (030). Readers may read them (public uptime on /v1/analytics). Nobody gets a direct write:
--- the robot's login (keldrin_writer) may only call status_check_record(), which runs as its owner with a fixed
--- search_path, stamps the database's own time and caps rows per hour, plus status_check_last_value() for history.
+-- Status check results (030). Readers may read them (public uptime on /v1/analytics). Nobody gets a direct write on
+-- this table: keldrin_writer (the research robot's login, which keeps its other grants from 006) may only call
+-- status_check_record(), which runs as its owner with a fixed search_path, stamps the database's own time and caps
+-- rows per hour, plus status_check_last_value() for history.
 REVOKE ALL ON keldrin.status_checks FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON SEQUENCE keldrin.status_checks_id_seq FROM PUBLIC, anon, authenticated;
 ALTER TABLE keldrin.status_checks ENABLE ROW LEVEL SECURITY;

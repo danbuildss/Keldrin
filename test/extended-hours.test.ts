@@ -50,6 +50,8 @@ test("extended staleness: unknown until measured, quiet outside windows, flagged
   assert.equal(r.window_seconds_since_round, 6.5 * 3600);
   // a slow feed whose longest normal quiet spell is 14 h is not flagged after 6.5 h
   assert.equal(classifyExtendedStaleness(now, T("2026-12-07T20:30:00Z"), 1800, 14 * 3600).state, "fresh");
+  // one real outage cannot widen the threshold for good: the longest gap counts only up to 16 h
+  assert.equal(classifyExtendedStaleness(now, now - 600, 1800, 100 * 3600).threshold_s, 16 * 3600);
   // the weekend adds nothing: Friday 19:00 ET round, Saturday noon
   assert.equal(classifyExtendedStaleness(T("2026-12-05T17:00:00Z"), T("2026-12-05T00:00:00Z"), 1800, 7200).state, "expected_quiet");
 });

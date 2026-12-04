@@ -148,7 +148,10 @@ export function extendedSecondsBetween(fromSec: number, toSec: number): number |
 }
 
 export type ExtendedStaleness = "fresh" | "expected_quiet" | "unexpectedly_stale" | "unknown" | "calendar_not_covered";
-export const EXTENDED_STALENESS_METHOD = "v1: count only seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) between the last round and now. threshold = max(2 × the feed's p99 gap between official rounds inside one window, the longest such gap observed, 30 min); at least 50 gaps since 1 Nov 2026 are needed, else unknown. fresh (inside a window) / expected_quiet (outside every window) while within the threshold; unexpectedly_stale once it exceeds it. Measured from keldrin's stored rounds; the windows are an observation, not a published Chainlink schedule.";
+/** The longest observed gap counts toward the threshold only up to 16 h (the slowest feed's longest normal quiet spell
+ *  inside a window was ~14 h to 4 Dec 2026), so one real outage cannot widen the threshold for good (review 2026-12-04). */
+export const EXTENDED_MAX_GAP_CAP_S = 16 * 3600;
+export const EXTENDED_STALENESS_METHOD = "v1: count only seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) between the last round and now. threshold = max(2 × the feed's p99 gap between official rounds inside one window, the longest such gap observed but at most 16 h, 30 min); at least 50 gaps since 1 Nov 2026 are needed, else unknown. fresh (inside a window) / expected_quiet (outside every window) while within the threshold; unexpectedly_stale once it exceeds it. Measured from keldrin's stored rounds; the windows are an observation, not a published Chainlink schedule.";
 
 /** Classify the latest NAV round against the feed's extended-hours rhythm (a second check beside classifyStaleness). */
 export function classifyExtendedStaleness(nowSec: number, updatedSec: number, p99GapS: number | null | undefined, maxGapS: number | null = null): { state: ExtendedStaleness; threshold_s: number | null; window_seconds_since_round: number | null; reason?: string } {
@@ -157,7 +160,7 @@ export function classifyExtendedStaleness(nowSec: number, updatedSec: number, p9
   if (p99GapS === null || p99GapS <= 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "too_few_extended_rounds" };
   // never shorter than the longest quiet spell already observed inside a window: slow feeds are quiet for hours
   // overnight, and that alone is not staleness
-  const threshold = Math.max(2 * p99GapS, maxGapS ?? 0, 1800);
+  const threshold = Math.max(2 * p99GapS, Math.min(maxGapS ?? 0, EXTENDED_MAX_GAP_CAP_S), 1800);
   const elapsed = extendedSecondsBetween(updatedSec, nowSec);
   if (elapsed === null) return { state: "calendar_not_covered", threshold_s: threshold, window_seconds_since_round: null };
   if (elapsed > threshold) return { state: "unexpectedly_stale", threshold_s: threshold, window_seconds_since_round: elapsed };

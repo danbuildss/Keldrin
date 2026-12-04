@@ -1,9 +1,12 @@
 name: keldrin status
 # Read-only checks of what users and agents rely on (site, API freshness, MCP, agent guide, live chain read, and the
 # x402 terms of both paid endpoints), plus the phase 3 data-integrity checks (founder-approved 2026-12-04). The checks
-# use no secrets and make no payments. A last step stores the results in keldrin.status_checks through the robot's
-# least-privilege login (it may only call status_check_record; supabase/036), for public uptime, and runs the
-# issued-count jump check. A failed run emails the repository owner.
+# use no secrets and make no payments. A failed run emails the repository owner.
+# A separate job stores the results in keldrin.status_checks for public uptime and runs the issued-count jump check.
+# It uses the research robot's writer login (KELDRIN_WRITER_URL, supabase/006), so it is kept apart from the check job
+# (independent review 2026-12-04): the check job has no secrets and is the only one that runs a package downloaded at
+# run time (`npx keldrin` in docs-examples); the store job installs the locked dependencies before any secret is set
+# and runs only this repository's own code. The table itself is written only through status_check_record() (036).
 # Every 6 hours, offset from the research run, to keep Actions minutes low.
 # Started by cron-job.org through workflow_dispatch since 2026-11-28 (GitHub's own schedule removed: it skipped runs).
 on:
@@ -13,8 +16,9 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    environment: keldrin-research # only the store step reads its secrets
     timeout-minutes: 10
+    outputs:
+      results: ${{ steps.out.outputs.results }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -23,12 +27,27 @@ jobs:
       - run: node scripts/status-check.mjs
         env:
           NODE_OPTIONS: --import ./scripts/internal-preload.mjs  # keldrin's own check: excluded from usage counts
-          STATUS_RESULTS_FILE: status-results.json # in the checkout, so hashFiles below can see it
+          STATUS_RESULTS_FILE: status-results.json
+      - id: out
+        if: always() && hashFiles('status-results.json') != ''
+        run: echo "results=$(base64 -w0 status-results.json)" >> "$GITHUB_OUTPUT"
       # every example on the docs page, run as a developer would paste it (curl, npx, Node fetch, Python stdlib)
       - run: node scripts/docs-examples.mjs
+  store:
+    needs: check
+    if: always() && needs.check.outputs.results != ''
+    runs-on: ubuntu-latest
+    environment: keldrin-research
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - run: npm ci --omit=dev --ignore-scripts # before any secret is in the environment
       - name: Store results (writer login) and check the issued count against the last run
-        if: always() && hashFiles('status-results.json') != ''
-        run: npm ci --omit=dev --ignore-scripts && node scripts/status-record.ts status-results.json status
+        run: printf '%s' "$RESULTS" | base64 -d > status-results.json && node scripts/status-record.ts status-results.json status
         env:
+          RESULTS: ${{ needs.check.outputs.results }}
           KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
