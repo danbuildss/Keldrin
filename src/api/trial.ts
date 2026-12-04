@@ -26,7 +26,7 @@ export const PAID = {
 type Out = { status: number; body: unknown };
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
 const TRANSIENT = new Set(["rpc_unavailable", "rpc_result_invalid"]);
-const UNVERIFIED = new Set(["feed_not_verified", "phase_not_reviewed", "aggregator_decimals_differ_from_proxy"]);
+const UNVERIFIED = new Set(["feed_not_verified", "phase_not_reviewed", "aggregator_decimals_differ_from_proxy", "feed_review_stale"]);
 const err = (status: number, code: string, message: string, hint?: string): Out => ({ status, body: { error: { code, message, ...(hint ? { hint } : {}) } } });
 const incomplete = (why: string) => err(503, "INCOMPLETE", `could not build a complete answer right now (${why}); this did not use a free try`, "retry in a minute");
 

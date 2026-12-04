@@ -146,6 +146,7 @@ async function calendar(symbols?: string[]) {
   // Issuer side: announced-but-not-applied actions from the log index (needs a log-capable RPC).
   const assetRows = (await db.query<{ contract_address: string; symbol: string }>("SELECT contract_address, symbol FROM assets")).rows;
   const pending: Parameters<typeof mergeIssuerAnnounced>[1] = [];
+  let issuerSideOk = false;
   try {
     const idx = await scanLogs(new Set(assetRows.map((a) => a.contract_address)));
     for (const [uuid, anns] of Object.entries(idx.byUuid)) {
@@ -155,6 +156,7 @@ async function calendar(symbols?: string[]) {
       pending.push({ contract: ca.contract_address, symbol: sym, uuid, status: ca.status, description: ca.description, announcedAt: ca.announced_at ?? null, anns });
     }
     console.log("calendar: " + pending.length + " issuer-announced action(s) not yet applied");
+    issuerSideOk = true;
   } catch (e) {
     console.log("calendar: issuer-announced side skipped (" + String((e as Error).message).slice(0, 100) + ")");
   }
@@ -177,6 +179,10 @@ async function calendar(symbols?: string[]) {
     out.push({ entry: e, review });
     console.log("  " + review.verdict.padEnd(9) + " " + e.token.symbol.padEnd(7) + " " + e.state.padEnd(12) + (e.declaration ? " $" + e.declaration.per_share + " record " + e.declaration.record_date + " payable " + e.declaration.payable_date : " " + (e.issuer_announcement?.description ?? "")) + (e.issuer_announcement ? " [issuer-announced]" : "") + (e.applied_record_id ? " -> applied" : ""));
   }
+  // completion marker, written only after every entry: Asset Check trusts a snapshot only with this row, and only when
+  // the issuer-announced side ran (2026-12-04 review: a skipped side or a run that stopped halfway read as "no action")
+  await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ($1,'calendar',$2,now(),$3,$4)",
+    ["calendar:" + snapshotId, asOf.toISOString(), issuerSideOk ? "complete" : "issuer_side_skipped", JSON.stringify({ snapshot_id: snapshotId, entries: entries.length, issuer_side_ok: issuerSideOk, sec_scope: secScope, skipped })]);
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "calendar-latest.json"), JSON.stringify({ snapshot_id: snapshotId, as_of: asOf.toISOString(), scope: secScope, skipped, not_applicable: built.notApplicable, entries: out }, null, 1) + "\n");
   console.log("calendar: " + entries.length + " entr(ies) for " + scope.length + " token(s); skipped " + JSON.stringify(skipped));

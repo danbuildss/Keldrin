@@ -173,8 +173,8 @@ npx -y keldrin mcp</code></pre>
 <tr><td class="mono">dex_price</td><td>A live price from an independently verified pool</td></tr>
 <tr><td class="mono">nav_dex_gap</td><td>DEX vs NAV within 2% (pass) or beyond (review); flags when the gap reflects a closed market</td></tr>
 <tr><td class="mono">liquidity</td><td>Measured 2% depth (info). keldrin does not decide what is enough; its thin-market flag means review</td></tr>
-<tr><td class="mono">corporate_action</td><td>A dividend/split expected within 7 days, or overdue (review)</td></tr>
-<tr><td class="mono">multiplier</td><td>Current multiplier and shares per token (info)</td></tr>
+<tr><td class="mono">corporate_action</td><td>A dividend/split expected within 7 days, overdue, or announced by the issuer without a dated declaration (review). "None soon" is claimed only from a calendar under 72 h old; otherwise unknown</td></tr>
+<tr><td class="mono">multiplier</td><td>Current multiplier and shares per token (info); unknown if it differs from the latest verified applied action</td></tr>
 </tbody></table></div>
 <p><b>Status</b> is computed by fixed rules: <code>verification_failed</code> if any check fails; <code>insufficient_information</code> if any check is unknown (keldrin could not establish it); <code>review_required</code> if any check needs review (so every stock shows it while the market is closed); otherwise <code>all_checks_passed</code>. The full reason-code list is in <code>meta.reason_codes</code>. MCP: <code>check_asset</code>.</p>
 <p class="note">These are results of data checks, not advice. Asset Check never says a trade is safe, and <code>unknown</code> never means fine: your agent decides its own execution policy.</p>

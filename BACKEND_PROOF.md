@@ -250,3 +250,9 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
 - Private log: only known route shapes are stored; anything else is stored as a kind (MCP path, scanner probe, docs placeholder, /v1/<listed word>, other). Preview tokens, dates and tickers are templated.
 - viem 2.21.54 → 2.58.2 (released 2026-11-19), ws overridden to 8.23.0 (2026-11-12): npm audit 0 vulnerabilities. Two test helpers updated for viem's single-output encoding; a live multicall read on Base decoded correctly.
 - Independent review: no blocker; all should-fix items fixed. Tests: 244 run, 238 pass, 0 fail.
+
+## 2026-12-04 — Asset Check fail-closed (T090)
+- `test/asset-check-failclosed.test.ts`: 42 tests. A healthy fixture reaches `all_checks_passed` (so the harness can pass), then 34 single-fault cases never do, each pinned to its own reason code and detail.
+- Proof the tests bite: with the source changes stashed, 11 of them fail on the old code; with the fixes, all pass. A second review found two calendar-completeness gaps (skipped issuer side, half-written snapshot); fixed with a completion marker in `runs` (no new table, no SQL step); 6 more tests, which fail without the fix. Full suite: 280 pass, 0 fail.
+- Production checks (read-only, 2026-12-04): calendar, NAV reviews and asset rows are all refreshed daily at ~21:25 UTC (so 72 h is safe); 13/13 tokens with an applied action have a matching stored multiplier; no nav_feeds row disagrees with its proxy decimals; 42 announced entries have no dated declaration.
+
