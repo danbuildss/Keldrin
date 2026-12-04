@@ -42,7 +42,13 @@ test("writer role: pipeline writes work, are idempotent, and nothing beyond appe
     assert.equal(first.hash, fx.payload_sha256, "same canonical hash as PGlite");
     const again = await insertRecord(w, structuredClone(fx.record));
     assert.deepEqual([again.created, again.revision], [false, 1], "rerun is a no-op (jsonb round trip through real Postgres)");
-    await insertReview(w, { review_id: "r1", record_id: fx.record.record_id, revision: 1, payload_sha256: first.hash, reviewer: "test", checked_at: new Date().toISOString(), verdict: "CONFIRMED", claims: [], limitations: [] });
+    const review = { review_id: "r1", record_id: fx.record.record_id, revision: 1, payload_sha256: first.hash, reviewer: "test", checked_at: new Date().toISOString(), verdict: "CONFIRMED" as const, claims: [], limitations: [] };
+    // 035: only the independent verifier's login appends corporate-action reviews (the verifier test covers that path)
+    await assert.rejects(insertReview(w, review), /permission denied/i, "the robot's login cannot add reviews");
+    await insertReview(admin as never, review);
+    // 029/034: per-pool totals are written only through refresh_pool_totals, which refuses an unconfirmed point
+    await assert.rejects(w.query("SELECT refresh_pool_totals(8453, 'clanker', 'v5', 1, now())"), /no CONFIRMED scan window/, "the robot may call it; it refuses an unconfirmed point");
+    await assert.rejects(w.query("INSERT INTO platform_totals_runs (chain_id, platform, version, through_block, through_time, pools) VALUES (1,'x','y',1,now(),0)"), /permission denied/i);
     await w.query("INSERT INTO runs (run_id, kind, started_at, head_block, rpc_calls, outcome, summary) VALUES ($1,'discover',now(),$2,$3,'ok',$4)", ["run-test", 123n, 5, JSON.stringify({ ok: true })]);
     // Phase 5 NAV tables: writer appends, cannot rewrite
     await w.query("INSERT INTO nav_feeds (chain_id, token_address, feed_address, symbol, description, decimals, source) VALUES (8453,$1,$2,'GOOGLc','Coinbase GOOGL',8,'test')", [GOOGL, "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2"]);
