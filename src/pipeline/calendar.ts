@@ -39,7 +39,9 @@ export async function buildCalendar(db: PGlite, symbols: string[], asOf = new Da
       skipped.push({ symbol, reason: asset ? "no underlying ticker" : "not a tracked asset" });
       continue;
     }
-    const r = await resolveCik(asset.name, ticker);
+    // reuse the CIK the earnings step already resolved and stored (one SEC search fewer per token)
+    const cached = (await db.query<{ cik: string; company_name: string }>("SELECT cik, company_name FROM sec_companies WHERE lower(contract_address)=lower($1) ORDER BY resolved_at DESC LIMIT 1", [asset.contract_address]).catch(() => ({ rows: [] as { cik: string; company_name: string }[] }))).rows[0];
+    const r = cached ? { cik: cached.cik, name: cached.company_name, tickers: [ticker], evidence: ["sec_companies (resolved by the earnings step)"] } : await resolveCik(asset.name, ticker);
     if (!r.cik) {
       skipped.push({ symbol, reason: r.reason });
       continue;
