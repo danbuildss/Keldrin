@@ -1,6 +1,6 @@
 # Base Stocks Maxxing launch partners: identification and integration (2026-12-01)
 
-**Status:** Feel.cash, o1 Exchange and Sento approved and built (founder: "approve the launchpad adapters", 2026-12-01).
+**Status:** Feel.cash, o1 Exchange and Sento approved and built (founder: "approve the launchpad adapters", 2026-12-01). **o1 Exchange is switched off** (founder, 2026-12-04: "Let's not add O1 yet because it's a big exchange"): its adapter and verifier stay in the code but it is not indexed or served.
 Hydropump (Hydrex) and Stonks Exchange are not identified yet. Listing a project here is not a partnership claim.
 
 Every platform is read from the Base chain. A project's own docs or API are used to identify its contracts and to

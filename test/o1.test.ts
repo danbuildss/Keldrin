@@ -22,7 +22,7 @@ test("o1: Launched decodes from a pinned suite factory (current Standard and Tax
   const b = decodeO1Launch(launchedLog(tax))!;
   assert.equal(b.suite, "base-mainnet-tax-token-v2");
   assert.equal(decodeO1Launch({ ...launchedLog(minimal), address: "0x000000000000000000000000000000000000beef" }), null);
-  assert.ok(ADAPTERS["o1:launchpad"] === o1);
+  assert.equal(ADAPTERS["o1:launchpad"], undefined, "o1 is built but not indexed (founder, 2026-12-04)");
 });
 
 test("o1: the pool's Initialize gives the key and must carry the suite's own hook", () => {

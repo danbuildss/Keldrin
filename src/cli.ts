@@ -28,7 +28,6 @@ import { indexPlatform } from "./pipeline/platforms/core.ts";
 import { ADAPTERS } from "./pipeline/platforms/registry.ts";
 import { verifyPools, verifyScans } from "./verify/platformVerify.ts";
 import { DOPPLER_APPS, verifyBankrPools, verifyBankrScans } from "./verify/bankrVerify.ts";
-import { verifyO1Pools, verifyO1Scans } from "./verify/o1Verify.ts";
 import { verifySentoMarkets, verifySentoScans } from "./verify/sentoVerify.ts";
 import { verifyBaseStonkPools, verifyBaseStonkScans } from "./verify/basestonkVerify.ts";
 
@@ -419,14 +418,11 @@ async function platformsVerifyCmd() {
   const sPools = await verifyBaseStonkPools(db);
   const sScans = await verifyBaseStonkScans(db, (m, p) => chainRpc(m, p));
   console.log(`platforms-verify basestonk:launchers: pools ${JSON.stringify(sPools)}; scan windows ${JSON.stringify(sScans)}`);
-  const oPools = await verifyO1Pools(db);
-  const oScans = await verifyO1Scans(db, (m, p) => chainRpc(m, p));
-  console.log(`platforms-verify o1:launchpad: pools ${JSON.stringify(oPools)}; scan windows ${JSON.stringify(oScans)}`);
   const nPools = await verifySentoMarkets(db);
   const nScans = await verifySentoScans(db, (m, p) => chainRpc(m, p));
   console.log(`platforms-verify sento:launchpad: markets ${JSON.stringify(nPools)}; scan windows ${JSON.stringify(nScans)}`);
   await db.close();
-  if (pools.REJECTED || scans.REJECTED || bPools.REJECTED || bScans.REJECTED || fPools.REJECTED || fScans.REJECTED || oPools.REJECTED || oScans.REJECTED || nPools.REJECTED || nScans.REJECTED || sPools.REJECTED || sScans.REJECTED) process.exit(1);
+  if (pools.REJECTED || scans.REJECTED || bPools.REJECTED || bScans.REJECTED || fPools.REJECTED || fScans.REJECTED || nPools.REJECTED || nScans.REJECTED || sPools.REJECTED || sScans.REJECTED) process.exit(1);
 }
 
 /** Per-pool trading totals (migration 029), once per robot run after the independent review: each platform's totals
