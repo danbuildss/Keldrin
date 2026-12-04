@@ -33,7 +33,7 @@ export async function getLogsAdaptive(rpc: Rpc, f: LogFilter, topics1: string[] 
     const b = a + span - 1n < to ? a + span - 1n : to;
     try {
       const logs = (await rpc("eth_getLogs", [{ address: f.address, topics: topics ?? (topics1 ? [f.topic0, topics1] : [f.topic0]), fromBlock: hex(a), toBlock: hex(b) }])) as RawLog[];
-      out.push(...logs);
+      for (const l of logs) out.push(l); // no spread: a busy range can exceed the argument limit
       a = b + 1n;
       if (span < MAX_SPAN) span *= 2n;
     } catch (e) {
@@ -198,6 +198,7 @@ export async function indexPlatform(db: PGlite, a: PlatformAdapter, rpc: Rpc, rp
   // 2. activity in every stored pool of this platform version (including the ones just added)
   const pools = (await db.query<{ pool_ref: string; stock_token: string; currency0: string }>("SELECT pool_ref, stock_token, currency0 FROM platform_launches WHERE chain_id=$1 AND platform=$2 AND version=$3", [a.chainId, a.platform, a.version])).rows;
   const stock0 = new Map(pools.map((p) => [p.pool_ref.toLowerCase(), p.currency0.toLowerCase() === p.stock_token.toLowerCase()]));
+  const stockOf = new Map(pools.map((p) => [p.pool_ref.toLowerCase(), p.stock_token.toLowerCase()]));
   const ids = pools.map((p) => p.pool_ref.toLowerCase());
   let swaps = 0;
   let trades = 0;
@@ -207,12 +208,13 @@ export async function indexPlatform(db: PGlite, a: PlatformAdapter, rpc: Rpc, rp
     let sl: RawLog[] = [];
     for (const f of [a.swapFilter, ...(a.extraSwapFilters ?? [])]) sl = sl.concat(await getLogsAdaptive(rpc, f, group, from, to));
     const st = await blockTimes(rpc, sl);
-    const fl = a.feeFilter ? await getLogsAdaptive(rpc, a.feeFilter, group, from, to) : [];
+    let fl: RawLog[] = [];
+    for (const f of a.feeFilter ? [a.feeFilter, ...(a.extraFeeFilters ?? [])] : []) fl = fl.concat(await getLogsAdaptive(rpc, f, group, from, to));
     const ft = await blockTimes(rpc, fl);
     const sw = sl.map((l) => ({ l, s: a.decodeSwap(l), tx: l.transactionHash.toLowerCase(), index: Number(BigInt(l.logIndex)) })).map((x) => ({ ...x, pool: x.s.pool_ref })).filter((x) => stock0.has(x.pool));
     const fe = fl.map((l) => ({ l, t: a.decodeFee(l), tx: l.transactionHash.toLowerCase(), index: Number(BigInt(l.logIndex)) })).map((x) => ({ ...x, pool: x.t.pool_ref, fee: x.t.fee_raw })).filter((x) => stock0.has(x.pool));
     // only fees paid in the stock are a tax on the stock leg
-    const tax = pairFees(sw, fe.filter((x) => x.t.quote_currency === (pools.find((p) => p.pool_ref.toLowerCase() === x.pool)?.stock_token.toLowerCase())));
+    const tax = pairFees(sw, fe.filter((x) => x.t.quote_currency === stockOf.get(x.pool)));
     swaps += await insertMany(db, "platform_swaps", ["chain_id", "platform", "pool_ref", "tx_hash", "log_index", "block_number", "block_time", "stock_delta_raw", "token_delta_raw", "sender", "tax_raw"],
       sw.map((x) => {
         const isStock0 = stock0.get(x.pool)!;

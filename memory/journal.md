@@ -52,3 +52,5 @@
 
 2026-11-28 — Built the Clanker v5 stock-pair integration and the coverage fixes. Lesson: the independent review caught that Clanker's swap event logs the stock after tax on buys but before tax on sells; always test both trade directions against real ERC-20 transfers before publishing volume.
 - 2026-11-28: Bankr published an app on keldrin's API (bankr.bot/apps/keldrin-adoption); launch audit done; Explorer fixed (306→96 DB round trips) after a redirect-loop hotfix; CLI 0.7.2 published; video A rendered.
+
+2026-12-04 — Built Feel.cash, o1 Exchange and Sento as Adoption platforms. Lesson (again): the independent review caught that o1's hook takes its fee before the Swap is logged on buys, exactly as Clanker's does. Any new v4 hook platform must have both trade directions checked against real ERC-20 transfers before volume is called gross or net. Also: one busy pool group returned more logs than a function call can take as arguments, so never spread RPC results into push().

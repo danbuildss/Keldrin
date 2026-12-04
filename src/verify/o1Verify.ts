@@ -12,7 +12,8 @@ import { v4PoolId } from "./dexVerify.ts";
 //   Initialize for the pool with that hook; the pool is initialized now. Mismatch: REJECTED; unreadable: UNSURE.
 //   SCAN review: a recount by a DIFFERENT route than the indexer: PoolManager Initialize logs whose currency is a stock
 //   of the window and whose hook is an o1 hook (the indexer starts from the factories' Launched logs), compared with what
-//   was stored, plus the swap recount (count and summed stock leg) and receipt spot checks of stored swaps.
+//   was stored, plus the swap recount (count and summed stock leg), the fee recount (each o1 hook's Trade logs paid in
+//   the pool's stock: count and sum against the stored per-swap fee) and receipt spot checks of stored swaps and fees.
 
 export type Rpc = (method: string, params: unknown[]) => Promise<any>;
 type Log = { address: string; topics: string[]; data: string; blockNumber: string; transactionHash: string; logIndex: string };
@@ -38,6 +39,7 @@ export const OV = {
     launched: "0x207384e895174175cc774fe7f7457b37c382f27ebf53d37d5257b862f80eaf9c",
     initialize: "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438",
     swap: "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+    trade: "0x94828ef2a4522ef87a2b6e4888550121212246d1a5b67ae9e967ce88210742ea", // hook Trade(poolId, executor, referrer, quoteCurrency, fee, comment)
   },
   sel: { getSlot0: "0xc815641c" },
 } as const;
@@ -118,13 +120,13 @@ export async function verifyO1Pools(db: PGlite, rpc: Rpc = (m, p) => navTranspor
   return tally;
 }
 
-async function logs(rpc: Rpc, address: string, topics: (string | string[] | null)[], from: bigint, to: bigint): Promise<Log[]> {
+async function logs(rpc: Rpc, address: string | string[], topics: (string | string[] | null)[], from: bigint, to: bigint): Promise<Log[]> {
   const out: Log[] = [];
   let span = 1_000_000n;
   for (let a = from; a <= to; ) {
     const b = a + span - 1n < to ? a + span - 1n : to;
     try {
-      out.push(...((await rpc("eth_getLogs", [{ address, topics, fromBlock: hx(a), toBlock: hx(b) }])) as Log[]));
+      for (const l of (await rpc("eth_getLogs", [{ address, topics, fromBlock: hx(a), toBlock: hx(b) }])) as Log[]) out.push(l);
       a = b + 1n;
       if (span < 1_000_000n) span *= 2n;
     } catch (e) {
@@ -165,28 +167,47 @@ export async function verifyO1Scans(db: PGlite, logsRpc: Rpc, receiptRpc: Rpc = 
       const unaccounted = ours.filter((p) => !storedSet.has(p) && !rej.has(p));
       add("every recounted launch is stored or explicitly rejected by the indexer", unaccounted.length === 0 ? "CONFIRMED" : "REJECTED", `${unaccounted.length} unaccounted${unaccounted.length ? ": " + unaccounted.slice(0, 3).join(", ") : ""}; ${rej.size} rejected with a reason`);
       // swaps in every stored pool launched up to the end of the window
-      const pools = (await db.query<{ pool_ref: string; s0: boolean }>("SELECT lower(pool_ref) AS pool_ref, lower(stock_token) < lower(community_token) AS s0 FROM platform_launches WHERE platform=$1 AND version=$2 AND launch_block <= $3", [OV.platform, OV.version, s.to_block])).rows;
+      const pools = (await db.query<{ pool_ref: string; s0: boolean; stock: string }>("SELECT lower(pool_ref) AS pool_ref, lower(stock_token) < lower(community_token) AS s0, lower(stock_token) AS stock FROM platform_launches WHERE platform=$1 AND version=$2 AND launch_block <= $3", [OV.platform, OV.version, s.to_block])).rows;
       const s0 = new Map(pools.map((p) => [p.pool_ref, p.s0]));
-      let n = 0, vol = 0n;
+      const stockOf = new Map(pools.map((p) => [p.pool_ref, p.stock]));
+      let n = 0, vol = 0n, fn = 0, fees = 0n;
       for (let i = 0; i < pools.length; i += 100) {
-        for (const l of await logs(logsRpc, OV.poolManager, [OV.t.swap, pools.slice(i, i + 100).map((p) => "0x" + p32(p.pool_ref))], from, to)) {
+        const ids = pools.slice(i, i + 100).map((p) => "0x" + p32(p.pool_ref));
+        for (const l of await logs(logsRpc, OV.poolManager, [OV.t.swap, ids], from, to)) {
           const z = s0.get(l.topics[1].toLowerCase());
           if (z === undefined) continue;
           n++;
           vol += abs(signed(w(l.data, z ? 0 : 1)));
         }
+        // the hooks' own fee logs: only a fee paid in the pool's stock is a fee on the stock leg
+        for (const l of await logs(logsRpc, Object.keys(OV.hooks), [OV.t.trade, ids], from, to)) {
+          const stock = stockOf.get(l.topics[1].toLowerCase());
+          if (!stock || !OV.hooks[l.address.toLowerCase()] || wa(l.data, 0) !== stock) continue;
+          fn++;
+          fees += w(l.data, 1);
+        }
       }
       const sw = (await db.query<{ n: number; vol: string }>(
         "SELECT count(*)::int AS n, COALESCE(sum(abs(stock_delta_raw)),0)::text AS vol FROM platform_swaps WHERE platform=$1 AND block_number BETWEEN $2 AND $3", [OV.platform, s.from_block, s.to_block])).rows[0];
       add("swaps in window = independent recount", n === Number(sw.n) && vol === BigInt(sw.vol) ? "CONFIRMED" : "REJECTED", `recount ${n} / stock ${vol}; stored ${sw.n} / ${sw.vol}`);
-      const sample = (await db.query<{ pool_ref: string; tx_hash: string; log_index: number; stock_delta_raw: string }>(
-        "SELECT pool_ref, tx_hash, log_index, stock_delta_raw::text FROM platform_swaps WHERE platform=$1 AND block_number BETWEEN $2 AND $3 ORDER BY md5(tx_hash || log_index) LIMIT $4", [OV.platform, s.from_block, s.to_block, spot])).rows;
+      const fs = (await db.query<{ n: number; fees: string }>(
+        "SELECT count(tax_raw)::int AS n, COALESCE(sum(tax_raw),0)::text AS fees FROM platform_swaps WHERE platform=$1 AND block_number BETWEEN $2 AND $3", [OV.platform, s.from_block, s.to_block])).rows[0];
+      add("fees in stock in window = independent recount of the hooks' Trade logs", fn === Number(fs.n) && fees === BigInt(fs.fees) ? "CONFIRMED" : "REJECTED", `recount ${fn} / ${fees}; stored ${fs.n} / ${fs.fees}`);
+      const sample = (await db.query<{ pool_ref: string; tx_hash: string; log_index: number; stock_delta_raw: string; tax_raw: string | null }>(
+        "SELECT pool_ref, tx_hash, log_index, stock_delta_raw::text, tax_raw::text FROM platform_swaps WHERE platform=$1 AND block_number BETWEEN $2 AND $3 ORDER BY md5(tx_hash || log_index) LIMIT $4", [OV.platform, s.from_block, s.to_block, spot])).rows;
       for (const x of sample) {
         const r = (await retry(() => receiptRpc("eth_getTransactionReceipt", [x.tx_hash]))) as { logs: Log[] } | null;
         const l = r?.logs.find((y) => Number(BigInt(y.logIndex)) === Number(x.log_index));
         const z = s0.get(x.pool_ref.toLowerCase());
         const ok = !!l && l.address.toLowerCase() === OV.poolManager && l.topics[0] === OV.t.swap && l.topics[1].toLowerCase() === x.pool_ref.toLowerCase() && z !== undefined && signed(w(l.data, z ? 0 : 1)) === BigInt(x.stock_delta_raw);
-        add(`receipt ${x.tx_hash.slice(0, 12)}…#${x.log_index} matches the stored swap`, r === null ? "UNSURE" : ok ? "CONFIRMED" : "REJECTED", r === null ? "receipt unreadable" : ok ? "pool and stock amount equal" : "mismatch");
+        // the fee: the first o1 hook Trade for this pool after the swap, before any later swap of the pool, paid in the stock
+        const pid = x.pool_ref.toLowerCase(), at = Number(x.log_index);
+        const after = (r?.logs ?? []).filter((y) => Number(BigInt(y.logIndex)) > at && y.topics[1]?.toLowerCase() === pid).sort((a, b) => Number(BigInt(a.logIndex)) - Number(BigInt(b.logIndex)));
+        const nextSwap = after.find((y) => y.address.toLowerCase() === OV.poolManager && y.topics[0] === OV.t.swap);
+        const t = after.find((y) => !!OV.hooks[y.address.toLowerCase()] && y.topics[0] === OV.t.trade && (!nextSwap || Number(BigInt(y.logIndex)) < Number(BigInt(nextSwap.logIndex))));
+        const fee = t && wa(t.data, 0) === stockOf.get(pid) ? w(t.data, 1).toString() : null;
+        const feeOk = fee === x.tax_raw;
+        add(`receipt ${x.tx_hash.slice(0, 12)}…#${x.log_index} matches the stored swap and fee`, r === null ? "UNSURE" : ok && feeOk ? "CONFIRMED" : "REJECTED", r === null ? "receipt unreadable" : ok && feeOk ? `pool, stock amount and fee (${fee ?? "none"}) equal` : `mismatch${ok ? "" : " (swap)"}${feeOk ? "" : ` (fee: receipt ${fee ?? "none"}, stored ${x.tax_raw ?? "none"})`}`);
       }
     } catch (e) {
       add("recount readable", "UNSURE", String((e as Error).message).slice(0, 200));

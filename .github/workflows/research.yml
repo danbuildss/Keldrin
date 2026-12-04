@@ -25,7 +25,7 @@ jobs:
     if: vars.RESEARCH_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: keldrin-research
-    timeout-minutes: 75 # first BaseStonk backfill + pool reviews add ~10-15 min once (2026-11-30); steady state ~25-35 min
+    timeout-minutes: 150 # one-off backfill of o1 Exchange (~600k swaps since block 49.1M), Feel.cash and Sento (2026-12-04; o1 alone took ~35 min locally); steady state ~25-35 min. Inserts are idempotent, so an interrupted run resumes safely.
     steps:
       # Actions pinned to the commits their tags pointed to on 2026-11-27 (git ls-remote).
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -98,7 +98,7 @@ jobs:
           BASE_RPC_BEARER: ${{ secrets.BASE_RPC_BEARER }}
           KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
-      - name: Launch platforms (Clanker v5 stock-paired pools) and their independent review
+      - name: Launch platforms (Clanker v5, Bankr, BaseStonk, o1 Exchange, Feel.cash, Sento) and their independent review
         # approved 2026-11-28 (docs/ECOSYSTEM_INTEGRATIONS.md); incremental from the last finalized block scanned
         if: ${{ !cancelled() }}
         run: node src/cli.ts platforms-index --db=pg && node src/cli.ts platforms-verify --db=pg

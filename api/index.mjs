@@ -12483,7 +12483,9 @@ var O1_TOPICS = {
   launched: "0x207384e895174175cc774fe7f7457b37c382f27ebf53d37d5257b862f80eaf9c",
   // Launched(token, poolId, creator, quote, supply, tickSpacing)
   initialize: "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438",
-  swap: "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
+  swap: "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+  trade: "0x94828ef2a4522ef87a2b6e4888550121212246d1a5b67ae9e967ce88210742ea"
+  // hook Trade(poolId, executor, referrer, quoteCurrency, quoteFeeAmount, comment)
 };
 var word5 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
 var addrWord4 = (data, i) => "0x" + data.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
@@ -12594,9 +12596,13 @@ var o1 = {
   decodeSwap(log) {
     return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf4(log.topics[2]), amount0: int2564(word5(log.data, 0)), amount1: int2564(word5(log.data, 1)) };
   },
-  feeFilter: null,
-  decodeFee: () => {
-    throw new Error("o1: no fee events are indexed");
+  // each suite's hook logs its fee; core pairs a fee with the nearest earlier swap of the same pool and transaction and
+  // keeps it only when it is paid in the pool's stock
+  feeFilter: { address: O1_SUITES[0].hook, topic0: O1_TOPICS.trade },
+  extraFeeFilters: O1_SUITES.slice(1).map((s) => ({ address: s.hook, topic0: O1_TOPICS.trade })),
+  decodeFee(log) {
+    if (!O1_SUITES.some((s) => s.hook === log.address.toLowerCase()) || log.topics[0] !== O1_TOPICS.trade) throw new Error(`not an o1 hook Trade log: ${log.address}`);
+    return { pool_ref: log.topics[1].toLowerCase(), quote_currency: addrWord4(log.data, 0), fee_raw: word5(log.data, 1) };
   }
 };
 
@@ -12899,7 +12905,7 @@ function shape(r, v, nav) {
     ...nav ? {} : { value_at_nav_unavailable_reason: r.coverage_nav ? "nav_not_available_now" : "no_verified_nav_feed" }
   };
 }
-var semantics = "Launches = tokens launched on the platform with this stock as the pair (quote) token. These pools price the community token in the stock; they are NOT a price for the stock (see /v1/assets/{contract}/dex). Per swap, in stock tokens: stock_volume_gross = the trade size including the platform tax (buys: what the trader paid; sells: what the pool released before tax); stock_volume_net = excluding the tax (buys: what reached the pool; sells: what the trader received); platform_tax_in_stock = the tax (Clanker v5 hook Trade event, paired with its swap). gross = net + tax. Sento: net and fee are exact, from each bonding-curve Buy/Sell log (buys: stock into the curve + fee = what the buyer paid; sells: what the seller received + fee = what the curve released); Sento markets that graduated to Uniswap v4 trade there afterwards and those swaps are not indexed yet. For Bankr and Feel.cash (Doppler), BaseStonk and o1 Exchange pools only gross is served (the platform's fee sits inside the swap and is not indexed as a stock amount). For Doppler: buys log what the trader paid, sells what the pool released before the fee; net and fee are null. Windows (24h, 7d) end at verified_through. No wash-trade filtering; unique traders are not measured.";
+var semantics = "Launches = tokens launched on the platform with this stock as the pair (quote) token. These pools price the community token in the stock; they are NOT a price for the stock (see /v1/assets/{contract}/dex). Per swap, in stock tokens: stock_volume_gross = the trade size including the platform tax (buys: what the trader paid; sells: what the pool released before tax); stock_volume_net = excluding the tax (buys: what reached the pool; sells: what the trader received); platform_tax_in_stock = the tax (Clanker v5 and o1 Exchange: the hook's own Trade event, paired with its swap, counted only when paid in the stock). gross = net + tax. Sento: net and fee are exact, from each bonding-curve Buy/Sell log (buys: stock into the curve + fee = what the buyer paid; sells: what the seller received + fee = what the curve released); Sento markets that graduated to Uniswap v4 trade there afterwards and those swaps are not indexed yet. For Bankr and Feel.cash (Doppler) and BaseStonk pools only gross is served (the platform's fee sits inside the swap and is not indexed as a stock amount). For Doppler: buys log what the trader paid, sells what the pool released before the fee; net and fee are null. Windows (24h, 7d) end at verified_through. No wash-trade filtering; unique traders are not measured.";
 function metaFor(vs, extra = {}) {
   return {
     method: ADOPTION_METHOD,
@@ -12909,7 +12915,7 @@ function metaFor(vs, extra = {}) {
       const v = vs.find((x) => x && x.platform === a.platform && x.version === a.version) ?? null;
       return { platform: a.platform, version: a.version, label: a.label, protocol: a.protocol ?? "uniswap_v4", contracts: a.contracts, liquidity_model: a.liquidityModel, verified_through_block: v?.through_block ?? null, verified_through_time: v?.through_time ?? null };
     }),
-    verification: "Each pool independently re-derived on Base's public RPC (Clanker: pool id, pinned hook, factory launch, the hook's own pool config and frozen tax, launch receipt; Bankr: pool id, and Doppler's own launch record naming the stock, the pool's hook and Bankr's integrator; BaseStonk: pool id, pinned hook bound to its launcher, the launcher's own launch event naming the pool, token, stock and tax, and the pool's Initialize in the same receipt; Feel.cash: as Bankr, with Feel.cash's documented integrator; o1 Exchange: pool id, a hook from o1's published suite registry, that hook's own factory's Launched event naming the pool, token and stock, and the Initialize in the same receipt; Sento: the Launchpad's TokenLaunched naming the token with the stock as its only quote, and the token's mint to the Launchpad equal to the stored supply). o1 windows are recounted by a different route than the indexer (PoolManager Initialize logs with an o1 hook); Sento windows by scanning launch logs for stock addresses and recounting Buy/Sell logs with their fees. Each indexer window recounted with independent decoding (logs read through the indexer's provider) and a sample of swaps re-read from their receipts on the public RPC. Unverified pools and windows are not counted.",
+    verification: `Each pool independently re-derived on Base's public RPC (Clanker: pool id, pinned hook, factory launch, the hook's own pool config and frozen tax, launch receipt; Bankr: pool id, and Doppler's own launch record naming the stock, the pool's hook and Bankr's integrator; BaseStonk: pool id, pinned hook bound to its launcher, the launcher's own launch event naming the pool, token, stock and tax, and the pool's Initialize in the same receipt; Feel.cash: as Bankr, with Feel.cash's documented integrator and its documented token address ending "fee1"; o1 Exchange: pool id, a hook from o1's published suite registry, that hook's own factory's Launched event naming the pool, token and stock, and the Initialize in the same receipt; Sento: the Launchpad's TokenLaunched naming the token with the stock as its only quote, and the token's mint to the Launchpad equal to the stored supply). o1 windows are recounted by a different route than the indexer (PoolManager Initialize logs with an o1 hook), with the hooks' Trade fees recounted and spot-checked in receipts; Sento windows by scanning launch logs for stock addresses and recounting Buy/Sell logs with their fees. Each indexer window recounted with independent decoding (logs read through the indexer's provider) and a sample of swaps re-read from their receipts on the public RPC. Unverified pools and windows are not counted.`,
     ...extra
   };
 }
@@ -12991,8 +12997,11 @@ async function pairs(db2, q) {
     )).rows;
     for (const r of rows) {
       const { decimals, vol: vol2, tax, ...rest } = r;
-      const taxKnown = !!ADAPTERS[`${v.platform}:${v.version}`]?.feeFilter || !!ADAPTERS[`${v.platform}:${v.version}`]?.taxInSwap;
-      out.push({ platform: v.platform, version: v.version, label: ADAPTERS[`${v.platform}:${v.version}`]?.label ?? v.platform, ...rest, creator: rest.creator || null, stock_volume_net: taxKnown ? amount(vol2, decimals) : null, platform_tax_in_stock: taxKnown ? amount(tax, decimals) : null, stock_volume_gross: amount((BigInt(vol2) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
+      const ad = ADAPTERS[`${v.platform}:${v.version}`];
+      const taxKnown = !!ad?.feeFilter || !!ad?.taxInSwap;
+      const protocol = ad?.protocol ?? "uniswap_v4";
+      const pool = protocol === "uniswap_v4" ? {} : { fee: null, tick_spacing: null };
+      out.push({ platform: v.platform, version: v.version, label: ad?.label ?? v.platform, protocol, ...rest, ...pool, creator: rest.creator || null, stock_volume_net: taxKnown ? amount(vol2, decimals) : null, platform_tax_in_stock: taxKnown ? amount(tax, decimals) : null, stock_volume_gross: amount((BigInt(vol2) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
     }
   }
   const page = vs.length > 1 ? out.sort((a, b) => (q.get("sort") === "swaps" ? b.swaps - a.swaps : 0) || Number(BigInt(b.launch_block) - BigInt(a.launch_block)) || String(a.pool_ref).localeCompare(String(b.pool_ref))).slice(offset, offset + limit) : out;

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sento, decodeSentoLaunch, sentoMintedSupply, decodeSentoTrade, SENTO, SENTO_TOPICS } from "../src/pipeline/platforms/sento.ts";
-import { judgeSentoMarket, sentoTradeStock, SV } from "../src/verify/sentoVerify.ts";
+import { judgeSentoMarket, sentoTradeStock, launchArrays, SV } from "../src/verify/sentoVerify.ts";
 import { ADAPTERS } from "../src/pipeline/platforms/registry.ts";
 
 const rc = JSON.parse(readFileSync(new URL("../fixtures/recorded/sento-launch-buy.json", import.meta.url), "utf8"));
@@ -81,4 +81,20 @@ test("sento verifier: a real launch is CONFIRMED; another stock, supply or recei
   assert.ok(judgeSentoMarket({ ...p, stock_ok: false }, rc, "0x6080").some((x) => x.verdict === "REJECTED"));
   assert.ok(judgeSentoMarket(p, { logs: [] }, "0x6080").some((x) => x.verdict === "REJECTED"));
   assert.ok(judgeSentoMarket(p, null, null).some((x) => x.verdict === "UNSURE"));
+});
+
+test("sento verifier: the launch's own arrays are read without the indexer's word positions; two quotes or a partial weight is REJECTED", () => {
+  const arr = launchArrays(launchLog.data);
+  assert.deepEqual(arr.quotes, [[STOCK]]);
+  assert.deepEqual(arr.weights, [[10_000n]]);
+  const [c0, c1] = [TOKEN, STOCK].sort();
+  const p = { pool_ref: "0x" + TOKEN.slice(2).padStart(64, "0"), community_token: TOKEN, stock_token: STOCK, currency0: c0, currency1: c1, launch_supply_raw: (10n ** 27n).toString(), launch_tx: rc.transactionHash, stock_ok: true };
+  const ws = launchLog.data.slice(2).match(/.{64}/g) as string[];
+  const withData = (d: string[]) => ({ ...rc, logs: rc.logs.map((l: any) => (l === launchLog ? { ...l, data: "0x" + d.join("") } : l)) });
+  const half = [...ws]; half[13] = hw(5000n);
+  assert.ok(judgeSentoMarket(p, withData(half), "0x6080").some((x) => x.verdict === "REJECTED" && /only quote/.test(x.claim)));
+  // a second quote that is also a stock (not just any 0xb2… word) is refused
+  const two = [...ws]; two[10] = hw(2n); two[5] = hw(0x1a0n); two.splice(12, 0, "0".repeat(24) + "b20000000000000000000078ee7ce2fe4908108c");
+  assert.deepEqual(launchArrays("0x" + two.join("")).quotes, [[STOCK, "0xb20000000000000000000078ee7ce2fe4908108c"]]);
+  assert.ok(judgeSentoMarket(p, withData(two), "0x6080").some((x) => x.verdict === "REJECTED" && /only quote/.test(x.claim)));
 });

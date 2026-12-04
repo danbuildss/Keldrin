@@ -32,7 +32,9 @@ numbers served on the site are only those whose pools and scan windows the verif
   **80 of 80** `officialFeelLaunch: true`, same integrator, same creation transaction. All 4,000 token addresses end in
   `fee1` (Feel.cash's documented vanity suffix; not used as evidence on its own).
 - Built as a second instance of the Doppler adapter (`dopplerAdapter(FEELCASH_DOPPLER)`), with the Doppler verifier
-  parameterised by integrator (`DOPPLER_APPS.feelcash`). Each app's verifier rejects the other's launches.
+  parameterised by integrator (`DOPPLER_APPS.feelcash`). Each app's verifier rejects the other's launches. Because the
+  integrator alone can be set by anyone, the Feel.cash verifier also requires the documented `fee1` address ending
+  (a second, separate signal; residual risk: someone could mine a `fee1` address and set Feel.cash's integrator).
 - Volume: gross only, as for Bankr (the fee sits inside the swap).
 - Note: Feel.cash also offers its own tokenized-stocks API and MCP, so it is partly a competitor of keldrin.
 
@@ -47,7 +49,11 @@ numbers served on the site are only those whose pools and scan windows the verif
 - Left out: the $O suite (pairs only with wstO) and the two oldest Standard suites (no stock-paired pool on chain).
 - Cross-check by a different route: PoolManager `Initialize` logs with a stock currency and an o1 hook gave the same
   **4,608** pools as the factory route, 0 rejected. The verifier's scan recount uses that second route.
-- Volume: gross only (the hook's fee sits inside the swap; the hook's `Trade` events are not indexed yet).
+- Volume: net, fee and gross, as for Clanker. Each suite's hook emits `Trade(poolId, executor, referrer, quoteCurrency,
+  quoteFeeAmount, comment)` (topic `0x94828ef2…`, the same event as Clanker's hook) right after the swap. The Swap logs a
+  buy after the fee and a sell before it: on 8 sampled trades, swap + fee = what the buyer paid and swap − fee = what the
+  seller received; on 36 sampled trades over all six suites the `Trade` followed its swap with the fee in the stock
+  (2026-12-04). Found by the independent review; before the fix, buy volume was undercounted by the fee (about 1%).
 
 ## Sento
 - Contracts stated by the Sento team: Launchpad `0x0b23…d6e0`, Hook `0xe778…cc8cc`, Migrator, FeeDistributor, Router;

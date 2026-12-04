@@ -11,7 +11,11 @@ import type { DiscoveredLaunch, PlatformAdapter, RawLog } from "./types.ts";
 //   - Suites left out: the $O suite (wsto-burn-v1) pairs only with wstO, never a stock; the two oldest Standard suites
 //     (block-v1, timestamp-v2) have no stock-paired pool on chain (PoolManager Initialize scan, 2026-12-01).
 //   - `creator` is a launch parameter; Stock ID credits a launch only to the wallet that sent it (platform_launch_starters).
-//   - Swaps run through the shared PoolManager; the hook's fee is taken inside the swap, so volume is served gross.
+//   - Swaps run through the shared PoolManager. Each suite's hook emits Trade(poolId indexed, executor indexed,
+//     referrer indexed, quoteCurrency, quoteFeeAmount, comment) right after the swap (topic 0x94828ef2…, the same event
+//     as Clanker's hook). As with Clanker, the Swap logs a buy after the hook's fee and a sell before it: on 8 sampled
+//     trades, swap + fee = what the buyer paid and swap − fee = what the seller received (2026-12-04), and on 36 sampled
+//     trades over all six suites the Trade followed its swap with the fee in the stock. So net, fee and gross are served.
 
 export const O1 = {
   poolManager: "0x498581ff718922c3f8e6a244956af099b2652b2b",
@@ -33,6 +37,7 @@ export const O1_TOPICS = {
   launched: "0x207384e895174175cc774fe7f7457b37c382f27ebf53d37d5257b862f80eaf9c", // Launched(token, poolId, creator, quote, supply, tickSpacing)
   initialize: "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438",
   swap: "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+  trade: "0x94828ef2a4522ef87a2b6e4888550121212246d1a5b67ae9e967ce88210742ea", // hook Trade(poolId, executor, referrer, quoteCurrency, quoteFeeAmount, comment)
 } as const;
 
 const word = (data: string, i: number) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
@@ -129,8 +134,12 @@ export const o1: PlatformAdapter = {
   decodeSwap(log) {
     return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf(log.topics[2]), amount0: int256(word(log.data, 0)), amount1: int256(word(log.data, 1)) };
   },
-  feeFilter: null,
-  decodeFee: () => {
-    throw new Error("o1: no fee events are indexed");
+  // each suite's hook logs its fee; core pairs a fee with the nearest earlier swap of the same pool and transaction and
+  // keeps it only when it is paid in the pool's stock
+  feeFilter: { address: O1_SUITES[0].hook, topic0: O1_TOPICS.trade },
+  extraFeeFilters: O1_SUITES.slice(1).map((s) => ({ address: s.hook, topic0: O1_TOPICS.trade })),
+  decodeFee(log) {
+    if (!O1_SUITES.some((s) => s.hook === log.address.toLowerCase()) || log.topics[0] !== O1_TOPICS.trade) throw new Error(`not an o1 hook Trade log: ${log.address}`);
+    return { pool_ref: log.topics[1].toLowerCase(), quote_currency: addrWord(log.data, 0), fee_raw: word(log.data, 1) };
   },
 };

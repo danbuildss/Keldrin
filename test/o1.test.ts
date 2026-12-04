@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { o1, decodeO1Launch, completeO1Launch, O1_SUITES, O1_TOPICS } from "../src/pipeline/platforms/o1.ts";
+import { o1, decodeO1Launch, completeO1Launch, O1, O1_SUITES, O1_TOPICS } from "../src/pipeline/platforms/o1.ts";
 import { judgeO1Pool, OV } from "../src/verify/o1Verify.ts";
 import { ADAPTERS } from "../src/pipeline/platforms/registry.ts";
 
@@ -65,4 +65,36 @@ test("o1 verifier: its own pins agree with the indexer; a real launch is CONFIRM
   assert.ok(judgeO1Pool(p, slot0, tax).some((x) => x.verdict === "REJECTED" && /Launched/.test(x.claim)));
   assert.ok(judgeO1Pool(p, null, null).some((x) => x.verdict === "UNSURE"));
   assert.ok(!judgeO1Pool(p, null, null).some((x) => x.verdict === "CONFIRMED" && /receipt/.test(x.claim)));
+});
+
+test("o1 fees: the hook's Trade gives the fee in the stock; buys are logged after it, sells before it (real receipts)", async () => {
+  const { pairFees } = await import("../src/pipeline/platforms/core.ts");
+  const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+  const pm = O1.poolManager.slice(2);
+  for (const [file, stock, side] of [["o1-buy.json", "0xb20000000000000000000016e38fd364d271ba28", "buy"], ["o1-sell.json", "0xb2000000000000000000007b9fcbd005511acbd5", "sell"]] as const) {
+    const rc = JSON.parse(readFileSync(new URL(`../fixtures/recorded/${file}`, import.meta.url), "utf8"));
+    const swapLog = rc.logs.find((l: any) => l.address.toLowerCase() === O1.poolManager && l.topics[0] === O1_TOPICS.swap);
+    const feeLogs = rc.logs.filter((l: any) => l.topics[0] === O1_TOPICS.trade);
+    assert.equal(feeLogs.length, 1);
+    assert.ok([o1.feeFilter!, ...(o1.extraFeeFilters ?? [])].some((f) => f.address === feeLogs[0].address.toLowerCase() && f.topic0 === O1_TOPICS.trade), "the fee log comes from a pinned o1 hook");
+    const s = o1.decodeSwap(swapLog), f = o1.decodeFee(feeLogs[0]);
+    assert.equal(f.pool_ref, s.pool_ref);
+    assert.equal(f.quote_currency, stock);
+    const pool = s.pool_ref, tx = rc.transactionHash.toLowerCase();
+    const sw = { tx, pool, index: Number(BigInt(swapLog.logIndex)) };
+    const paired = pairFees([sw], [{ tx, pool, index: Number(BigInt(feeLogs[0].logIndex)), fee: f.fee_raw }]);
+    assert.equal(paired.get(sw), f.fee_raw, "the fee pairs with its swap");
+    const legs = [s.amount0, s.amount1]; // one leg is the stock: checked against the stock transfers
+    const transfers = rc.logs.filter((l: any) => l.address.toLowerCase() === stock && l.topics[0] === TRANSFER);
+    if (side === "buy") {
+      // the buyer's stock went into the PoolManager; the swap logs it after the fee: paid = |swap| + fee
+      const paid = BigInt(transfers.find((l: any) => l.topics[2].toLowerCase().endsWith(pm)).data);
+      assert.ok(legs.some((v) => v < 0n && -v + f.fee_raw === paid), `paid ${paid}, legs ${legs}, fee ${f.fee_raw}`);
+    } else {
+      // the PoolManager released the stock; the swap logs it before the fee: received = swap − fee
+      const got = BigInt(transfers.find((l: any) => l.topics[1].toLowerCase().endsWith(pm)).data);
+      assert.ok(legs.some((v) => v > 0n && v - f.fee_raw === got), `received ${got}, legs ${legs}, fee ${f.fee_raw}`);
+    }
+  }
+  assert.throws(() => o1.decodeFee({ address: "0x000000000000000000000000000000000000beef", topics: [O1_TOPICS.trade, "0x" + "0".repeat(64)], data: "0x", blockNumber: "0x1", transactionHash: "0x1", logIndex: "0x0" } as never), /not an o1 hook/);
 });

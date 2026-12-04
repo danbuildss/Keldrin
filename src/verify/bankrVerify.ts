@@ -33,10 +33,12 @@ export const BK = {
 } as const;
 
 /** The Doppler apps this verifier reviews: its own pins, independent of the indexer's. */
-export type DopplerApp = { platform: string; version: string; label: string; integrator: string };
+/** `addressSuffix`: a vanity ending the app documents for every token it launches; checked as a second, separate signal,
+ *  because Doppler's integrator is an attribution value anyone can set (Feel.cash's docs say so). */
+export type DopplerApp = { platform: string; version: string; label: string; integrator: string; addressSuffix?: string };
 export const DOPPLER_APPS: Record<string, DopplerApp> = {
   bankr: { platform: "bankr", version: "doppler", label: "Bankr", integrator: BK.integrator },
-  feelcash: { platform: "feelcash", version: "doppler", label: "Feel.cash", integrator: "0x3879b1ee8389ffefb7afd51b1bafb9faf23d6699" },
+  feelcash: { platform: "feelcash", version: "doppler", label: "Feel.cash", integrator: "0x3879b1ee8389ffefb7afd51b1bafb9faf23d6699", addressSuffix: "fee1" },
 };
 
 const MC = parseAbi(["function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])"]);
@@ -68,6 +70,7 @@ export function judgeBankrPool(p: Stored, assetData: string | null, slot0: strin
   add("pool currencies are the community token and the stock, sorted", p.currency0.toLowerCase() === pair[0] && p.currency1.toLowerCase() === pair[1] ? "CONFIRMED" : "REJECTED", `${p.currency0}/${p.currency1}`);
   const id = v4PoolId({ currency0: p.currency0.toLowerCase(), currency1: p.currency1.toLowerCase(), fee: p.fee, tickSpacing: p.tick_spacing, hooks: hook }).toLowerCase();
   add("pool id = keccak256(PoolKey)", id === p.pool_ref.toLowerCase() ? "CONFIRMED" : "REJECTED", id);
+  if (app.addressSuffix) add(`token address ends in ${app.label}'s documented suffix "${app.addressSuffix}"`, tok.endsWith(app.addressSuffix) ? "CONFIRMED" : "REJECTED", tok);
   if (assetData === null || assetData.length < 2 + 64 * 10) add("Doppler getAssetData(token)", "UNSURE", "unreadable");
   else {
     add("Doppler records the stock as the token's numeraire", wa(assetData, 0) === stock ? "CONFIRMED" : "REJECTED", wa(assetData, 0));
@@ -117,7 +120,7 @@ async function logs(rpc: Rpc, address: string, topics: (string | string[] | null
   for (let a = from; a <= to; ) {
     const b = a + span - 1n < to ? a + span - 1n : to;
     try {
-      out.push(...((await rpc("eth_getLogs", [{ address, topics, fromBlock: hx(a), toBlock: hx(b) }])) as Log[]));
+      for (const l of (await rpc("eth_getLogs", [{ address, topics, fromBlock: hx(a), toBlock: hx(b) }])) as Log[]) out.push(l); // no spread: a busy range can exceed the argument limit
       a = b + 1n;
       if (span < 1_000_000n) span *= 2n; // grow back after a busy stretch, or the rest of history crawls
     } catch (e) {

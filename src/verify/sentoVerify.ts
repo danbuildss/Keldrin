@@ -43,6 +43,32 @@ function stocksIn(l: Log, stocks: Set<string>): string[] {
   return [...new Set(words(l.data).filter((x) => x.startsWith("0".repeat(24))).map((x) => "0x" + x.slice(24)).filter((a) => stocks.has(a)))];
 }
 
+/** Pure: every dynamic uint/address array a launch log's head points at, found without the indexer's word positions:
+ *  each head word that is an in-range 32-byte offset is read as [length, ...items]. Arrays whose items are all large
+ *  (address-sized) are quote lists; arrays whose items are all ≤ 10,000 are basis-point weight lists. */
+export function launchArrays(data: string): { quotes: string[][]; weights: bigint[][] } {
+  const ws = words(data), n = ws.length;
+  const at = (i: number) => BigInt("0x" + ws[i]);
+  const offs = new Set<number>();
+  let headEnd = n; // the head ends where the first dynamic item starts
+  for (let i = 0; i < headEnd; i++) {
+    const v = at(i);
+    if (v === 0n || v % 32n !== 0n || v / 32n >= BigInt(n) || Number(v / 32n) <= i) continue;
+    const o = Number(v / 32n);
+    offs.add(o);
+    if (o < headEnd) headEnd = o;
+  }
+  const quotes: string[][] = [], weights: bigint[][] = [];
+  for (const o of offs) {
+    const len = at(o);
+    if (len < 1n || len > 32n || o + Number(len) >= n) continue;
+    const items = Array.from({ length: Number(len) }, (_, k) => at(o + 1 + k));
+    if (items.every((x) => x >= 1n << 100n && x < 1n << 160n)) quotes.push(items.map((x) => "0x" + x.toString(16).padStart(40, "0")));
+    else if (items.every((x) => x > 0n && x <= 10_000n)) weights.push(items);
+  }
+  return { quotes, weights };
+}
+
 type Stored = { pool_ref: string; community_token: string; stock_token: string; currency0: string; currency1: string; launch_supply_raw: string; launch_tx: string; stock_ok: boolean };
 
 /** Pure: checks of one Sento market given the chain answers (null = unreadable). */
@@ -58,9 +84,10 @@ export function judgeSentoMarket(p: Stored, receipt: { logs: Log[] } | null, cod
   else {
     const L = receipt.logs.find((l) => l.address.toLowerCase() === SV.launchpad && l.topics[0] === SV.t.launched && ta(l.topics[1] ?? ZERO) === tok);
     const found = L ? stocksIn(L, new Set([stock])) : [];
-    // the only address words in the launch's quote list: exactly one quote, and it is this stock
-    const allAddrStocks = L ? words(L.data).filter((x) => x.startsWith("0".repeat(24)) && /^0{24}b2000000000000000000/.test(x)).map((x) => "0x" + x.slice(24)) : [];
-    add("launch receipt: the Launchpad's TokenLaunched names this token with this stock as its quote", L && found.length === 1 && new Set(allAddrStocks).size === 1 ? "CONFIRMED" : "REJECTED", L ? `stock words ${[...new Set(allAddrStocks)].join(",") || "none"}` : "no TokenLaunched for this token");
+    // the launch's own arrays: exactly one quote list holding only this stock, and one weight list of exactly 10,000 bps
+    const arr = L ? launchArrays(L.data) : { quotes: [], weights: [] };
+    const single = arr.quotes.length === 1 && arr.quotes[0].length === 1 && arr.quotes[0][0] === stock && arr.weights.length === 1 && arr.weights[0].length === 1 && arr.weights[0][0] === 10_000n;
+    add("launch receipt: the Launchpad's TokenLaunched names this token with this stock as its only quote, at 10,000 bps", L && found.length === 1 && single ? "CONFIRMED" : "REJECTED", L ? `quote lists ${JSON.stringify(arr.quotes)}, weight lists ${JSON.stringify(arr.weights.map((x) => x.map(String)))}` : "no TokenLaunched for this token");
     const minted = receipt.logs.filter((l) => l.address.toLowerCase() === tok && l.topics[0] === SV.t.transfer && l.topics[1] === ZERO && ta(l.topics[2] ?? ZERO) === SV.launchpad).reduce((s, l) => s + w(l.data, 0), 0n);
     add("launch receipt: the token's mint to the Launchpad equals the stored supply", minted > 0n && minted.toString() === BigInt(p.launch_supply_raw).toString() ? "CONFIRMED" : "REJECTED", `minted ${minted}, stored ${p.launch_supply_raw}`);
   }
@@ -108,7 +135,7 @@ async function logs(rpc: Rpc, address: string, topics: (string | string[] | null
   for (let a = from; a <= to; ) {
     const b = a + span - 1n < to ? a + span - 1n : to;
     try {
-      out.push(...((await rpc("eth_getLogs", [{ address, topics, fromBlock: hx(a), toBlock: hx(b) }])) as Log[]));
+      for (const l of (await rpc("eth_getLogs", [{ address, topics, fromBlock: hx(a), toBlock: hx(b) }])) as Log[]) out.push(l); // no spread: a busy range can exceed the argument limit
       a = b + 1n;
       if (span < 1_000_000n) span *= 2n;
     } catch (e) {

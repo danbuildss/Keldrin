@@ -60,5 +60,7 @@ export interface PlatformAdapter {
   taxInSwap?: boolean;
   decodeSwap(log: RawLog): SwapRow;
   feeFilter: LogFilter | null;
+  /** Optional further fee logs with the same layout, e.g. one hook per launch suite. */
+  extraFeeFilters?: LogFilter[];
   decodeFee(log: RawLog): FeeRow;
 }

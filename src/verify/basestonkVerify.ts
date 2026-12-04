@@ -136,7 +136,7 @@ async function logs(rpc: Rpc, address: string, topics: (string | string[] | null
   for (let a = from; a <= to; ) {
     const b = a + span - 1n < to ? a + span - 1n : to;
     try {
-      out.push(...((await rpc("eth_getLogs", [{ address, topics, fromBlock: hx(a), toBlock: hx(b) }])) as Log[]));
+      for (const l of (await rpc("eth_getLogs", [{ address, topics, fromBlock: hx(a), toBlock: hx(b) }])) as Log[]) out.push(l); // no spread: a busy range can exceed the argument limit
       a = b + 1n;
       if (span < 1_000_000n) span *= 2n;
     } catch (e) {

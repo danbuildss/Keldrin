@@ -274,12 +274,19 @@ test("feel.cash: same Doppler rails, its own integrator; each app's verifier rej
   // the indexer's pin and the verifier's own pin agree, and match Feel.cash's documented integrator
   assert.equal(FEELCASH_DOPPLER.integrator, "0x3879b1ee8389ffefb7afd51b1bafb9faf23d6699");
   assert.equal(DOPPLER_APPS.feelcash.integrator, FEELCASH_DOPPLER.integrator);
-  const [c0, c1] = [BK_TOKEN, BK_STOCK].sort();
-  const id = v4PoolId({ currency0: c0, currency1: c1, fee: 8388608, tickSpacing: 200, hooks: BK_HOOK });
-  const p = { pool_ref: id, community_token: BK_TOKEN, stock_token: BK_STOCK, currency0: c0, currency1: c1, fee: 8388608, tick_spacing: 200, hooks: BK_HOOK, stock_ok: true };
+  // a token with Feel.cash's documented "fee1" vanity ending (the Bankr fixture token with its last 4 hex digits replaced)
+  const FEEL_TOKEN = BK_TOKEN.slice(0, -4) + "fee1";
+  const pool = (token: string) => {
+    const [c0, c1] = [token, BK_STOCK].sort();
+    return { pool_ref: v4PoolId({ currency0: c0, currency1: c1, fee: 8388608, tickSpacing: 200, hooks: BK_HOOK }), community_token: token, stock_token: BK_STOCK, currency0: c0, currency1: c1, fee: 8388608, tick_spacing: 200, hooks: BK_HOOK, stock_ok: true };
+  };
   const slot0 = "0x" + hw(123n) + hw(0n);
-  assert.ok(judgeBankrPool(p, assetData(FEELCASH_DOPPLER.integrator), slot0, DOPPLER_APPS.feelcash).every((c) => c.verdict === "CONFIRMED"));
-  assert.ok(judgeBankrPool(p, assetData(BANKR.integrator), slot0, DOPPLER_APPS.feelcash).some((c) => c.verdict === "REJECTED" && /Feel\.cash's integrator/.test(c.claim)));
+  assert.ok(judgeBankrPool(pool(FEEL_TOKEN), assetData(FEELCASH_DOPPLER.integrator), slot0, DOPPLER_APPS.feelcash).every((c) => c.verdict === "CONFIRMED"));
+  assert.ok(judgeBankrPool(pool(FEEL_TOKEN), assetData(BANKR.integrator), slot0, DOPPLER_APPS.feelcash).some((c) => c.verdict === "REJECTED" && /Feel\.cash's integrator/.test(c.claim)));
+  // Feel.cash's integrator on a token without its vanity ending is not enough: the integrator is an attribution value anyone can set
+  assert.ok(judgeBankrPool(pool(BK_TOKEN), assetData(FEELCASH_DOPPLER.integrator), slot0, DOPPLER_APPS.feelcash).some((c) => c.verdict === "REJECTED" && /suffix/.test(c.claim)));
+  // Bankr has no such rule
+  assert.ok(!judgeBankrPool(pool(BK_TOKEN), assetData(BANKR.integrator), slot0).some((c) => /suffix/.test(c.claim)));
 });
 
 test("adoption overview: sort=7d ranks by the last 7 days and reports launches_7d", async () => {
