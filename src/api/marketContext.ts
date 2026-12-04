@@ -14,6 +14,8 @@ export const PUBLIC_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.bas
 type Round = { round_id: string; answer_raw: string; updated_unix: number; read_at: string };
 const cache = new Map<string, { at: number; value: Round }>();
 const CACHE_MS = 30_000;
+/** A CONFIRMED feed review older than this is not trusted (the daily run re-reviews every feed; 72 h allows one missed run). */
+export const NAV_REVIEW_MAX_AGE_S = 72 * 3600;
 const word = (hex: string, i: number) => BigInt("0x" + hex.slice(2 + i * 64, 2 + (i + 1) * 64));
 
 export type RoundReader = (feed: string) => Promise<Round>;
@@ -61,11 +63,14 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
   const base = { token: asset.contract_address, symbol: asset.symbol, market, dex };
   if (!feed) return { status: 200, body: { data: { ...base, feed: null, nav: null, nav_unavailable_reason: "no_nav_feed", staleness: { state: "unknown", threshold_s: null } } } };
 
-  const rev = (await db.query<{ verdict: string; detail: { covered?: { phase: number }[]; stats?: { p99_in_session_gap_s?: number | null; max_in_session_gap_s?: number | null } | null } }>(
-    "SELECT verdict, detail FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
+  const rev = (await db.query<{ verdict: string; checked_at: string; detail: { covered?: { phase: number }[]; stats?: { p99_in_session_gap_s?: number | null; max_in_session_gap_s?: number | null } | null } }>(
+    "SELECT verdict, detail, checked_at FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
     [CHAIN_ID, feed.feed_address],
   )).rows[0];
   const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail as unknown as string) : rev?.detail;
+  // a CONFIRMED review older than the maximum record age is not trusted (the daily run re-reviews every feed)
+  const revStale = !!rev && !(nowSec - Date.parse(String(rev.checked_at)) / 1000 <= NAV_REVIEW_MAX_AGE_S);
+  if (rev && rev.verdict === "CONFIRMED" && revStale) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_review_stale", staleness: { state: "unknown", threshold_s: null } } } };
   if (!rev || rev.verdict !== "CONFIRMED") return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_not_verified", staleness: { state: "unknown", threshold_s: null } } } };
   const p99 = detail?.stats?.p99_in_session_gap_s ?? null;
 
@@ -86,12 +91,12 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
   const livePhase = Number(id >> 64n);
   const reviewed = Array.isArray(detail?.covered) && detail.covered.some((c: { phase: number }) => Number(c.phase) === livePhase);
   const ph = (await db.query<{ ok: boolean }>(
-    "SELECT (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals) AS ok FROM nav_phases WHERE chain_id=$1 AND feed_address=$2 AND phase_id=$3 ORDER BY observed_block DESC LIMIT 1",
-    [CHAIN_ID, feed.feed_address, livePhase],
+    "SELECT (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals AND proxy_decimals = $4) AS ok FROM nav_phases WHERE chain_id=$1 AND feed_address=$2 AND phase_id=$3 ORDER BY observed_block DESC LIMIT 1",
+    [CHAIN_ID, feed.feed_address, livePhase, feed.decimals],
   )).rows[0];
   if (!reviewed || !ph?.ok) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: !reviewed ? "phase_not_reviewed" : "aggregator_decimals_differ_from_proxy", staleness: { state: "unknown", threshold_s: null } } } };
   const st = classifyStaleness(nowSec, round.updated_unix, p99);
-  if (dex.price_usd && (st.state === "unexpectedly_stale" || st.state === "unknown")) {
+  if (dex.price_usd && st.state !== "fresh" && st.state !== "expected_closed") {
     // a gap against a NAV that should have updated (or whose rhythm is unknown) would mislead: withhold it
     dex.nav_premium_pct = null;
     dex.premium_unavailable_reason = `nav_${st.state}`;

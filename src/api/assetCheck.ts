@@ -14,12 +14,13 @@ export type Result = "pass" | "review" | "fail" | "unknown" | "info";
 export type Check = { id: string; result: Result; code: string; detail: string; observed_at: string | null; evidence: Record<string, unknown> | null };
 
 /** Documented thresholds (also in docs/research/ASSET_CHECK.md and /docs#asset-check). */
-export const THRESHOLDS = { nav_dex_gap_review_pct: 2, corporate_action_window_days: 7 } as const;
+export const THRESHOLDS = { nav_dex_gap_review_pct: 2, corporate_action_window_days: 7, max_record_age_hours: 72 } as const;
 
 export const CODES: Record<string, string> = {
   identity_verified: "Contract, symbol, decimals and multiplier match Coinbase's registry and the chain",
   identity_mismatch: "The token's onchain identity does not match Coinbase's registry",
   identity_not_checked: "The identity check is incomplete",
+  identity_stale: "The identity record is older than the maximum record age: keldrin's daily run has not refreshed it",
   issued: "Tokens exist onchain (totalSupply > 0)",
   registered_not_issued: "Coinbase lists the contract, but no tokens have been issued: nothing can be held or traded",
   supply_unknown: "Total supply has not been read yet",
@@ -39,11 +40,14 @@ export const CODES: Record<string, string> = {
   gap_unavailable: "The gap cannot be computed (missing NAV or DEX price, or NAV withheld as stale)",
   liquidity_measured: "Estimated depth for a 2% price move, from the verified main pool; the caller decides what is enough",
   thin_market: "keldrin's thin-market flag is set for the main pool (depth below its documented floor)",
-  liquidity_unknown: "Depth cannot be measured (no verified pool)",
+  liquidity_unknown: "Depth cannot be measured (no verified pool, or the thin-market flag was not set)",
   no_corporate_action_soon: "No corporate action is expected within the window",
   corporate_action_within_window: "A corporate action is expected within the window: the multiplier may change",
+  corporate_action_announced_undated: "The issuer has announced a corporate action onchain that is not applied yet, and no dated company declaration is evidenced: it may apply at any time",
+  corporate_actions_unknown: "Upcoming corporate actions cannot be established (no recent calendar, or an entry for this token did not pass review)",
   corporate_action_overdue: "A declared corporate action is overdue: prices derived from the current multiplier may be stale",
   multiplier_reported: "Current multiplier (shares per token = multiplier / 1e18)",
+  multiplier_not_current: "The stored multiplier differs from the latest verified applied corporate action: the record may be stale",
 };
 
 const check = (id: string, result: Result, code: string, observed_at: string | null, evidence: Record<string, unknown> | null = null, extra = ""): Check =>
@@ -72,7 +76,10 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
   const reg = { observed_block: a.observed_block, source: "Coinbase token list cross-checked against Base chain state (GET /v1/assets)" };
 
   // 1. identity
-  checks.push(a.identity_state === "verified" ? check("identity", "pass", "identity_verified", a.updated_at, reg)
+  const ageH = (t: string | null) => (t ? (now.getTime() - Date.parse(t)) / 3_600_000 : Infinity);
+  const tooOld = (t: string | null) => !(ageH(t) <= THRESHOLDS.max_record_age_hours);
+  checks.push(a.identity_state === "verified" && tooOld(a.updated_at) ? check("identity", "unknown", "identity_stale", a.updated_at, reg, `older than ${THRESHOLDS.max_record_age_hours} h`)
+    : a.identity_state === "verified" ? check("identity", "pass", "identity_verified", a.updated_at, reg)
     : a.identity_state === "mismatch" ? check("identity", "fail", "identity_mismatch", a.updated_at, reg)
     : check("identity", "unknown", "identity_not_checked", a.updated_at, reg));
   // 2. issuance
@@ -86,9 +93,10 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
     : check("nav_feed", "unknown", "no_nav_feed", at, null, String(m?.nav_unavailable_reason ?? (c?.missing as Record<string, string> | undefined)?.nav_history ?? "no_nav_feed")));
   // 4. NAV freshness
   const st = m?.staleness?.state;
-  checks.push(!navOk || !st || st === "unknown" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at)
+  checks.push(!navOk || !st || st === "unknown" || st === "calendar_not_covered" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, st === "calendar_not_covered" ? "date outside keldrin's market calendar" : "")
     : st === "fresh" ? check("nav_freshness", "pass", "nav_fresh", at, { nav: m!.nav.nav, updated_at: m!.nav.updated_at, age_s: m!.nav.age_s })
     : st === "expected_closed" ? check("nav_freshness", "pass", "nav_held_market_closed", at, { nav: m!.nav.nav, updated_at: m!.nav.updated_at, age_s: m!.nav.age_s })
+    : st !== "unexpectedly_stale" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, String(st))
     : check("nav_freshness", "review", "nav_unexpectedly_stale", at, { nav: m!.nav.nav, updated_at: m!.nav.updated_at, age_s: m!.nav.age_s, threshold_s: m!.staleness.threshold_s }));
   // 5. market session
   const ses = m?.market?.session;
@@ -107,22 +115,34 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
     : Math.abs(gap) <= THRESHOLDS.nav_dex_gap_review_pct ? check("nav_dex_gap", "pass", "gap_within_threshold", at, { gap_pct: gap, threshold_pct: THRESHOLDS.nav_dex_gap_review_pct, gap_reflects_market_closure: dex.gap_reflects_market_closure ?? null })
     : check("nav_dex_gap", "review", "gap_over_threshold", at, { gap_pct: gap, threshold_pct: THRESHOLDS.nav_dex_gap_review_pct, gap_reflects_market_closure: dex.gap_reflects_market_closure ?? null }, dex.gap_reflects_market_closure ? "the market is closed, so the gap may reflect the closure" : ""));
   // 8. liquidity: measured, never judged "enough"
-  checks.push(!dexOk || typeof dex.depth_2pct_usd !== "number" ? check("liquidity", "unknown", "liquidity_unknown", at)
+  checks.push(!dexOk || typeof dex.depth_2pct_usd !== "number" || typeof dex.thin_market !== "boolean" ? check("liquidity", "unknown", "liquidity_unknown", at)
     : dex.thin_market ? check("liquidity", "review", "thin_market", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool })
     : check("liquidity", "info", "liquidity_measured", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool }));
-  // 9. corporate actions
-  if (events === null) checks.push(check("corporate_action", "unknown", "no_corporate_action_soon", null, null, "corporate actions unavailable right now"));
-  else {
+  // 9. corporate actions. "Nothing soon" is claimed only from a recent calendar in which no entry for this token was
+  // left unreviewed; an announced action without an evidenced date may apply at any time, so it is never "not soon".
+  // Limitation: the calendar lists only tokens with an entry, so a token the run missed cannot be told apart.
+  const cal = events === null ? null : await calendarHealth(db, a.contract_address).catch(() => null);
+  if (events === null || cal === null || tooOld(cal.as_of) || cal.unreviewed > 0) {
+    const why = events === null || cal === null ? "corporate actions unavailable right now" : cal.as_of === null ? "no calendar snapshot" : tooOld(cal.as_of) ? `latest calendar older than ${THRESHOLDS.max_record_age_hours} h` : "an entry for this token did not pass review";
+    checks.push(check("corporate_action", "unknown", "corporate_actions_unknown", cal?.as_of ?? null, null, why));
+  } else {
     const today = at.slice(0, 10), until = new Date(now.getTime() + THRESHOLDS.corporate_action_window_days * 86_400_000).toISOString().slice(0, 10);
     const late = events.find((e) => e.status === "late" && !e.adjusted_at);
-    const soon = events.filter((e) => e.status === "predicted" && e.expected_adjustment_date && e.expected_adjustment_date <= until).sort((x, y) => String(x.expected_adjustment_date).localeCompare(String(y.expected_adjustment_date)))[0];
+    const pending = events.filter((e) => e.status === "predicted");
+    const soon = pending.filter((e) => e.expected_adjustment_date && e.expected_adjustment_date <= until).sort((x, y) => String(x.expected_adjustment_date).localeCompare(String(y.expected_adjustment_date)))[0];
+    const undated = pending.find((e) => !e.expected_adjustment_date);
     const ev = (e: typeof soon) => e ? { event_type: e.event_type, expected_adjustment_date: e.expected_adjustment_date, per_share: e.per_share, sec_filing_url: e.sec_filing_url, status_description: e.status_description } : null;
     checks.push(late ? check("corporate_action", "review", "corporate_action_overdue", at, ev(late))
       : soon ? check("corporate_action", "review", "corporate_action_within_window", at, { ...ev(soon), window_days: THRESHOLDS.corporate_action_window_days, today })
-      : check("corporate_action", "pass", "no_corporate_action_soon", at, { window_days: THRESHOLDS.corporate_action_window_days }));
+      : undated ? check("corporate_action", "review", "corporate_action_announced_undated", at, ev(undated))
+      : check("corporate_action", "pass", "no_corporate_action_soon", cal.as_of, { window_days: THRESHOLDS.corporate_action_window_days, calendar_as_of: cal.as_of }));
   }
-  // 10. multiplier
-  checks.push(check("multiplier", "info", "multiplier_reported", a.updated_at, { multiplier_wad: a.multiplier_wad, shares_per_token: (Number(BigInt(a.multiplier_wad) / 10n ** 9n) / 1e9).toFixed(9), observed_block: a.observed_block }));
+  // 10. multiplier: reported, but never passed when it disagrees with the latest verified applied action
+  const lastApplied = (events ?? []).filter((e) => e.adjusted_at && e.multiplier_after_wad).sort((x, y) => String(y.adjusted_at).localeCompare(String(x.adjusted_at)))[0];
+  const mEv = { multiplier_wad: a.multiplier_wad, shares_per_token: (Number(BigInt(a.multiplier_wad) / 10n ** 9n) / 1e9).toFixed(9), observed_block: a.observed_block };
+  checks.push(lastApplied && lastApplied.multiplier_after_wad !== a.multiplier_wad
+    ? check("multiplier", "unknown", "multiplier_not_current", a.updated_at, { ...mEv, latest_action_multiplier_after_wad: lastApplied.multiplier_after_wad, latest_action_adjusted_at: lastApplied.adjusted_at })
+    : check("multiplier", "info", "multiplier_reported", a.updated_at, mEv));
 
   // summary by fixed rules (documented): fail > insufficient > review > passed
   const by = (r: Result) => checks.filter((x) => x.result === r);
@@ -147,4 +167,15 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
       },
     },
   };
+}
+
+/** Age of the latest calendar snapshot, and how many of its entries for this token did not pass review. */
+async function calendarHealth(db: PGlite, contract: string): Promise<{ as_of: string | null; unreviewed: number }> {
+  const r = (await db.query<{ as_of: string | null; unreviewed: number }>(
+    `WITH s AS (SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY max(as_of) DESC LIMIT 1)
+     SELECT to_char((SELECT as_of FROM s) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS as_of,
+            (SELECT count(*) FROM calendar_entries c, s WHERE c.snapshot_id = s.snapshot_id AND lower(c.contract_address) = lower($1) AND c.review_verdict <> 'CONFIRMED')::int AS unreviewed`,
+    [contract],
+  )).rows[0];
+  return { as_of: r?.as_of ?? null, unreviewed: Number(r?.unreviewed ?? 0) };
 }

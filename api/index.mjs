@@ -10014,7 +10014,7 @@ var keldrin_v1_default = {
     "/v1/assets/{contract}/market-context": {
       get: {
         summary: "Session, latest Chainlink NAV (live, with round id and age) and staleness for one token",
-        description: "The latest round is read live from Base's public RPC (reused up to 30 s in the server; responses are not CDN-cached) and served only if its phase was covered by the latest CONFIRMED review with matching decimals. staleness (method v2): trading (regular-session) seconds since the round, across days, against threshold = max(2 \xD7 the feed's p99 in-session gap, 30 min): fresh | expected_closed | unexpectedly_stale | unknown | calendar_not_covered. Failures degrade to nav: null with nav_unavailable_reason (no_nav_feed, feed_not_verified, rpc_unavailable, rpc_result_invalid, phase_not_reviewed, aggregator_decimals_differ_from_proxy). dex: the main verified pool's price, venue, pool, block, 2% depth and nav_premium_pct (DEX vs last published NAV), with a note when the market is closed. Returns 503 NAV_NOT_ENABLED until enabled. When the DEX-vs-NAV gap is shown, dex.gap_reflects_market_closure is true outside the regular session (the NAV is held at its last value).",
+        description: "The latest round is read live from Base's public RPC (reused up to 30 s in the server; responses are not CDN-cached) and served only if its phase was covered by the latest CONFIRMED review (at most 72 h old) with matching decimals. staleness (method v2): trading (regular-session) seconds since the round, across days, against threshold = max(2 \xD7 the feed's p99 in-session gap, 30 min): fresh | expected_closed | unexpectedly_stale | unknown | calendar_not_covered. Failures degrade to nav: null with nav_unavailable_reason (no_nav_feed, feed_not_verified, rpc_unavailable, rpc_result_invalid, phase_not_reviewed, aggregator_decimals_differ_from_proxy, feed_review_stale). dex: the main verified pool's price, venue, pool, block, 2% depth and nav_premium_pct (DEX vs last published NAV), with a note when the market is closed. Returns 503 NAV_NOT_ENABLED until enabled. When the DEX-vs-NAV gap is shown, dex.gap_reflects_market_closure is true outside the regular session (the NAV is held at its last value).",
         parameters: [
           {
             name: "contract",
@@ -12133,6 +12133,7 @@ async function batchRead(db2, tokens, feeds, rpc = publicRpc) {
 var PUBLIC_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.base.org";
 var cache2 = /* @__PURE__ */ new Map();
 var CACHE_MS2 = 3e4;
+var NAV_REVIEW_MAX_AGE_S = 72 * 3600;
 var word2 = (hex, i) => BigInt("0x" + hex.slice(2 + i * 64, 2 + (i + 1) * 64));
 var liveLatestRound = async (feed) => {
   const hit = cache2.get(feed);
@@ -12171,10 +12172,12 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
   const base = { token: asset.contract_address, symbol: asset.symbol, market, dex };
   if (!feed) return { status: 200, body: { data: { ...base, feed: null, nav: null, nav_unavailable_reason: "no_nav_feed", staleness: { state: "unknown", threshold_s: null } } } };
   const rev = (await db2.query(
-    "SELECT verdict, detail FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
+    "SELECT verdict, detail, checked_at FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
     [CHAIN_ID, feed.feed_address]
   )).rows[0];
   const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail) : rev?.detail;
+  const revStale = !!rev && !(nowSec - Date.parse(String(rev.checked_at)) / 1e3 <= NAV_REVIEW_MAX_AGE_S);
+  if (rev && rev.verdict === "CONFIRMED" && revStale) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_review_stale", staleness: { state: "unknown", threshold_s: null } } } };
   if (!rev || rev.verdict !== "CONFIRMED") return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_not_verified", staleness: { state: "unknown", threshold_s: null } } } };
   const p99 = detail?.stats?.p99_in_session_gap_s ?? null;
   let round2;
@@ -12192,12 +12195,12 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
   const livePhase = Number(id >> 64n);
   const reviewed = Array.isArray(detail?.covered) && detail.covered.some((c) => Number(c.phase) === livePhase);
   const ph = (await db2.query(
-    "SELECT (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals) AS ok FROM nav_phases WHERE chain_id=$1 AND feed_address=$2 AND phase_id=$3 ORDER BY observed_block DESC LIMIT 1",
-    [CHAIN_ID, feed.feed_address, livePhase]
+    "SELECT (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals AND proxy_decimals = $4) AS ok FROM nav_phases WHERE chain_id=$1 AND feed_address=$2 AND phase_id=$3 ORDER BY observed_block DESC LIMIT 1",
+    [CHAIN_ID, feed.feed_address, livePhase, feed.decimals]
   )).rows[0];
   if (!reviewed || !ph?.ok) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: !reviewed ? "phase_not_reviewed" : "aggregator_decimals_differ_from_proxy", staleness: { state: "unknown", threshold_s: null } } } };
   const st = classifyStaleness(nowSec, round2.updated_unix, p99);
-  if (dex.price_usd && (st.state === "unexpectedly_stale" || st.state === "unknown")) {
+  if (dex.price_usd && st.state !== "fresh" && st.state !== "expected_closed") {
     dex.nav_premium_pct = null;
     dex.premium_unavailable_reason = `nav_${st.state}`;
   } else if (dex.price_usd) {
@@ -13272,11 +13275,12 @@ async function coverageRows(db2) {
 var PACKAGE_VERSION = "0.7.3";
 
 // src/api/assetCheck.ts
-var THRESHOLDS = { nav_dex_gap_review_pct: 2, corporate_action_window_days: 7 };
+var THRESHOLDS = { nav_dex_gap_review_pct: 2, corporate_action_window_days: 7, max_record_age_hours: 72 };
 var CODES = {
   identity_verified: "Contract, symbol, decimals and multiplier match Coinbase's registry and the chain",
   identity_mismatch: "The token's onchain identity does not match Coinbase's registry",
   identity_not_checked: "The identity check is incomplete",
+  identity_stale: "The identity record is older than the maximum record age: keldrin's daily run has not refreshed it",
   issued: "Tokens exist onchain (totalSupply > 0)",
   registered_not_issued: "Coinbase lists the contract, but no tokens have been issued: nothing can be held or traded",
   supply_unknown: "Total supply has not been read yet",
@@ -13296,11 +13300,14 @@ var CODES = {
   gap_unavailable: "The gap cannot be computed (missing NAV or DEX price, or NAV withheld as stale)",
   liquidity_measured: "Estimated depth for a 2% price move, from the verified main pool; the caller decides what is enough",
   thin_market: "keldrin's thin-market flag is set for the main pool (depth below its documented floor)",
-  liquidity_unknown: "Depth cannot be measured (no verified pool)",
+  liquidity_unknown: "Depth cannot be measured (no verified pool, or the thin-market flag was not set)",
   no_corporate_action_soon: "No corporate action is expected within the window",
   corporate_action_within_window: "A corporate action is expected within the window: the multiplier may change",
+  corporate_action_announced_undated: "The issuer has announced a corporate action onchain that is not applied yet, and no dated company declaration is evidenced: it may apply at any time",
+  corporate_actions_unknown: "Upcoming corporate actions cannot be established (no recent calendar, or an entry for this token did not pass review)",
   corporate_action_overdue: "A declared corporate action is overdue: prices derived from the current multiplier may be stale",
-  multiplier_reported: "Current multiplier (shares per token = multiplier / 1e18)"
+  multiplier_reported: "Current multiplier (shares per token = multiplier / 1e18)",
+  multiplier_not_current: "The stored multiplier differs from the latest verified applied corporate action: the record may be stale"
 };
 var check = (id, result, code, observed_at, evidence = null, extra = "") => ({ id, result, code, detail: CODES[code] + (extra ? ` (${extra})` : ""), observed_at, evidence });
 function checkStatus(results, navOk, dexOk) {
@@ -13321,13 +13328,15 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
   const m = mc.status === 200 ? mc.body.data : null;
   const checks = [];
   const reg = { observed_block: a.observed_block, source: "Coinbase token list cross-checked against Base chain state (GET /v1/assets)" };
-  checks.push(a.identity_state === "verified" ? check("identity", "pass", "identity_verified", a.updated_at, reg) : a.identity_state === "mismatch" ? check("identity", "fail", "identity_mismatch", a.updated_at, reg) : check("identity", "unknown", "identity_not_checked", a.updated_at, reg));
+  const ageH = (t) => t ? (now.getTime() - Date.parse(t)) / 36e5 : Infinity;
+  const tooOld = (t) => !(ageH(t) <= THRESHOLDS.max_record_age_hours);
+  checks.push(a.identity_state === "verified" && tooOld(a.updated_at) ? check("identity", "unknown", "identity_stale", a.updated_at, reg, `older than ${THRESHOLDS.max_record_age_hours} h`) : a.identity_state === "verified" ? check("identity", "pass", "identity_verified", a.updated_at, reg) : a.identity_state === "mismatch" ? check("identity", "fail", "identity_mismatch", a.updated_at, reg) : check("identity", "unknown", "identity_not_checked", a.updated_at, reg));
   const supply = a.total_supply_raw;
   checks.push(supply === null || supply === void 0 ? check("issuance", "unknown", "supply_unknown", null) : BigInt(supply) > 0n ? check("issuance", "pass", "issued", a.updated_at, { total_supply_raw: supply, observed_block: a.observed_block }) : check("issuance", "fail", "registered_not_issued", a.updated_at, { total_supply_raw: supply, observed_block: a.observed_block }));
   const navOk = !!m?.nav && !!m?.feed;
   checks.push(navOk ? check("nav_feed", "pass", "nav_feed_verified", m.nav.read_at ?? at, { feed: m.feed, round_id: m.nav.round_id, phase_id: m.nav.phase_id }) : check("nav_feed", "unknown", "no_nav_feed", at, null, String(m?.nav_unavailable_reason ?? c?.missing?.nav_history ?? "no_nav_feed")));
   const st = m?.staleness?.state;
-  checks.push(!navOk || !st || st === "unknown" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at) : st === "fresh" ? check("nav_freshness", "pass", "nav_fresh", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : st === "expected_closed" ? check("nav_freshness", "pass", "nav_held_market_closed", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : check("nav_freshness", "review", "nav_unexpectedly_stale", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s, threshold_s: m.staleness.threshold_s }));
+  checks.push(!navOk || !st || st === "unknown" || st === "calendar_not_covered" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, st === "calendar_not_covered" ? "date outside keldrin's market calendar" : "") : st === "fresh" ? check("nav_freshness", "pass", "nav_fresh", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : st === "expected_closed" ? check("nav_freshness", "pass", "nav_held_market_closed", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : st !== "unexpectedly_stale" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, String(st)) : check("nav_freshness", "review", "nav_unexpectedly_stale", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s, threshold_s: m.staleness.threshold_s }));
   const ses = m?.market?.session;
   checks.push(!ses ? check("market_session", "unknown", "market_calendar_not_covered", at) : ses === "open" ? check("market_session", "pass", "market_open", at, { session: ses, next_close: m.market.next_close }) : ses === "calendar_not_covered" ? check("market_session", "unknown", "market_calendar_not_covered", at, { session: ses }) : check("market_session", "review", "market_closed", at, { session: ses, next_open: m.market.next_open }));
   const dex = m?.dex;
@@ -13335,16 +13344,23 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
   checks.push(dexOk ? check("dex_price", "pass", "dex_price_verified", at, { price_usd: dex.price_usd, venue: dex.venue, pool: dex.pool, quote: dex.quote, block: dex.block }) : check("dex_price", "unknown", "no_verified_dex_price", at, null, String(dex?.unavailable_reason ?? "no_verified_pools")));
   const gap = typeof dex?.nav_premium_pct === "number" ? dex.nav_premium_pct : null;
   checks.push(gap === null ? check("nav_dex_gap", "unknown", "gap_unavailable", at, null, dex?.premium_unavailable_reason ?? "") : Math.abs(gap) <= THRESHOLDS.nav_dex_gap_review_pct ? check("nav_dex_gap", "pass", "gap_within_threshold", at, { gap_pct: gap, threshold_pct: THRESHOLDS.nav_dex_gap_review_pct, gap_reflects_market_closure: dex.gap_reflects_market_closure ?? null }) : check("nav_dex_gap", "review", "gap_over_threshold", at, { gap_pct: gap, threshold_pct: THRESHOLDS.nav_dex_gap_review_pct, gap_reflects_market_closure: dex.gap_reflects_market_closure ?? null }, dex.gap_reflects_market_closure ? "the market is closed, so the gap may reflect the closure" : ""));
-  checks.push(!dexOk || typeof dex.depth_2pct_usd !== "number" ? check("liquidity", "unknown", "liquidity_unknown", at) : dex.thin_market ? check("liquidity", "review", "thin_market", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool }) : check("liquidity", "info", "liquidity_measured", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool }));
-  if (events === null) checks.push(check("corporate_action", "unknown", "no_corporate_action_soon", null, null, "corporate actions unavailable right now"));
-  else {
+  checks.push(!dexOk || typeof dex.depth_2pct_usd !== "number" || typeof dex.thin_market !== "boolean" ? check("liquidity", "unknown", "liquidity_unknown", at) : dex.thin_market ? check("liquidity", "review", "thin_market", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool }) : check("liquidity", "info", "liquidity_measured", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool }));
+  const cal = events === null ? null : await calendarHealth(db2, a.contract_address).catch(() => null);
+  if (events === null || cal === null || tooOld(cal.as_of) || cal.unreviewed > 0) {
+    const why = events === null || cal === null ? "corporate actions unavailable right now" : cal.as_of === null ? "no calendar snapshot" : tooOld(cal.as_of) ? `latest calendar older than ${THRESHOLDS.max_record_age_hours} h` : "an entry for this token did not pass review";
+    checks.push(check("corporate_action", "unknown", "corporate_actions_unknown", cal?.as_of ?? null, null, why));
+  } else {
     const today = at.slice(0, 10), until = new Date(now.getTime() + THRESHOLDS.corporate_action_window_days * 864e5).toISOString().slice(0, 10);
     const late = events.find((e2) => e2.status === "late" && !e2.adjusted_at);
-    const soon = events.filter((e2) => e2.status === "predicted" && e2.expected_adjustment_date && e2.expected_adjustment_date <= until).sort((x, y) => String(x.expected_adjustment_date).localeCompare(String(y.expected_adjustment_date)))[0];
+    const pending = events.filter((e2) => e2.status === "predicted");
+    const soon = pending.filter((e2) => e2.expected_adjustment_date && e2.expected_adjustment_date <= until).sort((x, y) => String(x.expected_adjustment_date).localeCompare(String(y.expected_adjustment_date)))[0];
+    const undated = pending.find((e2) => !e2.expected_adjustment_date);
     const ev = (e2) => e2 ? { event_type: e2.event_type, expected_adjustment_date: e2.expected_adjustment_date, per_share: e2.per_share, sec_filing_url: e2.sec_filing_url, status_description: e2.status_description } : null;
-    checks.push(late ? check("corporate_action", "review", "corporate_action_overdue", at, ev(late)) : soon ? check("corporate_action", "review", "corporate_action_within_window", at, { ...ev(soon), window_days: THRESHOLDS.corporate_action_window_days, today }) : check("corporate_action", "pass", "no_corporate_action_soon", at, { window_days: THRESHOLDS.corporate_action_window_days }));
+    checks.push(late ? check("corporate_action", "review", "corporate_action_overdue", at, ev(late)) : soon ? check("corporate_action", "review", "corporate_action_within_window", at, { ...ev(soon), window_days: THRESHOLDS.corporate_action_window_days, today }) : undated ? check("corporate_action", "review", "corporate_action_announced_undated", at, ev(undated)) : check("corporate_action", "pass", "no_corporate_action_soon", cal.as_of, { window_days: THRESHOLDS.corporate_action_window_days, calendar_as_of: cal.as_of }));
   }
-  checks.push(check("multiplier", "info", "multiplier_reported", a.updated_at, { multiplier_wad: a.multiplier_wad, shares_per_token: (Number(BigInt(a.multiplier_wad) / 10n ** 9n) / 1e9).toFixed(9), observed_block: a.observed_block }));
+  const lastApplied = (events ?? []).filter((e2) => e2.adjusted_at && e2.multiplier_after_wad).sort((x, y) => String(y.adjusted_at).localeCompare(String(x.adjusted_at)))[0];
+  const mEv = { multiplier_wad: a.multiplier_wad, shares_per_token: (Number(BigInt(a.multiplier_wad) / 10n ** 9n) / 1e9).toFixed(9), observed_block: a.observed_block };
+  checks.push(lastApplied && lastApplied.multiplier_after_wad !== a.multiplier_wad ? check("multiplier", "unknown", "multiplier_not_current", a.updated_at, { ...mEv, latest_action_multiplier_after_wad: lastApplied.multiplier_after_wad, latest_action_adjusted_at: lastApplied.adjusted_at }) : check("multiplier", "info", "multiplier_reported", a.updated_at, mEv));
   const by = (r) => checks.filter((x) => x.result === r);
   const status = checkStatus(checks.map((x) => x.result), navOk, dexOk);
   return {
@@ -13369,6 +13385,15 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
       }
     }
   };
+}
+async function calendarHealth(db2, contract) {
+  const r = (await db2.query(
+    `WITH s AS (SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY max(as_of) DESC LIMIT 1)
+     SELECT to_char((SELECT as_of FROM s) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS as_of,
+            (SELECT count(*) FROM calendar_entries c, s WHERE c.snapshot_id = s.snapshot_id AND lower(c.contract_address) = lower($1) AND c.review_verdict <> 'CONFIRMED')::int AS unreviewed`,
+    [contract]
+  )).rows[0];
+  return { as_of: r?.as_of ?? null, unreviewed: Number(r?.unreviewed ?? 0) };
 }
 
 // src/api/trial.ts
@@ -13447,7 +13472,7 @@ var PAID = {
 };
 var ADDR = /^0x[0-9a-fA-F]{40}$/;
 var TRANSIENT = /* @__PURE__ */ new Set(["rpc_unavailable", "rpc_result_invalid"]);
-var UNVERIFIED = /* @__PURE__ */ new Set(["feed_not_verified", "phase_not_reviewed", "aggregator_decimals_differ_from_proxy"]);
+var UNVERIFIED = /* @__PURE__ */ new Set(["feed_not_verified", "phase_not_reviewed", "aggregator_decimals_differ_from_proxy", "feed_review_stale"]);
 var err = (status, code, message, hint) => ({ status, body: { error: { code, message, ...hint ? { hint } : {} } } });
 var incomplete = (why) => err(503, "INCOMPLETE", `could not build a complete answer right now (${why}); this did not use a free try`, "retry in a minute");
 var dayOf = (now) => now.toISOString().slice(0, 10);
