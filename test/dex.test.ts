@@ -182,7 +182,7 @@ test("market context carries the DEX price and the gap vs NAV, with a closure no
     const dex = out.body.data.dex;
     assert.equal(dex.price_usd, "151.50000000");
     assert.equal(dex.nav_premium_pct, 1, "151.5 vs NAV 150 = +1%");
-    assert.match(dex.premium_note, /Market closed/);
+    assert.match(dex.premium_note, /Outside the regular session: the NAV may still update in extended hours/);
     assert.match(dex.premium_note, /block 123/);
     // a NAV that should have updated during an open session: the gap is withheld, not computed
     const openLate = new Date("2026-11-30T19:00:00Z");

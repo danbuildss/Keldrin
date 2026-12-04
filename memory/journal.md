@@ -58,3 +58,5 @@
 2026-12-04 — Adoption speed: the 11 s pool list was stale planner statistics after a 600k-row load, not the sum itself (0.2 s with fresh statistics). Lesson: after any big backfill, refresh statistics before judging a query slow; time on a copy with ANALYZE and without. Closed the last checker loophole (writer INSERT on core reviews) after confirming the robot already writes reviews through the verifier login.
 
 2026-12-04 — Asset Check fail-closed tests. My first pass of tests all passed, which proved little: the independent review found 9 ways bad data could still give all_checks_passed, mostly where a missing or old record was read as "nothing to report" (no calendar → "no action soon"). Lesson: for every "pass", ask what evidence it rests on and how old it is; then run the new tests against the old code to show they fail.
+
+2026-12-04 — 23/5 prep. Before planning to watch the new night session, I looked at the NAV rounds we already store: the feeds have been updating overnight for weeks. Lesson: check our own data before assuming how a source behaves; the wording "the NAV is held when closed" had been wrong on weekday evenings since launch.
