@@ -12,3 +12,5 @@ __pycache__/
 *.key
 .DS_Store
 data/
+status-results.json
+weekly-results.json

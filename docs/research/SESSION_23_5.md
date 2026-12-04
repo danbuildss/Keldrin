@@ -42,10 +42,10 @@ Several of keldrin's texts said that when the market is closed "the NAV is held 
 
 The `session` values and reason codes are unchanged, so no client breaks.
 
-## Known limits (not changed; proposals for the founder)
-1. **Staleness is judged only in regular-session time.** The Asset Check text for `nav_held_market_closed` now says so. A feed that stops overnight is not flagged until the next regular session. Proposal: a second rhythm for extended hours, measured from these rounds.
-2. **Session labels.** `/v1/market/session` follows the NYSE regular-session calendar. From 6 Dec the overnight hours read "closed" while Nasdaq trades. Proposal: add an `extended_session` field (`pre` / `post` / `overnight` / `pause` / `weekend`) with the source and launch status. Keep `session` as it is.
-3. **Asset Check** keeps `market_closed` as review outside the regular session. Nothing changes until the founder decides.
+## Known limits (proposals 1 and 2 approved and built 2026-12-04, phase 3)
+1. **Staleness is judged only in regular-session time.** The Asset Check text for `nav_held_market_closed` now says so. A feed that stops overnight is not flagged until the next regular session. Proposal: a second rhythm for extended hours, measured from these rounds. **Built:** `staleness.extended` (src/lib/marketSession.ts). Limit found while building: inside their update windows the feeds are often quiet for hours (measured from the public round history to 4 Dec: longest quiet spell 2.9 h for ANTc up to ~14 h for AAPLc), so the threshold is never shorter than the longest normal quiet spell. A feed that stops for one night is therefore flagged only for the most active feeds; for slow feeds, only after a longer silence. It reads unknown until the robot's first run with this code measures the rhythm (at least 50 gaps since 1 Nov).
+2. **Session labels.** `/v1/market/session` follows the NYSE regular-session calendar. From 6 Dec the overnight hours read "closed" while Nasdaq trades. Proposal: add an `extended_session` field (`pre` / `post` / `overnight` / `pause` / `weekend`) with the source and launch status. Keep `session` as it is. **Built:** `extended_session` (adds `regular` and `holiday`) and `overnight_session.status` (`not_started` → `announced_not_confirmed` from 6 Dec 21:00 ET; set to `confirmed_live` in code only after checking a primary source).
+3. **Asset Check** keeps `market_closed` as review outside the regular session. Nothing changes until the founder decides. New: `nav_freshness` is a review (`nav_stale_extended_hours`) when the NAV is within its regular-session rhythm but past its extended-hours one.
 
 ## Observation plan for Sunday 6 Dec night
 - **Monday 7 Dec:** after the robot's run (~21:23 UTC), re-run the query below for Sunday 20:00 ET to Monday 09:30 ET. Compare it with the four previous Sunday nights:

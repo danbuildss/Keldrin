@@ -1,0 +1,1058 @@
+{
+ "schema_version": "roadmap-1",
+ "updated_at": "2026-12-04T00:00:00Z",
+ "disclaimer": "Items under Building now, Next and Exploring are plans, not promises. Dates are targets. Proposed items are not approved.",
+ "source": "https://github.com/danbuildss/Keldrin/blob/main/public/roadmap.json",
+ "items": [
+  {
+   "id": "rm-events-api",
+   "title": "Read-only API for corporate actions",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-27",
+   "target": null,
+   "why": "One list of applied and upcoming dividends and splits, with evidence.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 18af9bf",
+     "url": "https://github.com/danbuildss/Keldrin/commit/18af9bf"
+    },
+    {
+     "type": "endpoint",
+     "label": "Live: /v1/events",
+     "url": "https://usekeldrin.co/v1/events"
+    }
+   ],
+   "order": 1
+  },
+  {
+   "id": "rm-nav-history",
+   "title": "Chainlink NAV history with round ids",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-27",
+   "target": null,
+   "why": "Historical NAV that anyone can re-read onchain with getRoundData.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit b8cab6c",
+     "url": "https://github.com/danbuildss/Keldrin/commit/b8cab6c"
+    }
+   ],
+   "order": 2
+  },
+  {
+   "id": "rm-dex",
+   "title": "Onchain DEX price and verified pools",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-27",
+   "target": null,
+   "why": "DEX price at one pinned block from independently verified pools.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 4c759b9",
+     "url": "https://github.com/danbuildss/Keldrin/commit/4c759b9"
+    }
+   ],
+   "order": 3
+  },
+  {
+   "id": "rm-mcp",
+   "title": "Remote MCP server for agents",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-27",
+   "target": null,
+   "why": "Agents get a checked answer or a clear \"unknown\".",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 3e53062",
+     "url": "https://github.com/danbuildss/Keldrin/commit/3e53062"
+    },
+    {
+     "type": "page",
+     "label": "Live: /agents",
+     "url": "https://usekeldrin.co/agents"
+    }
+   ],
+   "order": 4
+  },
+  {
+   "id": "rm-cli",
+   "title": "CLI npx keldrin with onchain verify",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-27",
+   "target": null,
+   "why": "Developers can re-verify served NAV and DEX values themselves (verify-nav, verify-dex).",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 2c5b5ed",
+     "url": "https://github.com/danbuildss/Keldrin/commit/2c5b5ed"
+    }
+   ],
+   "order": 5
+  },
+  {
+   "id": "rm-x402",
+   "title": "x402 paid snapshot and report ($0.05)",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-27",
+   "target": null,
+   "why": "One complete checked answer per call; 3 free a day.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit d9c0593",
+     "url": "https://github.com/danbuildss/Keldrin/commit/d9c0593"
+    }
+   ],
+   "order": 6
+  },
+  {
+   "id": "rm-pages",
+   "title": "Explorer, Playground, Transparency",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-28",
+   "target": null,
+   "why": "Public product pages with live counts.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 8d29072",
+     "url": "https://github.com/danbuildss/Keldrin/commit/8d29072"
+    },
+    {
+     "type": "page",
+     "label": "Live: /transparency",
+     "url": "https://usekeldrin.co/transparency"
+    }
+   ],
+   "order": 7
+  },
+  {
+   "id": "rm-earnings",
+   "title": "Earnings releases from SEC 8-K item 2.02",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-28",
+   "target": null,
+   "why": "Company earnings filings, re-checked against SEC headers.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit a676748",
+     "url": "https://github.com/danbuildss/Keldrin/commit/a676748"
+    }
+   ],
+   "order": 8
+  },
+  {
+   "id": "rm-adoption",
+   "title": "Stock-paired launch adoption (Clanker v5, Bankr)",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-28",
+   "target": null,
+   "why": "Shows which stocks builders launch tokens against.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 8dbdc82",
+     "url": "https://github.com/danbuildss/Keldrin/commit/8dbdc82"
+    },
+    {
+     "type": "commit",
+     "label": "Commit ce5bb9e",
+     "url": "https://github.com/danbuildss/Keldrin/commit/ce5bb9e"
+    },
+    {
+     "type": "page",
+     "label": "Live: /adoption",
+     "url": "https://usekeldrin.co/adoption"
+    }
+   ],
+   "order": 9
+  },
+  {
+   "id": "rm-asset-check",
+   "title": "Asset Check",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-29",
+   "target": null,
+   "why": "Documented pre-execution checks in one call; never says a trade is safe.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 99e3b65",
+     "url": "https://github.com/danbuildss/Keldrin/commit/99e3b65"
+    },
+    {
+     "type": "endpoint",
+     "label": "Live: NVDAc check",
+     "url": "https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/check"
+    }
+   ],
+   "order": 10
+  },
+  {
+   "id": "rm-stockid",
+   "title": "Stock ID, Genesis Edition",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-29",
+   "target": null,
+   "why": "A card for any Base address from public chain data.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit d6baba2",
+     "url": "https://github.com/danbuildss/Keldrin/commit/d6baba2"
+    },
+    {
+     "type": "page",
+     "label": "Live: /stockid",
+     "url": "https://usekeldrin.co/stockid"
+    }
+   ],
+   "order": 11
+  },
+  {
+   "id": "rm-stockid-stats",
+   "title": "Stock ID public stats",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-29",
+   "target": null,
+   "why": "Campaign counts in public.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit fa846f4",
+     "url": "https://github.com/danbuildss/Keldrin/commit/fa846f4"
+    },
+    {
+     "type": "page",
+     "label": "Live: /stockid/stats",
+     "url": "https://usekeldrin.co/stockid/stats"
+    }
+   ],
+   "order": 12
+  },
+  {
+   "id": "rm-usage",
+   "title": "Usage measurement",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-29",
+   "target": null,
+   "why": "Honest public usage totals: requests and hashed network addresses, not people.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit ec98065",
+     "url": "https://github.com/danbuildss/Keldrin/commit/ec98065"
+    }
+   ],
+   "order": 13
+  },
+  {
+   "id": "rm-stock-cards",
+   "title": "Shareable stock cards",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-29",
+   "target": null,
+   "why": "A dated card per stock with NAV, DEX vs NAV and the next corporate action.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit c5d9160",
+     "url": "https://github.com/danbuildss/Keldrin/commit/c5d9160"
+    },
+    {
+     "type": "page",
+     "label": "Live: /stocks/NVDAc",
+     "url": "https://usekeldrin.co/stocks/NVDAc"
+    }
+   ],
+   "order": 14
+  },
+  {
+   "id": "rm-research",
+   "title": "keldrin Research editions",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-29",
+   "target": null,
+   "why": "Weekly \"State of Tokenized Equities on Base\", published only after founder review.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit d6d65fd",
+     "url": "https://github.com/danbuildss/Keldrin/commit/d6d65fd"
+    },
+    {
+     "type": "research",
+     "label": "Live: /research",
+     "url": "https://usekeldrin.co/research"
+    }
+   ],
+   "order": 15
+  },
+  {
+   "id": "rm-domain",
+   "title": "usekeldrin.co domain",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-29",
+   "target": null,
+   "why": "Own domain; the old address keeps serving the same API.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 6d6ec8e",
+     "url": "https://github.com/danbuildss/Keldrin/commit/6d6ec8e"
+    }
+   ],
+   "order": 16
+  },
+  {
+   "id": "rm-basestonk",
+   "title": "BaseStonk as the third Adoption platform",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-30",
+   "target": null,
+   "why": "Broader view of stock-paired launches on Base.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 92fcef8",
+     "url": "https://github.com/danbuildss/Keldrin/commit/92fcef8"
+    }
+   ],
+   "order": 17
+  },
+  {
+   "id": "rm-stockid-builder",
+   "title": "Stock ID Builder fix",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-30",
+   "target": null,
+   "why": "Builder only when the wallet started the launch itself; wrong cards fixed.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit fc42974",
+     "url": "https://github.com/danbuildss/Keldrin/commit/fc42974"
+    }
+   ],
+   "order": 18
+  },
+  {
+   "id": "rm-unknown-blocks",
+   "title": "Asset Check: any unknown blocks a pass",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-11-30",
+   "target": null,
+   "why": "Missing data never reads as a pass.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 6081054",
+     "url": "https://github.com/danbuildss/Keldrin/commit/6081054"
+    }
+   ],
+   "order": 19
+  },
+  {
+   "id": "rm-paper",
+   "title": "Research Paper 01",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-12-01",
+   "target": null,
+   "why": "How every fact is verified, with results and limits.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit ff434ab",
+     "url": "https://github.com/danbuildss/Keldrin/commit/ff434ab"
+    },
+    {
+     "type": "research",
+     "label": "Live: /paper",
+     "url": "https://usekeldrin.co/paper"
+    }
+   ],
+   "order": 20
+  },
+  {
+   "id": "rm-more-platforms",
+   "title": "Feel.cash and Sento as Adoption platforms",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-12-04",
+   "target": null,
+   "why": "More stock-paired launches on Base, each with its own independent verifier.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit bb51831",
+     "url": "https://github.com/danbuildss/Keldrin/commit/bb51831"
+    },
+    {
+     "type": "commit",
+     "label": "Commit 5184cae",
+     "url": "https://github.com/danbuildss/Keldrin/commit/5184cae"
+    }
+   ],
+   "order": 21
+  },
+  {
+   "id": "rm-failclosed",
+   "title": "Asset Check fails closed on missing, old or inconsistent data",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-12-04",
+   "target": null,
+   "why": "Tests for each case where one thing is wrong; none may report all checks passed.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Merged PR #88 (bafe80f)",
+     "url": "https://github.com/danbuildss/Keldrin/commit/bafe80f"
+    }
+   ],
+   "order": 22
+  },
+  {
+   "id": "rm-23-5-wording",
+   "title": "NAV wording corrected for extended hours",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-12-04",
+   "target": null,
+   "why": "keldrin's own rounds show the NAV feeds update about 24/5; texts that said the NAV is held whenever the market is closed were corrected.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Merged PR #89 (4f23a7d)",
+     "url": "https://github.com/danbuildss/Keldrin/commit/4f23a7d"
+    }
+   ],
+   "order": 23
+  },
+  {
+   "id": "rm-sec-all-issued",
+   "title": "SEC dividend declarations checked for every issued token",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-12-04",
+   "target": null,
+   "why": "The calendar now scans company filings for every issued token, not only those with past records.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Merged PR #90 (5f0829e)",
+     "url": "https://github.com/danbuildss/Keldrin/commit/5f0829e"
+    }
+   ],
+   "order": 24
+  },
+  {
+   "id": "rm-checks-uptime",
+   "title": "Automated daily and weekly data checks, with a public uptime record",
+   "column": "building",
+   "status": "building",
+   "approval": "approved",
+   "approved_on": "2026-12-04",
+   "date": null,
+   "target": "Dec 2026",
+   "why": "Every 6 hours keldrin re-checks its own numbers (sums add up, nothing overdue, no feed silent); weekly it re-reads NAV, DEX prices and SEC filings at the source. Results are stored so uptime is measured, not claimed.",
+   "proof": [],
+   "order": 1
+  },
+  {
+   "id": "rm-extended-hours",
+   "title": "Extended-hours NAV freshness and night-session label",
+   "column": "building",
+   "status": "building",
+   "approval": "approved",
+   "approved_on": "2026-12-04",
+   "date": null,
+   "target": "Dec 2026",
+   "why": "The NAV feeds update about 24/5 and Nasdaq announced overnight trading; keldrin labels the hours and checks the NAV against its own extended-hours rhythm.",
+   "proof": [],
+   "order": 2
+  },
+  {
+   "id": "rm-amount-check",
+   "title": "Amount check on applied dividends",
+   "column": "building",
+   "status": "building",
+   "approval": "approved",
+   "approved_on": "2026-12-04",
+   "date": null,
+   "target": "Dec 2026",
+   "why": "An on-time adjustment is a timing match; this also checks that the size of the change fits the declared dividend at the official NAV.",
+   "proof": [],
+   "order": 3
+  },
+  {
+   "id": "rm-roadmap-analytics",
+   "title": "Public roadmap and analytics pages",
+   "column": "building",
+   "status": "building",
+   "approval": "approved",
+   "approved_on": "2026-12-04",
+   "date": null,
+   "target": "Dec 2026",
+   "why": "Let everyone see the work and check every number at its source.",
+   "proof": [],
+   "order": 4
+  },
+  {
+   "id": "rm-error-triage",
+   "title": "Reliability triage: client errors and not-found routes",
+   "column": "next",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": "Dec 2026",
+   "why": "Many external 4xx answers are requests for routes that do not exist; each one is a broken link or a missing feature.",
+   "proof": [],
+   "order": 1
+  },
+  {
+   "id": "rm-method-log",
+   "title": "Verification method page and accuracy log v1",
+   "column": "next",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": "Dec 2026",
+   "why": "Publish how each field is checked and every correction with a date.",
+   "proof": [],
+   "order": 2
+  },
+  {
+   "id": "rm-issued-jump",
+   "title": "Explain the issued-count change (138 to 236)",
+   "column": "next",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": null,
+   "why": "Headline counts should not be read as a trend until the change between dates is explained.",
+   "proof": [],
+   "order": 3
+  },
+  {
+   "id": "rm-robinhood",
+   "title": "Robinhood Chain coverage (beta)",
+   "column": "exploring",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": null,
+   "why": "A second issuer, with corporate actions applied onchain there.",
+   "proof": [],
+   "order": 1
+  },
+  {
+   "id": "rm-webhooks",
+   "title": "Webhooks or alerts for corporate actions and stale NAV",
+   "column": "exploring",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": null,
+   "why": "Only if integrators ask for them.",
+   "proof": [],
+   "order": 2
+  },
+  {
+   "id": "rm-cross-issuer",
+   "title": "xStocks, Ondo and bStocks coverage",
+   "column": "exploring",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": null,
+   "why": "A verified record across issuers.",
+   "proof": [],
+   "order": 3
+  },
+  {
+   "id": "rm-other-issuers-base",
+   "title": "Other issuers' tokens on Base: identity handling",
+   "column": "exploring",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": null,
+   "why": "A wrong identity pass would be a product failure, so other issuers need their own identity rules first.",
+   "proof": [],
+   "order": 4
+  }
+ ],
+ "changelog": [
+  {
+   "id": "cl-2026-12-04-sec-all-issued",
+   "date": "2026-12-04",
+   "title": "SEC dividend declarations checked for every issued token",
+   "summary": "The calendar now scans company filings for every issued token, not only those with past records.",
+   "type": "data",
+   "roadmap_item_id": "rm-sec-all-issued",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Merged PR #90 (5f0829e)",
+     "url": "https://github.com/danbuildss/Keldrin/commit/5f0829e"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-12-04-failclosed",
+   "date": "2026-12-04",
+   "title": "Asset Check fails closed on missing, old or inconsistent data",
+   "summary": "Tests for each case where one thing is wrong; none may report all checks passed.",
+   "type": "fix",
+   "roadmap_item_id": "rm-failclosed",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Merged PR #88 (bafe80f)",
+     "url": "https://github.com/danbuildss/Keldrin/commit/bafe80f"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-12-04-23-5-wording",
+   "date": "2026-12-04",
+   "title": "NAV wording corrected for extended hours",
+   "summary": "keldrin's own rounds show the NAV feeds update about 24/5; texts that said the NAV is held whenever the market is closed were corrected.",
+   "type": "fix",
+   "roadmap_item_id": "rm-23-5-wording",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Merged PR #89 (4f23a7d)",
+     "url": "https://github.com/danbuildss/Keldrin/commit/4f23a7d"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-12-04-more-platforms",
+   "date": "2026-12-04",
+   "title": "Feel.cash and Sento as Adoption platforms",
+   "summary": "More stock-paired launches on Base, each with its own independent verifier.",
+   "type": "data",
+   "roadmap_item_id": "rm-more-platforms",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit bb51831",
+     "url": "https://github.com/danbuildss/Keldrin/commit/bb51831"
+    },
+    {
+     "type": "commit",
+     "label": "Commit 5184cae",
+     "url": "https://github.com/danbuildss/Keldrin/commit/5184cae"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-12-01-paper",
+   "date": "2026-12-01",
+   "title": "Research Paper 01",
+   "summary": "How every fact is verified, with results and limits.",
+   "type": "docs",
+   "roadmap_item_id": "rm-paper",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit ff434ab",
+     "url": "https://github.com/danbuildss/Keldrin/commit/ff434ab"
+    },
+    {
+     "type": "research",
+     "label": "Live: /paper",
+     "url": "https://usekeldrin.co/paper"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-30-unknown-blocks",
+   "date": "2026-11-30",
+   "title": "Asset Check: any unknown blocks a pass",
+   "summary": "Missing data never reads as a pass.",
+   "type": "fix",
+   "roadmap_item_id": "rm-unknown-blocks",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 6081054",
+     "url": "https://github.com/danbuildss/Keldrin/commit/6081054"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-30-stockid-builder",
+   "date": "2026-11-30",
+   "title": "Stock ID Builder fix",
+   "summary": "Builder only when the wallet started the launch itself; wrong cards fixed.",
+   "type": "fix",
+   "roadmap_item_id": "rm-stockid-builder",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit fc42974",
+     "url": "https://github.com/danbuildss/Keldrin/commit/fc42974"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-30-basestonk",
+   "date": "2026-11-30",
+   "title": "BaseStonk as the third Adoption platform",
+   "summary": "Broader view of stock-paired launches on Base.",
+   "type": "data",
+   "roadmap_item_id": "rm-basestonk",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 92fcef8",
+     "url": "https://github.com/danbuildss/Keldrin/commit/92fcef8"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-29-usage",
+   "date": "2026-11-29",
+   "title": "Usage measurement",
+   "summary": "Honest public usage totals: requests and hashed network addresses, not people.",
+   "type": "feature",
+   "roadmap_item_id": "rm-usage",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit ec98065",
+     "url": "https://github.com/danbuildss/Keldrin/commit/ec98065"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-29-stockid-stats",
+   "date": "2026-11-29",
+   "title": "Stock ID public stats",
+   "summary": "Campaign counts in public.",
+   "type": "feature",
+   "roadmap_item_id": "rm-stockid-stats",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit fa846f4",
+     "url": "https://github.com/danbuildss/Keldrin/commit/fa846f4"
+    },
+    {
+     "type": "page",
+     "label": "Live: /stockid/stats",
+     "url": "https://usekeldrin.co/stockid/stats"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-29-stockid",
+   "date": "2026-11-29",
+   "title": "Stock ID, Genesis Edition",
+   "summary": "A card for any Base address from public chain data.",
+   "type": "feature",
+   "roadmap_item_id": "rm-stockid",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit d6baba2",
+     "url": "https://github.com/danbuildss/Keldrin/commit/d6baba2"
+    },
+    {
+     "type": "page",
+     "label": "Live: /stockid",
+     "url": "https://usekeldrin.co/stockid"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-29-stock-cards",
+   "date": "2026-11-29",
+   "title": "Shareable stock cards",
+   "summary": "A dated card per stock with NAV, DEX vs NAV and the next corporate action.",
+   "type": "feature",
+   "roadmap_item_id": "rm-stock-cards",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit c5d9160",
+     "url": "https://github.com/danbuildss/Keldrin/commit/c5d9160"
+    },
+    {
+     "type": "page",
+     "label": "Live: /stocks/NVDAc",
+     "url": "https://usekeldrin.co/stocks/NVDAc"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-29-research",
+   "date": "2026-11-29",
+   "title": "keldrin Research editions",
+   "summary": "Weekly \"State of Tokenized Equities on Base\", published only after founder review.",
+   "type": "docs",
+   "roadmap_item_id": "rm-research",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit d6d65fd",
+     "url": "https://github.com/danbuildss/Keldrin/commit/d6d65fd"
+    },
+    {
+     "type": "research",
+     "label": "Live: /research",
+     "url": "https://usekeldrin.co/research"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-29-domain",
+   "date": "2026-11-29",
+   "title": "usekeldrin.co domain",
+   "summary": "Own domain; the old address keeps serving the same API.",
+   "type": "feature",
+   "roadmap_item_id": "rm-domain",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 6d6ec8e",
+     "url": "https://github.com/danbuildss/Keldrin/commit/6d6ec8e"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-29-asset-check",
+   "date": "2026-11-29",
+   "title": "Asset Check",
+   "summary": "Documented pre-execution checks in one call; never says a trade is safe.",
+   "type": "feature",
+   "roadmap_item_id": "rm-asset-check",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 99e3b65",
+     "url": "https://github.com/danbuildss/Keldrin/commit/99e3b65"
+    },
+    {
+     "type": "endpoint",
+     "label": "Live: NVDAc check",
+     "url": "https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/check"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-28-pages",
+   "date": "2026-11-28",
+   "title": "Explorer, Playground, Transparency",
+   "summary": "Public product pages with live counts.",
+   "type": "feature",
+   "roadmap_item_id": "rm-pages",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 8d29072",
+     "url": "https://github.com/danbuildss/Keldrin/commit/8d29072"
+    },
+    {
+     "type": "page",
+     "label": "Live: /transparency",
+     "url": "https://usekeldrin.co/transparency"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-28-earnings",
+   "date": "2026-11-28",
+   "title": "Earnings releases from SEC 8-K item 2.02",
+   "summary": "Company earnings filings, re-checked against SEC headers.",
+   "type": "data",
+   "roadmap_item_id": "rm-earnings",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit a676748",
+     "url": "https://github.com/danbuildss/Keldrin/commit/a676748"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-28-adoption",
+   "date": "2026-11-28",
+   "title": "Stock-paired launch adoption (Clanker v5, Bankr)",
+   "summary": "Shows which stocks builders launch tokens against.",
+   "type": "feature",
+   "roadmap_item_id": "rm-adoption",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 8dbdc82",
+     "url": "https://github.com/danbuildss/Keldrin/commit/8dbdc82"
+    },
+    {
+     "type": "commit",
+     "label": "Commit ce5bb9e",
+     "url": "https://github.com/danbuildss/Keldrin/commit/ce5bb9e"
+    },
+    {
+     "type": "page",
+     "label": "Live: /adoption",
+     "url": "https://usekeldrin.co/adoption"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-27-x402",
+   "date": "2026-11-27",
+   "title": "x402 paid snapshot and report ($0.05)",
+   "summary": "One complete checked answer per call; 3 free a day.",
+   "type": "feature",
+   "roadmap_item_id": "rm-x402",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit d9c0593",
+     "url": "https://github.com/danbuildss/Keldrin/commit/d9c0593"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-27-nav-history",
+   "date": "2026-11-27",
+   "title": "Chainlink NAV history with round ids",
+   "summary": "Historical NAV that anyone can re-read onchain with getRoundData.",
+   "type": "feature",
+   "roadmap_item_id": "rm-nav-history",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit b8cab6c",
+     "url": "https://github.com/danbuildss/Keldrin/commit/b8cab6c"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-27-mcp",
+   "date": "2026-11-27",
+   "title": "Remote MCP server for agents",
+   "summary": "Agents get a checked answer or a clear \"unknown\".",
+   "type": "feature",
+   "roadmap_item_id": "rm-mcp",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 3e53062",
+     "url": "https://github.com/danbuildss/Keldrin/commit/3e53062"
+    },
+    {
+     "type": "page",
+     "label": "Live: /agents",
+     "url": "https://usekeldrin.co/agents"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-27-events-api",
+   "date": "2026-11-27",
+   "title": "Read-only API for corporate actions",
+   "summary": "One list of applied and upcoming dividends and splits, with evidence.",
+   "type": "feature",
+   "roadmap_item_id": "rm-events-api",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 18af9bf",
+     "url": "https://github.com/danbuildss/Keldrin/commit/18af9bf"
+    },
+    {
+     "type": "endpoint",
+     "label": "Live: /v1/events",
+     "url": "https://usekeldrin.co/v1/events"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-27-dex",
+   "date": "2026-11-27",
+   "title": "Onchain DEX price and verified pools",
+   "summary": "DEX price at one pinned block from independently verified pools.",
+   "type": "feature",
+   "roadmap_item_id": "rm-dex",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 4c759b9",
+     "url": "https://github.com/danbuildss/Keldrin/commit/4c759b9"
+    }
+   ]
+  },
+  {
+   "id": "cl-2026-11-27-cli",
+   "date": "2026-11-27",
+   "title": "CLI npx keldrin with onchain verify",
+   "summary": "Developers can re-verify served NAV and DEX values themselves (verify-nav, verify-dex).",
+   "type": "feature",
+   "roadmap_item_id": "rm-cli",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 2c5b5ed",
+     "url": "https://github.com/danbuildss/Keldrin/commit/2c5b5ed"
+    }
+   ]
+  }
+ ]
+}

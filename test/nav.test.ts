@@ -245,6 +245,19 @@ test("stats: overlap and decimals-conflict rounds are not official; in-session g
   assert.equal(s.official_rounds, 3, "phase-2 rounds from 15:25 on");
   assert.equal(s.overlap_rounds_excluded, 2, "phase-2 rounds at 15:05 and 15:15");
   assert.equal(s.max_in_session_gap_s, 600);
+  // phase 3: the same gaps sit inside one extended update window; too few to call a rhythm (p99 needs 50)
+  assert.equal(s.extended_gaps, 2);
+  assert.equal(s.max_extended_gap_s, 600);
+  assert.equal(s.p99_extended_gap_s, null);
+  await db.close();
+});
+
+test("stats (phase 3): with 50+ gaps inside update windows the extended-hours rhythm is measured", async () => {
+  const { db, rows } = await seeded([{ phase: 1, n: 60, agg: AGG1 }], onePhase);
+  await insertRounds(db, rows, "2026-11-30T00:00:00Z", 1n);
+  const s = await computeNavStats(db, FEED);
+  assert.ok(s.extended_gaps >= 50, String(s.extended_gaps));
+  assert.equal(s.p99_extended_gap_s, 600);
   await db.close();
 });
 

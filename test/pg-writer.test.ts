@@ -187,3 +187,26 @@ test("reader role: usage records are append-only through request_log; totals rea
     await admin.end();
   }
 });
+
+test("status checks (phase 3): the robot stores results only through status_check_record; readers read them", { skip: !ADMIN && "set KELDRIN_TEST_PG_ADMIN to run" }, async () => {
+  const { admin, readerUrl, writerUrl } = await setup();
+  const r = openPg(readerUrl + "?sslmode=disable");
+  const w = openPgWriter(writerUrl + "?sslmode=disable");
+  const { recordRun } = await import("../src/ops/statusRecord.ts");
+  try {
+    const run = { checked_at: "", metrics: { assets_issued: 236 }, results: [{ name: "coverage adds up", ok: true, detail: "236 + 242 = 478" }] };
+    await recordRun(w, "gh-10-1", "status", run);
+    const second = await recordRun(w, "gh-11-1", "status", { ...run, metrics: { assets_issued: 237 } });
+    assert.equal(second.at(-1)!.detail, "236 -> 237", "the writer reads the previous value through status_check_last_value");
+    assert.equal((await r.query<{ n: number }>("SELECT count(*)::int AS n FROM status_checks")).rows[0].n, 6, "2 runs x (check + jump check + run stored)");
+    await assert.rejects(w.query("INSERT INTO status_checks (run_id, kind, name, ok) VALUES ('gh-12-1','status','x',true)"), "no direct insert");
+    await assert.rejects(w.query("UPDATE status_checks SET ok = true"), "no update");
+    await assert.rejects(w.query("DELETE FROM status_checks"), "no delete");
+    await assert.rejects(w.query("SELECT * FROM status_checks"), "the writer has no direct read either");
+    await assert.rejects(r.query("SELECT status_check_record('gh-13-1','status','x',true,'',null)"), "the reader cannot store results");
+  } finally {
+    await r.close();
+    await w.close();
+    await admin.end();
+  }
+});

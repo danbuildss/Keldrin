@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin analytics · every number, with its source</title>
+<meta name="description" content="Every public keldrin metric with its definition, source, last update and how to check it yourself: coverage, verified data, corporate-action timing, NAV freshness, uptime, usage and Stock ID.">
+<meta property="og:title" content="keldrin analytics · every number, with its source">
+<meta property="og:description" content="Every public keldrin metric with its definition, source, last update and how to check it yourself: coverage, verified data, corporate-action timing, NAV freshness, uptime, usage and Stock ID.">
+<link rel="canonical" href="https://usekeldrin.co/analytics">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/analytics">
+<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: Know a tokenized stock is real before you act on it. Agents and apps trade tokenized stocks on Base; keldrin checks every fact first, with proof.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<nav id="nav"></nav>
+<style>
+.mc{border:1px solid var(--line);padding:14px;background:#fff;min-width:0}
+.mc b{display:block;font-size:26px;letter-spacing:-.02em;font-weight:600;color:var(--blue);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mc .lbl{font-family:var(--mono);font-size:11px;color:var(--mute);text-transform:uppercase}
+.mc .upd{font-size:11px;color:var(--mute);margin-top:4px}
+.mc details{margin-top:8px;font-size:12px;color:#444;line-height:1.5}
+.mc details p{margin:6px 0 0}
+.mc .cav{font-size:12px;color:var(--warn);margin-top:6px}
+.sec h2{font-size:17px;margin:0 0 12px}
+.jump{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;margin-top:12px}
+@media(max-width:520px){.jump{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:nowrap;overflow-x:auto}}
+svg text{font-family:var(--mono);font-size:11px}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+</style>
+<main class="wrap">
+<section class="rv"><span class="label">Analytics</span><h1>Every number, with its source.</h1>
+<p class="lead">Counts from keldrin's own records, each with its definition, source and how to check it. Small numbers are shown as they are.</p>
+<p class="note" style="margin-top:10px"><span id="asof">loading…</span> <button type="button" id="refresh" style="font-family:var(--mono);font-size:12px;margin-left:8px">Refresh</button> <span id="checks"></span></p>
+<nav class="jump" aria-label="Analytics sections"><a href="#coverage">Coverage</a><a href="#verified">Verified</a><a href="#actions">Actions</a><a href="#freshness">Freshness</a><a href="#usage">Usage</a><a href="#stockid">Stock ID</a><a href="#verify">Verify</a><a href="#limits">Limits</a></nav></section>
+<div id="out"><p class="skeleton">loading live records…</p></div>
+<section class="sec" id="verify" aria-labelledby="hv" style="padding-top:0"><div class="panel"><h2 id="hv">Check it yourself</h2><ul class="note" style="margin:8px 0 0 18px;line-height:1.8">
+<li><span class="mono">npx keldrin verify-nav NVDAc</span>: re-reads served NAV rounds onchain with <span class="mono">getRoundData</span> and compares every field.</li>
+<li><span class="mono">npx keldrin verify-dex NVDAc</span>: re-reads the main pool's price onchain at the same block.</li>
+<li>Each corporate action on <a href="/v1/events">/v1/events</a> links its SEC filing and its onchain transaction on Basescan.</li>
+<li>Raw sources: <a href="/v1/analytics">/v1/analytics</a> · <a href="/v1/stats">/v1/stats</a> · <a href="/health">/health</a> · <a href="/v1/overview">/v1/overview</a> · <a href="/v1/stockid/stats">/v1/stockid/stats</a> · the short view stays on <a href="/transparency">/transparency</a>.</li></ul></div></section>
+<section class="sec" id="limits" aria-labelledby="hl" style="padding-top:0"><div class="panel"><h2 id="hl">What these numbers do not say</h2><ul class="note" style="margin:8px 0 0 18px;line-height:1.8">
+<li>Requests and hashed network addresses are not people; answers served from the CDN cache are not counted.</li>
+<li>"Applied on the payable date" is a timing match; the amount check on each event says whether the size fits.</li>
+<li>"All checks passed" counts keldrin's own status-check runs; a run fails if any check fails, including data checks such as a late corporate action. A run that did not happen is not counted.</li>
+<li>The NAV is Chainlink's published reference per token, not a live equity price. Facts with provenance, not investment advice.</li></ul></div></section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, getJson, nav, basescan, short } from "/site.js";
+nav("Analytics");
+const n = (v) => (typeof v === "number" ? v.toLocaleString("en-US") : v == null ? null : String(v));
+const both = (iso) => {
+  if (!iso) return "unknown";
+  const t = new Date(iso); if (isNaN(t)) return esc(iso);
+  const f = (tz) => t.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz });
+  return `${f("UTC")} UTC (${f("Africa/Lagos").split(", ").pop()} WAT)`;
+};
+const src = (p) => `<a href="${esc(p.split("#")[0])}">${esc(p)}</a>`;
+// one metric card: value, label, definition, source, last updated, verify line, optional caveat
+const card = (m) => {
+  const v = m.value === null || m.value === undefined ? `<b style="color:var(--mute);font-size:15px">${esc(m.missing || "unavailable right now")}</b>` : `<b>${esc(m.value)}</b>`;
+  return `<div class="mc">${v}<span class="lbl">${esc(m.label)}</span><div class="upd">Updated ${m.updated}</div>${m.caveat ? `<div class="cav">${esc(m.caveat)}</div>` : ""}<details><summary>What this means</summary><p>${esc(m.def)}</p><p>Source: ${m.source}</p><p>Verify: ${m.verify}</p></details></div>`;
+};
+const sec = (id, title, cards, extra = "") => `<section class="sec" id="${id}" aria-labelledby="h-${id}" style="padding-top:0"><h2 id="h-${id}">${esc(title)}</h2>${extra}<div class="grid g4">${cards.join("")}</div></section>`;
+const down = (s) => (s && s.value === null && s.unavailable_reason ? s.unavailable_reason : null);
+function timingBar(c) {
+  const parts = [["on the payable date", c.applied_on_payable_date, "var(--good)"], ["late", c.late, "var(--bad)"], ["no dated declaration", c.applied_no_dated_declaration, "var(--mute)"]];
+  const total = parts.reduce((a, p) => a + p[1], 0);
+  if (!total) return "";
+  let x = 0;
+  const rects = parts.map(([l, v, col]) => { const w = (v / total) * 100; const r = `<rect x="${x}%" y="0" width="${w}%" height="22" fill="${col}"><title>${esc(l)}: ${v}</title></rect>`; x += w; return r; }).join("");
+  return `<figure style="margin:0 0 14px"><svg width="100%" height="22" role="img" aria-label="Applied corporate actions by timing: ${parts.map((p) => `${p[1]} ${p[0]}`).join(", ")}">${rects}</svg><figcaption class="note">${parts.map((p) => `${p[1]} ${esc(p[0])}`).join(" · ")}</figcaption></figure>`;
+}
+function seriesChart(days) {
+  if (!Array.isArray(days) || !days.length) return "";
+  const max = Math.max(1, ...days.map((d) => d.n ?? 0));
+  const w = 100 / days.length;
+  const bars = days.map((d, i) => { const v = d.n ?? 0; const h = (v / max) * 140; return `<rect x="${i * w}%" y="${150 - h}" width="${w * 0.8}%" height="${h}" fill="var(--blue)"><title>${esc(d.t ?? "")}: ${v}</title></rect>`; }).join("");
+  return `<figure style="margin:0 0 14px"><svg width="100%" height="160" role="img" aria-label="Stock ID cards generated per UTC day, last ${days.length} days, peak ${max}">${bars}<text x="0" y="158">${esc(days[0].t ?? "")}</text><text x="100%" y="158" text-anchor="end">${esc(days.at(-1).t ?? "")}</text></svg><figcaption class="note">Cards generated per UTC day (zero-filled; includes team testing).</figcaption></figure>`;
+}
+async function load() {
+  $("#refresh").disabled = true;
+  const [a, sid] = await Promise.all([getJson("/v1/analytics"), getJson("/v1/stockid/stats")]);
+  $("#refresh").disabled = false;
+  if (!a.ok) {
+    $("#asof").textContent = "";
+    $("#out").innerHTML = `<section style="padding-top:0"><p class="note">Live records are unavailable right now (${esc(a.body?.error?.code || a.status)}). Nothing is shown rather than a guess. Try <a href="/v1/stats">/v1/stats</a> or <a href="/health">/health</a>.</p></section>`;
+    return;
+  }
+  const d = a.body.data, at = a.body.meta?.as_of, upd = both(at);
+  $("#asof").innerHTML = `As of ${upd}.`;
+  const inv = d.checks?.invariants ?? [];
+  $("#checks").textContent = inv.length ? `Consistency checks: ${inv.filter((i) => i.pass === true).length}/${inv.length} pass${inv.some((i) => i.pass === false) ? " (see below)" : ""}.` : "";
+  const cv = d.coverage, vd = d.verified_data, ca = d.corporate_actions, fr = d.freshness, up = d.uptime, us = d.usage, pay = d.payments, ig = d.integrations, st = d.stockid;
+  const runAt = vd?.research_runs?.last_finished_at;
+  const out = [];
+  out.push(sec("coverage", "A. Coverage", down(cv) ? [card({ label: "coverage", value: null, missing: down(cv), def: "", source: src("/v1/stats"), updated: upd, verify: "" })] : [
+    card({ label: "Tokenized stocks tracked", value: n(cv.tracked.value), def: "Tokens in Coinbase's registry for tokenized stocks on Base that keldrin tracks and identity-checks, issued or not.", source: src(cv.tracked.source), updated: both(runAt), verify: "Compare with Coinbase's published token list; count the rows of /v1/assets." }),
+    card({ label: "Issued", value: n(cv.issued.value), caveat: cv.issued.note, def: "Tracked tokens with total supply above zero onchain (tokens exist).", source: src(cv.issued.source), updated: both(runAt), verify: "totalSupply() of each token contract on Basescan; count supply_state = issued in /v1/assets." }),
+    card({ label: "Registered, not issued", value: n(cv.registered_not_issued.value), def: "In the registry, but total supply is zero: nothing can be held or traded yet.", source: src(cv.registered_not_issued.source), updated: both(runAt), verify: "Issued + registered, not issued = tracked (consistency check above)." }),
+    card({ label: "Coverage levels", value: down(cv.levels) ? null : `${n(cv.levels.full)} · ${n(cv.levels.market)} · ${n(cv.levels.identity)}`, missing: down(cv.levels), def: "full · market · identity. full = verified NAV, risk, market context and corporate actions; market = verified DEX pools, no verified NAV; identity = contract checked against the registry." + (cv.levels?.unverified || cv.levels?.unknown ? ` Also ${cv.levels.unverified} unverified, ${cv.levels.unknown} unknown.` : ""), source: src("/v1/assets"), updated: upd, verify: "Count coverage_level per token in /v1/assets." }),
+  ]));
+  out.push(sec("verified", "B. Verified data", down(vd) ? [card({ label: "verified data", value: null, missing: down(vd), def: "", source: src("/v1/stats"), updated: upd, verify: "" })] : [
+    card({ label: "NAV feeds independently confirmed", value: `${n(vd.nav_feeds.independently_confirmed)} / ${n(vd.nav_feeds.total)}`, def: "Chainlink NAV feeds keldrin serves, each re-checked through a second RPC provider.", source: src("/v1/stats#nav_feeds"), updated: both(runAt), verify: "npx keldrin verify-nav NVDAc; the Chainlink feed page." }),
+    card({ label: "NAV rounds indexed", value: n(vd.nav_rounds_indexed.count), def: `Official Chainlink rounds stored with feed, phase and round id${vd.nav_rounds_indexed.first ? `, from ${vd.nav_rounds_indexed.first.slice(0, 10)} to ${String(vd.nav_rounds_indexed.last).slice(0, 10)}` : ""}.`, source: src("/v1/stats#nav_rounds_indexed"), updated: both(runAt), verify: "getRoundData on the feed proxy (Basescan, Read contract)." }),
+    card({ label: "Verified DEX pools", value: n(vd.dex_pools_verified.count), def: `Pools re-derived from canonical factories with a latest CONFIRMED review, across ${n(vd.dex_pools_verified.tokens)} tokens (of ${n(vd.dex_pools_verified.discovered)} pools discovered).`, source: src("/v1/stats#dex_pools_verified"), updated: both(runAt), verify: "npx keldrin verify-dex NVDAc; the pool address on Basescan." }),
+    card({ label: "Research runs ok", value: `${n(vd.research_runs.ok)} / ${n(vd.research_runs.total)}`, def: `Daily robot runs that finished with outcome ok. Last: ${vd.research_runs.last_outcome ?? "unknown"}.`, source: src("/health"), updated: both(runAt), verify: "/health last_run.outcome; the GitHub Actions run history." }),
+  ]));
+  out.push(sec("actions", "C. Corporate actions", down(ca) ? [card({ label: "corporate actions", value: null, missing: down(ca), def: "", source: src("/v1/events"), updated: upd, verify: "" })] : [
+    card({ label: "Confirmed records", value: n(ca.confirmed_records), def: "Records matched to evidence and confirmed by the independent verifier.", source: src("/v1/stats#corporate_action_records_confirmed"), updated: both(runAt), verify: "/v1/actions/{record_id} evidence; the multiplier event on Basescan." }),
+    card({ label: "Applied on the payable date", value: n(ca.applied_on_payable_date), caveat: ca.amount_does_not_fit ? `${ca.amount_does_not_fit} applied dividend(s) whose multiplier change does not fit the declared amount at the NAV` : null, def: "Applied onchain on the company's declared payable date (verified_matched). A timing match.", source: src("/v1/events?status=verified_matched"), updated: both(runAt), verify: "Each event's onchain_tx on Basescan against its payable_date and SEC filing." }),
+    card({ label: "Late", value: n(ca.late), def: "Applied onchain more than a day after the declared payable date." + (ca.late_items?.length ? " " + ca.late_items.map((e) => `${e.ticker}: payable ${e.payable_date}, applied ${String(e.adjusted_at).slice(0, 10)}`).join("; ") : ""), source: src("/v1/events?status=late"), updated: both(runAt), verify: ca.late_items?.length ? ca.late_items.filter((e) => e.onchain_tx).map((e) => `<a href="${basescan("tx", esc(e.onchain_tx))}" target="_blank" rel="noopener">${esc(e.ticker)} ${esc(short(e.onchain_tx))}</a>`).join(", ") || "onchain_tx on Basescan" : "onchain_tx on Basescan" }),
+    card({ label: "Applied, no dated declaration", value: n(ca.applied_no_dated_declaration), def: "Applied onchain and verified, but no dated company declaration was matched (confirmed_onchain).", source: src("/v1/events?status=confirmed_onchain"), updated: both(runAt), verify: "The event's onchain_tx on Basescan." }),
+    card({ label: "Upcoming (next 30 days)", value: n(ca.upcoming_30d), caveat: ca.announced_no_date ? `plus ${ca.announced_no_date} announced with no expected date yet` : null, def: "Announced corporate actions with an expected date in the next 30 days, not yet applied.", source: src("/v1/events?within_days=30"), updated: both(runAt), verify: "The SEC filing link on each event." }),
+    card({ label: "Overdue, not applied", value: n(ca.overdue_not_applied), def: "More than one day past the payable date (the robot checks once a day) with no confirmed onchain adjustment yet. 0 is a real value.", source: src("/v1/events?within_days=0"), updated: both(runAt), verify: "The token's multiplier on Basescan." }),
+  ], timingBar(ca)));
+  const counts = fr && !down(fr) ? Object.entries(fr.nav_staleness_counts).map(([k, v]) => `${v} ${k}`).join(" · ") : null;
+  const ext = fr && !down(fr) ? Object.entries(fr.nav_extended_staleness_counts ?? {}).map(([k, v]) => `${v} ${k}`).join(" · ") : null;
+  out.push(sec("freshness", "D. Freshness and reliability", [
+    card({ label: "Last research run", value: runAt ? esc(vd.research_runs.last_outcome ?? "unknown") : null, def: "When the daily robot last finished and its outcome. The status checker alerts when it is older than 30 h.", source: src("/health"), updated: both(runAt), verify: "/health last_run." }),
+    card({ label: "NAV freshness by feed", value: counts ? esc(counts) : null, missing: down(fr), caveat: ext ? `Extended hours: ${ext}` : null, def: "Each verified feed judged in NYSE trading time against its own rhythm (fresh / expected_closed / unexpectedly_stale / unknown), and separately against its extended-hours rhythm.", source: src("/v1/overview"), updated: both(fr?.overview_as_of ?? at), verify: "market-context per stock; the round time on the Chainlink proxy." }),
+    card({ label: "US market session", value: fr?.session ? esc(`${fr.session.session}${fr.session.extended_session ? " · " + fr.session.extended_session : ""}`) : null, missing: down(fr), def: `Regular session (NYSE calendar) and the time-of-day label around it. Overnight session (Nasdaq and NYSE Arca 23/5): ${esc(fr?.session?.overnight_session?.status ?? "unknown")}; announced for 6 Dec 2026 21:00 ET (7 Dec 03:00 WAT) pending SIP readiness.`, source: src("/v1/market/session"), updated: upd, verify: "The NYSE holiday calendar; the Nasdaq 23/5 page." }),
+    card({ label: "All checks passed (30 days)", value: up?.status === "measured" ? `${up.value}%` : null, missing: "not yet measured", caveat: up?.status === "measured" ? `${up.runs_all_passed} of ${up.runs} status-check runs fully passed since ${String(up.first_run).slice(0, 10)}` : up?.reason ?? null, def: up?.method ?? "Share of status-check runs in which every check passed.", source: src("/v1/analytics#uptime"), updated: up?.last_run ? both(up.last_run) : upd, verify: "The keldrin status workflow run history on GitHub." }),
+    card({ label: "External server errors (5xx)", value: us && !down(us) ? n(us.external_errors) : null, missing: down(us), def: `External requests answered with 5xx in the last ${us?.window_days ?? 7} days.`, source: src("/v1/stats#usage"), updated: upd, verify: "Private request log (team only)." }),
+    card({ label: "External client errors (4xx)", value: us && !down(us) ? n(us.external_client_errors) : null, missing: down(us), def: "External requests answered with 4xx, including requests for routes that do not exist (not counting payment-required 402).", source: src("/v1/stats#usage"), updated: upd, verify: "Private request log (team only)." }),
+  ]));
+  out.push(sec("usage", "E. Usage", down(us) ? [card({ label: "usage", value: null, missing: down(us), def: "", source: src("/v1/stats#usage"), updated: upd, verify: "" })] : [
+    card({ label: `External API requests (${us.window_days} days)`, value: n(us.requests_external), caveat: "Requests, not people.", def: "Requests that reached the API from outside, excluding keldrin's own checks and its website. CDN-cached answers are not counted.", source: src("/v1/stats#usage"), updated: upd, verify: "Private request log (team only)." }),
+    card({ label: "External clients, approx.", value: n(us.external_clients_approx), caveat: "Hashed network addresses, not people.", def: "Distinct hashed network addresses.", source: src("/v1/stats#usage"), updated: upd, verify: "Private request log (team only)." }),
+    card({ label: "Returning clients, approx.", value: n(us.returning_external_clients_approx), def: "External hashed addresses seen on 2 or more days.", source: src("/v1/stats#usage"), updated: upd, verify: "Private request log (team only)." }),
+    card({ label: "MCP tool calls (external)", value: n(us.external_mcp_tool_calls), def: "External calls to keldrin's MCP tools.", source: src("/v1/stats#usage"), updated: upd, verify: "Private request log (team only)." }),
+    card({ label: "Requests to routes that do not exist", value: n(us.not_found_requests), missing: us.not_found_unavailable_reason ? "not published this window" : undefined, caveat: us.not_found_unavailable_reason ?? null, def: "Demand for something that is not there, or broken links elsewhere.", source: src("/v1/stats#usage"), updated: upd, verify: "Private request log (team only)." }),
+    card({ label: "x402 payments", value: pay && !down(pay) ? `${n(pay.x402_payments)} · ${n(pay.external_payments)} external` : null, missing: down(pay), def: "Paid $0.05 calls counted onchain. Payments from keldrin's own wallets are internal tests, not revenue.", source: src("/v1/stats#x402_payments"), updated: pay?.counted_at ? both(pay.counted_at) : upd, verify: "The transaction hashes on /transparency, on Basescan." }),
+    card({ label: "Confirmed external integrations", value: ig && !down(ig) ? n(ig.confirmed_external_integrations) : null, missing: down(ig), def: "Integrations confirmed in writing by the other team.", source: src("/v1/stats#confirmed_external_integrations"), updated: upd, verify: "Written confirmation from that team." }),
+  ]));
+  out.push(sec("stockid", "F. Stock ID", down(st) ? [card({ label: "Stock ID", value: null, missing: down(st), def: "", source: src("/v1/stockid/stats"), updated: upd, verify: "" })] : [
+    card({ label: "Cards generated", value: n(st.cards_generated), caveat: "Includes team testing.", def: `Stock ID cards generated since ${String(st.since ?? "").slice(0, 10) || "the start"}.`, source: src("/v1/stockid/stats"), updated: upd, verify: "/stockid/stats." }),
+    card({ label: "Share-button clicks", value: n(st.share_clicks), caveat: "Clicks, not confirmed posts.", def: "Clicks on the share button.", source: src("/v1/stockid/stats"), updated: upd, verify: "/stockid/stats." }),
+    card({ label: "Downloads", value: n(st.downloads), def: "Card image downloads.", source: src("/v1/stockid/stats"), updated: upd, verify: "/stockid/stats." }),
+    card({ label: "Page views", value: n(st.page_views), def: "Stock ID page views counted by the campaign counter.", source: src("/v1/stockid/stats"), updated: upd, verify: "/stockid/stats." }),
+  ], sid.ok ? seriesChart(sid.body?.data?.series?.days) : ""));
+  if (inv.some((i) => i.pass === false)) out.unshift(`<section style="padding-top:0"><p class="note" style="color:var(--bad)">Consistency check failed: ${inv.filter((i) => i.pass === false).map((i) => esc(i.rule)).join("; ")}. The numbers below are shown as stored.</p></section>`);
+  $("#out").innerHTML = out.join("");
+}
+$("#refresh").onclick = load;
+load();
+</script>
+</body>
+</html>

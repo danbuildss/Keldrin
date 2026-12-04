@@ -15,7 +15,7 @@ No new collectors, tables or infrastructure.
 | identity | identity_verified | | identity_mismatch | identity_not_checked, identity_stale (record older than 72 h) | |
 | issuance | issued | | registered_not_issued | supply_unknown | |
 | nav_feed | nav_feed_verified | | | no_nav_feed | |
-| nav_freshness | nav_fresh, nav_held_market_closed | nav_unexpectedly_stale | | nav_freshness_unknown | |
+| nav_freshness | nav_fresh, nav_held_market_closed | nav_unexpectedly_stale, nav_stale_extended_hours (phase 3) | | nav_freshness_unknown | |
 | market_session | market_open | market_closed | | market_calendar_not_covered | |
 | dex_price | dex_price_verified | | | no_verified_dex_price | |
 | nav_dex_gap | gap_within_threshold (≤ 2%) | gap_over_threshold | | gap_unavailable | |

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin roadmap · what we shipped, and what is next</title>
+<meta name="description" content="A public record of keldrin's work: what shipped (each with a commit or live link), what is being built, and what comes next. Plans, not promises.">
+<meta property="og:title" content="keldrin roadmap · what we shipped, and what is next">
+<meta property="og:description" content="A public record of keldrin's work: what shipped (each with a commit or live link), what is being built, and what comes next. Plans, not promises.">
+<link rel="canonical" href="https://usekeldrin.co/roadmap">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/roadmap">
+<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: Know a tokenized stock is real before you act on it. Agents and apps trade tokenized stocks on Base; keldrin checks every fact first, with proof.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<nav id="nav"></nav>
+<style>
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start}
+@media(max-width:1100px){.board{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.board{grid-template-columns:1fr}.jump{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:8px 0;display:flex!important;gap:14px;overflow-x:auto}}
+.jump{display:none;font-family:var(--mono);font-size:12px}
+.col h2{font-size:15px;margin:0 0 10px}
+.card{border:1px solid var(--line);padding:14px;background:#fff;margin-bottom:12px}
+.card h3{font-size:14px;margin:6px 0 6px;line-height:1.35}
+.card p{font-size:13px;color:#444;line-height:1.5;margin:0}
+.card .proof{margin-top:8px;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.pill.proposed{border-style:dashed;border-color:var(--warn);color:var(--warn)}
+.pill.planned{color:var(--mute)}
+.cl li{margin:0 0 10px;font-size:13px;line-height:1.5}
+a:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+</style>
+<main class="wrap">
+<section class="rv"><span class="label">Roadmap</span><h1>What we shipped, and what's next.</h1>
+<p class="lead">A public record of keldrin's work on the verified record for tokenized stocks on Base. Items under Building now, Next and Exploring are plans, not promises. Dates are targets.</p>
+<p class="note" id="updated" style="margin-top:10px"></p></section>
+<nav class="jump" aria-label="Roadmap sections"><a href="#shipped">Shipped</a><a href="#building">Building</a><a href="#next">Next</a><a href="#exploring">Exploring</a></nav>
+<section style="padding-top:0"><div class="board" id="board"><p class="skeleton">loading the roadmap…</p></div></section>
+<section style="padding-top:0" aria-labelledby="clh"><div class="panel"><h2 id="clh" class="label">Changelog</h2><ul class="cl" id="cl" style="margin:12px 0 0 18px"></ul><button type="button" id="more" hidden style="font-family:var(--mono);font-size:12px;margin-top:6px">Show all</button></div></section>
+<section style="padding-top:0"><p class="note">Facts with provenance, not investment advice. Machine-readable: <a href="/roadmap.json">/roadmap.json</a>. Every number on keldrin is on <a href="/analytics">/analytics</a> with its source.</p></section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, getJson, nav } from "/site.js";
+nav("Roadmap");
+const COLS = [["shipped", "Shipped"], ["building", "Building now"], ["next", "Next"], ["exploring", "Exploring"]];
+const PILL = { shipped: ["Shipped", "good"], building: ["Building", "blue"], planned: ["Planned", "planned"], proposed: ["Proposed", "proposed"] };
+const day = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const safeUrl = (u) => (/^https:\/\/(usekeldrin\.co|github\.com\/danbuildss\/Keldrin)\//.test(u) ? u : null);
+const proof = (ps) => (ps ?? []).map((p) => safeUrl(p.url) ? `<a href="${esc(p.url)}"${p.url.startsWith("https://usekeldrin.co/") ? "" : ' target="_blank" rel="noopener"'}>${esc(p.label)}</a>` : "").filter(Boolean).join(" · ");
+const [r, s] = await Promise.all([getJson("/roadmap.json"), getJson("/v1/stats")]);
+if (!r.ok) {
+  $("#board").innerHTML = `<p class="note">The roadmap could not be loaded right now. The same data is in the <a href="https://github.com/danbuildss/Keldrin/blob/main/public/roadmap.json">repository</a>.</p>`;
+} else {
+  const d = r.body;
+  $("#updated").innerHTML = `Roadmap updated ${esc(day(String(d.updated_at).slice(0, 10)))} · Data as of ${s.ok && s.body.meta?.as_of ? esc(new Date(s.body.meta.as_of).toUTCString()) : "unavailable right now"} · <a href="/roadmap.json">roadmap.json</a>`;
+  $("#board").innerHTML = COLS.map(([id, title]) => {
+    const items = d.items.filter((i) => i.column === id).sort((a, b) => a.order - b.order);
+    if (id === "shipped") items.reverse();
+    const cards = items.map((i) => {
+      const [pl, cls] = PILL[i.status] ?? [i.status, ""];
+      const when = i.date ? day(i.date) : i.target ? `Target: ${esc(i.target)}` : "";
+      const appr = i.approval === "approved" ? (i.approved_on ? `approved ${esc(day(i.approved_on))}` : "") : "not approved yet";
+      return `<article class="card"><span class="pill ${cls}">${esc(pl)}</span> <span class="note">${[when, appr].filter(Boolean).join(" · ")}</span><h3>${esc(i.title)}</h3><p>${esc(i.why)}</p>${i.proof?.length ? `<div class="proof">${proof(i.proof)}</div>` : ""}</article>`;
+    }).join("");
+    return `<section class="col" id="${id}" aria-labelledby="h-${id}"><h2 id="h-${id}">${esc(title)} <span class="note">(${items.length})</span></h2>${cards || '<p class="note">Nothing listed here yet.</p>'}</section>`;
+  }).join("");
+  const cl = [...d.changelog].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const render = (n) => { $("#cl").innerHTML = cl.slice(0, n).map((e) => `<li><span class="mono note">${esc(e.date)} · ${esc(e.type)}</span><br><b>${esc(e.title)}</b>: ${esc(e.summary)} <span class="note">${proof(e.proof)}</span></li>`).join(""); };
+  render(20);
+  if (cl.length > 20) { $("#more").hidden = false; $("#more").onclick = () => { render(cl.length); $("#more").hidden = true; }; }
+}
+</script>
+</body>
+</html>

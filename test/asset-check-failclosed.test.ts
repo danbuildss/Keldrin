@@ -23,7 +23,7 @@ const iso = (d: Date) => d.toISOString();
 type Cal = { state: "upcoming" | "announced" | "not_observed" | "applied"; verdict?: "CONFIRMED" | "UNSURE" | "REJECTED"; date?: string | null };
 type Opts = {
   identity?: "verified" | "mismatch" | "incomplete"; feed?: boolean; review?: "CONFIRMED" | "REJECTED" | "UNSURE" | null; coveredPhase?: number;
-  aggDecimals?: number | null; feedDecimals?: number; p99?: number | null; reviewAgeH?: number; assetAgeH?: number;
+  aggDecimals?: number | null; feedDecimals?: number; p99?: number | null; p99Ext?: number | null; maxExt?: number | null; reviewAgeH?: number; assetAgeH?: number;
   calendar?: false; calendarAgeH?: number; entry?: Cal; multiplier?: string; applied?: boolean;
   calendarRun?: "complete" | "issuer_side_skipped" | "none"; partialNewer?: boolean; secScope?: string[];
 };
@@ -62,7 +62,7 @@ async function fixture(o: Opts = {}) {
     await db.query("INSERT INTO nav_feeds (chain_id, token_address, feed_address, symbol, description, decimals, source) VALUES (8453,$1,$2,'TESTc','Test NAV',$3,'test')", [A, FEED, o.feedDecimals ?? 8]);
     await db.query("INSERT INTO nav_phases (chain_id, feed_address, phase_id, aggregator_address, aggregator_decimals, proxy_decimals, live_from_block, live_from_time, live_to_block, live_to_time, observed_block) VALUES (8453,$1,2,'0xF72B1eB5932800F3d2a5EeC5f99e6cD586479675',$2,8,1,'2026-08-07T18:31:47Z',NULL,NULL,1)", [FEED, o.aggDecimals === undefined ? 8 : o.aggDecimals]);
     if (o.review !== null) {
-      const detail = { covered: [{ phase: o.coveredPhase ?? 2 }], stats: { p99_in_session_gap_s: o.p99 === undefined ? 3600 : o.p99 } };
+      const detail = { covered: [{ phase: o.coveredPhase ?? 2 }], stats: { p99_in_session_gap_s: o.p99 === undefined ? 3600 : o.p99, ...(o.p99Ext !== undefined ? { p99_extended_gap_s: o.p99Ext, max_extended_gap_s: o.maxExt ?? null } : {}) } };
       await db.query("INSERT INTO nav_reviews (review_id, chain_id, feed_address, verdict, sampled, mismatches, rounds_indexed, detail, checked_at) VALUES ('r1',8453,$1,$2,10,0,100,$3,$4)", [FEED, o.review ?? "CONFIRMED", JSON.stringify(detail), iso(new Date(at.getTime() - (o.reviewAgeH ?? 3) * HOUR))]);
     }
   }
@@ -140,6 +140,10 @@ const cases: [string, Opts, Date, any, any, string, string, string, RegExp?][] =
   ["date outside keldrin's market calendar", {}, new Date("2028-03-01T16:00:00Z"), roundAt(new Date("2028-03-01T15:00:00Z")), dexAt("150.30"), "insufficient_information", "market_session", "market_calendar_not_covered"],
 ];
 
+// phase 3: Monday 7 Dec 2026, 22:00 ET (overnight). A round at 15:30 ET is within the regular-session rhythm (30 min of
+// trading time) but 6.5 h into the extended update windows, past a 1 h extended-hours threshold.
+const NIGHT = new Date("2026-12-08T03:00:00Z");
+cases.push(["NAV quiet past its extended-hours rhythm", { p99Ext: 1800, maxExt: 3600 }, NIGHT, roundAt(new Date("2026-12-07T20:30:00Z")), dexAt("150.30"), "review_required", "nav_freshness", "nav_stale_extended_hours"]);
 for (const [name, o, now, rr, rd, status, id, code, why] of cases) {
   test(`asset check never passes: ${name}`, async () => {
     const { d, by } = await run(o, now, rr, rd);
@@ -181,4 +185,11 @@ test("asset check never passes: registered but not issued, or supply not read", 
       assert.equal(d.status, status, String(supply));
     } finally { await db.close(); }
   }
+});
+
+test("asset check (phase 3): a NAV inside both rhythms at night passes freshness, and the extended state is shown", async () => {
+  const { d, by } = await run({ p99Ext: 1800, maxExt: 3600 }, NIGHT, roundAt(new Date("2026-12-08T02:30:00Z")), dexAt("150.30"));
+  assert.equal(by.nav_freshness.code, "nav_held_market_closed");
+  assert.equal(by.nav_freshness.result, "pass");
+  assert.ok(d);
 });

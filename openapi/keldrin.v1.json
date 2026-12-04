@@ -852,6 +852,44 @@
                         },
                         "calendar_version": {
                           "type": "string"
+                        },
+                        "extended_session": {
+                          "type": "string",
+                          "enum": [
+                            "regular",
+                            "pre",
+                            "post",
+                            "pause",
+                            "overnight",
+                            "weekend",
+                            "holiday",
+                            "calendar_not_covered"
+                          ],
+                          "description": "Added 2026-12 (phase 3); `session` is unchanged. Time-of-day label in New York: overnight 21:00-04:00 ET before a trading day, pause 20:00-21:00 ET before it (17:00-21:00 after an early close), pre 04:00-09:30, regular, post close-20:00 (close-17:00 on early-close days). A label is not a statement that an exchange is trading: see overnight_session."
+                        },
+                        "overnight_session": {
+                          "type": "object",
+                          "description": "Status of the Nasdaq / NYSE Arca 23/5 overnight session: not_started before its announced start (6 Dec 2026 21:00 ET), announced_not_confirmed after it until keldrin has checked a primary source, then confirmed_live.",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_started",
+                                "announced_not_confirmed",
+                                "confirmed_live"
+                              ]
+                            },
+                            "expected_from": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "venues": {
+                              "type": "string"
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          }
                         }
                       }
                     }
@@ -880,7 +918,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Market context"
+            "description": "Market context staleness.extended (added 2026-12, phase 3) is a second check beside staleness.state, which is unchanged: seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) against threshold = max(2 × the feed's p99 gap inside one window, the longest such gap observed, 30 min): fresh | expected_quiet | unexpectedly_stale | unknown (reason extended_rhythm_not_measured_yet or too_few_extended_rounds) | calendar_not_covered. These feeds are quiet for hours on their own (up to ~14 h inside a window for the slowest), so only silence longer than any normal quiet spell is flagged."
           },
           "400": {
             "description": "Bad address",
@@ -1236,6 +1274,161 @@
                         "hint": {
                           "type": "string"
                         }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/analytics": {
+      "get": {
+        "summary": "Every public metric in one dated object (phase 3)",
+        "description": "Coverage, verified data, corporate-action timing (applied on the payable date, late, no dated declaration, upcoming, overdue, amount does not fit), NAV freshness (regular-session and extended-hours rhythms, session labels), uptime = share of completely stored status-check runs in which every check passed (label all checks passed; data checks such as a late corporate action count too; not_yet_measured until stored), usage as requests and hashed network addresses (not people), payments, confirmed integrations and Stock ID counters, each with its source; checks.invariants gives the consistency checks. A failed source is null with unavailable_reason, never 0. Cached up to about 10 min.",
+        "responses": {
+          "200": {
+            "description": "Analytics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "coverage": {
+                          "type": "object"
+                        },
+                        "verified_data": {
+                          "type": "object"
+                        },
+                        "corporate_actions": {
+                          "type": "object"
+                        },
+                        "freshness": {
+                          "type": "object"
+                        },
+                        "uptime": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "measured",
+                                "not_yet_measured"
+                              ]
+                            },
+                            "runs": {
+                              "type": "integer"
+                            },
+                            "runs_all_passed": {
+                              "type": "integer"
+                            },
+                            "window_days": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "usage": {
+                          "type": "object"
+                        },
+                        "payments": {
+                          "type": "object"
+                        },
+                        "integrations": {
+                          "type": "object"
+                        },
+                        "stockid": {
+                          "type": "object"
+                        },
+                        "checks": {
+                          "type": "object",
+                          "properties": {
+                            "invariants": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "rule": {
+                                    "type": "string"
+                                  },
+                                  "pass": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "as_of": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "schema_version": {
+                          "type": "string",
+                          "const": "analytics-1"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Every source unavailable"
+          }
+        }
+      }
+    },
+    "/roadmap.json": {
+      "get": {
+        "summary": "Public roadmap and changelog (static file)",
+        "description": "schema_version roadmap-1. items[]: id, title, column (shipped | building | next | exploring), status (shipped | building | planned | proposed), approval (approved | proposed), date (shipped only), target (month and year or null; never a promised day), why, proof[] (type, label, url: a commit in danbuildss/Keldrin or a live usekeldrin.co page). changelog[] newest first. Plans are not promises.",
+        "responses": {
+          "200": {
+            "description": "Roadmap",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema_version": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "changelog": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
                       }
                     }
                   }
@@ -2183,7 +2376,14 @@
             "items": {
               "type": "string"
             },
-            "description": "Anything that does not add up beyond timing, e.g. multiplier_change_unusually_large_for_cash_dividend. Any warning lowers confidence."
+            "description": "Anything that does not add up beyond timing, e.g. multiplier_change_unusually_large_for_cash_dividend or multiplier_change_does_not_fit_dividend_at_nav. Any warning lowers confidence."
+          },
+          "amount_check": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Applied cash dividends only: does the multiplier change fit the declared per-share amount at the official NAV (last official Chainlink round of a CONFIRMED feed at or before the adjustment, at most 4 days older)? result fits | does_not_fit | unknown, with observed_delta, expected_delta, observed_vs_expected (fits within [0.25, 2]: wide on purpose, since measured events sit at 0.50 to 0.66, cause not established), the NAV reference round and the method. verified_matched is a timing match; this is the size."
           }
         }
       },

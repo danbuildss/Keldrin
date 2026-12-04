@@ -10000,6 +10000,44 @@ var keldrin_v1_default = {
                         },
                         calendar_version: {
                           type: "string"
+                        },
+                        extended_session: {
+                          type: "string",
+                          enum: [
+                            "regular",
+                            "pre",
+                            "post",
+                            "pause",
+                            "overnight",
+                            "weekend",
+                            "holiday",
+                            "calendar_not_covered"
+                          ],
+                          description: "Added 2026-12 (phase 3); `session` is unchanged. Time-of-day label in New York: overnight 21:00-04:00 ET before a trading day, pause 20:00-21:00 ET before it (17:00-21:00 after an early close), pre 04:00-09:30, regular, post close-20:00 (close-17:00 on early-close days). A label is not a statement that an exchange is trading: see overnight_session."
+                        },
+                        overnight_session: {
+                          type: "object",
+                          description: "Status of the Nasdaq / NYSE Arca 23/5 overnight session: not_started before its announced start (6 Dec 2026 21:00 ET), announced_not_confirmed after it until keldrin has checked a primary source, then confirmed_live.",
+                          properties: {
+                            status: {
+                              type: "string",
+                              enum: [
+                                "not_started",
+                                "announced_not_confirmed",
+                                "confirmed_live"
+                              ]
+                            },
+                            expected_from: {
+                              type: "string",
+                              format: "date-time"
+                            },
+                            venues: {
+                              type: "string"
+                            },
+                            note: {
+                              type: "string"
+                            }
+                          }
                         }
                       }
                     }
@@ -10028,7 +10066,7 @@ var keldrin_v1_default = {
         ],
         responses: {
           "200": {
-            description: "Market context"
+            description: "Market context staleness.extended (added 2026-12, phase 3) is a second check beside staleness.state, which is unchanged: seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) against threshold = max(2 \xD7 the feed's p99 gap inside one window, the longest such gap observed, 30 min): fresh | expected_quiet | unexpectedly_stale | unknown (reason extended_rhythm_not_measured_yet or too_few_extended_rounds) | calendar_not_covered. These feeds are quiet for hours on their own (up to ~14 h inside a window for the slowest), so only silence longer than any normal quiet spell is flagged."
           },
           "400": {
             description: "Bad address",
@@ -10384,6 +10422,161 @@ var keldrin_v1_default = {
                         hint: {
                           type: "string"
                         }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/analytics": {
+      get: {
+        summary: "Every public metric in one dated object (phase 3)",
+        description: "Coverage, verified data, corporate-action timing (applied on the payable date, late, no dated declaration, upcoming, overdue, amount does not fit), NAV freshness (regular-session and extended-hours rhythms, session labels), uptime = share of completely stored status-check runs in which every check passed (label all checks passed; data checks such as a late corporate action count too; not_yet_measured until stored), usage as requests and hashed network addresses (not people), payments, confirmed integrations and Stock ID counters, each with its source; checks.invariants gives the consistency checks. A failed source is null with unavailable_reason, never 0. Cached up to about 10 min.",
+        responses: {
+          "200": {
+            description: "Analytics",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "object",
+                      properties: {
+                        coverage: {
+                          type: "object"
+                        },
+                        verified_data: {
+                          type: "object"
+                        },
+                        corporate_actions: {
+                          type: "object"
+                        },
+                        freshness: {
+                          type: "object"
+                        },
+                        uptime: {
+                          type: "object",
+                          properties: {
+                            value: {
+                              type: [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            status: {
+                              type: "string",
+                              enum: [
+                                "measured",
+                                "not_yet_measured"
+                              ]
+                            },
+                            runs: {
+                              type: "integer"
+                            },
+                            runs_all_passed: {
+                              type: "integer"
+                            },
+                            window_days: {
+                              type: "integer"
+                            }
+                          }
+                        },
+                        usage: {
+                          type: "object"
+                        },
+                        payments: {
+                          type: "object"
+                        },
+                        integrations: {
+                          type: "object"
+                        },
+                        stockid: {
+                          type: "object"
+                        },
+                        checks: {
+                          type: "object",
+                          properties: {
+                            invariants: {
+                              type: "array",
+                              items: {
+                                type: "object",
+                                properties: {
+                                  id: {
+                                    type: "string"
+                                  },
+                                  rule: {
+                                    type: "string"
+                                  },
+                                  pass: {
+                                    type: [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    meta: {
+                      type: "object",
+                      properties: {
+                        as_of: {
+                          type: "string",
+                          format: "date-time"
+                        },
+                        schema_version: {
+                          type: "string",
+                          const: "analytics-1"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            description: "Every source unavailable"
+          }
+        }
+      }
+    },
+    "/roadmap.json": {
+      get: {
+        summary: "Public roadmap and changelog (static file)",
+        description: "schema_version roadmap-1. items[]: id, title, column (shipped | building | next | exploring), status (shipped | building | planned | proposed), approval (approved | proposed), date (shipped only), target (month and year or null; never a promised day), why, proof[] (type, label, url: a commit in danbuildss/Keldrin or a live usekeldrin.co page). changelog[] newest first. Plans are not promises.",
+        responses: {
+          "200": {
+            description: "Roadmap",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    schema_version: {
+                      type: "string"
+                    },
+                    updated_at: {
+                      type: "string"
+                    },
+                    items: {
+                      type: "array",
+                      items: {
+                        type: "object"
+                      }
+                    },
+                    changelog: {
+                      type: "array",
+                      items: {
+                        type: "object"
                       }
                     }
                   }
@@ -11331,7 +11524,14 @@ var keldrin_v1_default = {
             items: {
               type: "string"
             },
-            description: "Anything that does not add up beyond timing, e.g. multiplier_change_unusually_large_for_cash_dividend. Any warning lowers confidence."
+            description: "Anything that does not add up beyond timing, e.g. multiplier_change_unusually_large_for_cash_dividend or multiplier_change_does_not_fit_dividend_at_nav. Any warning lowers confidence."
+          },
+          amount_check: {
+            type: [
+              "object",
+              "null"
+            ],
+            description: "Applied cash dividends only: does the multiplier change fit the declared per-share amount at the official NAV (last official Chainlink round of a CONFIRMED feed at or before the adjustment, at most 4 days older)? result fits | does_not_fit | unknown, with observed_delta, expected_delta, observed_vs_expected (fits within [0.25, 2]: wide on purpose, since measured events sit at 0.50 to 0.66, cause not established), the NAV reference round and the method. verified_matched is a timing match; this is the size."
           }
         }
       },
@@ -11432,6 +11632,20 @@ var keldrin_v1_default = {
 };
 
 // src/api/events.ts
+var AMOUNT_FIT_BAND = { min: 0.25, max: 2 };
+var AMOUNT_NAV_MAX_AGE_S = 4 * 86400;
+var AMOUNT_METHOD = "expected = per_share / (NAV per token / multiplier_before), NAV = the last official Chainlink round (live phase, decimals matching the proxy) at or before the adjustment and at most 4 days older, of a feed whose latest independent review is CONFIRMED; fits when observed / expected is within [0.25, 2]. The band is wide on purpose: on the measurable events to 4 Dec 2026 the ratio was 0.50 to 0.66 (consistently below 1, cause not established), so only gross mismatches are flagged.";
+function amountCheck(perShare, ratio, multBeforeWad, nav) {
+  const unknown = (reason) => ({ result: "unknown", observed_delta: null, expected_delta: null, observed_vs_expected: null, reason });
+  if (!perShare || !ratio) return unknown("no declared per-share amount or multiplier change");
+  if (!nav || !multBeforeWad) return unknown("no verified official NAV round within 4 days before the adjustment");
+  const navPerToken = Number(nav.answer) / 10 ** nav.decimals, mult = Number(BigInt(multBeforeWad) / 10n ** 9n) / 1e9;
+  const price = navPerToken / mult, observed = Number(ratio) - 1, expected = Number(perShare) / price;
+  if (!(price > 0) || !(expected > 0) || !Number.isFinite(observed)) return unknown("NAV or amount not usable");
+  const r = observed / expected;
+  const round2 = (x, d = 6) => Number(x.toPrecision(d));
+  return { result: r >= AMOUNT_FIT_BAND.min && r <= AMOUNT_FIT_BAND.max ? "fits" : "does_not_fit", observed_delta: round2(observed), expected_delta: round2(expected), observed_vs_expected: round2(r, 4) };
+}
 function eventType(description) {
   const d = (description ?? "").toLowerCase();
   if (/reverse/.test(d) && /split/.test(d)) return "reverse_split";
@@ -11459,7 +11673,7 @@ function statusDescription(e2) {
     case "late":
       return e2.adjusted_at ? `Applied onchain on ${day3(e2.adjusted_at)}, more than a day after the declared payable date ${day3(e2.payable_date) ?? "?"}.` : `Overdue: expected ${day3(e2.expected_adjustment_date) ?? "earlier"} but not yet applied onchain. Prices derived from the current multiplier may be stale.`;
     case "verified_matched":
-      return `Applied onchain on ${day3(e2.adjusted_at)}, matching the company's declared payable date.`;
+      return `Applied onchain on ${day3(e2.adjusted_at)}, matching the company's declared payable date (a timing match; see amount_check for the size).`;
     case "confirmed_onchain":
       return `Applied onchain on ${day3(e2.adjusted_at)} and independently verified; no dated company declaration was matched.`;
     default:
@@ -11481,11 +11695,36 @@ async function listEvents(db2, f = {}) {
       [applied.map((r) => r.record_id), applied.map((r) => r.payload_sha256)]
     )).rows) recons.set(x.record_id, x);
   }
+  const feeds = new Map((await db2.query(
+    `SELECT lower(f.token_address) AS k, f.feed_address, f.decimals FROM nav_feeds f
+       JOIN LATERAL (SELECT verdict FROM nav_reviews n WHERE n.chain_id = f.chain_id AND n.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) v ON v.verdict = 'CONFIRMED'`
+  ).catch(() => ({ rows: [] }))).rows.map((x) => [x.k, x]));
   for (const r of applied) {
     const recon = recons.get(r.record_id);
     const a = r.payload.action;
     const decl = recon?.payload?.declaration ?? null;
     const cls = classifyApplied(a.effective.time, decl, { type: eventType(a.operator_description), ratio: a.ratio });
+    let amount2 = null;
+    if (eventType(a.operator_description) === "dividend") {
+      const f2 = feeds.get(String(r.payload.asset.contract_address).toLowerCase());
+      const nr = f2 ? (await db2.query(
+        // an official round: its phase was live at that time and the aggregator's decimals match the proxy (as navStore)
+        `WITH ph AS (SELECT DISTINCT ON (phase_id) phase_id, live_from_time, live_to_time, (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals) AS dec_ok
+                     FROM nav_phases WHERE feed_address = $1 ORDER BY phase_id, observed_block DESC)
+         SELECT r.round_id::text, r.answer::text, to_char(r.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at
+           FROM nav_rounds r JOIN ph ON ph.phase_id = r.phase_id AND ph.dec_ok
+                AND (ph.live_from_time IS NULL OR r.updated_at >= ph.live_from_time) AND (ph.live_to_time IS NULL OR r.updated_at < ph.live_to_time)
+          WHERE r.feed_address = $1 AND r.updated_at <= $2::timestamptz AND r.updated_at >= $2::timestamptz - make_interval(secs => $3) AND r.answer > 0
+          ORDER BY r.updated_at DESC LIMIT 1`,
+        [f2.feed_address, a.effective.time, AMOUNT_NAV_MAX_AGE_S]
+      ).catch(() => ({ rows: [] }))).rows[0] : void 0;
+      const c = amountCheck(decl?.per_share ?? null, a.ratio ?? null, a.multiplier_before_wad ?? null, nr && f2 ? { answer: nr.answer, decimals: f2.decimals } : null);
+      amount2 = { ...c, reference: nr && f2 ? { feed: f2.feed_address, round_id: nr.round_id, nav: (Number(nr.answer) / 10 ** f2.decimals).toString(), updated_at: nr.updated_at } : null, method: AMOUNT_METHOD };
+      if (c.result === "does_not_fit") {
+        cls.warnings.push("multiplier_change_does_not_fit_dividend_at_nav");
+        if (cls.confidence === "high") cls.confidence = "medium";
+      }
+    }
     const applyTx = (r.payload.announcements ?? []).find((x) => (x.inner_events ?? []).some((e2) => /Multiplier/.test(e2)))?.tx_hash ?? null;
     out.push({
       event_id: r.record_id,
@@ -11510,6 +11749,7 @@ async function listEvents(db2, f = {}) {
       record_id: r.record_id,
       basis: cls.basis,
       warnings: cls.warnings,
+      amount_check: amount2,
       updated_at: new Date(Math.max(Date.parse(r.reviewed_at), recon ? Date.parse(recon.created_at) : 0)).toISOString()
     });
   }
@@ -11854,7 +12094,7 @@ function marketNow(nowSec) {
   const early = EARLY_CLOSES.has(p.date);
   const hhmm = `${String(Math.floor(p.minutes / 60)).padStart(2, "0")}:${String(p.minutes % 60).padStart(2, "0")}`;
   const base = { ny_date: p.date, ny_time: hhmm, is_trading_day: td, early_close: early, calendar_version: CALENDAR_VERSION, calendar_coverage: { from: COVERAGE.from, to: COVERAGE.to } };
-  if (td === null) return { ...base, session: "calendar_not_covered", next_open: null, next_close: null, last_close: null, note: "date outside the maintained NYSE calendar" };
+  if (td === null) return { ...base, session: "calendar_not_covered", next_open: null, next_close: null, last_close: null, note: "date outside the maintained NYSE calendar", ...extendedSession(nowSec) };
   let session;
   if (!td) session = p.weekday === "Sat" || p.weekday === "Sun" ? "weekend" : "holiday";
   else if (nowSec >= sessionOpen(p.date) && nowSec < sessionClose(p.date)) session = "open";
@@ -11870,7 +12110,8 @@ function marketNow(nowSec) {
     next_open: isoS(nxt?.open ?? null),
     next_close: isoS(nextClose),
     last_close: isoS(lc),
-    note: !nxt || lc === null ? "a neighbouring date is outside the maintained NYSE calendar (" + COVERAGE.from + " to " + COVERAGE.to + "); null means unknown, not none" : null
+    note: !nxt || lc === null ? "a neighbouring date is outside the maintained NYSE calendar (" + COVERAGE.from + " to " + COVERAGE.to + "); null means unknown, not none" : null,
+    ...extendedSession(nowSec)
   };
 }
 var STALENESS_METHOD = "v2: count only regular-session (trading) seconds between the last round and now, across days. threshold = max(2 \xD7 the feed's p99 in-session gap between official rounds, 30 min). fresh (market open) / expected_closed (market closed) while that trading time is within the threshold; unexpectedly_stale once it exceeds it, open or closed. A NAV stuck through whole sessions accumulates trading time and is flagged.";
@@ -11898,6 +12139,72 @@ function classifyStaleness(nowSec, updatedSec, p99GapS) {
   if (elapsed === null) return { state: "calendar_not_covered", threshold_s: threshold, trading_seconds_since_round: null };
   if (elapsed > threshold) return { state: "unexpectedly_stale", threshold_s: threshold, trading_seconds_since_round: elapsed };
   return { state: m.session === "open" ? "fresh" : "expected_closed", threshold_s: threshold, trading_seconds_since_round: elapsed };
+}
+function extendedWindow(date) {
+  if (isTradingDay(date) !== true) return null;
+  const prev = dayShift(date, -1);
+  if (isTradingDay(prev) === null) return null;
+  return { from: nyTime(prev, 20, 0), to: EARLY_CLOSES.has(date) ? sessionClose(date) + 2 * 3600 : nyTime(date, 20, 0) };
+}
+function extendedWindowOf(t) {
+  const p = nyParts(t);
+  for (const d of [p.date, dayShift(p.date, 1)]) {
+    const w = extendedWindow(d);
+    if (w && t >= w.from && t < w.to) return d;
+  }
+  return null;
+}
+function extendedSecondsBetween(fromSec, toSec) {
+  if (toSec <= fromSec) return 0;
+  let total = 0;
+  const first = nyParts(fromSec).date;
+  const last = dayShift(nyParts(toSec).date, 1);
+  for (let d = first, i = 0; d <= last && i < 400; d = dayShift(d, 1), i++) {
+    const td = isTradingDay(d);
+    if (td === null) return null;
+    const w = extendedWindow(d);
+    if (!w) continue;
+    const a = Math.max(fromSec, w.from);
+    const b = Math.min(toSec, w.to);
+    if (b > a) total += b - a;
+  }
+  return total;
+}
+var EXTENDED_MAX_GAP_CAP_S = 16 * 3600;
+var EXTENDED_STALENESS_METHOD = "v1: count only seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) between the last round and now. threshold = max(2 \xD7 the feed's p99 gap between official rounds inside one window, the longest such gap observed but at most 16 h, 30 min); at least 50 gaps since 1 Nov 2026 are needed, else unknown. fresh (inside a window) / expected_quiet (outside every window) while within the threshold; unexpectedly_stale once it exceeds it. Measured from keldrin's stored rounds; the windows are an observation, not a published Chainlink schedule.";
+function classifyExtendedStaleness(nowSec, updatedSec, p99GapS, maxGapS = null) {
+  if (isTradingDay(nyParts(nowSec).date) === null) return { state: "calendar_not_covered", threshold_s: null, window_seconds_since_round: null };
+  if (p99GapS === void 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "extended_rhythm_not_measured_yet" };
+  if (p99GapS === null || p99GapS <= 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "too_few_extended_rounds" };
+  const threshold = Math.max(2 * p99GapS, Math.min(maxGapS ?? 0, EXTENDED_MAX_GAP_CAP_S), 1800);
+  const elapsed = extendedSecondsBetween(updatedSec, nowSec);
+  if (elapsed === null) return { state: "calendar_not_covered", threshold_s: threshold, window_seconds_since_round: null };
+  if (elapsed > threshold) return { state: "unexpectedly_stale", threshold_s: threshold, window_seconds_since_round: elapsed };
+  return { state: extendedWindowOf(nowSec) ? "fresh" : "expected_quiet", threshold_s: threshold, window_seconds_since_round: elapsed };
+}
+var OVERNIGHT_EXPECTED_FROM = "2026-12-07T02:00:00Z";
+var OVERNIGHT_STATUS = "announced_not_confirmed";
+function extendedSession(nowSec) {
+  const overnight_session = {
+    status: nowSec < Date.parse(OVERNIGHT_EXPECTED_FROM) / 1e3 ? "not_started" : OVERNIGHT_STATUS,
+    expected_from: OVERNIGHT_EXPECTED_FROM,
+    venues: "Nasdaq and NYSE Arca (23/5)",
+    note: "Labels are times of day in New York, not a statement that an exchange is trading. The overnight session was announced for 6 Dec 2026 21:00 ET pending SIP readiness; keldrin shows confirmed_live only after checking a primary source."
+  };
+  const p = nyParts(nowSec);
+  const td = isTradingDay(p.date);
+  if (td === null) return { extended_session: "calendar_not_covered", overnight_session };
+  const next = dayShift(p.date, 1);
+  const nextTd = isTradingDay(next) === true;
+  const early = EARLY_CLOSES.has(p.date);
+  if (td && nowSec < nyTime(p.date, 4, 0)) return { extended_session: "overnight", overnight_session };
+  if (td && nowSec < sessionOpen(p.date)) return { extended_session: "pre", overnight_session };
+  if (td && nowSec < sessionClose(p.date)) return { extended_session: "regular", overnight_session };
+  if (td && nowSec < (early ? nyTime(p.date, 17, 0) : nyTime(p.date, 20, 0))) return { extended_session: "post", overnight_session };
+  if (nextTd && nowSec >= nyTime(p.date, 21, 0)) return { extended_session: "overnight", overnight_session };
+  if (nextTd && nowSec >= nyTime(p.date, td ? early ? 17 : 20 : 20, 0)) return { extended_session: "pause", overnight_session };
+  if (td) return { extended_session: p.weekday === "Fri" ? "weekend" : "holiday", overnight_session };
+  return { extended_session: p.weekday === "Sat" || p.weekday === "Sun" ? "weekend" : "holiday", overnight_session };
 }
 
 // node_modules/viem/_esm/index.js
@@ -12205,6 +12512,7 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
   )).rows[0];
   if (!reviewed || !ph?.ok) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: !reviewed ? "phase_not_reviewed" : "aggregator_decimals_differ_from_proxy", staleness: { state: "unknown", threshold_s: null } } } };
   const st = classifyStaleness(nowSec, round2.updated_unix, p99);
+  const xs = classifyExtendedStaleness(nowSec, round2.updated_unix, detail?.stats?.p99_extended_gap_s, detail?.stats?.max_extended_gap_s ?? null);
   if (dex.price_usd && st.state !== "fresh" && st.state !== "expected_closed") {
     dex.nav_premium_pct = null;
     dex.premium_unavailable_reason = `nav_${st.state}`;
@@ -12233,7 +12541,14 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
           source: "latestRoundData() on the Chainlink proxy, read live from Base's public RPC (reused for up to 30 s inside the server; responses are not CDN-cached)",
           label: "Last published total-return reference per token, not a live equity price. It already includes dividends and splits."
         },
-        staleness: { state: st.state, threshold_s: st.threshold_s, trading_seconds_since_round: st.trading_seconds_since_round, p99_in_session_gap_s: p99, method: STALENESS_METHOD }
+        staleness: {
+          state: st.state,
+          threshold_s: st.threshold_s,
+          trading_seconds_since_round: st.trading_seconds_since_round,
+          p99_in_session_gap_s: p99,
+          method: STALENESS_METHOD,
+          extended: { ...xs, p99_extended_gap_s: detail?.stats?.p99_extended_gap_s ?? null, max_extended_gap_s: detail?.stats?.max_extended_gap_s ?? null, method: EXTENDED_STALENESS_METHOD }
+        }
       }
     }
   };
@@ -13292,7 +13607,8 @@ var CODES = {
   nav_feed_verified: "An official Chainlink NAV feed exists and passed keldrin's independent check",
   no_nav_feed: "No official NAV feed is published or verified for this token",
   nav_fresh: "The NAV updated within its normal in-session rhythm",
-  nav_held_market_closed: "The regular session is closed and the NAV is within its regular-session rhythm (extended-hours updates are not checked; the NAV may update then, or be held on weekends and holidays)",
+  nav_held_market_closed: "The regular session is closed and the NAV is within its regular-session rhythm (it may update in extended hours, or be held on weekends and holidays; extended hours are checked against the feed's own extended-hours rhythm once measured, see staleness.extended)",
+  nav_stale_extended_hours: "The NAV has been quiet in its extended-hours update windows for longer than this feed has ever been quiet there",
   nav_unexpectedly_stale: "The NAV should have updated during the session and has not",
   nav_freshness_unknown: "NAV freshness cannot be judged (no feed, or rhythm unknown)",
   market_open: "The US regular session is open",
@@ -13342,7 +13658,7 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
   const navOk = !!m?.nav && !!m?.feed;
   checks.push(navOk ? check("nav_feed", "pass", "nav_feed_verified", m.nav.read_at ?? at, { feed: m.feed, round_id: m.nav.round_id, phase_id: m.nav.phase_id }) : check("nav_feed", "unknown", "no_nav_feed", at, null, String(m?.nav_unavailable_reason ?? c?.missing?.nav_history ?? "no_nav_feed")));
   const st = m?.staleness?.state;
-  checks.push(!navOk || !st || st === "unknown" || st === "calendar_not_covered" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, st === "calendar_not_covered" ? "date outside keldrin's market calendar" : "") : st === "fresh" ? check("nav_freshness", "pass", "nav_fresh", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : st === "expected_closed" ? check("nav_freshness", "pass", "nav_held_market_closed", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : st !== "unexpectedly_stale" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, String(st)) : check("nav_freshness", "review", "nav_unexpectedly_stale", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s, threshold_s: m.staleness.threshold_s }));
+  checks.push(!navOk || !st || st === "unknown" || st === "calendar_not_covered" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, st === "calendar_not_covered" ? "date outside keldrin's market calendar" : "") : (st === "fresh" || st === "expected_closed") && m.staleness?.extended?.state === "unexpectedly_stale" ? check("nav_freshness", "review", "nav_stale_extended_hours", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s, extended_threshold_s: m.staleness.extended.threshold_s, window_seconds_since_round: m.staleness.extended.window_seconds_since_round }) : st === "fresh" ? check("nav_freshness", "pass", "nav_fresh", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : st === "expected_closed" ? check("nav_freshness", "pass", "nav_held_market_closed", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s }) : st !== "unexpectedly_stale" ? check("nav_freshness", "unknown", "nav_freshness_unknown", at, null, String(st)) : check("nav_freshness", "review", "nav_unexpectedly_stale", at, { nav: m.nav.nav, updated_at: m.nav.updated_at, age_s: m.nav.age_s, threshold_s: m.staleness.threshold_s }));
   const ses = m?.market?.session;
   checks.push(!ses ? check("market_session", "unknown", "market_calendar_not_covered", at) : ses === "open" ? check("market_session", "pass", "market_open", at, { session: ses, next_close: m.market.next_close }) : ses === "calendar_not_covered" ? check("market_session", "unknown", "market_calendar_not_covered", at, { session: ses }) : check("market_session", "review", "market_closed", at, { session: ses, next_open: m.market.next_open }));
   const dex = m?.dex;
@@ -14288,6 +14604,146 @@ async function overview(db2) {
   return { status: 200, body: { data: b.data, meta: { ...b.meta ?? {}, freshness: "cached at the CDN and refreshed in the background: normally a few minutes old, at most about 30 minutes (market session included); the paid snapshot (x402) and the per-stock routes are read live" } } };
 }
 
+// src/ops/statusRecord.ts
+var RUN_STORED = "run stored";
+
+// src/api/analytics.ts
+var UPTIME_WINDOW_DAYS = 30;
+var ISSUED_NOTE = "Coinbase issues new tokens over time. The issued count rose from 138 (29 Nov 2026) to 173 on 30 Nov, when 35 newly minted tokens were picked up (docs/research/SHARED_INVENTORY_0x37c6.md), and to 236 by 3 Dec; the 173 to 236 rise is not yet broken down token by token here.";
+var OVERDUE_GRACE_DAYS = 1;
+var section = async (fn) => {
+  try {
+    return { v: await fn() };
+  } catch (e2) {
+    return { v: null, reason: String(e2?.message ?? e2).slice(0, 120) || "unavailable" };
+  }
+};
+var withReason = (s, unavailable) => s.v ?? { value: null, unavailable_reason: s.reason ? `${unavailable} (${s.reason})` : unavailable };
+function notFound(top) {
+  const hit = (Array.isArray(top) ? top : []).find((r) => r.route === "(not found)");
+  return hit ? { not_found_requests: hit.requests } : { not_found_requests: null, not_found_unavailable_reason: "not in the top 10 routes of /v1/stats this window, so the exact count is not published" };
+}
+async function uptime(db2, nowIso = (/* @__PURE__ */ new Date()).toISOString()) {
+  const base = { window_days: UPTIME_WINDOW_DAYS, label: "all checks passed", method: "Not classic uptime: a run fails if any check fails, including data-integrity checks such as an issuer applying a corporate action late or the 7-day external 5xx share. Share of keldrin's own status-check runs (every 6 hours: site, API freshness, MCP, agent guide, live chain read, payment terms, data-integrity checks) in which every check passed. Stored in keldrin.status_checks since phase 3. A run that did not happen, or was only partly stored, is not counted." };
+  let rows;
+  try {
+    rows = (await db2.query(
+      `SELECT count(*)::int AS runs, count(*) FILTER (WHERE all_ok)::int AS ok_runs,
+              to_char(min(t) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first, to_char(max(t) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last
+       FROM (SELECT run_id, bool_and(ok) AS all_ok, min(checked_at) AS t FROM status_checks
+             WHERE kind = 'status' AND checked_at > $1::timestamptz - make_interval(days => $2) GROUP BY run_id
+             -- only completely stored runs: the last row says how many results came before it
+             HAVING count(*) FILTER (WHERE name = $3) = 1 AND max(value) FILTER (WHERE name = $3) = count(*) - 1) r`,
+      [nowIso, UPTIME_WINDOW_DAYS, RUN_STORED]
+    )).rows;
+  } catch {
+    return { value: null, status: "not_yet_measured", reason: "status-check storage is not set up yet", ...base };
+  }
+  const r = rows[0];
+  if (!r || r.runs === 0) return { value: null, status: "not_yet_measured", reason: "no stored status-check runs in the window yet", ...base };
+  return { value: Number((r.ok_runs / r.runs * 100).toFixed(2)), unit: "percent", status: "measured", runs: r.runs, runs_all_passed: r.ok_runs, first_run: r.first, last_run: r.last, ...base };
+}
+async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
+  const [st, ev, ov, cov, sid, up] = await Promise.all([
+    section(async () => {
+      const s = await stats(db2);
+      if (s.status !== 200) throw new Error(`stats HTTP ${s.status}`);
+      return s.body.data;
+    }),
+    section(() => listEvents(db2, {})),
+    section(async () => {
+      const o = await getOverview();
+      if (o.status !== 200) throw new Error(`overview HTTP ${o.status}`);
+      return o.body;
+    }),
+    section(async () => {
+      const m = await coverageMap(db2);
+      if (!m) throw new Error("coverage records unavailable");
+      const n2 = (await db2.query("SELECT count(*)::int AS n FROM assets")).rows[0].n;
+      const levels = { full: 0, market: 0, identity: 0, unverified: 0, unknown: 0 };
+      for (const c of m.values()) levels[c.coverage_level] = (levels[c.coverage_level] ?? 0) + 1;
+      levels.unknown += Math.max(0, n2 - m.size);
+      return levels;
+    }),
+    section(async () => {
+      const r = (await db2.query("SELECT stockid_stats() AS s")).rows[0]?.s;
+      return typeof r === "string" ? JSON.parse(r) : r;
+    }),
+    section(() => uptime(db2, now.toISOString()))
+  ]);
+  const d = st.v;
+  const u = d?.usage ?? null;
+  let ca;
+  if (ev.v && d) {
+    const applied = ev.v.filter((e2) => e2.adjusted_at);
+    const by = (s) => applied.filter((e2) => e2.status === s);
+    const cut = new Date(now.getTime() + 30 * 864e5).toISOString().slice(0, 10);
+    const graceCut = new Date(now.getTime() - OVERDUE_GRACE_DAYS * 864e5).toISOString().slice(0, 10);
+    ca = {
+      confirmed_records: d.corporate_action_records_confirmed,
+      applied_on_payable_date: by("verified_matched").length,
+      late: by("late").length,
+      applied_no_dated_declaration: by("confirmed_onchain").length,
+      upcoming_30d: ev.v.filter((e2) => !e2.adjusted_at && e2.status === "predicted" && !!e2.expected_adjustment_date && e2.expected_adjustment_date <= cut).length,
+      announced_no_date: ev.v.filter((e2) => !e2.adjusted_at && e2.status === "predicted" && !e2.expected_adjustment_date).length,
+      overdue_not_applied: ev.v.filter((e2) => !e2.adjusted_at && (e2.status === "late" || e2.payable_date && e2.payable_date < graceCut)).length,
+      overdue_grace_days: OVERDUE_GRACE_DAYS,
+      amount_does_not_fit: applied.filter((e2) => e2.amount_check?.result === "does_not_fit").length,
+      late_items: by("late").map((e2) => ({ ticker: e2.ticker, event_type: e2.event_type, payable_date: e2.payable_date, adjusted_at: e2.adjusted_at, onchain_tx: e2.onchain_tx ?? null })),
+      source: "/v1/events",
+      note: "applied_on_payable_date is a timing match; amount_does_not_fit counts applied dividends whose multiplier change does not fit the declared amount at the NAV (see amount_check on each event)."
+    };
+  } else ca = { value: null, unavailable_reason: `corporate-action records unavailable right now${ev.reason ? ` (${ev.reason})` : ""}` };
+  let fresh;
+  if (ov.v) {
+    const counts = { fresh: 0, expected_closed: 0, unexpectedly_stale: 0, unknown: 0 };
+    const ext = {};
+    for (const s of ov.v.data.stocks ?? []) {
+      const k = s.staleness?.state ?? "unknown";
+      counts[k] = (counts[k] ?? 0) + 1;
+      const x = s.staleness?.extended?.state ?? "unknown";
+      ext[x] = (ext[x] ?? 0) + 1;
+    }
+    const m = ov.v.data.market ?? {};
+    fresh = {
+      nav_staleness_counts: counts,
+      nav_extended_staleness_counts: ext,
+      session: { session: m.session, extended_session: m.extended_session ?? null, overnight_session: m.overnight_session ?? null, calendar_version: m.calendar_version, ny_date: m.ny_date, ny_time: m.ny_time },
+      overview_as_of: ov.v.meta?.as_of ?? ov.v.meta?.built_at ?? null,
+      source: "/v1/overview"
+    };
+  } else fresh = { value: null, unavailable_reason: `NAV freshness unavailable right now${ov.reason ? ` (${ov.reason})` : ""}` };
+  const tracked = d?.assets_tracked, issued = d?.assets_issued, notIssued = d?.assets_registered_not_issued;
+  const invariants = [
+    { id: "coverage_sum", rule: "issued + registered_not_issued = tracked", pass: Number.isInteger(issued) && Number.isInteger(notIssued) ? issued + notIssued === tracked : null },
+    { id: "ca_timing_sum", rule: "applied_on_payable_date + late + applied_no_dated_declaration = confirmed_records", pass: "confirmed_records" in ca ? ca.applied_on_payable_date + ca.late + ca.applied_no_dated_declaration === ca.confirmed_records : null }
+  ];
+  const pay = d?.x402_payments ?? null;
+  return {
+    status: d || ev.v || ov.v ? 200 : 503,
+    body: {
+      data: {
+        coverage: d ? { tracked: { value: tracked, source: "/v1/stats#assets_tracked" }, issued: { value: issued ?? null, source: "/v1/stats#assets_issued", note: ISSUED_NOTE }, registered_not_issued: { value: notIssued ?? null, source: "/v1/stats#assets_registered_not_issued" }, levels: withReason(cov, "coverage levels unavailable right now") } : { value: null, unavailable_reason: `counts unavailable right now${st.reason ? ` (${st.reason})` : ""}` },
+        verified_data: d ? { nav_feeds: d.nav_feeds, nav_rounds_indexed: d.nav_rounds_indexed, dex_pools_verified: d.dex_pools_verified, research_runs: d.research_runs, source: "/v1/stats" } : { value: null, unavailable_reason: "counts unavailable right now" },
+        corporate_actions: ca,
+        freshness: fresh,
+        uptime: up.v ?? { value: null, status: "not_yet_measured", reason: up.reason },
+        usage: u ? { window_days: u.window_days, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, ...notFound(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." } : { value: null, unavailable_reason: "usage log unavailable right now" },
+        payments: pay ? { x402_payments: pay.payments, internal_test_payments: pay.internal_test_payments, external_payments: pay.external_payments, external_paying_wallets: pay.external_paying_wallets, counted_at: pay.counted_at, source: "/v1/stats#x402_payments", note: "Payments from keldrin's own wallets are internal tests, not revenue." } : { value: null, unavailable_reason: String(d?.x402_payments_unavailable_reason ?? "payment records unavailable right now") },
+        integrations: d ? { confirmed_external_integrations: d.confirmed_external_integrations.length, source: "/v1/stats#confirmed_external_integrations", note: "Counted only when the other team confirms in writing." } : { value: null, unavailable_reason: "counts unavailable right now" },
+        stockid: sid.v ? { cards_generated: sid.v.cards_generated ?? null, share_clicks: sid.v.share_clicks ?? null, downloads: sid.v.downloads ?? null, page_views: sid.v.page_views ?? null, since: sid.v.since ?? null, source: "/v1/stockid/stats", note: "Includes team testing. Share clicks are button clicks, not confirmed posts." } : { value: null, unavailable_reason: `Stock ID counters unavailable right now${sid.reason ? ` (${sid.reason})` : ""}` },
+        checks: { invariants }
+      },
+      meta: {
+        as_of: now.toISOString(),
+        schema_version: "analytics-1",
+        sources: { stats: "/v1/stats", events: "/v1/events", overview: "/v1/overview", stockid: "/v1/stockid/stats", health: "/health" },
+        note: "Facts with provenance, not investment advice. A failed source is null with unavailable_reason, never 0."
+      }
+    }
+  };
+}
+
 // src/api/stockCard.ts
 var ADDR5 = /^0x[0-9a-fA-F]{40}$/;
 var MON2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -14554,10 +15010,14 @@ Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app ser
 - GET /v1/report?token=<symbol or address> \u2014 everything about one token in one answer: corporate actions, market context, 30 daily NAV closes, DEX pools. Same 3 free tries, then $0.05 via x402: https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-report
 - Paid via x402 on our origin (forward to Bankr x402 Cloud, same terms): GET /api/snapshot and GET /api/report?token= \u2014 x402 v2, scheme exact, eip155:8453, USDC amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Only a 2xx is charged; sign once, never re-sign automatically.
 - GET /v1/overview \u2014 every verified stock's NAV, freshness, DEX price and gap, next corporate action (free, CDN-cached and refreshed in the background, normally a few minutes old and at most about 30 min; the paid snapshot is live)
+- GET /v1/analytics \u2014 every public metric in one dated object (coverage, verified data, corporate-action timing, NAV freshness, uptime from stored status checks, usage as requests and hashed addresses, Stock ID counters) with sources and consistency checks; a failed source is null with unavailable_reason
+- GET /roadmap.json \u2014 the public roadmap (shipped with proof, building, next, exploring) and changelog
 - GET /v1/stats \u2014 transparency counts from keldrin's records (assets, feeds, NAV rounds, confirmed records, pools, research runs) and x402 payments counted onchain
 - GET /docs \u2014 human-readable developer documentation (HTML)
 - GET /agents \u2014 agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 13 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
 - GET /contact \u2014 contact and partnership form (HTML)
+- GET /analytics \u2014 every public metric with its definition, source, last update and how to verify it (HTML; data from /v1/analytics)
+- GET /roadmap \u2014 what keldrin shipped (each with proof), is building, plans next and is exploring; plans are not promises (HTML; data from /roadmap.json)
 - GET /start.md \u2014 5-minute developer quick start (feeds, coverage, cURL)
 - GET /skill.md \u2014 the agent guide: when to use keldrin, how to read every field, safety and payment rules
 - GET /v1/assets/{contract}/earnings \u2014 the company's earnings releases: SEC Form 8-K filings listing item 2.02, with SEC's exact acceptance time, filing and index links; each re-checked against the filing's own headers on www.sec.gov. Facts only, complete since 2025-01-01; foreign issuers (6-K) not covered
@@ -14680,7 +15140,7 @@ async function handleRoute(db2, req, res) {
       return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");
     }
     if (p === "/mcp") return send(res, 405, err3("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
       if (contract && !ADDR6.test(contract)) return send(res, 400, await badAddress(db2, contract, p));
@@ -14821,6 +15281,16 @@ async function handleRoute(db2, req, res) {
     if (p === "/v1/stats") {
       const out = await stats(db2);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, out.status !== 200 ? "no-store" : out.body.data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
+    }
+    if (p === "/v1/analytics") {
+      const getOverview = async () => {
+        if (lastOverview && Date.now() - lastOverview.at < 10 * 6e4) return { status: 200, body: lastOverview.body };
+        const o = await overview(db2);
+        if (o.status === 200) lastOverview = { at: Date.now(), body: o.body };
+        return o;
+      };
+      const out = await analytics(db2, getOverview);
+      return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "no-store");
     }
     if (p === "/v1/overview") {
       if (url.search) {
