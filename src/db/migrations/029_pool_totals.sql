@@ -38,6 +38,14 @@ CREATE OR REPLACE FUNCTION refresh_pool_totals(p_chain integer, p_platform text,
 LANGUAGE plpgsql AS $$
 DECLARE n integer;
 BEGIN
+  -- only for a point the independent verifier confirmed: a stored scan window ending exactly there whose latest review
+  -- is CONFIRMED (a scan row is written after its swaps, so totals can never be taken before the window is complete)
+  IF NOT EXISTS (
+    SELECT 1 FROM platform_scans sc
+     WHERE sc.chain_id = p_chain AND sc.platform = p_platform AND sc.version = p_version AND sc.to_block = p_block AND sc.to_block_time = p_time
+       AND (SELECT r.verdict FROM platform_scan_reviews r WHERE r.scan_id = sc.scan_id ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') THEN
+    RAISE EXCEPTION 'refresh_pool_totals: % % % has no CONFIRMED scan window ending at block % (%)', p_chain, p_platform, p_version, p_block, p_time;
+  END IF;
   DELETE FROM platform_pool_totals WHERE chain_id = p_chain AND platform = p_platform AND version = p_version;
   INSERT INTO platform_pool_totals
   SELECT p_chain, p_platform, p_version, s.pool_ref,
@@ -52,7 +60,7 @@ BEGIN
     FROM platform_swaps s
     CROSS JOIN LATERAL (SELECT CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw, 0) END AS v,
                                COALESCE(s.tax_raw, 0) AS f) x
-   WHERE s.chain_id = p_chain AND s.platform = p_platform AND s.block_number <= p_block
+   WHERE s.chain_id = p_chain AND s.block_number <= p_block -- joined by pool_ref only, exactly as the live sum
      AND s.pool_ref IN (SELECT l.pool_ref FROM platform_launches l WHERE l.chain_id = p_chain AND l.platform = p_platform AND l.version = p_version)
    GROUP BY s.pool_ref;
   GET DIAGNOSTICS n = ROW_COUNT;

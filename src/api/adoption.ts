@@ -63,15 +63,19 @@ export async function totalsReady(db: PGlite, v: NonNullable<Verified>): Promise
   }
 }
 
-async function aggregate(db: PGlite, v: NonNullable<Verified>, stock?: string): Promise<Agg[]> {
-  const swapsPart = (await totalsReady(db, v))
-    ? `     -- the robot's per-pool totals for this exact verified point (refresh_pool_totals: the same per-swap rules)
+async function aggregate(db: PGlite, v: NonNullable<Verified>, stock?: string, live = false): Promise<Agg[]> {
+  const cached = !live && (await totalsReady(db, v));
+  const swapsPart = cached
+    ? `     -- the robot's per-pool totals for this exact verified point (refresh_pool_totals: the same per-swap rules);
+     -- the run is matched in this same statement (one snapshot), and a mismatch is retried on the live sum below
+     run AS MATERIALIZED (SELECT 1 FROM platform_totals_runs WHERE chain_id=$1 AND platform=$2 AND version=$3 AND through_block=$4::bigint AND through_time=$5::timestamptz),
      ss AS MATERIALIZED (SELECT lower(o.stock_token) AS k, count(*)::int AS pools_traded, sum(t.swaps)::int AS swaps_all,
                    sum(t.swaps_7d)::int AS swaps_7d, sum(t.swaps_24h)::int AS swaps_24h,
                    sum(t.vol) AS vol_all, sum(t.vol_7d) AS vol_7d, sum(t.vol_24h) AS vol_24h,
                    sum(t.tax) AS tax_all, sum(t.tax_7d) AS tax_7d, sum(t.tax_24h) AS tax_24h,
                    max(t.last_trade_block) AS last_trade_block, max(t.last_trade_time) AS last_trade_time
               FROM ok o JOIN platform_pool_totals t ON t.chain_id=$1 AND t.platform=$2 AND t.version=$3 AND t.pool_ref=o.pool_ref
+              JOIN run ON true
              GROUP BY 1)
 `
     : `     -- per swap (Clanker v5, checked on mainnet): buys (stock paid in, delta < 0) log the stock AFTER tax, sells
@@ -93,7 +97,7 @@ async function aggregate(db: PGlite, v: NonNullable<Verified>, stock?: string): 
                    max(block_number) AS last_trade_block, max(block_time) AS last_trade_time
               FROM sw GROUP BY 1)
 `;
-  return (await db.query<Agg>(
+  const rows = (await db.query<Agg & { totals_ok?: boolean }>(
     `WITH lr AS (
        -- each pool's latest review, once (the newest checked_at wins, as before)
        SELECT DISTINCT ON (pool_ref) pool_ref, verdict FROM platform_pool_reviews ORDER BY pool_ref, checked_at DESC),
@@ -127,7 +131,8 @@ ${swapsPart}     SELECT a.contract_address AS stock_token, a.symbol, COALESCE((a
             to_char(ls.first_launch AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first_launch,
             ss.last_trade_block::text AS last_trade_block,
             to_char(ss.last_trade_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_trade_time,
-            COALESCE(ls.launches_7d, 0) AS launches_7d
+            COALESCE(ls.launches_7d, 0) AS launches_7d,
+            ${cached ? "EXISTS (SELECT 1 FROM run)" : "true"} AS totals_ok
        FROM assets a
        LEFT JOIN ls ON ls.k = lower(a.contract_address)
        LEFT JOIN rs ON rs.k = lower(a.contract_address)
@@ -137,6 +142,9 @@ ${swapsPart}     SELECT a.contract_address AS stock_token, a.symbol, COALESCE((a
       ORDER BY 9 DESC, 5 DESC, 2`,
     stock ? [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time, stock] : [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time],
   )).rows;
+  // the robot refreshed between the check and the query: answer from the live sum instead
+  if (cached && rows.some((r) => r.totals_ok === false)) return aggregate(db, v, stock, true);
+  return rows.map(({ totals_ok: _t, ...r }) => r);
 }
 
 const amount = (raw: string, decimals: number) => formatNav(raw, decimals);
@@ -250,11 +258,14 @@ export async function pairs(db: PGlite, q: URLSearchParams): Promise<Out> {
          WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($5)" : ""}
            AND EXISTS (SELECT 1 FROM assets av WHERE av.chain_id=l.chain_id AND lower(av.contract_address)=lower(l.stock_token) AND av.identity_state='verified'))`;
     total += (await db.query<{ n: number }>(`${base} SELECT count(*)::int AS n FROM ok`, args)).rows[0].n;
-    const rows = (await db.query<Json & { decimals: number; vol: string; tax: string }>(
+    let cached = await totalsReady(db, v);
+    const tArg = args.length + 1;
+    const query = async () => (await db.query<Json & { decimals: number; vol: string; tax: string; totals_ok: boolean }>(
       `${base},
-      ps AS MATERIALIZED (${(await totalsReady(db, v))
-        // the robot's per-pool totals for this exact verified point; otherwise the live sum (same rules)
-        ? `SELECT t.pool_ref, t.swaps, t.vol, t.tax, t.last_trade_block FROM platform_pool_totals t JOIN ok ON ok.pool_ref = t.pool_ref
+      run AS MATERIALIZED (${cached ? `SELECT 1 FROM platform_totals_runs WHERE chain_id=$1 AND platform=$2 AND version=$3 AND through_block=$4::bigint AND through_time=$${tArg}::timestamptz` : "SELECT 1"}),
+      ps AS MATERIALIZED (${cached
+        // the robot's per-pool totals for this exact verified point, matched in this same statement; otherwise the live sum
+        ? `SELECT t.pool_ref, t.swaps, t.vol, t.tax, t.last_trade_block FROM platform_pool_totals t JOIN ok ON ok.pool_ref = t.pool_ref JOIN run ON true
             WHERE t.chain_id=$1 AND t.platform=$2 AND t.version=$3`
         : `SELECT s.pool_ref, count(*)::int AS swaps,
                sum(CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw,0) END) AS vol,
@@ -263,11 +274,14 @@ export async function pairs(db: PGlite, q: URLSearchParams): Promise<Out> {
       SELECT l.pool_ref, l.community_token, l.stock_token, a.symbol AS stock_symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals, l.creator, (SELECT s.launched_by FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref) AS launched_by, (SELECT s.creator_started FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref) AS creator_started, l.launch_block::text AS launch_block, l.launch_tx,
               to_char(l.launch_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS launch_time, l.fee, l.tick_spacing, l.hooks, l.liquidity_model,
               l.config->'buy_tax_pct' AS buy_tax_pct, l.config->'sell_tax_pct' AS sell_tax_pct, l.config->'anti_snipe_enabled' AS anti_snipe_enabled,
-              COALESCE(ps.swaps, 0) AS swaps, COALESCE(ps.vol, 0)::text AS vol, COALESCE(ps.tax, 0)::text AS tax, ps.last_trade_block::text AS last_trade_block
+              COALESCE(ps.swaps, 0) AS swaps, COALESCE(ps.vol, 0)::text AS vol, COALESCE(ps.tax, 0)::text AS tax, ps.last_trade_block::text AS last_trade_block, EXISTS (SELECT 1 FROM run) AS totals_ok
          FROM ok l JOIN assets a ON lower(a.contract_address)=lower(l.stock_token) LEFT JOIN ps ON ps.pool_ref = l.pool_ref
-        ORDER BY ${sort} LIMIT ${vs.length > 1 ? limit + offset : limit} OFFSET ${vs.length > 1 ? 0 : offset}`, args)).rows;
+        ORDER BY ${sort} LIMIT ${vs.length > 1 ? limit + offset : limit} OFFSET ${vs.length > 1 ? 0 : offset}`, cached ? [...args, v.through_time] : args)).rows;
+    let rows = await query();
+    // the robot refreshed between the check and the query: answer from the live sum instead
+    if (cached && rows.some((r) => !r.totals_ok)) { cached = false; rows = await query(); }
     for (const r of rows) {
-      const { decimals, vol, tax, ...rest } = r;
+      const { decimals, vol, tax, totals_ok: _t, ...rest } = r;
       const ad = ADAPTERS[`${v.platform}:${v.version}`];
       const taxKnown = !!ad?.feeFilter || !!ad?.taxInSwap;
       const protocol = ad?.protocol ?? "uniswap_v4";

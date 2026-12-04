@@ -352,6 +352,28 @@ test("pool totals: the robot's per-pool totals give exactly the live answer, and
     // and the totals path really is the one serving: a tampered total shows through, proving no silent live fallback
     await db.query("UPDATE platform_pool_totals SET swaps = swaps + 41");
     assert.equal(((await pairs(db, new URLSearchParams({ stock: STOCK }))).body as any).data[0].swaps, live.pairsStock[0].swaps + 41);
+    // the run changes between the check and the query (the robot refreshed): the answer comes from the live sum
+    const q0 = db.query.bind(db);
+    (db as any).query = async (sql: string, a?: unknown[]) => {
+      const r = await q0(sql, a);
+      if (sql.startsWith("SELECT 1 FROM platform_totals_runs")) await q0("UPDATE platform_totals_runs SET through_block = through_block + 1");
+      return r;
+    };
+    assert.deepEqual(await answers(), live, "a run that changed mid-request is not used");
+    (db as any).query = q0;
+  } finally {
+    await db.close();
+  }
+});
+
+test("pool totals: refused for a point the verifier has not confirmed", async () => {
+  const { db } = await indexedAndReviewed();
+  try {
+    const { verifiedThrough } = await import("../src/api/adoption.ts");
+    const v = (await verifiedThrough(db, "clanker", "v5"))!;
+    await assert.rejects(db.query("SELECT refresh_pool_totals(8453, 'clanker', 'v5', $1::bigint, $2::timestamptz)", [String(BigInt(v.through_block) + 5n), v.through_time]), /no CONFIRMED scan window/);
+    await assert.rejects(db.query("SELECT refresh_pool_totals(8453, 'clanker', 'v5', $1::bigint, $2::timestamptz)", [v.through_block, "2020-01-01T00:00:00Z"]), /no CONFIRMED scan window/);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM platform_totals_runs")).rows[0].n, 0);
   } finally {
     await db.close();
   }

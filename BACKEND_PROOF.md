@@ -241,5 +241,6 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
 - **Equality:** overview, overview sort=7d, pairs, pairs sort=swaps: totals path deep-equal to the live path on the full copy and in `test/platforms.test.ts` ("pool totals"); a run for another block or time is never used; a tampered total shows through (no silent fallback).
 - **Grants dry run** (scratch Postgres with the same roles, bundle applied twice): writer can refresh and analyze, cannot insert totals or core reviews; reader can read totals, cannot refresh.
 - **Live read-only check:** 018 recorded; writer INSERT false on nav/dex/earnings/platform review tables, true on `reviews` (closed by 035).
-- **Tests:** 242 run, 236 pass, 0 fail.
+- **Independent review** (separate context): no blocker. Fixed both should-fix items: `refresh_pool_totals` now refuses any point without a stored scan window ending exactly there whose latest review is CONFIRMED (the robot cannot freeze early or incomplete totals); the run is matched inside the same statement and a mismatch is answered from the live sum (no mixed-snapshot answers). Nit fixed: totals join swaps by pool only, exactly as the live sum. Tests added for both.
+- **Tests:** 243 run, 237 pass, 0 fail.
 - **Not yet in production:** the founder's SQL step (029 + 034 + 035); until then the API keeps the live sum.
