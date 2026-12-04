@@ -235,3 +235,12 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
 - **DEX discovery for all 435 tokens**, batched: ~30 s (was ~35 min one by one). Local run: 758 pools on 82 tokens; `dex-verify` CONFIRMED 82 of 82.
 - **Tests:** 168 pass (11 new for platforms, 1 for coverage reasons, 1 for the SEC ticker).
 - **Not yet in production:** migrations 013/017 must be applied before merging (the API reads the new tables); the robot backfills on its first run after merge.
+
+## 2026-12-04 — Adoption totals and statistics (T088)
+- **Measured on a full local copy** (all 4,608 o1 pools marked reviewed, 605k swaps): pool list 9.8–11.4 s with stale statistics; after `ANALYZE` 0.17–0.24 s; overview 0.05–0.12 s. `refresh_pool_totals`: o1 0.8 s (2,738 traded pools), Sento 0.1 s.
+- **Equality:** overview, overview sort=7d, pairs, pairs sort=swaps: totals path deep-equal to the live path on the full copy and in `test/platforms.test.ts` ("pool totals"); a run for another block or time is never used; a tampered total shows through (no silent fallback).
+- **Grants dry run** (scratch Postgres with the same roles, bundle applied twice): writer can refresh and analyze, cannot insert totals or core reviews; reader can read totals, cannot refresh.
+- **Live read-only check:** 018 recorded; writer INSERT false on nav/dex/earnings/platform review tables, true on `reviews` (closed by 035).
+- **Independent review** (separate context): no blocker. Fixed both should-fix items: `refresh_pool_totals` now refuses any point without a stored scan window ending exactly there whose latest review is CONFIRMED (the robot cannot freeze early or incomplete totals); the run is matched inside the same statement and a mismatch is answered from the live sum (no mixed-snapshot answers). Nit fixed: totals join swaps by pool only, exactly as the live sum. Tests added for both.
+- **Tests:** 243 run, 237 pass, 0 fail.
+- **Not yet in production:** the founder's SQL step (029 + 034 + 035); until then the API keeps the live sum.

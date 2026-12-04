@@ -4,7 +4,8 @@ import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
 import { navTransport } from "./navVerify.ts";
 import { v4PoolId } from "./dexVerify.ts";
 
-// Independent verifier for Bankr launch pools (Doppler on Base). It shares no code with the indexer
+// Independent verifier for Doppler launch pools on Base, per app (Bankr, Feel.cash: DOPPLER_APPS, keyed by the integrator
+// each app's launches record). It shares no code with the indexer
 // (src/pipeline/platforms/bankr.ts): its own pinned addresses, selectors and decoding.
 //   POOL review (Base's public RPC, a different provider; batched through Multicall3): the pool id recomputes from its
 //   key; the currencies are the community token and the stock; Doppler's launch contract, asked directly with
@@ -31,6 +32,15 @@ export const BK = {
   sel: { getAssetData: "0x1652e7b7", getSlot0: "0xc815641c" },
 } as const;
 
+/** The Doppler apps this verifier reviews: its own pins, independent of the indexer's. */
+/** `addressSuffix`: a vanity ending the app documents for every token it launches; checked as a second, separate signal,
+ *  because Doppler's integrator is an attribution value anyone can set (Feel.cash's docs say so). */
+export type DopplerApp = { platform: string; version: string; label: string; integrator: string; addressSuffix?: string };
+export const DOPPLER_APPS: Record<string, DopplerApp> = {
+  bankr: { platform: "bankr", version: "doppler", label: "Bankr", integrator: BK.integrator },
+  feelcash: { platform: "feelcash", version: "doppler", label: "Feel.cash", integrator: "0x3879b1ee8389ffefb7afd51b1bafb9faf23d6699", addressSuffix: "fee1" },
+};
+
 const MC = parseAbi(["function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])"]);
 const w = (d: string, i: number) => BigInt("0x" + (d.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
 const wa = (d: string, i: number) => "0x" + d.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
@@ -51,7 +61,7 @@ async function multi(rpc: Rpc, calls: { to: string; data: string }[], block: str
 type Stored = { pool_ref: string; community_token: string; stock_token: string; currency0: string; currency1: string; fee: number; tick_spacing: number; hooks: string; stock_ok: boolean };
 
 /** Pure: structural checks of one Bankr pool given the chain answers (null = unreadable). */
-export function judgeBankrPool(p: Stored, assetData: string | null, slot0: string | null): Claim[] {
+export function judgeBankrPool(p: Stored, assetData: string | null, slot0: string | null, app: DopplerApp = DOPPLER_APPS.bankr): Claim[] {
   const c: Claim[] = [];
   const add = (claim: string, verdict: Verdict, evidence: string) => c.push({ claim, verdict, evidence });
   const tok = p.community_token.toLowerCase(), stock = p.stock_token.toLowerCase(), hook = p.hooks.toLowerCase();
@@ -60,17 +70,18 @@ export function judgeBankrPool(p: Stored, assetData: string | null, slot0: strin
   add("pool currencies are the community token and the stock, sorted", p.currency0.toLowerCase() === pair[0] && p.currency1.toLowerCase() === pair[1] ? "CONFIRMED" : "REJECTED", `${p.currency0}/${p.currency1}`);
   const id = v4PoolId({ currency0: p.currency0.toLowerCase(), currency1: p.currency1.toLowerCase(), fee: p.fee, tickSpacing: p.tick_spacing, hooks: hook }).toLowerCase();
   add("pool id = keccak256(PoolKey)", id === p.pool_ref.toLowerCase() ? "CONFIRMED" : "REJECTED", id);
+  if (app.addressSuffix) add(`token address ends in ${app.label}'s documented suffix "${app.addressSuffix}"`, tok.endsWith(app.addressSuffix) ? "CONFIRMED" : "REJECTED", tok);
   if (assetData === null || assetData.length < 2 + 64 * 10) add("Doppler getAssetData(token)", "UNSURE", "unreadable");
   else {
     add("Doppler records the stock as the token's numeraire", wa(assetData, 0) === stock ? "CONFIRMED" : "REJECTED", wa(assetData, 0));
     add("Doppler records the pool's hook as the token's initializer", wa(assetData, 4) === hook ? "CONFIRMED" : "REJECTED", wa(assetData, 4));
-    add("Doppler records Bankr's integrator for the token", wa(assetData, 9) === BK.integrator ? "CONFIRMED" : "REJECTED", wa(assetData, 9));
+    add(`Doppler records ${app.label}'s integrator for the token`, wa(assetData, 9) === app.integrator ? "CONFIRMED" : "REJECTED", wa(assetData, 9));
   }
   add("pool initialized (StateView sqrtPriceX96 > 0)", slot0 === null ? "UNSURE" : w(slot0, 0) > 0n ? "CONFIRMED" : "REJECTED", slot0 ? hx(w(slot0, 0)) : "unreadable");
   return c;
 }
 
-export async function verifyBankrPools(db: PGlite, rpc: Rpc = (m, p) => navTransport.rpc(m, p), limit = 20000): Promise<Record<string, number>> {
+export async function verifyBankrPools(db: PGlite, rpc: Rpc = (m, p) => navTransport.rpc(m, p), limit = 20000, app: DopplerApp = DOPPLER_APPS.bankr): Promise<Record<string, number>> {
   const rows = (await db.query<Stored>(
     `SELECT l.pool_ref, l.community_token, l.stock_token, l.currency0, l.currency1, l.fee, l.tick_spacing, l.hooks,
             EXISTS (SELECT 1 FROM assets a WHERE lower(a.contract_address)=lower(l.stock_token) AND a.identity_state='verified') AS stock_ok
@@ -78,7 +89,7 @@ export async function verifyBankrPools(db: PGlite, rpc: Rpc = (m, p) => navTrans
       WHERE l.platform=$1 AND l.version=$2
         AND NOT EXISTS (SELECT 1 FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref AND r.verdict IN ('CONFIRMED','REJECTED'))
         AND (SELECT count(*) FROM platform_pool_reviews u WHERE u.pool_ref=l.pool_ref AND u.verdict='UNSURE') < 3
-      ORDER BY l.launch_block LIMIT ${Math.max(1, Math.floor(limit))}`, [BK.platform, BK.version])).rows;
+      ORDER BY l.launch_block LIMIT ${Math.max(1, Math.floor(limit))}`, [app.platform, app.version])).rows;
   const tally: Record<string, number> = {};
   for (let i = 0; i < rows.length; i += 100) {
     const g = rows.slice(i, i + 100);
@@ -92,10 +103,10 @@ export async function verifyBankrPools(db: PGlite, rpc: Rpc = (m, p) => navTrans
     }
     const reviews: unknown[] = [];
     g.forEach((p, j) => {
-      const claims = judgeBankrPool(p, res ? res[2 * j] : null, res ? res[2 * j + 1] : null);
+      const claims = judgeBankrPool(p, res ? res[2 * j] : null, res ? res[2 * j + 1] : null, app);
       const verdict = worst(claims);
       tally[verdict] = (tally[verdict] ?? 0) + 1;
-      reviews.push(randomUUID(), BK.platform, p.pool_ref, verdict, JSON.stringify({ claims }));
+      reviews.push(randomUUID(), app.platform, p.pool_ref, verdict, JSON.stringify({ claims }));
     });
     const values = g.map((_, j) => `($${j * 5 + 1},8453,$${j * 5 + 2},$${j * 5 + 3},$${j * 5 + 4},$${j * 5 + 5})`).join(",");
     await db.query(`INSERT INTO platform_pool_reviews (review_id, chain_id, platform, pool_ref, verdict, detail) VALUES ${values}`, reviews);
@@ -109,7 +120,7 @@ async function logs(rpc: Rpc, address: string, topics: (string | string[] | null
   for (let a = from; a <= to; ) {
     const b = a + span - 1n < to ? a + span - 1n : to;
     try {
-      out.push(...((await rpc("eth_getLogs", [{ address, topics, fromBlock: hx(a), toBlock: hx(b) }])) as Log[]));
+      for (const l of (await rpc("eth_getLogs", [{ address, topics, fromBlock: hx(a), toBlock: hx(b) }])) as Log[]) out.push(l); // no spread: a busy range can exceed the argument limit
       a = b + 1n;
       if (span < 1_000_000n) span *= 2n; // grow back after a busy stretch, or the rest of history crawls
     } catch (e) {
@@ -120,12 +131,12 @@ async function logs(rpc: Rpc, address: string, topics: (string | string[] | null
   return out;
 }
 
-export async function verifyBankrScans(db: PGlite, logsRpc: Rpc, receiptRpc: Rpc = (m, p) => navTransport.rpc(m, p), limit = 20, spot = 8): Promise<Record<string, number>> {
+export async function verifyBankrScans(db: PGlite, logsRpc: Rpc, receiptRpc: Rpc = (m, p) => navTransport.rpc(m, p), limit = 20, spot = 8, app: DopplerApp = DOPPLER_APPS.bankr): Promise<Record<string, number>> {
   const scans = (await db.query<{ scan_id: string; from_block: string; to_block: string; stocks: string[] | null; rejected: { pool_ref: string }[] | null }>(
     `SELECT s.scan_id, s.from_block::text AS from_block, s.to_block::text AS to_block, s.stocks, s.rejected FROM platform_scans s
       WHERE s.platform=$1 AND s.version=$2 AND NOT EXISTS (SELECT 1 FROM platform_scan_reviews r WHERE r.scan_id=s.scan_id AND r.verdict IN ('CONFIRMED','REJECTED'))
         AND (SELECT count(*) FROM platform_scan_reviews u WHERE u.scan_id=s.scan_id AND u.verdict='UNSURE') < 3
-      ORDER BY s.from_block LIMIT ${Math.max(1, Math.floor(limit))}`, [BK.platform, BK.version])).rows;
+      ORDER BY s.from_block LIMIT ${Math.max(1, Math.floor(limit))}`, [app.platform, app.version])).rows;
   const current = (await db.query<{ k: string }>("SELECT lower(contract_address) AS k FROM assets WHERE identity_state='verified'")).rows.map((r) => r.k);
   const tally: Record<string, number> = {};
   for (const s of scans) {
@@ -134,7 +145,7 @@ export async function verifyBankrScans(db: PGlite, logsRpc: Rpc, receiptRpc: Rpc
     const from = BigInt(s.from_block), to = BigInt(s.to_block);
     const stocks = (s.stocks && s.stocks.length ? s.stocks : current).map((x) => x.toLowerCase());
     try {
-      // launches: Doppler Create with a stock numeraire, whose launch record names Bankr's integrator
+      // launches: Doppler Create with a stock numeraire, whose launch record names this app's integrator
       const cand: { asset: string; numeraire: string; init: string }[] = [];
       for (let i = 0; i < stocks.length; i += 100) {
         for (const l of await logs(logsRpc, BK.airlock, [BK.t.create, stocks.slice(i, i + 100).map((x) => "0x" + p32(x))], from, to)) cand.push({ asset: wa(l.data, 0), numeraire: ta(l.topics[1]), init: wa(l.data, 1) });
@@ -143,19 +154,19 @@ export async function verifyBankrScans(db: PGlite, logsRpc: Rpc, receiptRpc: Rpc
       for (let i = 0; i < cand.length; i += 200) {
         const g = cand.slice(i, i + 200);
         const r = await multi(logsRpc, g.map((c) => ({ to: BK.airlock, data: BK.sel.getAssetData + p32(c.asset) })), hx(to));
-        g.forEach((c, j) => { const d = r[j]; if (d && wa(d, 9) === BK.integrator && wa(d, 0) === c.numeraire && wa(d, 4) === c.init) ours.push(c.asset); });
+        g.forEach((c, j) => { const d = r[j]; if (d && wa(d, 9) === app.integrator && wa(d, 0) === c.numeraire && wa(d, 4) === c.init) ours.push(c.asset); });
       }
-      const stored = (await db.query<{ t: string }>("SELECT lower(community_token) AS t FROM platform_launches WHERE platform=$1 AND version=$2 AND launch_block BETWEEN $3 AND $4", [BK.platform, BK.version, s.from_block, s.to_block])).rows.map((r) => r.t);
+      const stored = (await db.query<{ t: string }>("SELECT lower(community_token) AS t FROM platform_launches WHERE platform=$1 AND version=$2 AND launch_block BETWEEN $3 AND $4", [app.platform, app.version, s.from_block, s.to_block])).rows.map((r) => r.t);
       // a launch whose pool was not found is not stored (and not served): every stored one must be in the recount
       const recount = new Set(ours);
       const extra = stored.filter((t) => !recount.has(t));
-      add("every stored launch in the window is a Bankr launch in the independent recount", extra.length === 0 ? "CONFIRMED" : "REJECTED", `recount ${ours.length}, stored ${stored.length}, stored but not recounted ${extra.length}`);
+      add(`every stored launch in the window is a ${app.label} launch in the independent recount`, extra.length === 0 ? "CONFIRMED" : "REJECTED", `recount ${ours.length}, stored ${stored.length}, stored but not recounted ${extra.length}`);
       // every recounted launch is either stored or listed by the indexer as rejected (with its reason): nothing silent
       const storedSet = new Set(stored), rej = new Set((s.rejected ?? []).map((r) => r.pool_ref.replace(/^asset:/, "").toLowerCase()));
       const unaccounted = ours.filter((t) => !storedSet.has(t) && !rej.has(t));
-      add("every recounted Bankr launch is stored or explicitly rejected by the indexer", unaccounted.length === 0 ? "CONFIRMED" : "REJECTED", `${unaccounted.length} unaccounted${unaccounted.length ? ": " + unaccounted.slice(0, 3).join(", ") : ""}; ${rej.size} rejected with a reason`);
+      add(`every recounted ${app.label} launch is stored or explicitly rejected by the indexer`, unaccounted.length === 0 ? "CONFIRMED" : "REJECTED", `${unaccounted.length} unaccounted${unaccounted.length ? ": " + unaccounted.slice(0, 3).join(", ") : ""}; ${rej.size} rejected with a reason`);
       // swaps in every stored pool launched up to the end of the window
-      const pools = (await db.query<{ pool_ref: string; s0: boolean }>("SELECT lower(pool_ref) AS pool_ref, lower(stock_token) < lower(community_token) AS s0 FROM platform_launches WHERE platform=$1 AND version=$2 AND launch_block <= $3", [BK.platform, BK.version, s.to_block])).rows;
+      const pools = (await db.query<{ pool_ref: string; s0: boolean }>("SELECT lower(pool_ref) AS pool_ref, lower(stock_token) < lower(community_token) AS s0 FROM platform_launches WHERE platform=$1 AND version=$2 AND launch_block <= $3", [app.platform, app.version, s.to_block])).rows;
       const s0 = new Map(pools.map((p) => [p.pool_ref, p.s0]));
       let n = 0, vol = 0n;
       for (let i = 0; i < pools.length; i += 100) {
@@ -167,10 +178,10 @@ export async function verifyBankrScans(db: PGlite, logsRpc: Rpc, receiptRpc: Rpc
         }
       }
       const st = (await db.query<{ n: number; vol: string }>(
-        "SELECT count(*)::int AS n, COALESCE(sum(abs(stock_delta_raw)),0)::text AS vol FROM platform_swaps WHERE platform=$1 AND block_number BETWEEN $2 AND $3", [BK.platform, s.from_block, s.to_block])).rows[0];
+        "SELECT count(*)::int AS n, COALESCE(sum(abs(stock_delta_raw)),0)::text AS vol FROM platform_swaps WHERE platform=$1 AND block_number BETWEEN $2 AND $3", [app.platform, s.from_block, s.to_block])).rows[0];
       add("swaps in window = independent recount", n === Number(st.n) && vol === BigInt(st.vol) ? "CONFIRMED" : "REJECTED", `recount ${n} / stock ${vol}; stored ${st.n} / ${st.vol}`);
       const sample = (await db.query<{ pool_ref: string; tx_hash: string; log_index: number; stock_delta_raw: string }>(
-        "SELECT pool_ref, tx_hash, log_index, stock_delta_raw::text FROM platform_swaps WHERE platform=$1 AND block_number BETWEEN $2 AND $3 ORDER BY md5(tx_hash || log_index) LIMIT $4", [BK.platform, s.from_block, s.to_block, spot])).rows;
+        "SELECT pool_ref, tx_hash, log_index, stock_delta_raw::text FROM platform_swaps WHERE platform=$1 AND block_number BETWEEN $2 AND $3 ORDER BY md5(tx_hash || log_index) LIMIT $4", [app.platform, s.from_block, s.to_block, spot])).rows;
       for (const x of sample) {
         let r: { logs: Log[] } | null = null;
         for (let k = 0; k < 3 && !r; k++) {
@@ -185,7 +196,7 @@ export async function verifyBankrScans(db: PGlite, logsRpc: Rpc, receiptRpc: Rpc
       add("recount readable", "UNSURE", String((e as Error).message).slice(0, 200));
     }
     const verdict = worst(claims);
-    await db.query("INSERT INTO platform_scan_reviews (review_id, chain_id, platform, scan_id, verdict, detail) VALUES ($1,8453,$2,$3,$4,$5)", [randomUUID(), BK.platform, s.scan_id, verdict, JSON.stringify({ claims })]);
+    await db.query("INSERT INTO platform_scan_reviews (review_id, chain_id, platform, scan_id, verdict, detail) VALUES ($1,8453,$2,$3,$4,$5)", [randomUUID(), app.platform, s.scan_id, verdict, JSON.stringify({ claims })]);
     tally[verdict] = (tally[verdict] ?? 0) + 1;
   }
   return tally;

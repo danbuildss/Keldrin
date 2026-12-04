@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>keldrin onchain adoption</title>
-<meta name="description" content="How tokenized stocks are used as pair assets on Clanker, Bankr and BaseStonk on Base: launches, swaps and volume per stock, from verified pools.">
+<meta name="description" content="How tokenized stocks are used as pair assets on five Base launch platforms (Clanker, Bankr, BaseStonk, Feel.cash, Sento): launches, swaps and volume per stock, from verified pools.">
 <meta property="og:title" content="keldrin onchain adoption">
-<meta property="og:description" content="How tokenized stocks are used as pair assets on Clanker, Bankr and BaseStonk on Base: launches, swaps and volume per stock, from verified pools.">
+<meta property="og:description" content="How tokenized stocks are used as pair assets on five Base launch platforms (Clanker, Bankr, BaseStonk, Feel.cash, Sento): launches, swaps and volume per stock, from verified pools.">
 <link rel="canonical" href="https://usekeldrin.co/adoption">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://usekeldrin.co/adoption">
@@ -31,7 +31,7 @@
 import { $, esc, getJson, nav, badge } from "/site.js";
 nav("Adoption");
 const main = $("#main");
-const PILL = { clanker: '<span class="pill plat-c">Clanker</span>', bankr: '<span class="pill plat-b">Bankr</span>', basestonk: '<span class="pill plat-s">BaseStonk</span>' };
+const PILL = { clanker: '<span class="pill plat-c">Clanker</span>', bankr: '<span class="pill plat-b">Bankr</span>', basestonk: '<span class="pill plat-s">BaseStonk</span>', o1: '<span class="pill plat-o">o1 Exchange</span>', feelcash: '<span class="pill plat-f">Feel.cash</span>', sento: '<span class="pill plat-n">Sento</span>' };
 const pill = (p, label) => PILL[p] || `<span class="pill">${esc(label || p)}</span>`;
 async function load() {
   const sort = new URLSearchParams(location.search).get("sort") === "7d" ? "7d" : "all";
@@ -42,16 +42,16 @@ async function load() {
   const rows = ov.body.data.map((r) => `<tr><td><a class="sym" href="/explorer?token=${encodeURIComponent(r.symbol)}">${badge(r.symbol, 26)}${esc(r.symbol)}</a></td><td>${pill(r.platform, r.label)}</td><td>${Number(r.launches).toLocaleString()}</td><td>${Number(r.pools_traded).toLocaleString()}</td><td>${Number(r.swaps.all).toLocaleString()}</td><td>${Number(r.swaps["7d"]).toLocaleString()}</td><td>${Number(r.swaps["24h"]).toLocaleString()}</td><td class="mono">${esc(r.stock_volume_gross.all)}</td><td>${r.has_verified_nav ? '<span class="pill good">NAV</span>' : '<span class="pill">no NAV</span>'}</td></tr>`).join("");
   const platLine = plats.map((p) => `${pill(p.platform, p.label)} ${p.verified_through_block ? `verified through block ${esc(p.verified_through_block)}${p.verified_through_time ? ` (${esc(p.verified_through_time.replace("T", " ").slice(0, 16))} UTC)` : ""}` : "verification in progress: not counted yet"}`).join(" &nbsp;·&nbsp; ");
   const tile = (k, v) => `<div class="panel"><span class="label">${k}</span><h2>${v}</h2></div>`;
-  main.innerHTML = `<section class="rv"><span class="label">Onchain adoption · Clanker · Bankr · BaseStonk</span><h1>Which stocks builders pair with.</h1>
-    <p class="lead">Community tokens launched on Clanker v5, Bankr and BaseStonk with a Coinbase tokenized stock as their pair, and the trading in those pools. Read from Base and independently verified, pool by pool.</p>
+  main.innerHTML = `<section class="rv"><span class="label">Onchain adoption · six launch platforms on Base</span><h1>Which stocks builders pair with.</h1>
+    <p class="lead">Community tokens launched on Clanker v5, Bankr, BaseStonk, Feel.cash and Sento with a Coinbase tokenized stock as their pair, and the trading in those pools. Read from Base and independently verified, pool by pool.</p>
     <div class="grid g4" style="margin-top:22px">${tile("Stocks paired", Number(t.stocks).toLocaleString())}${tile("Verified launches", Number(t.launches).toLocaleString())}${tile("Pools traded", Number(t.pools_traded).toLocaleString())}${tile("Swaps, all time", Number(t.swaps_all).toLocaleString())}</div>
     <p class="note" style="margin-top:12px">${Object.entries(bp).map(([k, v]) => `${pill(k)} ${Number(v.launches).toLocaleString()} launches · ${Number(v.swaps_all).toLocaleString()} swaps · ${Number(v.stocks)} stocks`).join(" &nbsp;·&nbsp; ")}</p></section>
     <section style="padding-top:0"><div class="scroll"><table><thead><tr><th>Stock</th><th>Platform</th><th>Launches</th><th>Pools traded</th><th>Swaps</th><th>7d</th><th>24h</th><th>Stock volume (gross, stock tokens)</th><th>keldrin NAV</th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="note">No verified launches yet.</td></tr>'}</tbody></table></div>
     <p class="note" style="margin-top:10px">${platLine}. 24h and 7d end at each platform's verified block. Sorted by ${sort === "7d" ? "the last 7 days' swaps, then launches" : "swaps, all time"}: <a href="?sort=${sort === "7d" ? "all" : "7d"}">sort by ${sort === "7d" ? "all time" : "the last 7 days"}</a>. A factual table, not a recommendation.</p></section>
     <section class="panel"><span class="label">How to read this</span><ul class="note" style="margin:8px 0 0 18px;line-height:1.7">
       <li>These pools price the community token <b>in</b> the stock. They are not a price for the stock: for that, see the stock's DEX price in the Explorer.</li>
-      <li>${PILL.clanker} launches come from Clanker v5's factory and hook. ${PILL.bankr} launches are Doppler launches whose onchain launch record names Bankr's integrator (checked against Bankr's public launch API). ${PILL.basestonk} launches are read from the chain, from BaseStonk's eleven launcher contracts and their hooks; only pairs with a Coinbase stock in keldrin's registry count (not ST0x wrapped stocks, and not look-alike tokens). BaseStonk's API is used only to cross-check counts, never as the record.</li>
-      <li>Volume is the stock side of each swap, including the platform's fee (gross). For Clanker, net and tax are on each stock's page; for Bankr and BaseStonk only gross is measured.</li>
+      <li>${PILL.clanker} launches come from Clanker v5's factory and hook. ${PILL.bankr} launches are Doppler launches whose onchain launch record names Bankr's integrator (checked against Bankr's public launch API). ${PILL.basestonk} launches are read from the chain, from BaseStonk's eleven launcher contracts and their hooks; only pairs with a Coinbase stock in keldrin's registry count (not ST0x wrapped stocks, and not look-alike tokens). BaseStonk's API is used only to cross-check counts, never as the record. ${PILL.feelcash} launches are Doppler launches whose launch record names Feel.cash's documented integrator. ${PILL.sento} launches come from Sento's Launchpad, where tokens trade on a bonding curve until they graduate.</li>
+      <li>Volume is the stock side of each swap, including the platform's fee (gross). For Clanker and Sento, net and fee are on each stock's page; for Bankr, Feel.cash and BaseStonk only gross is measured. Sento volume covers its bonding curve; trading after a token graduates to Uniswap v4 is not counted yet.</li>
       <li>Only pools that pass an independent check are counted, and only blocks whose recount matched. No wash-trade filtering.</li>
       <li>Dollar values appear on a stock's page only where keldrin has a verified Chainlink NAV, as an estimate.</li>
       <li>API: <a href="/v1/pairs/overview">/v1/pairs/overview</a> · <span class="mono">/v1/pairs?platform=bankr&amp;stock=0x…</span> · <span class="mono">/v1/assets/{contract}/adoption</span> · MCP tools get_adoption and list_stock_pairs.</li>

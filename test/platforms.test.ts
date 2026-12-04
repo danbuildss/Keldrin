@@ -264,6 +264,31 @@ test("bankr verifier: a Bankr pool is CONFIRMED; another integrator, stock or ho
   assert.ok(judgeBankrPool(p, null, slot0).some((c) => c.verdict === "UNSURE"), "unreadable is UNSURE, never CONFIRMED");
 });
 
+test("feel.cash: same Doppler rails, its own integrator; each app's verifier rejects the other's launches", async () => {
+  const { FEELCASH_DOPPLER, feelcashDoppler, bankrDoppler } = await import("../src/pipeline/platforms/bankr.ts");
+  const { DOPPLER_APPS } = await import("../src/verify/bankrVerify.ts");
+  const { ADAPTERS } = await import("../src/pipeline/platforms/registry.ts");
+  assert.equal(ADAPTERS["feelcash:doppler"], feelcashDoppler);
+  assert.equal(feelcashDoppler.platform, "feelcash");
+  assert.equal(bankrDoppler.contracts.bankr_integrator, BANKR.integrator, "Bankr's pinned contracts unchanged");
+  // the indexer's pin and the verifier's own pin agree, and match Feel.cash's documented integrator
+  assert.equal(FEELCASH_DOPPLER.integrator, "0x3879b1ee8389ffefb7afd51b1bafb9faf23d6699");
+  assert.equal(DOPPLER_APPS.feelcash.integrator, FEELCASH_DOPPLER.integrator);
+  // a token with Feel.cash's documented "fee1" vanity ending (the Bankr fixture token with its last 4 hex digits replaced)
+  const FEEL_TOKEN = BK_TOKEN.slice(0, -4) + "fee1";
+  const pool = (token: string) => {
+    const [c0, c1] = [token, BK_STOCK].sort();
+    return { pool_ref: v4PoolId({ currency0: c0, currency1: c1, fee: 8388608, tickSpacing: 200, hooks: BK_HOOK }), community_token: token, stock_token: BK_STOCK, currency0: c0, currency1: c1, fee: 8388608, tick_spacing: 200, hooks: BK_HOOK, stock_ok: true };
+  };
+  const slot0 = "0x" + hw(123n) + hw(0n);
+  assert.ok(judgeBankrPool(pool(FEEL_TOKEN), assetData(FEELCASH_DOPPLER.integrator), slot0, DOPPLER_APPS.feelcash).every((c) => c.verdict === "CONFIRMED"));
+  assert.ok(judgeBankrPool(pool(FEEL_TOKEN), assetData(BANKR.integrator), slot0, DOPPLER_APPS.feelcash).some((c) => c.verdict === "REJECTED" && /Feel\.cash's integrator/.test(c.claim)));
+  // Feel.cash's integrator on a token without its vanity ending is not enough: the integrator is an attribution value anyone can set
+  assert.ok(judgeBankrPool(pool(BK_TOKEN), assetData(FEELCASH_DOPPLER.integrator), slot0, DOPPLER_APPS.feelcash).some((c) => c.verdict === "REJECTED" && /suffix/.test(c.claim)));
+  // Bankr has no such rule
+  assert.ok(!judgeBankrPool(pool(BK_TOKEN), assetData(BANKR.integrator), slot0).some((c) => /suffix/.test(c.claim)));
+});
+
 test("adoption overview: sort=7d ranks by the last 7 days and reports launches_7d", async () => {
   const { db } = await indexedAndReviewed();
   try {
@@ -301,4 +326,55 @@ test("recordStarters: stores who started each launch once, insert-only", async (
     assert.deepEqual(rows.map((r) => r.creator_started), [true, false]);
     await assert.rejects(db.query("UPDATE platform_launch_starters SET creator_started = true"), /append-only/);
   } finally { await db.close(); }
+});
+
+test("pool totals: the robot's per-pool totals give exactly the live answer, and are used only for the same verified point", async () => {
+  const { db } = await indexedAndReviewed();
+  try {
+    const { verifiedThrough, totalsReady } = await import("../src/api/adoption.ts");
+    const answers = async () => ({
+      asset: ((await assetAdoption(db, STOCK)).body as any).data,
+      overview: ((await pairsOverview(db, new URLSearchParams())).body as any).data,
+      overview7d: ((await pairsOverview(db, new URLSearchParams({ sort: "7d" }))).body as any).data,
+      pairs: ((await pairs(db, new URLSearchParams({ sort: "swaps" }))).body as any).data,
+      pairsStock: ((await pairs(db, new URLSearchParams({ stock: STOCK }))).body as any).data,
+    });
+    const live = await answers();
+    const v = (await verifiedThrough(db, "clanker", "v5"))!;
+    assert.equal(await totalsReady(db, v), false, "no run yet: live sum");
+    const n = (await db.query<{ n: number }>("SELECT refresh_pool_totals(8453, 'clanker', 'v5', $1::bigint, $2::timestamptz) AS n", [v.through_block, v.through_time])).rows[0].n;
+    assert.equal(n, 1);
+    assert.equal(await totalsReady(db, v), true);
+    assert.deepEqual(await answers(), live, "totals path = live path");
+    // a run for another verified point is never used
+    assert.equal(await totalsReady(db, { ...v, through_block: String(BigInt(v.through_block) + 1n) }), false);
+    assert.equal(await totalsReady(db, { ...v, through_time: "2020-01-01T00:00:00Z" }), false);
+    // and the totals path really is the one serving: a tampered total shows through, proving no silent live fallback
+    await db.query("UPDATE platform_pool_totals SET swaps = swaps + 41");
+    assert.equal(((await pairs(db, new URLSearchParams({ stock: STOCK }))).body as any).data[0].swaps, live.pairsStock[0].swaps + 41);
+    // the run changes between the check and the query (the robot refreshed): the answer comes from the live sum
+    const q0 = db.query.bind(db);
+    (db as any).query = async (sql: string, a?: unknown[]) => {
+      const r = await q0(sql, a);
+      if (sql.startsWith("SELECT 1 FROM platform_totals_runs")) await q0("UPDATE platform_totals_runs SET through_block = through_block + 1");
+      return r;
+    };
+    assert.deepEqual(await answers(), live, "a run that changed mid-request is not used");
+    (db as any).query = q0;
+  } finally {
+    await db.close();
+  }
+});
+
+test("pool totals: refused for a point the verifier has not confirmed", async () => {
+  const { db } = await indexedAndReviewed();
+  try {
+    const { verifiedThrough } = await import("../src/api/adoption.ts");
+    const v = (await verifiedThrough(db, "clanker", "v5"))!;
+    await assert.rejects(db.query("SELECT refresh_pool_totals(8453, 'clanker', 'v5', $1::bigint, $2::timestamptz)", [String(BigInt(v.through_block) + 5n), v.through_time]), /no CONFIRMED scan window/);
+    await assert.rejects(db.query("SELECT refresh_pool_totals(8453, 'clanker', 'v5', $1::bigint, $2::timestamptz)", [v.through_block, "2020-01-01T00:00:00Z"]), /no CONFIRMED scan window/);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM platform_totals_runs")).rows[0].n, 0);
+  } finally {
+    await db.close();
+  }
 });

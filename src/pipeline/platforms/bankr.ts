@@ -63,18 +63,29 @@ export function decodeCreate(l: RawLog): { asset: string; numeraire: string; ini
   return { asset: addrWord(l.data, 0), numeraire: addrOf(l.topics[1]), initializer: addrWord(l.data, 1), block: BigInt(l.blockNumber), tx: l.transactionHash.toLowerCase(), time: l.blockTimestamp ? Number(BigInt(l.blockTimestamp)) : null, index: Number(BigInt(l.logIndex)) };
 }
 
-export const bankrDoppler: PlatformAdapter = {
-  platform: "bankr",
+/** One app that launches on Doppler's shared rails, identified by the integrator its launches record. */
+export type DopplerIntegrator = { platform: string; label: string; integrator: string; attribution: string };
+
+export const BANKR_DOPPLER: DopplerIntegrator = { platform: "bankr", label: "Bankr", integrator: BANKR.integrator, attribution: "Doppler integrator = Bankr (confirmed 2026-11-28 against Bankr's public launch API)" };
+// Feel.cash (docs.feel.cash/developers-and-integrators/contracts, read 2026-12-01): "Feel.cash launches through Doppler's
+// Airlock contracts"; production integrator 0x3879…6699 on Base. Its docs warn that test or pre-rebrand records can carry
+// the same combination; on 2026-12-01 an 80-launch spread sample of the stock-paired ones all returned
+// officialFeelLaunch: true with the same integrator and creation transaction in Feel.cash's public API (docs/research/LAUNCHPADS.md).
+export const FEELCASH_DOPPLER: DopplerIntegrator = { platform: "feelcash", label: "Feel.cash", integrator: "0x3879b1ee8389ffefb7afd51b1bafb9faf23d6699", attribution: "Doppler integrator = Feel.cash (Feel.cash's contracts docs; 80 of 80 sampled launches official in its public API, 2026-12-01)" };
+
+/** A Doppler adapter for one integrator: the same rails, a different launch record owner. */
+export function dopplerAdapter(app: DopplerIntegrator): PlatformAdapter { return {
+  platform: app.platform,
   version: "doppler",
-  label: "Bankr",
+  label: app.label,
   chainId: 8453,
   startBlock: BANKR.firstStockLaunchBlock,
   liquidityModel: "doppler_v4_hook",
-  contracts: { airlock: BANKR.airlock, bankr_integrator: BANKR.integrator, pool_manager: BANKR.poolManager, state_view: BANKR.stateView },
+  contracts: { airlock: BANKR.airlock, [`${app.platform}_integrator`]: app.integrator, pool_manager: BANKR.poolManager, state_view: BANKR.stateView },
   launchFilter: { address: BANKR.airlock, topic0: BANKR_TOPICS.create },
   decodeLaunch: () => null,
   completeLaunch: () => {
-    throw new Error("bankr: launches are found by discover()");
+    throw new Error(`${app.platform}: launches are found by discover()`);
   },
 
   async discover(ctx) {
@@ -88,9 +99,9 @@ export const bankrDoppler: PlatformAdapter = {
       }
     }
     if (!creates.length) return { launches: [], skipped: 0 };
-    // 2. keep Bankr's: the launch contract's own record names Bankr's integrator, the same numeraire and initializer
+    // 2. keep this app's: the launch contract's own record names its integrator, the same numeraire and initializer
     const data = await assetDataMany(ctx.rpc, creates.map((c) => c.asset), ctx.to);
-    const mine = creates.map((c, i) => ({ c, d: data[i] })).filter((x) => x.d && x.d.integrator === BANKR.integrator && x.d.numeraire === x.c.numeraire && x.d.poolInitializer === x.c.initializer);
+    const mine = creates.map((c, i) => ({ c, d: data[i] })).filter((x) => x.d && x.d.integrator === app.integrator && x.d.numeraire === x.c.numeraire && x.d.poolInitializer === x.c.initializer);
     const skipped = creates.length - mine.length;
     // 3. each launch's pool: the Uniswap v4 Initialize in the same transaction, with the asset and the stock as currencies
     const pools = new Map<string, RawLog>();
@@ -125,7 +136,7 @@ export const bankrDoppler: PlatformAdapter = {
         community_token: c.asset, quote: c.numeraire, pool_ref: init.topics[1].toLowerCase(), creator: "", supply_raw: d!.totalSupply,
         currency0: c0, currency1: c1, fee: Number(word(init.data, 0)), tick_spacing: Number(int256(word(init.data, 1))), hooks: c.initializer,
         launch_block: c.block, launch_tx: c.tx, launch_time: c.time,
-        config: { integrator: d!.integrator, pool_initializer: d!.poolInitializer, liquidity_migrator: d!.liquidityMigrator, migration_pool: d!.migrationPool, num_tokens_to_sell_raw: d!.numTokensToSell.toString(), dynamic_fee: (Number(word(init.data, 0)) & 0x800000) !== 0, attribution: "Doppler integrator = Bankr (confirmed 2026-11-28 against Bankr's public launch API)" },
+        config: { integrator: d!.integrator, pool_initializer: d!.poolInitializer, liquidity_migrator: d!.liquidityMigrator, migration_pool: d!.migrationPool, num_tokens_to_sell_raw: d!.numTokensToSell.toString(), dynamic_fee: (Number(word(init.data, 0)) & 0x800000) !== 0, attribution: app.attribution },
         source: `${BANKR.airlock} Create log ${c.tx}#${c.index}; getAssetData at block ${ctx.to}`,
       });
     }
@@ -138,6 +149,9 @@ export const bankrDoppler: PlatformAdapter = {
   },
   feeFilter: null,
   decodeFee: () => {
-    throw new Error("bankr: no fee events are indexed");
+    throw new Error(`${app.platform}: no fee events are indexed`);
   },
-};
+}; }
+
+export const bankrDoppler = dopplerAdapter(BANKR_DOPPLER);
+export const feelcashDoppler = dopplerAdapter(FEELCASH_DOPPLER);
