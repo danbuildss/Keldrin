@@ -30,7 +30,7 @@ export function contiguousThrough(start: bigint, scans: { from_block: string; to
   return last;
 }
 
-async function verifiedThrough(db: PGlite, platform: string, version: string): Promise<Verified> {
+export async function verifiedThrough(db: PGlite, platform: string, version: string): Promise<Verified> {
   const a = ADAPTERS[`${platform}:${version}`];
   if (!a) return null;
   const t = contiguousThrough(a.startBlock, await loadScans(db, CHAIN_ID, platform, version));
@@ -52,30 +52,35 @@ async function allVerified(db: PGlite, platform?: string | null): Promise<Verifi
 
 type Agg = { stock_token: string; symbol: string; decimals: number; coverage_nav: boolean; launches: number; pools_pending: number; pools_rejected: number; pools_traded: number; swaps_all: number; swaps_7d: number; swaps_24h: number; vol_all: string; vol_7d: string; vol_24h: string; tax_all: string; tax_7d: string; tax_24h: string; first_launch: string | null; last_trade_block: string | null; last_trade_time: string | null; launches_7d: number };
 
+/** True when the robot's per-pool totals (migration 029) were computed for exactly this verified-through point. Any
+ *  other case (an older run, a newer verified point, the table not there yet) uses the live sum over the swaps. */
+export async function totalsReady(db: PGlite, v: NonNullable<Verified>): Promise<boolean> {
+  if (process.env.KELDRIN_POOL_TOTALS === "off") return false;
+  try {
+    return (await db.query("SELECT 1 FROM platform_totals_runs WHERE chain_id=$1 AND platform=$2 AND version=$3 AND through_block=$4::bigint AND through_time=$5::timestamptz", [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time])).rows.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 async function aggregate(db: PGlite, v: NonNullable<Verified>, stock?: string): Promise<Agg[]> {
-  return (await db.query<Agg>(
-    `WITH lr AS (
-       -- each pool's latest review, once (the newest checked_at wins, as before)
-       SELECT DISTINCT ON (pool_ref) pool_ref, verdict FROM platform_pool_reviews ORDER BY pool_ref, checked_at DESC),
-     rev AS (
-       SELECT l.*, lower(l.stock_token) AS k, COALESCE(lr.verdict, 'none') AS verdict
-         FROM platform_launches l LEFT JOIN lr ON lr.pool_ref = l.pool_ref
-        WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($6)" : ""}),
-     ok AS (SELECT * FROM rev WHERE verdict = 'CONFIRMED'),
-     -- per swap (Clanker v5, checked on mainnet): buys (stock paid in, delta < 0) log the stock AFTER tax, sells
+  const swapsPart = (await totalsReady(db, v))
+    ? `     -- the robot's per-pool totals for this exact verified point (refresh_pool_totals: the same per-swap rules)
+     ss AS MATERIALIZED (SELECT lower(o.stock_token) AS k, count(*)::int AS pools_traded, sum(t.swaps)::int AS swaps_all,
+                   sum(t.swaps_7d)::int AS swaps_7d, sum(t.swaps_24h)::int AS swaps_24h,
+                   sum(t.vol) AS vol_all, sum(t.vol_7d) AS vol_7d, sum(t.vol_24h) AS vol_24h,
+                   sum(t.tax) AS tax_all, sum(t.tax_7d) AS tax_7d, sum(t.tax_24h) AS tax_24h,
+                   max(t.last_trade_block) AS last_trade_block, max(t.last_trade_time) AS last_trade_time
+              FROM ok o JOIN platform_pool_totals t ON t.chain_id=$1 AND t.platform=$2 AND t.version=$3 AND t.pool_ref=o.pool_ref
+             GROUP BY 1)
+`
+    : `     -- per swap (Clanker v5, checked on mainnet): buys (stock paid in, delta < 0) log the stock AFTER tax, sells
      -- (delta > 0) log it BEFORE tax. gross = trade size including tax, net = excluding it, tax = the swap's own tax.
      sw AS (
        SELECT lower(o.stock_token) AS k, s.pool_ref, s.block_number, s.block_time,
               CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw, 0) END AS v,
               COALESCE(s.tax_raw, 0) AS f, s.block_time AS bt
          FROM platform_swaps s JOIN ok o ON o.pool_ref = s.pool_ref WHERE s.block_number <= $4),
-     -- one pass per table (grouped), then joined: per-stock correlated subqueries over 100k+ swaps exceeded the
-     -- reader's 8 s statement timeout once Bankr was live
-     ls AS MATERIALIZED (SELECT lower(stock_token) AS k, count(*)::int AS launches, min(launch_time) AS first_launch,
-                   count(*) FILTER (WHERE launch_time > $5::timestamptz - interval '7 days')::int AS launches_7d
-              FROM ok GROUP BY 1),
-     rs AS MATERIALIZED (SELECT k, count(*) FILTER (WHERE verdict IN ('none','UNSURE'))::int AS pools_pending,
-                   count(*) FILTER (WHERE verdict = 'REJECTED')::int AS pools_rejected FROM rev GROUP BY 1),
      ss AS MATERIALIZED (SELECT k, count(DISTINCT pool_ref)::int AS pools_traded, count(*)::int AS swaps_all,
                    count(*) FILTER (WHERE block_time > $5::timestamptz - interval '7 days')::int AS swaps_7d,
                    count(*) FILTER (WHERE block_time > $5::timestamptz - interval '24 hours')::int AS swaps_24h,
@@ -87,7 +92,24 @@ async function aggregate(db: PGlite, v: NonNullable<Verified>, stock?: string): 
                    sum(f) FILTER (WHERE bt > $5::timestamptz - interval '24 hours') AS tax_24h,
                    max(block_number) AS last_trade_block, max(block_time) AS last_trade_time
               FROM sw GROUP BY 1)
-     SELECT a.contract_address AS stock_token, a.symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals,
+`;
+  return (await db.query<Agg>(
+    `WITH lr AS (
+       -- each pool's latest review, once (the newest checked_at wins, as before)
+       SELECT DISTINCT ON (pool_ref) pool_ref, verdict FROM platform_pool_reviews ORDER BY pool_ref, checked_at DESC),
+     rev AS (
+       SELECT l.*, lower(l.stock_token) AS k, COALESCE(lr.verdict, 'none') AS verdict
+         FROM platform_launches l LEFT JOIN lr ON lr.pool_ref = l.pool_ref
+        WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($6)" : ""}),
+     ok AS (SELECT * FROM rev WHERE verdict = 'CONFIRMED'),
+     -- one pass per table (grouped), then joined: per-stock correlated subqueries over 100k+ swaps exceeded the
+     -- reader's 8 s statement timeout once Bankr was live
+     ls AS MATERIALIZED (SELECT lower(stock_token) AS k, count(*)::int AS launches, min(launch_time) AS first_launch,
+                   count(*) FILTER (WHERE launch_time > $5::timestamptz - interval '7 days')::int AS launches_7d
+              FROM ok GROUP BY 1),
+     rs AS MATERIALIZED (SELECT k, count(*) FILTER (WHERE verdict IN ('none','UNSURE'))::int AS pools_pending,
+                   count(*) FILTER (WHERE verdict = 'REJECTED')::int AS pools_rejected FROM rev GROUP BY 1),
+${swapsPart}     SELECT a.contract_address AS stock_token, a.symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals,
             EXISTS (SELECT 1 FROM nav_feeds f WHERE lower(f.token_address)=lower(a.contract_address)) AS coverage_nav,
             COALESCE(ls.launches, 0) AS launches,
             COALESCE(rs.pools_pending, 0) AS pools_pending,
@@ -230,11 +252,14 @@ export async function pairs(db: PGlite, q: URLSearchParams): Promise<Out> {
     total += (await db.query<{ n: number }>(`${base} SELECT count(*)::int AS n FROM ok`, args)).rows[0].n;
     const rows = (await db.query<Json & { decimals: number; vol: string; tax: string }>(
       `${base},
-      ps AS MATERIALIZED (
-        SELECT s.pool_ref, count(*)::int AS swaps,
+      ps AS MATERIALIZED (${(await totalsReady(db, v))
+        // the robot's per-pool totals for this exact verified point; otherwise the live sum (same rules)
+        ? `SELECT t.pool_ref, t.swaps, t.vol, t.tax, t.last_trade_block FROM platform_pool_totals t JOIN ok ON ok.pool_ref = t.pool_ref
+            WHERE t.chain_id=$1 AND t.platform=$2 AND t.version=$3`
+        : `SELECT s.pool_ref, count(*)::int AS swaps,
                sum(CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw,0) END) AS vol,
                sum(COALESCE(s.tax_raw,0)) AS tax, max(s.block_number) AS last_trade_block
-          FROM platform_swaps s JOIN ok ON ok.pool_ref = s.pool_ref WHERE s.block_number <= $4 GROUP BY 1)
+          FROM platform_swaps s JOIN ok ON ok.pool_ref = s.pool_ref WHERE s.block_number <= $4 GROUP BY 1`})
       SELECT l.pool_ref, l.community_token, l.stock_token, a.symbol AS stock_symbol, COALESCE((a.identity->>'decimals_onchain')::int, 8) AS decimals, l.creator, (SELECT s.launched_by FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref) AS launched_by, (SELECT s.creator_started FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref) AS creator_started, l.launch_block::text AS launch_block, l.launch_tx,
               to_char(l.launch_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS launch_time, l.fee, l.tick_spacing, l.hooks, l.liquidity_model,
               l.config->'buy_tax_pct' AS buy_tax_pct, l.config->'sell_tax_pct' AS sell_tax_pct, l.config->'anti_snipe_enabled' AS anti_snipe_enabled,

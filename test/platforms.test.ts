@@ -327,3 +327,32 @@ test("recordStarters: stores who started each launch once, insert-only", async (
     await assert.rejects(db.query("UPDATE platform_launch_starters SET creator_started = true"), /append-only/);
   } finally { await db.close(); }
 });
+
+test("pool totals: the robot's per-pool totals give exactly the live answer, and are used only for the same verified point", async () => {
+  const { db } = await indexedAndReviewed();
+  try {
+    const { verifiedThrough, totalsReady } = await import("../src/api/adoption.ts");
+    const answers = async () => ({
+      asset: ((await assetAdoption(db, STOCK)).body as any).data,
+      overview: ((await pairsOverview(db, new URLSearchParams())).body as any).data,
+      overview7d: ((await pairsOverview(db, new URLSearchParams({ sort: "7d" }))).body as any).data,
+      pairs: ((await pairs(db, new URLSearchParams({ sort: "swaps" }))).body as any).data,
+      pairsStock: ((await pairs(db, new URLSearchParams({ stock: STOCK }))).body as any).data,
+    });
+    const live = await answers();
+    const v = (await verifiedThrough(db, "clanker", "v5"))!;
+    assert.equal(await totalsReady(db, v), false, "no run yet: live sum");
+    const n = (await db.query<{ n: number }>("SELECT refresh_pool_totals(8453, 'clanker', 'v5', $1::bigint, $2::timestamptz) AS n", [v.through_block, v.through_time])).rows[0].n;
+    assert.equal(n, 1);
+    assert.equal(await totalsReady(db, v), true);
+    assert.deepEqual(await answers(), live, "totals path = live path");
+    // a run for another verified point is never used
+    assert.equal(await totalsReady(db, { ...v, through_block: String(BigInt(v.through_block) + 1n) }), false);
+    assert.equal(await totalsReady(db, { ...v, through_time: "2020-01-01T00:00:00Z" }), false);
+    // and the totals path really is the one serving: a tampered total shows through, proving no silent live fallback
+    await db.query("UPDATE platform_pool_totals SET swaps = swaps + 41");
+    assert.equal(((await pairs(db, new URLSearchParams({ stock: STOCK }))).body as any).data[0].swaps, live.pairsStock[0].swaps + 41);
+  } finally {
+    await db.close();
+  }
+});

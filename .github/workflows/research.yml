@@ -108,6 +108,13 @@ jobs:
           KELDRIN_VERIFIER_URL: ${{ secrets.KELDRIN_VERIFIER_URL }}
           KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+      - name: Per-pool trading totals for the adoption pages (up to each platform's verified point)
+        # 2026-12-04: the pages read these instead of summing every swap per request; never fails the run
+        if: ${{ !cancelled() }}
+        run: node src/cli.ts platforms-totals --db=pg
+        env:
+          KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
       # The run's evidence files are a private artifact for review; nothing is committed or published.
       - if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

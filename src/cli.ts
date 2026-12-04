@@ -22,7 +22,8 @@ import { indexPayments } from "./pipeline/payments.ts";
 import { indexEarnings } from "./pipeline/earnings.ts";
 import { verifyEarnings } from "./verify/earningsVerify.ts";
 import { rpc as chainRpc } from "./adapters/chain.ts";
-import { RPC_URL } from "./config.ts";
+import { CHAIN_ID, RPC_URL } from "./config.ts";
+import { verifiedThrough } from "./api/adoption.ts";
 import { indexPlatform } from "./pipeline/platforms/core.ts";
 import { ADAPTERS } from "./pipeline/platforms/registry.ts";
 import { verifyPools, verifyScans } from "./verify/platformVerify.ts";
@@ -263,6 +264,8 @@ async function supabaseCmd(sub: string) {
     await q("writer cannot update records (must be denied)", "SET ROLE keldrin_writer; UPDATE keldrin.records SET record_type = record_type WHERE false");
     await q("writer cannot read migrations (must be denied)", "SET ROLE keldrin_writer; SELECT count(*) FROM keldrin.schema_migrations");
     await q("writer cannot create tables (must be denied)", "SET ROLE keldrin_writer; CREATE TABLE keldrin.x_probe (a int)");
+    await q("only the verifier appends reviews (writer false)", "SELECT t, has_table_privilege('keldrin_writer', 'keldrin.' || t, 'INSERT') AS writer, has_table_privilege('keldrin_verifier', 'keldrin.' || t, 'INSERT') AS verifier FROM unnest(ARRAY['reviews','nav_reviews','dex_reviews','earnings_reviews','platform_pool_reviews','platform_scan_reviews']) t");
+    await q("pool totals: written only through the function", "SELECT has_table_privilege('keldrin_writer', 'keldrin.platform_pool_totals', 'INSERT') AS writer_insert, has_function_privilege('keldrin_writer', 'keldrin.refresh_pool_totals(integer, text, text, bigint, timestamptz)', 'EXECUTE') AS writer_refresh, has_function_privilege('keldrin_reader', 'keldrin.refresh_pool_totals(integer, text, text, bigint, timestamptz)', 'EXECUTE') AS reader_refresh");
     await q("records are append-only (must raise)", "UPDATE keldrin.records SET record_type = record_type WHERE false OR true");
     await q("keldrin not exposed via Data API schemas", "SELECT current_setting('pgrst.db_schemas', true) AS pgrst_db_schemas");
   } else {
@@ -426,6 +429,33 @@ async function platformsVerifyCmd() {
   if (pools.REJECTED || scans.REJECTED || bPools.REJECTED || bScans.REJECTED || fPools.REJECTED || fScans.REJECTED || oPools.REJECTED || oScans.REJECTED || nPools.REJECTED || nScans.REJECTED || sPools.REJECTED || sScans.REJECTED) process.exit(1);
 }
 
+/** Per-pool trading totals (migration 029), once per robot run after the independent review: each platform's totals
+ *  up to its verified-through point, so the adoption pages read them instead of summing every swap per request. A
+ *  failure leaves the API on its live sum (it uses totals only for an exact verified-point match), so it never fails the run. */
+async function platformsTotalsCmd() {
+  const db = await openDb(DB_DIR);
+  // fresh planner statistics first: after a large load, stale ones made the pool list ~50x slower (migration 029)
+  try {
+    const t0 = Date.now();
+    await db.query("SELECT analyze_platform_tables()");
+    console.log(`platforms-totals: table statistics refreshed (${Date.now() - t0} ms)`);
+  } catch (e) {
+    console.log(`platforms-totals: statistics not refreshed (${String((e as Error).message).slice(0, 160)})`);
+  }
+  for (const a of Object.values(ADAPTERS)) {
+    const v = await verifiedThrough(db, a.platform, a.version);
+    if (!v) { console.log(`platforms-totals ${a.platform}:${a.version}: nothing verified yet`); continue; }
+    try {
+      const t0 = Date.now();
+      const r = await db.query<{ n: number }>("SELECT refresh_pool_totals($1, $2, $3, $4::bigint, $5::timestamptz) AS n", [CHAIN_ID, a.platform, a.version, v.through_block, v.through_time]);
+      console.log(`platforms-totals ${a.platform}:${a.version}: ${r.rows[0].n} pool(s) through block ${v.through_block} (${Date.now() - t0} ms)`);
+    } catch (e) {
+      console.log(`platforms-totals ${a.platform}:${a.version}: not refreshed (${String((e as Error).message).slice(0, 160)}); the API keeps its live sum`);
+    }
+  }
+  await db.close();
+}
+
 /** Strategy v2 Phase 5: generate the weekly "State of Tokenized Equities" dataset when the latest edition is older
  *  than 6.5 days (or --force), store it append-only, and print the Markdown. --dry prints without storing. */
 async function weeklyReportCmd() {
@@ -492,6 +522,7 @@ const commands: Record<string, () => Promise<void>> = {
   "dex-verify": dexVerifyCmd,
   "platforms-index": platformsIndexCmd,
   "platforms-verify": platformsVerifyCmd,
+  "platforms-totals": platformsTotalsCmd,
   "weekly-report": weeklyReportCmd,
   "holders-index": holdersIndexCmd,
   serve: async () => {
