@@ -4,7 +4,7 @@
 //   2. DEX: `keldrin verify-dex` on the same 3 stocks: served pool price vs slot0 at the same block.
 //   3. SEC: every SEC filing linked from /v1/events opens (HTTP 200 on sec.gov, with keldrin's configured contact as
 //      SEC asks) and still contains the quoted clause the event cites.
-//   4. Roadmap: every proof link in data/roadmap.json (if present) resolves.
+//   4. Roadmap: every proof link in public/roadmap.json (if present) resolves.
 // Writes STATUS_RESULTS_FILE (stored by scripts/status-record.ts as kind "weekly"); exits 1 on any failure so
 // GitHub emails the owner. Read-only: no secrets beyond the public SEC contact, no payments, no writes.
 import { execFileSync } from "node:child_process";
@@ -91,8 +91,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     push("sec filings open and match quotes", false, String((e as Error).message ?? e));
   }
   // 4: roadmap proof links
-  if (existsSync("data/roadmap.json")) {
-    const rm = JSON.parse(readFileSync("data/roadmap.json", "utf8"));
+  if (existsSync("public/roadmap.json")) {
+    const rm = JSON.parse(readFileSync("public/roadmap.json", "utf8"));
     const urls = [...new Set([...(rm.items ?? []), ...(rm.changelog ?? [])].flatMap((x: any) => (x.proof ?? []).map((p: any) => p.url)).filter(Boolean))] as string[];
     const bad: string[] = [];
     for (const u of urls) {

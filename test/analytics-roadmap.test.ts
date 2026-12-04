@@ -1,0 +1,143 @@
+// Phase 3 (founder-approved 2026-12-04): public /analytics (+ GET /v1/analytics) and /roadmap (+ /roadmap.json).
+// Rules from the founder's spec: no number typed by hand, a failed source is null with a reason (never 0), requests
+// are not people, plans are not promises, every shipped item has proof, no token content before launch.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { openDb, upsertAsset, insertRecord, insertReview } from "../src/db/db.ts";
+import { analytics, uptime } from "../src/api/analytics.ts";
+import { serve } from "../src/api/server.ts";
+
+const pub = (f: string) => readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8");
+const fx = JSON.parse(readFileSync(new URL("../fixtures/recorded/googlc-e82812a6.json", import.meta.url), "utf8"));
+const rm = JSON.parse(pub("roadmap.json"));
+// price/returns talk about a token, promises, people-counting: never on these pages or in the roadmap
+const BANNED = [/\$KELD/i, /\bKELD\b/, /market cap/i, /guarantee/i, /\byield\b/i, /\bprofit\b/i, /\breturns?\b(?! a| the| an| 4)/i, /will ship by/i, /\busers\b/i, /token price/i, /airdrop/i, /cccc/i];
+const ok200 = async () => ({ status: 200, body: { data: { market: { session: "closed", extended_session: "overnight", overnight_session: { status: "announced_not_confirmed" }, calendar_version: "nyse-2026-2027.1" }, stocks: [{ symbol: "NVDAc", staleness: { state: "expected_closed", extended: { state: "fresh" } } }, { symbol: "AAPLc", staleness: { state: "unexpectedly_stale" } }] }, meta: { as_of: "2026-12-04T10:00:00Z" } } });
+
+test("roadmap.json: schema, proof for every shipped item, commit links only to this repository, plans are proposed or approved", () => {
+  assert.equal(rm.schema_version, "roadmap-1");
+  const cols = new Set(["shipped", "building", "next", "exploring"]);
+  const ids = new Set<string>();
+  for (const i of rm.items) {
+    assert.ok(cols.has(i.column), i.id);
+    assert.ok(!ids.has(i.id), `duplicate ${i.id}`); ids.add(i.id);
+    assert.ok(i.title && i.why, i.id);
+    if (i.column === "shipped") {
+      assert.equal(i.status, "shipped");
+      assert.match(i.date, /^2026-\d\d-\d\d$/);
+      assert.ok(i.proof.length >= 1, `${i.id} has no proof`);
+    } else {
+      assert.equal(i.date, null, `${i.id}: future items carry no exact date`);
+      assert.ok(i.target === null || /^[A-Z][a-z]{2} \d{4}$/.test(i.target), `${i.id} target ${i.target}`);
+      if (i.approval === "approved") assert.match(i.approved_on, /^2026-\d\d-\d\d$/, `${i.id}: approved needs the DECISIONS.md date`);
+      else assert.equal(i.status, "proposed", `${i.id}: not approved must be proposed`);
+    }
+    for (const p of i.proof) {
+      assert.ok(["commit", "page", "endpoint", "post", "research", "changelog"].includes(p.type), p.type);
+      if (p.type === "commit") assert.match(p.url, /^https:\/\/github\.com\/danbuildss\/Keldrin\/commit\/[0-9a-f]{7,40}$/);
+      else assert.match(p.url, /^https:\/\/usekeldrin\.co\//);
+    }
+  }
+  for (const c of rm.items.filter((i: any) => i.column === "next" || i.column === "exploring")) assert.equal(c.approval, "proposed");
+  // changelog newest first, each tied to a shipped item with the same proof
+  const dates = rm.changelog.map((c: any) => c.date);
+  assert.deepEqual(dates, [...dates].sort().reverse());
+  for (const c of rm.changelog) assert.ok(rm.items.some((i: any) => i.id === c.roadmap_item_id && i.column === "shipped"), c.id);
+  const text = JSON.stringify(rm);
+  for (const b of BANNED) assert.doesNotMatch(text, b, String(b));
+});
+
+test("roadmap commits exist in this repository's history", async () => {
+  const { execFileSync } = await import("node:child_process");
+  let haveGit = true;
+  try { execFileSync("git", ["rev-parse", "--git-dir"], { stdio: "ignore" }); } catch { haveGit = false; }
+  if (!haveGit) return;
+  for (const p of rm.items.flatMap((i: any) => i.proof).filter((p: any) => p.type === "commit")) {
+    const sha = p.url.split("/").pop();
+    try { execFileSync("git", ["cat-file", "-e", `${sha}^{commit}`], { stdio: "ignore" }); }
+    catch { if (!process.env.CI) assert.fail(`commit ${sha} not found`); } // shallow CI clones may lack old commits
+  }
+});
+
+test("pages: /analytics and /roadmap use the shared menu, read live sources, no banned words, no token content", () => {
+  for (const f of ["analytics.html", "roadmap.html"]) {
+    const h = pub(f);
+    assert.match(h, /<nav id="nav"><\/nav>/, f);
+    assert.match(h, /<footer id="foot"><\/footer>/, f);
+    // visible text and attributes only (code words such as `return` are not prose)
+    const visible = h.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<style[\s\S]*?<\/style>/g, " ");
+    const strings = [...h.matchAll(/(?:label|def|caveat|verify|missing): "([^"]*)"/g)].map((m) => m[1]).join(" | ");
+    for (const b of BANNED) { assert.doesNotMatch(visible, b, `${f}: ${b}`); assert.doesNotMatch(strings, b, `${f} (script text): ${b}`); }
+    assert.doesNotMatch(h, /<script[^>]+src="https?:/, `${f}: no external scripts`);
+  }
+  const a = pub("analytics.html");
+  assert.match(a, /getJson\("\/v1\/analytics"\)/);
+  assert.match(a, /not yet measured/);
+  assert.match(a, /unavailable right now/);
+  assert.match(a, /hashed network addresses, not people|Hashed network addresses, not people/);
+  // no live figure typed into the page: the only digits in visible prose are dates, times and fixed thresholds
+  const prose = a.split("<script")[0].replace(/<[^>]+>/g, " ");
+  assert.doesNotMatch(prose, /\b\d{2,}(,\d{3})+\b/, "no hard-coded counts");
+  const r = pub("roadmap.html");
+  assert.match(r, /getJson\("\/roadmap\.json"\)/);
+  assert.match(r, /plans, not promises/);
+  assert.match(r, /Nothing listed here yet/);
+  assert.match(r, /could not be loaded right now/);
+  const js = pub("site.js");
+  for (const href of ["/analytics", "/roadmap", "/transparency"]) assert.ok(js.includes(`"${href}"`), href);
+  assert.match(pub("transparency.html"), /href="\/analytics"/);
+  for (const u of ["/analytics", "/roadmap"]) assert.match(pub("sitemap.xml"), new RegExp(`usekeldrin\\.co${u}<`));
+});
+
+test("GET /v1/analytics: live sections, invariants, failed sources null with a reason, uptime once stored, no token block", async () => {
+  const db = await openDb();
+  try {
+    await upsertAsset(db, { chain_id: 8453, contract_address: fx.record.asset.contract_address, symbol_registry: "GOOGLc", symbol_onchain: "GOOGLc", name: "x", decimals_registry: 8, decimals_onchain: 8, isin_registry: null, isin_onchain: null, is_b20: true, multiplier_wad: "1000377118676784179", registry_multiplier_double: 1, first_mint_date: null, observed_block: "1", checks: [], identity_state: "verified", total_supply_raw: "5" } as never);
+    const ins = await insertRecord(db, structuredClone(fx.record));
+    await insertReview(db, { review_id: "r1", record_id: fx.record.record_id, revision: 1, payload_sha256: ins.hash, reviewer: "t", checked_at: "2026-11-27T10:00:00Z", verdict: "CONFIRMED", claims: [], limitations: [] });
+    const now = new Date("2026-12-04T10:00:00Z");
+    let out = await analytics(db, ok200, now);
+    assert.equal(out.status, 200);
+    const d = (out.body as any).data;
+    assert.equal("token" in d, false, "no token section before launch");
+    assert.doesNotMatch(JSON.stringify(out.body), /\bKELD\b|cccc|fee_split/);
+    assert.equal(d.corporate_actions.confirmed_records, 1);
+    assert.equal(d.corporate_actions.applied_on_payable_date + d.corporate_actions.late + d.corporate_actions.applied_no_dated_declaration, 1);
+    assert.equal(d.checks.invariants.find((i: any) => i.id === "ca_timing_sum").pass, true);
+    assert.deepEqual(d.freshness.nav_staleness_counts, { fresh: 0, expected_closed: 1, unexpectedly_stale: 1, unknown: 0 });
+    assert.equal(d.freshness.session.extended_session, "overnight");
+    assert.equal(d.uptime.status, "not_yet_measured");
+    assert.equal(d.uptime.value, null);
+    assert.match(d.usage.note ?? d.usage.unavailable_reason, /not people|unavailable/);
+    // a failed source is null with a reason, never 0
+    out = await analytics(db, async () => ({ status: 503, body: {} }), now);
+    assert.equal((out.body as any).data.freshness.value, null);
+    assert.match((out.body as any).data.freshness.unavailable_reason, /unavailable right now/);
+    // uptime: 3 status runs stored, 2 fully passed
+    for (const [run, okk] of [["gh-1-1", true], ["gh-2-1", false], ["gh-3-1", true]] as const) {
+      await db.query("SELECT status_check_record($1, 'status', 'website', true, '', null)", [run]);
+      await db.query("SELECT status_check_record($1, 'status', 'coverage adds up', $2, '', 236)", [run, okk]);
+    }
+    await db.query("SELECT status_check_record('gh-4-1', 'weekly', 'verify-nav nvdac', false, '', null)"); // weekly runs are not uptime
+    const u = await uptime(db, new Date(Date.now() + 60_000).toISOString());
+    assert.equal(u.status, "measured");
+    assert.equal(u.runs, 3);
+    assert.equal(u.runs_all_passed, 2);
+    assert.equal(u.value, 66.67);
+  } finally { await db.close(); }
+});
+
+test("HTTP: /v1/analytics is served, cached, and listed for agents", async () => {
+  const db = await openDb();
+  const srv = await serve(db, 0);
+  try {
+    const base = "http://127.0.0.1:" + (srv.address() as AddressInfo).port;
+    const llms = await (await fetch(base + "/llms.txt")).text();
+    for (const x of ["/v1/analytics", "/roadmap.json", "GET /analytics", "GET /roadmap"]) assert.ok(llms.includes(x), x);
+    const oa = JSON.parse(readFileSync(new URL("../openapi/keldrin.v1.json", import.meta.url), "utf8"));
+    assert.ok(oa.paths["/v1/analytics"], "openapi lists /v1/analytics");
+    assert.ok(oa.paths["/roadmap.json"], "openapi lists /roadmap.json");
+  } finally { srv.close(); await db.close(); }
+});

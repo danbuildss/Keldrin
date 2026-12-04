@@ -17,6 +17,7 @@ import { clientKind, clientName, logRequest, routeTemplate, usageSummary } from 
 import { badAddress, isMcpGuess, mcpWrongPath } from "./helpErrors.ts";
 import { submitContact, submitFeedback } from "./feedback.ts";
 import { overview, stats } from "./stats.ts";
+import { analytics } from "./analytics.ts";
 import { assetRisk } from "./risk.ts";
 import { assetEarnings } from "./earnings.ts";
 import { assetAdoption, pairs, pairsOverview } from "./adoption.ts";
@@ -80,10 +81,14 @@ Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app ser
 - GET /v1/report?token=<symbol or address> — everything about one token in one answer: corporate actions, market context, 30 daily NAV closes, DEX pools. Same 3 free tries, then $0.05 via x402: https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-report
 - Paid via x402 on our origin (forward to Bankr x402 Cloud, same terms): GET /api/snapshot and GET /api/report?token= — x402 v2, scheme exact, eip155:8453, USDC amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Only a 2xx is charged; sign once, never re-sign automatically.
 - GET /v1/overview — every verified stock's NAV, freshness, DEX price and gap, next corporate action (free, CDN-cached and refreshed in the background, normally a few minutes old and at most about 30 min; the paid snapshot is live)
+- GET /v1/analytics — every public metric in one dated object (coverage, verified data, corporate-action timing, NAV freshness, uptime from stored status checks, usage as requests and hashed addresses, Stock ID counters) with sources and consistency checks; a failed source is null with unavailable_reason
+- GET /roadmap.json — the public roadmap (shipped with proof, building, next, exploring) and changelog
 - GET /v1/stats — transparency counts from keldrin's records (assets, feeds, NAV rounds, confirmed records, pools, research runs) and x402 payments counted onchain
 - GET /docs — human-readable developer documentation (HTML)
 - GET /agents — agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 13 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
 - GET /contact — contact and partnership form (HTML)
+- GET /analytics — every public metric with its definition, source, last update and how to verify it (HTML; data from /v1/analytics)
+- GET /roadmap — what keldrin shipped (each with proof), is building, plans next and is exploring; plans are not promises (HTML; data from /roadmap.json)
 - GET /start.md — 5-minute developer quick start (feeds, coverage, cURL)
 - GET /skill.md — the agent guide: when to use keldrin, how to read every field, safety and payment rules
 - GET /v1/assets/{contract}/earnings — the company's earnings releases: SEC Form 8-K filings listing item 2.02, with SEC's exact acceptance time, filing and index links; each re-checked against the filing's own headers on www.sec.gov. Facts only, complete since 2025-01-01; foreign issuers (6-K) not covered
@@ -212,7 +217,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     if (p === "/mcp") return send(res, 405, err("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), undefined, "no-store");
 
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
 
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
@@ -360,6 +365,17 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (p === "/v1/stats") {
       const out = await stats(db);
       return send(res, out.status, out.status === 200 ? withMeta(out.body as Json) : (out.body as Json), undefined, out.status !== 200 ? "no-store" : (out.body as { data?: { x402_payments?: unknown } }).data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
+    }
+    // public analytics (phase 3): one dated object for /analytics and agents; reuses this instance's recent overview
+    if (p === "/v1/analytics") {
+      const getOverview = async () => {
+        if (lastOverview && Date.now() - lastOverview.at < 10 * 60_000) return { status: 200, body: lastOverview.body };
+        const o = await overview(db);
+        if (o.status === 200) lastOverview = { at: Date.now(), body: o.body as Json };
+        return o;
+      };
+      const out = await analytics(db, getOverview);
+      return send(res, out.status, out.body as Json, undefined, out.status === 200 ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "no-store");
     }
     if (p === "/v1/overview") {
       // one cache key: a client query string would make the CDN rebuild the whole overview live on every call

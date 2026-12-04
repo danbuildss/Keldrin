@@ -10432,6 +10432,161 @@ var keldrin_v1_default = {
         }
       }
     },
+    "/v1/analytics": {
+      get: {
+        summary: "Every public metric in one dated object (phase 3)",
+        description: "Coverage, verified data, corporate-action timing (applied on the payable date, late, no dated declaration, upcoming, overdue, amount does not fit), NAV freshness (regular-session and extended-hours rhythms, session labels), uptime from stored status-check runs (not_yet_measured until stored), usage as requests and hashed network addresses (not people), payments, confirmed integrations and Stock ID counters, each with its source; checks.invariants gives the consistency checks. A failed source is null with unavailable_reason, never 0. Cached up to about 10 min.",
+        responses: {
+          "200": {
+            description: "Analytics",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "object",
+                      properties: {
+                        coverage: {
+                          type: "object"
+                        },
+                        verified_data: {
+                          type: "object"
+                        },
+                        corporate_actions: {
+                          type: "object"
+                        },
+                        freshness: {
+                          type: "object"
+                        },
+                        uptime: {
+                          type: "object",
+                          properties: {
+                            value: {
+                              type: [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            status: {
+                              type: "string",
+                              enum: [
+                                "measured",
+                                "not_yet_measured"
+                              ]
+                            },
+                            runs: {
+                              type: "integer"
+                            },
+                            runs_all_passed: {
+                              type: "integer"
+                            },
+                            window_days: {
+                              type: "integer"
+                            }
+                          }
+                        },
+                        usage: {
+                          type: "object"
+                        },
+                        payments: {
+                          type: "object"
+                        },
+                        integrations: {
+                          type: "object"
+                        },
+                        stockid: {
+                          type: "object"
+                        },
+                        checks: {
+                          type: "object",
+                          properties: {
+                            invariants: {
+                              type: "array",
+                              items: {
+                                type: "object",
+                                properties: {
+                                  id: {
+                                    type: "string"
+                                  },
+                                  rule: {
+                                    type: "string"
+                                  },
+                                  pass: {
+                                    type: [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    meta: {
+                      type: "object",
+                      properties: {
+                        as_of: {
+                          type: "string",
+                          format: "date-time"
+                        },
+                        schema_version: {
+                          type: "string",
+                          const: "analytics-1"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            description: "Every source unavailable"
+          }
+        }
+      }
+    },
+    "/roadmap.json": {
+      get: {
+        summary: "Public roadmap and changelog (static file)",
+        description: "schema_version roadmap-1. items[]: id, title, column (shipped | building | next | exploring), status (shipped | building | planned | proposed), approval (approved | proposed), date (shipped only), target (month and year or null; never a promised day), why, proof[] (type, label, url: a commit in danbuildss/Keldrin or a live usekeldrin.co page). changelog[] newest first. Plans are not promises.",
+        responses: {
+          "200": {
+            description: "Roadmap",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    schema_version: {
+                      type: "string"
+                    },
+                    updated_at: {
+                      type: "string"
+                    },
+                    items: {
+                      type: "array",
+                      items: {
+                        type: "object"
+                      }
+                    },
+                    changelog: {
+                      type: "array",
+                      items: {
+                        type: "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/snapshot": {
       get: {
         operationId: "snapshotPaid",
@@ -14437,6 +14592,134 @@ async function overview(db2) {
   return { status: 200, body: { data: b.data, meta: { ...b.meta ?? {}, freshness: "cached at the CDN and refreshed in the background: normally a few minutes old, at most about 30 minutes (market session included); the paid snapshot (x402) and the per-stock routes are read live" } } };
 }
 
+// src/api/analytics.ts
+var UPTIME_WINDOW_DAYS = 30;
+var ISSUED_NOTE = "The issued count rose from 138 (29 Nov 2026 research edition) to 236 (3 Dec 2026); the cause is not yet explained here, so changes between dates should not be read as a trend.";
+var section = async (fn) => {
+  try {
+    return { v: await fn() };
+  } catch (e2) {
+    return { v: null, reason: String(e2?.message ?? e2).slice(0, 120) || "unavailable" };
+  }
+};
+var withReason = (s, unavailable) => s.v ?? { value: null, unavailable_reason: s.reason ? `${unavailable} (${s.reason})` : unavailable };
+async function uptime(db2, nowIso = (/* @__PURE__ */ new Date()).toISOString()) {
+  const base = { window_days: UPTIME_WINDOW_DAYS, method: "Share of keldrin's own status-check runs (every 6 hours: site, API freshness, MCP, agent guide, live chain read, payment terms, data-integrity checks) in which every check passed. Stored in keldrin.status_checks since phase 3. A run that did not happen is not counted." };
+  let rows;
+  try {
+    rows = (await db2.query(
+      `SELECT count(*)::int AS runs, count(*) FILTER (WHERE all_ok)::int AS ok_runs,
+              to_char(min(t) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first, to_char(max(t) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last
+       FROM (SELECT run_id, bool_and(ok) AS all_ok, min(checked_at) AS t FROM status_checks
+             WHERE kind = 'status' AND checked_at > $1::timestamptz - make_interval(days => $2) GROUP BY run_id) r`,
+      [nowIso, UPTIME_WINDOW_DAYS]
+    )).rows;
+  } catch {
+    return { value: null, status: "not_yet_measured", reason: "status-check storage is not set up yet", ...base };
+  }
+  const r = rows[0];
+  if (!r || r.runs === 0) return { value: null, status: "not_yet_measured", reason: "no stored status-check runs in the window yet", ...base };
+  return { value: Number((r.ok_runs / r.runs * 100).toFixed(2)), unit: "percent", status: "measured", runs: r.runs, runs_all_passed: r.ok_runs, first_run: r.first, last_run: r.last, ...base };
+}
+async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
+  const [st, ev, ov, cov, sid, up] = await Promise.all([
+    section(async () => {
+      const s = await stats(db2);
+      if (s.status !== 200) throw new Error(`stats HTTP ${s.status}`);
+      return s.body.data;
+    }),
+    section(() => listEvents(db2, {})),
+    section(async () => {
+      const o = await getOverview();
+      if (o.status !== 200) throw new Error(`overview HTTP ${o.status}`);
+      return o.body;
+    }),
+    section(async () => {
+      const m = await coverageMap(db2);
+      if (!m) throw new Error("coverage records unavailable");
+      const n2 = (await db2.query("SELECT count(*)::int AS n FROM assets")).rows[0].n;
+      const levels = { full: 0, market: 0, identity: 0, unverified: 0, unknown: 0 };
+      for (const c of m.values()) levels[c.coverage_level] = (levels[c.coverage_level] ?? 0) + 1;
+      levels.unknown += Math.max(0, n2 - m.size);
+      return levels;
+    }),
+    section(async () => {
+      const r = (await db2.query("SELECT stockid_stats() AS s")).rows[0]?.s;
+      return typeof r === "string" ? JSON.parse(r) : r;
+    }),
+    section(() => uptime(db2, now.toISOString()))
+  ]);
+  const d = st.v;
+  const u = d?.usage ?? null;
+  let ca;
+  if (ev.v && d) {
+    const applied = ev.v.filter((e2) => e2.adjusted_at);
+    const by = (s) => applied.filter((e2) => e2.status === s);
+    const cut = new Date(now.getTime() + 30 * 864e5).toISOString().slice(0, 10);
+    const today = now.toISOString().slice(0, 10);
+    ca = {
+      confirmed_records: d.corporate_action_records_confirmed,
+      applied_on_payable_date: by("verified_matched").length,
+      late: by("late").length,
+      applied_no_dated_declaration: by("confirmed_onchain").length,
+      upcoming_30d: ev.v.filter((e2) => !e2.adjusted_at && e2.status === "predicted" && (!e2.expected_adjustment_date || e2.expected_adjustment_date <= cut)).length,
+      overdue_not_applied: ev.v.filter((e2) => !e2.adjusted_at && (e2.status === "late" || e2.payable_date && e2.payable_date < today)).length,
+      amount_does_not_fit: applied.filter((e2) => e2.amount_check?.result === "does_not_fit").length,
+      late_items: by("late").map((e2) => ({ ticker: e2.ticker, event_type: e2.event_type, payable_date: e2.payable_date, adjusted_at: e2.adjusted_at, onchain_tx: e2.onchain_tx ?? null })),
+      source: "/v1/events",
+      note: "applied_on_payable_date is a timing match; amount_does_not_fit counts applied dividends whose multiplier change does not fit the declared amount at the NAV (see amount_check on each event)."
+    };
+  } else ca = { value: null, unavailable_reason: `corporate-action records unavailable right now${ev.reason ? ` (${ev.reason})` : ""}` };
+  let fresh;
+  if (ov.v) {
+    const counts = { fresh: 0, expected_closed: 0, unexpectedly_stale: 0, unknown: 0 };
+    const ext = {};
+    for (const s of ov.v.data.stocks ?? []) {
+      const k = s.staleness?.state ?? "unknown";
+      counts[k] = (counts[k] ?? 0) + 1;
+      const x = s.staleness?.extended?.state ?? "unknown";
+      ext[x] = (ext[x] ?? 0) + 1;
+    }
+    const m = ov.v.data.market ?? {};
+    fresh = {
+      nav_staleness_counts: counts,
+      nav_extended_staleness_counts: ext,
+      session: { session: m.session, extended_session: m.extended_session ?? null, overnight_session: m.overnight_session ?? null, calendar_version: m.calendar_version, ny_date: m.ny_date, ny_time: m.ny_time },
+      overview_as_of: ov.v.meta?.as_of ?? ov.v.meta?.built_at ?? null,
+      source: "/v1/overview"
+    };
+  } else fresh = { value: null, unavailable_reason: `NAV freshness unavailable right now${ov.reason ? ` (${ov.reason})` : ""}` };
+  const tracked = d?.assets_tracked, issued = d?.assets_issued, notIssued = d?.assets_registered_not_issued;
+  const invariants = [
+    { id: "coverage_sum", rule: "issued + registered_not_issued = tracked", pass: Number.isInteger(issued) && Number.isInteger(notIssued) ? issued + notIssued === tracked : null },
+    { id: "ca_timing_sum", rule: "applied_on_payable_date + late + applied_no_dated_declaration = confirmed_records", pass: "confirmed_records" in ca ? ca.applied_on_payable_date + ca.late + ca.applied_no_dated_declaration === ca.confirmed_records : null }
+  ];
+  const pay = d?.x402_payments ?? null;
+  return {
+    status: d || ev.v || ov.v ? 200 : 503,
+    body: {
+      data: {
+        coverage: d ? { tracked: { value: tracked, source: "/v1/stats#assets_tracked" }, issued: { value: issued ?? null, source: "/v1/stats#assets_issued", note: ISSUED_NOTE }, registered_not_issued: { value: notIssued ?? null, source: "/v1/stats#assets_registered_not_issued" }, levels: withReason(cov, "coverage levels unavailable right now") } : { value: null, unavailable_reason: `counts unavailable right now${st.reason ? ` (${st.reason})` : ""}` },
+        verified_data: d ? { nav_feeds: d.nav_feeds, nav_rounds_indexed: d.nav_rounds_indexed, dex_pools_verified: d.dex_pools_verified, research_runs: d.research_runs, source: "/v1/stats" } : { value: null, unavailable_reason: "counts unavailable right now" },
+        corporate_actions: ca,
+        freshness: fresh,
+        uptime: up.v ?? { value: null, status: "not_yet_measured", reason: up.reason },
+        usage: u ? { window_days: u.window_days, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, not_found_requests: (u.top_routes ?? []).find((r) => r.route === "(not found)")?.requests ?? 0, since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." } : { value: null, unavailable_reason: "usage log unavailable right now" },
+        payments: pay ? { x402_payments: pay.payments, internal_test_payments: pay.internal_test_payments, external_payments: pay.external_payments, external_paying_wallets: pay.external_paying_wallets, counted_at: pay.counted_at, source: "/v1/stats#x402_payments", note: "Payments from keldrin's own wallets are internal tests, not revenue." } : { value: null, unavailable_reason: String(d?.x402_payments_unavailable_reason ?? "payment records unavailable right now") },
+        integrations: d ? { confirmed_external_integrations: d.confirmed_external_integrations.length, source: "/v1/stats#confirmed_external_integrations", note: "Counted only when the other team confirms in writing." } : { value: null, unavailable_reason: "counts unavailable right now" },
+        stockid: sid.v ? { cards_generated: sid.v.cards_generated ?? null, share_clicks: sid.v.share_clicks ?? null, downloads: sid.v.downloads ?? null, page_views: sid.v.page_views ?? null, since: sid.v.since ?? null, source: "/v1/stockid/stats", note: "Includes team testing. Share clicks are button clicks, not confirmed posts." } : { value: null, unavailable_reason: `Stock ID counters unavailable right now${sid.reason ? ` (${sid.reason})` : ""}` },
+        checks: { invariants }
+      },
+      meta: {
+        as_of: now.toISOString(),
+        schema_version: "analytics-1",
+        sources: { stats: "/v1/stats", events: "/v1/events", overview: "/v1/overview", stockid: "/v1/stockid/stats", health: "/health" },
+        note: "Facts with provenance, not investment advice. A failed source is null with unavailable_reason, never 0."
+      }
+    }
+  };
+}
+
 // src/api/stockCard.ts
 var ADDR5 = /^0x[0-9a-fA-F]{40}$/;
 var MON2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -14703,10 +14986,14 @@ Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app ser
 - GET /v1/report?token=<symbol or address> \u2014 everything about one token in one answer: corporate actions, market context, 30 daily NAV closes, DEX pools. Same 3 free tries, then $0.05 via x402: https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-report
 - Paid via x402 on our origin (forward to Bankr x402 Cloud, same terms): GET /api/snapshot and GET /api/report?token= \u2014 x402 v2, scheme exact, eip155:8453, USDC amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Only a 2xx is charged; sign once, never re-sign automatically.
 - GET /v1/overview \u2014 every verified stock's NAV, freshness, DEX price and gap, next corporate action (free, CDN-cached and refreshed in the background, normally a few minutes old and at most about 30 min; the paid snapshot is live)
+- GET /v1/analytics \u2014 every public metric in one dated object (coverage, verified data, corporate-action timing, NAV freshness, uptime from stored status checks, usage as requests and hashed addresses, Stock ID counters) with sources and consistency checks; a failed source is null with unavailable_reason
+- GET /roadmap.json \u2014 the public roadmap (shipped with proof, building, next, exploring) and changelog
 - GET /v1/stats \u2014 transparency counts from keldrin's records (assets, feeds, NAV rounds, confirmed records, pools, research runs) and x402 payments counted onchain
 - GET /docs \u2014 human-readable developer documentation (HTML)
 - GET /agents \u2014 agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 13 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
 - GET /contact \u2014 contact and partnership form (HTML)
+- GET /analytics \u2014 every public metric with its definition, source, last update and how to verify it (HTML; data from /v1/analytics)
+- GET /roadmap \u2014 what keldrin shipped (each with proof), is building, plans next and is exploring; plans are not promises (HTML; data from /roadmap.json)
 - GET /start.md \u2014 5-minute developer quick start (feeds, coverage, cURL)
 - GET /skill.md \u2014 the agent guide: when to use keldrin, how to read every field, safety and payment rules
 - GET /v1/assets/{contract}/earnings \u2014 the company's earnings releases: SEC Form 8-K filings listing item 2.02, with SEC's exact acceptance time, filing and index links; each re-checked against the filing's own headers on www.sec.gov. Facts only, complete since 2025-01-01; foreign issuers (6-K) not covered
@@ -14829,7 +15116,7 @@ async function handleRoute(db2, req, res) {
       return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");
     }
     if (p === "/mcp") return send(res, 405, err3("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const contract = url.searchParams.get("contract");
       if (contract && !ADDR6.test(contract)) return send(res, 400, await badAddress(db2, contract, p));
@@ -14970,6 +15257,16 @@ async function handleRoute(db2, req, res) {
     if (p === "/v1/stats") {
       const out = await stats(db2);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, out.status !== 200 ? "no-store" : out.body.data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
+    }
+    if (p === "/v1/analytics") {
+      const getOverview = async () => {
+        if (lastOverview && Date.now() - lastOverview.at < 10 * 6e4) return { status: 200, body: lastOverview.body };
+        const o = await overview(db2);
+        if (o.status === 200) lastOverview = { at: Date.now(), body: o.body };
+        return o;
+      };
+      const out = await analytics(db2, getOverview);
+      return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "no-store");
     }
     if (p === "/v1/overview") {
       if (url.search) {
