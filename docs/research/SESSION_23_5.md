@@ -26,7 +26,9 @@ These are read-only queries on production nav_rounds since 1 Nov 2026, covering 
 | Overnight (21:00–04:00) | 1,707 | 1,706 | 0.52% |
 | Sunday 20:00–21:00 | 200 | 200 | 0.83% |
 
-The official NAV feeds already run **about 24/5, from Sunday 20:00 to Friday about 20:00 ET**. There are no updates from Friday night to Sunday 20:00, and every update outside regular hours carries a new value.
+The official NAV feeds already run **about 24/5, from Sunday 20:00 to Friday about 20:00 ET**. There are no updates from Friday night to Sunday 20:00, and since 1 Nov every update outside regular hours carries a new value. Holidays differ: there were no updates on Thanksgiving Day (25 Nov 19:58 to 26 Nov 20:00 ET), and updates stopped at about 15:00 ET on the early-close Friday 27 Nov.
+
+An independent review re-derived these numbers with its own queries, per feed. All 13 feeds update overnight, from 35 changed rounds for AAPLc to 929 for SNDKc. It also matched one overnight round onchain (SNDKc, 2 Dec 02:11 ET) through getRoundData.
 
 So the 23/5 launch does not newly make the NAV move overnight; it already does. What changes on 6 Dec is that the underlying stock trades on a lit exchange overnight.
 
@@ -41,7 +43,7 @@ Several of keldrin's texts said that when the market is closed "the NAV is held 
 The `session` values and reason codes are unchanged, so no client breaks.
 
 ## Known limits (not changed; proposals for the founder)
-1. **Staleness is judged only in regular-session time.** A feed that stops overnight is not flagged until the next regular session. Proposal: a second rhythm for extended hours, measured from these rounds.
+1. **Staleness is judged only in regular-session time.** The Asset Check text for `nav_held_market_closed` now says so. A feed that stops overnight is not flagged until the next regular session. Proposal: a second rhythm for extended hours, measured from these rounds.
 2. **Session labels.** `/v1/market/session` follows the NYSE regular-session calendar. From 6 Dec the overnight hours read "closed" while Nasdaq trades. Proposal: add an `extended_session` field (`pre` / `post` / `overnight` / `pause` / `weekend`) with the source and launch status. Keep `session` as it is.
 3. **Asset Check** keeps `market_closed` as review outside the regular session. Nothing changes until the founder decides.
 

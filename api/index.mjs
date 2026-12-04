@@ -13292,7 +13292,7 @@ var CODES = {
   nav_feed_verified: "An official Chainlink NAV feed exists and passed keldrin's independent check",
   no_nav_feed: "No official NAV feed is published or verified for this token",
   nav_fresh: "The NAV updated within its normal in-session rhythm",
-  nav_held_market_closed: "The regular session is closed and the NAV is within its normal rhythm for this time (it may update in extended hours, or be held on weekends and holidays)",
+  nav_held_market_closed: "The regular session is closed and the NAV is within its regular-session rhythm (extended-hours updates are not checked; the NAV may update then, or be held on weekends and holidays)",
   nav_unexpectedly_stale: "The NAV should have updated during the session and has not",
   nav_freshness_unknown: "NAV freshness cannot be judged (no feed, or rhythm unknown)",
   market_open: "The US regular session is open",
