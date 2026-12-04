@@ -59,9 +59,11 @@ declarations were scanned for this token. Until the first marked run after deplo
 
 The 72 h limit follows the daily run (about 21:25 UTC) and allows one missed run.
 
-Known limitation (founder decision pending): SEC declarations are scanned only for tokens that already had an applied
-action or an issuer announcement (about 60 of 236 issued). For the others, "no action soon" rests on the issuer's
-onchain announcements alone; the pass says so with `sec_declarations_checked: false`.
+SEC declarations were scanned only for tokens that already had an applied action or an issuer announcement (about 60
+of 236 issued). The founder approved option c on 2026-12-04: the calendar now scans every issued token. It reuses the
+CIK the earnings step stored. A timing sample of 10 random issued tokens took about 3 s per token, which adds about
+10 minutes to the nightly run. The pass still reports `sec_declarations_checked` per token. A token whose company
+cannot be resolved stays `false`, and its reason is in the run's skipped list.
 
 ## Deliberate choices
 - **Checks come first.** The per-check list is the primary answer; status is a summary. A single "passed" headline

@@ -140,7 +140,11 @@ async function reconcileAll(only?: string[]) {
 
 async function calendar(symbols?: string[]) {
   const db = await openDb(DB_DIR);
-  const scope = symbols ?? (await db.query<{ symbol: string }>("SELECT DISTINCT payload->'asset'->>'symbol' AS symbol FROM confirmed_records ORDER BY 1")).rows.map((r) => r.symbol);
+  // SEC declarations are scanned for every issued token (founder, 2026-12-04, option c), not only tokens that already
+  // had an applied action: "no corporate action soon" must not rest on the issuer's onchain announcements alone
+  const scope = symbols ?? (await db.query<{ symbol: string }>(
+    `SELECT symbol FROM (SELECT DISTINCT payload->'asset'->>'symbol' AS symbol FROM confirmed_records
+       UNION SELECT symbol FROM assets WHERE identity_state='verified' AND COALESCE((identity->>'total_supply_raw')::numeric, 0) > 0) s ORDER BY 1`)).rows.map((r) => r.symbol);
   const asOf = new Date();
   const snapshotId = "snap-" + asOf.toISOString().replace(/[:.]/g, "-");
   // Issuer side: announced-but-not-applied actions from the log index (needs a log-capable RPC).
