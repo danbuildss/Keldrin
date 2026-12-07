@@ -44,8 +44,17 @@ export async function verifiedThroughMap(db: PGlite): Promise<Record<string, str
   return out;
 }
 
+/** Runs fn over items at most `limit` at a time, results in input order. One request must not take every connection of
+ *  the reader pool (max 3): a request waiting longer than the 8 s connection timeout would fail instead of being slow. */
+export async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i]); } }));
+  return out;
+}
+
 async function allVerified(db: PGlite, platform?: string | null): Promise<Verified[]> {
-  return Promise.all(Object.values(ADAPTERS).filter((a) => !platform || platform === a.platform).map((a) => verifiedThrough(db, a.platform, a.version)));
+  return mapLimit(Object.values(ADAPTERS).filter((a) => !platform || platform === a.platform), 2, (a) => verifiedThrough(db, a.platform, a.version));
 }
 
 type Agg = { stock_token: string; symbol: string; decimals: number; coverage_nav: boolean; launches: number; pools_pending: number; pools_rejected: number; pools_traded: number; swaps_all: number; swaps_7d: number; swaps_24h: number; vol_all: string; vol_7d: string; vol_24h: string; tax_all: string; tax_7d: string; tax_24h: string; first_launch: string | null; last_trade_block: string | null; last_trade_time: string | null; launches_7d: number };
@@ -217,8 +226,8 @@ export async function pairsOverview(db: PGlite, q: URLSearchParams): Promise<Out
   if (platform && !Object.values(ADAPTERS).some((a) => a.platform === platform)) return { status: 400, body: { error: { code: "UNKNOWN_PLATFORM", message: `unknown platform ${platform}`, hint: `platforms: ${[...new Set(Object.values(ADAPTERS).map((a) => a.platform))].join(", ")}` } } };
   const vs = await allVerified(db, platform);
   const rows: Json[] = [];
-  // platforms side by side (one statement each; the reader pool allows 3 at once), rows kept in adapter order
-  const per = await Promise.all(vs.map((v) => (v ? aggregate(db, v) : Promise.resolve([] as Agg[]))));
+  // two platforms at a time (the reader pool has 3 connections), rows kept in adapter order
+  const per = await mapLimit(vs, 2, (v) => (v ? aggregate(db, v) : Promise.resolve([] as Agg[])));
   vs.forEach((v, i) => { if (v) for (const r of per[i]) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) }); });
   // one row per stock and platform; sort=7d ranks by the last 7 days' builder activity (swaps, then launches)
   const by7d = q.get("sort") === "7d";
@@ -246,8 +255,8 @@ export async function pairs(db: PGlite, q: URLSearchParams): Promise<Out> {
   if (limit === null || offset === null) return { status: 400, body: { error: { code: "BAD_PAGE", message: "limit must be an integer 1..200 and offset an integer 0..1000000" } } };
   const sort = q.get("sort") === "swaps" ? "swaps DESC, l.launch_block DESC, l.pool_ref" : "l.launch_block DESC, l.pool_ref";
   const vs = (await allVerified(db, platform)).filter(Boolean) as NonNullable<Verified>[];
-  // platforms side by side (the reader pool allows 3 statements at once); results joined in adapter order
-  const perPlatform = await Promise.all(vs.map(async (v) => {
+  // two platforms at a time (the reader pool has 3 connections); results joined in adapter order
+  const perPlatform = await mapLimit(vs, 2, async (v) => {
     const out: Json[] = [];
     const args: unknown[] = [CHAIN_ID, v.platform, v.version, v.through_block];
     if (stock) args.push(stock);
@@ -289,8 +298,9 @@ export async function pairs(db: PGlite, q: URLSearchParams): Promise<Out> {
       // a bonding-curve market has no pool fee or tick spacing: null, not 0
       const pool = protocol === "uniswap_v4" ? {} : { fee: null, tick_spacing: null };
       out.push({ platform: v.platform, version: v.version, label: ad?.label ?? v.platform, protocol, ...rest, ...pool, creator: rest.creator || null, stock_volume_net: taxKnown ? amount(vol, decimals) : null, platform_tax_in_stock: taxKnown ? amount(tax, decimals) : null, stock_volume_gross: amount((BigInt(vol) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
-    }    return { n, out };
-  }));
+    }
+    return { n, out };
+  });
   const total = perPlatform.reduce((t, x) => t + x.n, 0);
   const out = perPlatform.flatMap((x) => x.out);
   // several platforms: each query returned its first offset+limit rows; merge them in the same order, then page once

@@ -13285,8 +13285,19 @@ async function verifiedThroughMap(db2) {
   for (const v of await allVerified(db2)) if (v) out[`${v.platform}:${v.version}`] = v.through_block;
   return out;
 }
+async function mapLimit2(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  }));
+  return out;
+}
 async function allVerified(db2, platform) {
-  return Promise.all(Object.values(ADAPTERS).filter((a) => !platform || platform === a.platform).map((a) => verifiedThrough(db2, a.platform, a.version)));
+  return mapLimit2(Object.values(ADAPTERS).filter((a) => !platform || platform === a.platform), 2, (a) => verifiedThrough(db2, a.platform, a.version));
 }
 async function totalsReady(db2, v) {
   if (process.env.KELDRIN_POOL_TOTALS === "off") return false;
@@ -13450,7 +13461,7 @@ async function pairsOverview(db2, q) {
   if (platform && !Object.values(ADAPTERS).some((a) => a.platform === platform)) return { status: 400, body: { error: { code: "UNKNOWN_PLATFORM", message: `unknown platform ${platform}`, hint: `platforms: ${[...new Set(Object.values(ADAPTERS).map((a) => a.platform))].join(", ")}` } } };
   const vs = await allVerified(db2, platform);
   const rows = [];
-  const per = await Promise.all(vs.map((v) => v ? aggregate(db2, v) : Promise.resolve([])));
+  const per = await mapLimit2(vs, 2, (v) => v ? aggregate(db2, v) : Promise.resolve([]));
   vs.forEach((v, i) => {
     if (v) for (const r of per[i]) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) });
   });
@@ -13480,7 +13491,7 @@ async function pairs(db2, q) {
   if (limit === null || offset === null) return { status: 400, body: { error: { code: "BAD_PAGE", message: "limit must be an integer 1..200 and offset an integer 0..1000000" } } };
   const sort = q.get("sort") === "swaps" ? "swaps DESC, l.launch_block DESC, l.pool_ref" : "l.launch_block DESC, l.pool_ref";
   const vs = (await allVerified(db2, platform)).filter(Boolean);
-  const perPlatform = await Promise.all(vs.map(async (v) => {
+  const perPlatform = await mapLimit2(vs, 2, async (v) => {
     const out2 = [];
     const args = [CHAIN_ID, v.platform, v.version, v.through_block];
     if (stock) args.push(stock);
@@ -13523,7 +13534,7 @@ async function pairs(db2, q) {
       out2.push({ platform: v.platform, version: v.version, label: ad?.label ?? v.platform, protocol, ...rest, ...pool, creator: rest.creator || null, stock_volume_net: taxKnown ? amount(vol2, decimals) : null, platform_tax_in_stock: taxKnown ? amount(tax, decimals) : null, stock_volume_gross: amount((BigInt(vol2) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
     }
     return { n: n2, out: out2 };
-  }));
+  });
   const total = perPlatform.reduce((t, x) => t + x.n, 0);
   const out = perPlatform.flatMap((x) => x.out);
   const page = vs.length > 1 ? out.sort((a, b) => (q.get("sort") === "swaps" ? b.swaps - a.swaps : 0) || Number(BigInt(b.launch_block) - BigInt(a.launch_block)) || String(a.pool_ref).localeCompare(String(b.pool_ref))).slice(offset, offset + limit) : out;
@@ -13973,7 +13984,7 @@ async function callTool(db2, name, args, client) {
           "SELECT a.symbol, a.contract_address, a.name, a.multiplier_wad::text AS multiplier_wad, EXISTS (SELECT 1 FROM nav_feeds f WHERE lower(f.token_address)=lower(a.contract_address)) AS has_nav FROM assets a ORDER BY a.symbol"
         )).rows.filter((r) => (!q || r.symbol.toLowerCase().includes(q) || (r.name ?? "").toLowerCase().includes(q)) && (!args.with_nav_only || r.has_nav));
         const body = { data: rows.slice(0, 200).map((r) => ({ ...r, coverage_level: cov ? cov.get(r.contract_address.toLowerCase())?.coverage_level ?? "unknown" : "unknown" })), meta: { count: rows.length, shown: Math.min(rows.length, 200), next: "check_asset {token}: every documented check on one token in one call (identity, NAV and freshness, session, DEX price and gap, liquidity, corporate actions)" } };
-        return toolResult({ status: 200, body }, () => `${rows.length} tracked token(s)${q ? ` matching "${q}"` : ""}; ${rows.filter((r) => r.has_nav).length} with an indexed Chainlink NAV feed. Next: check_asset with a symbol or contract (e.g. ${rows[0]?.symbol ?? "NVDAc"}) runs every documented check on it in one call.`);
+        return toolResult({ status: 200, body }, () => `${rows.length} tracked token(s)${q ? ` matching "${q}"` : ""}; ${rows.filter((r) => r.has_nav).length} with an indexed Chainlink NAV feed. Next: check_asset with a symbol or contract ${rows[0] ? `(e.g. ${rows[0].symbol})` : "(e.g. NVDAc)"} runs every documented check on it in one call.`);
       }
       case "get_corporate_actions": {
         const out = await assetCorporateActions(db2, await resolveToken(db2, args.token));
@@ -14085,7 +14096,7 @@ async function handleMcp(db2, raw, client = "mcp") {
           protocolVersion: version3,
           capabilities: { tools: {} },
           serverInfo: { name: "keldrin", title: "keldrin", version: PACKAGE_VERSION },
-          instructions: "keldrin is the verified record for tokenized stocks on Base (today: those issued by Coinbase). Start with check_asset {token} (a symbol like NVDAc or a contract): every documented check on one token in one call. Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5, Bankr, BaseStonk, Feel.cash and Sento; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, check_asset for documented pre-execution checks in one call (never a 'safe to trade' verdict), get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer."
+          instructions: "keldrin is the verified record for tokenized stocks on Base (today: those issued by Coinbase). Start with check_asset {token} (a symbol like NVDAc or a contract): every documented check on one token in one call. Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5, Bankr, BaseStonk, Feel.cash and Sento; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, check_asset is never a 'safe to trade' verdict, get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer."
         });
       }
       case "ping":

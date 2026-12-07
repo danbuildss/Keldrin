@@ -378,3 +378,11 @@ test("pool totals: refused for a point the verifier has not confirmed", async ()
     await db.close();
   }
 });
+
+test("pairs/overview fan-out: at most 2 platform queries at once per request, results in adapter order", async () => {
+  const { mapLimit } = await import("../src/api/adoption.ts");
+  let live = 0, peak = 0;
+  const out = await mapLimit([5, 1, 4, 2, 3], 2, async (x) => { live++; peak = Math.max(peak, live); await new Promise((r) => setTimeout(r, x * 3)); live--; return x * 10; });
+  assert.deepEqual(out, [50, 10, 40, 20, 30]);
+  assert.equal(peak, 2, "never more than 2: the reader pool has 3 connections");
+});
