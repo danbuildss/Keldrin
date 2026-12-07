@@ -46,7 +46,9 @@ await check("api freshness", async () => {
   const d = JSON.parse(r.text).data;
   const age = (Date.now() - Date.parse(d.last_run.finished_at)) / 3.6e6;
   must(d.last_run.outcome === "ok", `last run outcome ${d.last_run.outcome}`);
-  must(age < MAX_RUN_AGE_H, `last research run ${age.toFixed(1)} h ago`);
+  // the robot-outage alert (verification integrity review, 2026-12-07): /health's last_run is the robot's discovery run
+  // (identity + corporate actions + their independent re-check); if it is skipped, this fails within 30 h
+  must(age < MAX_RUN_AGE_H, `ROBOT OUTAGE: discovery (identity, corporate actions and their independent re-check) last ran ${age.toFixed(1)} h ago; Asset Check reads identity unknown after 72 h`);
   return `last run ${age.toFixed(1)} h ago, ${d.records_confirmed} confirmed records`;
 });
 await check("mcp", async () => {

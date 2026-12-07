@@ -1,10 +1,16 @@
 // INDEPENDENT VERIFIER. Deliberately shares no code with the research pipeline except constants:
 // its own JSON-RPC client, its own ABI decoding, its own arithmetic. It receives only the record,
 // re-fetches every source, and tries to falsify each material claim.
+// Since 2026-12-07 it also reads the chain through a DIFFERENT data provider from the indexer: VERIFY_RPC_URL (default
+// Base's public RPC), like the NAV and DEX verifiers, never the indexer's BASE_RPC_URL or its key. Before, it used the
+// indexer's provider, so one bad provider could have fed both (verification integrity review).
 // Verdict per claim: CONFIRMED | REJECTED | UNSURE. Any REJECTED → record REJECTED; else any UNSURE → UNSURE.
 
 import { createHash } from "node:crypto";
-import { ALLOWED_HOSTS, B20_FACTORY, COINBASE_API, RPC_AUTH_HEADERS, RPC_URL, SEC_USER_AGENT } from "../config.ts";
+import { ALLOWED_HOSTS, B20_FACTORY, COINBASE_API, RPC_URL, SEC_USER_AGENT } from "../config.ts";
+
+/** The verifier's own chain provider (no key: a public endpoint). */
+export const VERIFY_RPC_URL = process.env.VERIFY_RPC_URL || "https://mainnet.base.org";
 
 const T = {
   Announcement: "0xccebf8218a62875909564adef86a6f4df81503cb617221e793357d62f8e813f7",
@@ -25,7 +31,7 @@ type Transport = { rpc: (method: string, params: unknown[]) => Promise<any>; get
 const uaFor = (url: string) => (new URL(url).host.endsWith("sec.gov") ? SEC_USER_AGENT : "Keldrin-Verifier/0.1");
 function allowed(url: string) {
   const u = new URL(url);
-  if (u.protocol !== "https:" || !ALLOWED_HOSTS.has(u.host)) throw new Error(`verifier: host not allowed ${u.host}`);
+  if (u.protocol !== "https:" || !(ALLOWED_HOSTS.has(u.host) || u.host === new URL(VERIFY_RPC_URL).host)) throw new Error(`verifier: host not allowed ${u.host}`);
 }
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function req(url: string, init: RequestInit): Promise<string> {
@@ -46,7 +52,7 @@ let n = 0;
 export const liveTransport: Transport = {
   async rpc(method, params) {
     await pause(150);
-    const j = JSON.parse(await req(RPC_URL, { method: "POST", headers: { "content-type": "application/json", "user-agent": "Keldrin-Verifier/0.1", ...RPC_AUTH_HEADERS }, body: JSON.stringify({ jsonrpc: "2.0", id: ++n, method, params }) }));
+    const j = JSON.parse(await req(VERIFY_RPC_URL, { method: "POST", headers: { "content-type": "application/json", "user-agent": "Keldrin-Verifier/0.1" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++n, method, params }) }));
     if (j.error) throw new Error(`verifier rpc ${method}: ${j.error.message}`);
     return j.result;
   },
@@ -289,6 +295,9 @@ export async function verifyIssuerAction(record: Rec, tx: Transport = liveTransp
     limitations: [
       "Re-derives every chain value from raw JSON-RPC; does not prove the issuer's off-chain description is true.",
       "Cannot detect announcements the research pipeline never discovered (completeness is not reviewed here).",
+      ...(tx === liveTransport ? [new URL(VERIFY_RPC_URL).host === new URL(RPC_URL).host
+        ? `Chain values were read through the same RPC provider as the indexer (${new URL(RPC_URL).host}): not provider-independent.`
+        : `Chain values were read through ${new URL(VERIFY_RPC_URL).host}, a different RPC provider from the indexer's. Every provider reads the same Base chain.`] : []),
     ],
   };
 }
