@@ -194,3 +194,11 @@ test("bundled handler: /v1/overview keeps one cache key; Vercel's internal path=
     await db.close();
   }
 });
+
+test("a body the host cannot parse is a 400 for the caller, never a 500 (Vercel's req.body getter throws on bad JSON)", async () => {
+  const { readBody } = await import("../src/api/server.ts");
+  const req = Object.defineProperty({}, "body", { get() { throw new Error("Invalid JSON"); } });
+  const raw = await readBody(req as never, 1024);
+  assert.ok(raw !== null);
+  assert.throws(() => JSON.parse(raw!), "callers' own JSON.parse rejects it, so they answer 400");
+});

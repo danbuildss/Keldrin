@@ -15088,7 +15088,12 @@ function dbFailureReason(e2) {
   return "unknown";
 }
 async function readBody(req, max) {
-  const pre = req.body;
+  let pre;
+  try {
+    pre = req.body;
+  } catch {
+    return "\0invalid json";
+  }
   if (pre !== void 0 && pre !== null) {
     const s = typeof pre === "string" ? pre : Buffer.isBuffer(pre) ? pre.toString("utf8") : JSON.stringify(pre);
     return Buffer.byteLength(s) > max ? null : s;
