@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>keldrin plug in</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1600px;height:900px;overflow:hidden;font-family:Inter,sans-serif;color:#fff;
+ background:radial-gradient(120% 70% at 50% 18%,#0d1b4a 0%,#060b22 55%,#03050f 100%)}
+.stage{position:relative;width:100%;height:100%}
+.beam{position:absolute;left:50%;top:-300px;width:1200px;height:900px;transform:translateX(-30%);background:radial-gradient(50% 50% at 50% 50%,rgba(90,110,255,.18),transparent 70%);filter:blur(30px)}
+.brand{position:absolute;top:60px;left:90px;display:flex;align-items:center;gap:14px;font-weight:700;font-size:38px;letter-spacing:-.02em}
+.brand svg{width:38px;height:38px}
+.tag{position:absolute;top:72px;right:90px;font-family:"JetBrains Mono",monospace;font-size:19px;color:rgba(255,255,255,.62)}
+h1{position:absolute;top:165px;left:88px;font-size:128px;line-height:.95;white-space:nowrap;letter-spacing:-.055em;font-weight:700}
+h1 span{color:#6b7bff}
+.sub{position:absolute;top:320px;left:92px;font-size:28px;color:rgba(255,255,255,.72);letter-spacing:-.01em;line-height:1.35}
+/* blocks */
+.row{position:absolute;left:0;right:0;top:490px;display:flex;justify-content:center;gap:30px;padding:0 90px}
+.blk{position:relative;z-index:1;width:330px;height:260px;border-radius:6px;
+ background:linear-gradient(180deg,#0c1540 0%,#070c25 60%,rgba(30,45,110,.6) 100%);
+ border:1.5px solid rgba(160,175,255,.55);border-bottom:none;
+ box-shadow:0 -1px 0 #c9d1ff inset,0 0 38px rgba(80,100,255,.35),0 -6px 30px rgba(130,150,255,.25);
+ padding:30px 22px}
+.blk::before{content:"";position:absolute;left:-1px;right:-1px;top:-2px;height:3px;border-radius:3px;background:#e8ecff;box-shadow:0 0 22px 6px rgba(170,190,255,.95),0 0 80px 18px rgba(90,110,255,.55)}
+.blk.up{transform:translateY(-26px)}
+.n{font-family:"JetBrains Mono",monospace;font-size:17px;color:rgba(200,208,255,.7)}
+.blk h3{font-size:31px;line-height:1.08;letter-spacing:-.025em;margin-top:14px}
+.blk p{font-size:18.5px;line-height:1.35;color:rgba(220,226,255,.68);margin-top:12px}
+/* fog */
+.fog{position:absolute;left:-10%;right:-10%;top:600px;height:330px;
+ background:radial-gradient(60% 55% at 50% 30%,rgba(120,150,230,.55),rgba(60,85,170,.25) 45%,transparent 75%);filter:blur(28px)}
+.fog2{position:absolute;z-index:2;left:-5%;right:-5%;top:610px;height:300px;
+ background:radial-gradient(40% 30% at 22% 38%,rgba(185,200,245,.55),transparent 70%),radial-gradient(40% 30% at 50% 42%,rgba(170,190,240,.5),transparent 70%),radial-gradient(40% 30% at 78% 38%,rgba(185,200,245,.55),transparent 70%),linear-gradient(180deg,transparent 0%,rgba(120,145,215,.35) 35%,rgba(40,55,110,.4) 70%,rgba(3,5,15,.9) 100%);filter:blur(24px)}
+.foot{position:absolute;z-index:3;left:90px;right:90px;bottom:44px;display:flex;justify-content:space-between;align-items:flex-end}
+.chips{font-family:"JetBrains Mono",monospace;font-size:22px;color:#fff;letter-spacing:.02em}
+.chips i{font-style:normal;color:rgba(255,255,255,.45);margin:0 10px}
+.url{font-family:"JetBrains Mono",monospace;font-size:22px;color:#fff}
+</style></head>
+<body><div class="stage"><div class="beam"></div>
+<div class="brand"><svg viewBox="0 0 32 32"><path fill="#fff" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</div>
+<div class="tag">tokenized stocks on Base</div>
+<h1>Plug into <span>keldrin.</span></h1>
+<div class="sub">Building on tokenized stocks? Every fact you need, verified at the source.</div>
+<div class="fog"></div>
+<div class="row">
+  <div class="blk"><div class="n">01</div><h3>Chainlink NAV</h3><p>with round id and freshness</p></div>
+  <div class="blk up"><div class="n">02</div><h3>Dividends &amp; splits</h3><p>SEC-backed, confirmed onchain</p></div>
+  <div class="blk"><div class="n">03</div><h3>Asset Check</h3><p>for every tokenized stock</p></div>
+  <div class="blk up"><div class="n">04</div><h3>REST + MCP</h3><p>for apps and agents</p></div>
+</div>
+<div class="fog2"></div>
+<div class="foot"><div class="chips">free<i>·</i>keyless<i>·</i>verified</div><div class="url">usekeldrin.co</div></div>
+</div></body></html>
