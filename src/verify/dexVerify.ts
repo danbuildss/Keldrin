@@ -1,6 +1,6 @@
 import { encodeAbiParameters, keccak256 } from "viem";
 import { navTransport } from "./navVerify.ts";
-import { RPC_URL } from "../config.ts";
+import { RPC_URL, VERIFY_RPC_URL } from "../config.ts";
 
 // Independent verifier for discovered DEX pools (Phase 8). Shares no code with the discovery step: hand-written
 // selectors and decoding, its own copy of the canonical factory addresses, and by default Base's public RPC (a
@@ -42,7 +42,7 @@ export function v4PoolId(p: { currency0: string; currency1: string; fee: number;
   return keccak256(encodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "int24" }, { type: "address" }], [p.currency0 as `0x${string}`, p.currency1 as `0x${string}`, p.fee, p.tickSpacing, p.hooks as `0x${string}`]));
 }
 
-export async function verifyDexPools(token: string, pools: StoredPool[], tx: Transport = navTransport, hosts = { verifier: new URL(process.env.VERIFY_RPC_URL || "https://mainnet.base.org").host, indexer: new URL(RPC_URL).host }): Promise<DexReview> {
+export async function verifyDexPools(token: string, pools: StoredPool[], tx: Transport = navTransport, hosts = { verifier: new URL(VERIFY_RPC_URL).host, indexer: new URL(RPC_URL).host }): Promise<DexReview> {
   const claims: DexClaim[] = [];
   const add = (claim: string, verdict: DexClaim["verdict"], evidence: string) => claims.push({ claim, verdict, evidence });
   const call = async (to: string, data: string): Promise<string | null> => {

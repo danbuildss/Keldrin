@@ -262,3 +262,9 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
 - status-check.mjs run against production: 14/14 checks passed. Weekly verifier dry run: NAV 30/30 matched, DEX 2 matched + 1 skipped, SEC 22/22 quoted clauses found, roadmap links ok.
 - Not yet proven in production: the store job (needs the SQL step), /v1/analytics (deploys on merge), the extended-hours rhythm (measured from the robot's next run).
 - Full suite: 306 tests, 299 pass, 0 fail, 7 skipped (Postgres tests, run separately: 7/7).
+
+## 2026-12-07 — Verification week (T100–T101)
+- Live, Base public RPC as the checker's provider, indexer host different: all 13 published corporate-action records re-derived → 13/13 CONFIRMED (17 claims each, incl. provider independence). Same host for both → UNSURE (fails closed).
+- `node scripts/demo-wrong-data.ts` (live API + chain): verify-nav real → exit 0, one round +1% → MISMATCH exit 1; verify-dex real → match exit 0, price +5% → MISMATCH 4.76% exit 1; NVDAc record unchanged → CONFIRMED; multiplier +0.1%, block +1, another stock's contract → REJECTED.
+- `npm test`: 321 pass, 0 fail, 7 skipped; real Postgres (pg-writer + bad-data-rejected) 26/26.
+- First weekly verification (gh-47784500800-1): NAV 30/30, DEX 3/3, SEC 24/24, roadmap 36/36.

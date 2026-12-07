@@ -7,10 +7,8 @@
 // Verdict per claim: CONFIRMED | REJECTED | UNSURE. Any REJECTED → record REJECTED; else any UNSURE → UNSURE.
 
 import { createHash } from "node:crypto";
-import { ALLOWED_HOSTS, B20_FACTORY, COINBASE_API, RPC_URL, SEC_USER_AGENT } from "../config.ts";
-
-/** The verifier's own chain provider (no key: a public endpoint). */
-export const VERIFY_RPC_URL = process.env.VERIFY_RPC_URL || "https://mainnet.base.org";
+import { ALLOWED_HOSTS, B20_FACTORY, COINBASE_API, RPC_URL, SEC_USER_AGENT, VERIFY_RPC_URL } from "../config.ts";
+export { VERIFY_RPC_URL };
 
 const T = {
   Announcement: "0xccebf8218a62875909564adef86a6f4df81503cb617221e793357d62f8e813f7",
@@ -31,7 +29,8 @@ type Transport = { rpc: (method: string, params: unknown[]) => Promise<any>; get
 const uaFor = (url: string) => (new URL(url).host.endsWith("sec.gov") ? SEC_USER_AGENT : "Keldrin-Verifier/0.1");
 function allowed(url: string) {
   const u = new URL(url);
-  if (u.protocol !== "https:" || !(ALLOWED_HOSTS.has(u.host) || u.host === new URL(VERIFY_RPC_URL).host)) throw new Error(`verifier: host not allowed ${u.host}`);
+  // the verifier's own RPC host is allowed for chain reads only (req(..., rpc = true)), never for issuer or SEC fetches
+  if (u.protocol !== "https:" || !(ALLOWED_HOSTS.has(u.host) || (url === VERIFY_RPC_URL && u.host === new URL(VERIFY_RPC_URL).host))) throw new Error(`verifier: host not allowed ${u.host}`);
 }
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function req(url: string, init: RequestInit): Promise<string> {
@@ -43,10 +42,10 @@ async function req(url: string, init: RequestInit): Promise<string> {
       await pause(1500 * 2 ** i);
       continue;
     }
-    if (r.status !== 200) throw new Error(`verifier: HTTP ${r.status} ${url}`);
+    if (r.status !== 200) throw new Error(`verifier: HTTP ${r.status} ${new URL(url).host}`); // host only: a URL path can hold a key
     return text;
   }
-  throw new Error(`verifier: gave up on ${url}`);
+  throw new Error(`verifier: gave up on ${new URL(url).host}`);
 }
 let n = 0;
 export const liveTransport: Transport = {
@@ -281,6 +280,11 @@ export async function verifyIssuerAction(record: Rec, tx: Transport = liveTransp
     });
   }
 
+  // like the NAV and DEX verifiers (review 2026-12-07): a check on the indexer's own provider is not independent, so
+  // with the live transport it can never confirm. Tests with a recorded or fake chain are not affected.
+  if (tx === liveTransport) {
+    claims.push(providerClaim(VERIFY_RPC_URL, RPC_URL));
+  }
   const verdict: Verdict = claims.some((c) => c.verdict === "REJECTED") ? "REJECTED" : claims.some((c) => c.verdict === "UNSURE") ? "UNSURE" : "CONFIRMED";
   const hash = independentHash(record);
   return {
@@ -300,6 +304,12 @@ export async function verifyIssuerAction(record: Rec, tx: Transport = liveTransp
         : `Chain values were read through ${new URL(VERIFY_RPC_URL).host}, a different RPC provider from the indexer's. Every provider reads the same Base chain.`] : []),
     ],
   };
+}
+
+/** Provider independence as a claim: the same host for verifier and indexer is UNSURE (fails closed), never CONFIRMED. */
+export function providerClaim(verifyUrl: string, indexerUrl: string): Claim {
+  const v = new URL(verifyUrl).host, i = new URL(indexerUrl).host;
+  return { claim: "verifier reads a different RPC provider than the indexer", verdict: v !== i ? "CONFIRMED" : "UNSURE", evidence: `verifier ${v}, indexer ${i}` };
 }
 
 // ---------- reconciliation review ----------

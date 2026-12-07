@@ -120,6 +120,7 @@ await check("corporate-action timing adds up", async () => {
   const sum = by("verified_matched") + by("late") + by("confirmed_onchain");
   const confirmed = need().corporate_action_records_confirmed;
   must(Number.isInteger(confirmed), "confirmed record count missing");
+  metrics.records_confirmed = confirmed; // stored; a fall between runs is flagged by status-record (a record dropped out)
   must(sum === applied.length, `${applied.length - sum} applied event(s) with another status`);
   must(sum === confirmed, `on time ${by("verified_matched")} + late ${by("late")} + undated ${by("confirmed_onchain")} = ${sum}, confirmed records ${confirmed}`);
   return `${by("verified_matched")} + ${by("late")} + ${by("confirmed_onchain")} = ${confirmed}`;

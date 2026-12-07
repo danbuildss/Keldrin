@@ -3,6 +3,8 @@
 
 export const CHAIN_ID = 8453;
 export const RPC_URL = process.env.BASE_RPC_URL || "https://mainnet.base.org";
+/** The independent verifiers' own chain provider (no key): a different provider from the indexer's in production. */
+export const VERIFY_RPC_URL = process.env.VERIFY_RPC_URL || "https://mainnet.base.org";
 /** Optional RPC bearer token (e.g. an Alchemy key in CI). Sent only as a header to RPC_URL; never logged or stored. */
 export const RPC_AUTH_HEADERS: Record<string, string> = process.env.BASE_RPC_BEARER ? { authorization: `Bearer ${process.env.BASE_RPC_BEARER}` } : {};
 /** What records and logs may show for the RPC: origin only, never a path or query (keys can live there). */

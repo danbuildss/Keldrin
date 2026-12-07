@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb } from "../src/db/db.ts";
-import { issuedJump, recordRun, ISSUED_MAX_RISE } from "../src/ops/statusRecord.ts";
+import { confirmedDrop, issuedJump, recordRun, ISSUED_MAX_RISE } from "../src/ops/statusRecord.ts";
 
 test("issued-count jump: first value, steady, normal rise, fall, large rise, missing", () => {
   assert.equal(issuedJump(null, 236).ok, true);
@@ -25,13 +25,14 @@ test("recordRun stores each result once with its number, and compares with the p
   const db = await openDb();
   try {
     const a = await recordRun(db, "gh-1-1", "status", run(236));
-    assert.equal(a.at(-1)!.name, "issued count steady");
-    assert.equal(a.at(-1)!.ok, true);
+    assert.equal(a.at(-2)!.name, "issued count steady");
+    assert.equal(a.at(-2)!.ok, true);
+    assert.equal(a.at(-1)!.name, "confirmed records not dropped");
     await recordRun(db, "gh-1-1", "status", run(236)); // a re-run of the same step stores nothing twice
     const b = await recordRun(db, "gh-2-1", "status", run(230));
-    assert.equal(b.at(-1)!.ok, false, "a fall from 236 to 230 needs a person");
+    assert.equal(b.at(-2)!.ok, false, "a fall from 236 to 230 needs a person");
     const rows = (await db.query<{ run_id: string; name: string; value: string | null }>("SELECT run_id, name, value::text FROM status_checks ORDER BY id")).rows;
-    assert.equal(rows.filter((r) => r.run_id === "gh-1-1").length, 5, "3 checks + jump check + run stored");
+    assert.equal(rows.filter((r) => r.run_id === "gh-1-1").length, 6, "3 checks + 2 history checks + run stored");
     assert.equal(rows.filter((r) => r.run_id === "gh-1-1").at(-1)!.name, "run stored");
     assert.equal(rows.find((r) => r.run_id === "gh-2-1" && r.name === "coverage adds up")!.value, "230");
     assert.equal(rows.find((r) => r.name === "website")!.value, null);
@@ -51,4 +52,13 @@ test("status_check_record caps rows per hour", async () => {
     for (let i = 0; i < 120; i++) await db.query("SELECT status_check_record($1, 'status', 'website', true, '', null)", [`gh-${i}-1`]);
     await assert.rejects(db.query("SELECT status_check_record('gh-99-1', 'status', 'website', true, '', null)"), /hourly limit/);
   } finally { await db.close(); }
+});
+
+test("confirmed records not dropped: a record leaving the served set alerts at once", () => {
+  assert.equal(confirmedDrop(null, 13).ok, true);
+  assert.equal(confirmedDrop(13, 13).ok, true);
+  assert.equal(confirmedDrop(13, 14).ok, true);
+  assert.equal(confirmedDrop(13, 12).ok, false);
+  assert.match(confirmedDrop(13, 12).detail, /fell from 13 to 12/);
+  assert.equal(confirmedDrop(13, undefined).ok, false);
 });

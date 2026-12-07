@@ -1,7 +1,7 @@
 // "Bad data is rejected" (verification integrity review, founder-approved 2026-12-07). One place that feeds wrong or
 // missing evidence into keldrin's REAL checkers and proves none of it can come out as a pass. Each case names the fault
 // in plain words; the expected outcome is REJECTED (the evidence contradicts the claim) or UNSURE / unknown (the
-// evidence is missing). Related single-fault suites: test/asset-check-failclosed.test.ts (44 Asset Check cases),
+// evidence is missing). Related single-fault suites: test/asset-check-failclosed.test.ts (Asset Check single-fault cases),
 // test/nav.test.ts (tampered NAV value, wrong ticker, wrong decimals, wrong phase boundary), test/dex.test.ts (wrong
 // factory answer, wrong tokens, hooked or mis-keyed v4 pool), test/verify.test.ts (tampered SNDKc split).
 // Every case runs offline on real recorded chain responses (fixtures/recorded) or a fake chain; nothing here calls a
@@ -9,7 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { verifyIssuerAction } from "../src/verify/verify.ts";
+import { providerClaim, verifyIssuerAction } from "../src/verify/verify.ts";
 import { DEX_SEL, verifyDexPools } from "../src/verify/dexVerify.ts";
 import { openDb, insertRecord, insertReview } from "../src/db/db.ts";
 import { listEvents } from "../src/api/events.ts";
@@ -43,12 +43,12 @@ test("baseline: the untouched real GOOGLc dividend record is CONFIRMED (so the c
 const recordFaults: [string, "REJECTED" | "not_pass", (r: any) => void][] = [
   ["wrong multiplier after the dividend", "REJECTED", (r) => { r.action.multiplier_after_wad = (BigInt(r.action.multiplier_after_wad) + 10n ** 15n).toString(); }],
   ["wrong ratio", "REJECTED", (r) => { r.action.ratio = "1.01"; }],
-  // offline the neighbouring block is not recorded, so this reads UNSURE; on the live chain (2026-12-07, public RPC) it
-  // is REJECTED: "multiplier before/after at effective block" and "effective block hash and time" (scripts/demo-wrong-data.ts)
+  // LIMIT of this offline case: the neighbouring block is not in the recording, so the checker can only say UNSURE (never
+  // CONFIRMED). The REJECTED proof for a wrong block is live-chain only: scripts/demo-wrong-data.ts (2026-12-07, public RPC)
   ["wrong activation block", "not_pass", (r) => { r.action.effective.block = Number(r.action.effective.block) + 1; }],
-  ["wrong token identity: the record names another token's contract", "not_pass", (r) => { r.asset.contract_address = "0xb20000000000000000000078ee7ce2fE4908108C"; }],
-  ["wrong symbol for the contract", "not_pass", (r) => { r.asset.symbol = "NVDAc"; }],
-  ["corporate-action evidence missing: announcements removed", "not_pass", (r) => { r.announcements = []; }],
+  ["wrong token identity: the record names another token's contract", "REJECTED", (r) => { r.asset.contract_address = "0xb20000000000000000000078ee7ce2fE4908108C"; }],
+  ["wrong symbol for the contract", "REJECTED", (r) => { r.asset.symbol = "NVDAc"; }],
+  ["corporate-action evidence missing: announcements removed", "REJECTED", (r) => { r.announcements = []; }],
 ];
 for (const [name, want, mutate] of recordFaults) {
   test(`corporate action: ${name} → ${want === "REJECTED" ? "REJECTED" : "never CONFIRMED"}`, async () => {
@@ -133,7 +133,8 @@ test("a CONFIRMED review of a different payload does not make an edited record s
   const db = await openDb();
   try {
     const ins = await insertRecord(db, rec());
-    await insertReview(db, { review_id: "r1", record_id: fx.record.record_id, revision: 1, payload_sha256: "b".repeat(64), reviewer: "t", checked_at: "2026-11-27T10:00:00Z", verdict: "CONFIRMED", claims: [], limitations: [] }).catch(() => undefined);
+    await insertReview(db, { review_id: "r1", record_id: fx.record.record_id, revision: 1, payload_sha256: "b".repeat(64), reviewer: "t", checked_at: "2026-11-27T10:00:00Z", verdict: "CONFIRMED", claims: [], limitations: [] });
+    assert.notEqual(ins.hash, "b".repeat(64));
     assert.equal((await listEvents(db, {})).filter((e) => e.adjusted_at).length, 0, `review hash must equal ${ins.hash}`);
   } finally { await db.close(); }
 });
@@ -143,4 +144,12 @@ test("the corporate-action verifier reads its own provider, never the indexer's 
   const src = readFileSync(new URL("../src/verify/verify.ts", import.meta.url), "utf8");
   assert.doesNotMatch(src, /RPC_AUTH_HEADERS/, "the indexer's RPC key must not reach the verifier");
   assert.match(src, /req\(VERIFY_RPC_URL,/);
+});
+
+test("shared provider: if the verifier and the indexer read the same RPC host, the record is UNSURE, never CONFIRMED", () => {
+  assert.equal(providerClaim("https://mainnet.base.org", "https://mainnet.base.org").verdict, "UNSURE");
+  assert.equal(providerClaim("https://mainnet.base.org", "https://base-mainnet.g.alchemy.com/v2/k").verdict, "CONFIRMED");
+  assert.doesNotMatch(providerClaim("https://mainnet.base.org", "https://base-mainnet.g.alchemy.com/v2/secret").evidence, /secret/, "host only, never the key");
+  const src = readFileSync(new URL("../src/verify/verify.ts", import.meta.url), "utf8");
+  assert.match(src, /if \(tx === liveTransport\) \{\s*claims\.push\(providerClaim\(VERIFY_RPC_URL, RPC_URL\)\)/, "the live verifier applies the rule");
 });

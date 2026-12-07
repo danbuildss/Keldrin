@@ -17,7 +17,18 @@ export function issuedJump(prev: number | null, cur: number | undefined): Result
   return { name, ok: true, detail: `${prev} -> ${cur}` };
 }
 
-export const METRIC_FOR: Record<string, string> = { "coverage adds up": "assets_issued", "external 5xx under 0.5%": "external_5xx_share" };
+/** Confirmed corporate-action records only grow: a record leaves the served set only when its latest independent review
+ *  is not CONFIRMED (for example the verifier's provider failed during the run). That must reach a person, not wait a
+ *  day silently (independent review 2026-12-07). */
+export function confirmedDrop(prev: number | null, cur: number | undefined): Result {
+  const name = "confirmed records not dropped";
+  if (!Number.isInteger(cur)) return { name, ok: false, detail: "confirmed record count missing from this run" };
+  if (prev === null) return { name, ok: true, detail: `${cur} confirmed (first stored value)` };
+  if (cur! < prev) return { name, ok: false, detail: `confirmed corporate-action records fell from ${prev} to ${cur}: a record's latest independent review is not CONFIRMED (see the robot run log)` };
+  return { name, ok: true, detail: `${prev} -> ${cur}` };
+}
+
+export const METRIC_FOR: Record<string, string> = { "coverage adds up": "assets_issued", "external 5xx under 0.5%": "external_5xx_share", "corporate-action timing adds up": "records_confirmed" };
 
 /** Written last in every run, with the number of results stored before it. Uptime counts a run only when this row is
  *  present and the count matches, so a run whose storage stopped halfway (hourly cap, database error) never counts as
@@ -29,6 +40,8 @@ export async function recordRun(db: Db, runId: string, kind: "status" | "weekly"
   if (kind === "status") {
     const prev = (await db.query<{ v: string | null }>("SELECT status_check_last_value($1, $2) AS v", ["coverage adds up", runId])).rows[0]?.v;
     out.push(issuedJump(prev == null ? null : Number(prev), run.metrics.assets_issued));
+    const prevC = (await db.query<{ v: string | null }>("SELECT status_check_last_value($1, $2) AS v", ["corporate-action timing adds up", runId])).rows[0]?.v;
+    out.push(confirmedDrop(prevC == null ? null : Number(prevC), run.metrics.records_confirmed));
   }
   for (const r of out) {
     const m = METRIC_FOR[r.name];
