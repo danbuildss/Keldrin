@@ -13286,9 +13286,7 @@ async function verifiedThroughMap(db2) {
   return out;
 }
 async function allVerified(db2, platform) {
-  const out = [];
-  for (const a of Object.values(ADAPTERS)) if (!platform || platform === a.platform) out.push(await verifiedThrough(db2, a.platform, a.version));
-  return out;
+  return Promise.all(Object.values(ADAPTERS).filter((a) => !platform || platform === a.platform).map((a) => verifiedThrough(db2, a.platform, a.version)));
 }
 async function totalsReady(db2, v) {
   if (process.env.KELDRIN_POOL_TOTALS === "off") return false;
@@ -13333,7 +13331,10 @@ async function aggregate(db2, v, stock, live = false) {
   const rows = (await db2.query(
     `WITH lr AS (
        -- each pool's latest review, once (the newest checked_at wins, as before)
-       SELECT DISTINCT ON (pool_ref) pool_ref, verdict FROM platform_pool_reviews ORDER BY pool_ref, checked_at DESC),
+       -- (only this platform's pools: the same answer, without reading every other platform's reviews)
+       SELECT DISTINCT ON (pool_ref) pool_ref, verdict FROM platform_pool_reviews
+        WHERE pool_ref IN (SELECT pool_ref FROM platform_launches WHERE chain_id=$1 AND platform=$2 AND version=$3)
+        ORDER BY pool_ref, checked_at DESC),
      rev AS (
        SELECT l.*, lower(l.stock_token) AS k, COALESCE(lr.verdict, 'none') AS verdict
          FROM platform_launches l LEFT JOIN lr ON lr.pool_ref = l.pool_ref
@@ -13449,10 +13450,10 @@ async function pairsOverview(db2, q) {
   if (platform && !Object.values(ADAPTERS).some((a) => a.platform === platform)) return { status: 400, body: { error: { code: "UNKNOWN_PLATFORM", message: `unknown platform ${platform}`, hint: `platforms: ${[...new Set(Object.values(ADAPTERS).map((a) => a.platform))].join(", ")}` } } };
   const vs = await allVerified(db2, platform);
   const rows = [];
-  for (const v of vs) {
-    if (!v) continue;
-    for (const r of await aggregate(db2, v)) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) });
-  }
+  const per = await Promise.all(vs.map((v) => v ? aggregate(db2, v) : Promise.resolve([])));
+  vs.forEach((v, i) => {
+    if (v) for (const r of per[i]) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) });
+  });
   const by7d = q.get("sort") === "7d";
   const sw = (r, k) => r.swaps[k];
   rows.sort((x, y) => by7d ? sw(y, "7d") - sw(x, "7d") || y.launches_7d - x.launches_7d || sw(y, "all") - sw(x, "all") : sw(y, "all") - sw(x, "all") || y.launches - x.launches);
@@ -13479,17 +13480,17 @@ async function pairs(db2, q) {
   if (limit === null || offset === null) return { status: 400, body: { error: { code: "BAD_PAGE", message: "limit must be an integer 1..200 and offset an integer 0..1000000" } } };
   const sort = q.get("sort") === "swaps" ? "swaps DESC, l.launch_block DESC, l.pool_ref" : "l.launch_block DESC, l.pool_ref";
   const vs = (await allVerified(db2, platform)).filter(Boolean);
-  const out = [];
-  let total = 0;
-  for (const v of vs) {
+  const perPlatform = await Promise.all(vs.map(async (v) => {
+    const out2 = [];
     const args = [CHAIN_ID, v.platform, v.version, v.through_block];
     if (stock) args.push(stock);
-    const base = `WITH lr AS MATERIALIZED (SELECT DISTINCT ON (pool_ref) pool_ref, verdict FROM platform_pool_reviews ORDER BY pool_ref, checked_at DESC),
+    const base = `WITH lr AS MATERIALIZED (SELECT DISTINCT ON (pool_ref) pool_ref, verdict FROM platform_pool_reviews
+        WHERE pool_ref IN (SELECT pool_ref FROM platform_launches WHERE chain_id=$1 AND platform=$2 AND version=$3) ORDER BY pool_ref, checked_at DESC),
       ok AS MATERIALIZED (
         SELECT l.* FROM platform_launches l JOIN lr ON lr.pool_ref = l.pool_ref AND lr.verdict = 'CONFIRMED'
          WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($5)" : ""}
            AND EXISTS (SELECT 1 FROM assets av WHERE av.chain_id=l.chain_id AND lower(av.contract_address)=lower(l.stock_token) AND av.identity_state='verified'))`;
-    total += (await db2.query(`${base} SELECT count(*)::int AS n FROM ok`, args)).rows[0].n;
+    const n2 = (await db2.query(`${base} SELECT count(*)::int AS n FROM ok`, args)).rows[0].n;
     let cached = await totalsReady(db2, v);
     const tArg = args.length + 1;
     const query = async () => (await db2.query(
@@ -13519,9 +13520,12 @@ async function pairs(db2, q) {
       const taxKnown = !!ad?.feeFilter || !!ad?.taxInSwap;
       const protocol = ad?.protocol ?? "uniswap_v4";
       const pool = protocol === "uniswap_v4" ? {} : { fee: null, tick_spacing: null };
-      out.push({ platform: v.platform, version: v.version, label: ad?.label ?? v.platform, protocol, ...rest, ...pool, creator: rest.creator || null, stock_volume_net: taxKnown ? amount(vol2, decimals) : null, platform_tax_in_stock: taxKnown ? amount(tax, decimals) : null, stock_volume_gross: amount((BigInt(vol2) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
+      out2.push({ platform: v.platform, version: v.version, label: ad?.label ?? v.platform, protocol, ...rest, ...pool, creator: rest.creator || null, stock_volume_net: taxKnown ? amount(vol2, decimals) : null, platform_tax_in_stock: taxKnown ? amount(tax, decimals) : null, stock_volume_gross: amount((BigInt(vol2) + BigInt(tax)).toString(), decimals), verification: "CONFIRMED" });
     }
-  }
+    return { n: n2, out: out2 };
+  }));
+  const total = perPlatform.reduce((t, x) => t + x.n, 0);
+  const out = perPlatform.flatMap((x) => x.out);
   const page = vs.length > 1 ? out.sort((a, b) => (q.get("sort") === "swaps" ? b.swaps - a.swaps : 0) || Number(BigInt(b.launch_block) - BigInt(a.launch_block)) || String(a.pool_ref).localeCompare(String(b.pool_ref))).slice(offset, offset + limit) : out;
   return { status: 200, body: { data: page, meta: metaFor(vs, { total, limit, offset, note: "Community tokens are listed as facts about the stock's use, not as recommendations. keldrin does not rank, review or endorse community tokens." }) } };
 }
@@ -13922,6 +13926,7 @@ var PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 var tokenArg = { type: "string", description: "Token contract address (0x\u2026) or exact Coinbase symbol, e.g. NVDAc. Addresses are preferred." };
 var ro = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
 var TOOLS = [
+  { name: "check_asset", title: "Asset Check before acting on a token", description: "Start here. One call before an app or agent interacts with a tokenized stock: documented checks on verified records, each with result (pass/review/fail/unknown/info), reason code, timestamp and evidence: identity, issuance (tokens exist), official Chainlink NAV and its freshness, US market session, verified DEX price, NAV vs DEX gap (2% threshold), measured liquidity (2% depth; you decide what is enough), corporate actions within 7 days, multiplier. Plus a rule-based status: all_checks_passed / review_required / insufficient_information / verification_failed. Not advice and never a statement that a trade is safe; 'unknown' never means fine.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "list_assets", title: "List tokenized stocks", description: "Coinbase tokenized stocks on Base that keldrin tracks: symbol, contract address, current multiplier (WAD) and whether a verified Chainlink NAV feed exists. Optional `query` filters by symbol or name.", inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional case-insensitive filter on symbol or name" }, with_nav_only: { type: "boolean", description: "Only tokens with an indexed Chainlink NAV feed" } }, additionalProperties: false }, annotations: ro },
   { name: "get_corporate_actions", title: "Corporate actions for a token", description: "Verified dividends, splits and multiplier changes for one token, applied and upcoming: multiplier before/after (WAD), effective time, SEC filing, onchain tx and evidence links. Balances never change; the multiplier does.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
   { name: "get_nav_history", title: "Chainlink NAV history with proof", description: "Official Chainlink total-return NAV history for one token, each point with feed, phase, aggregator and round id (re-readable with getRoundData). interval=daily gives the last official in-session round per NYSE trading day; interval=round gives every official round. Missing days are listed, never filled. The NAV already includes dividends and splits.", inputSchema: { type: "object", properties: { token: tokenArg, interval: { type: "string", enum: ["daily", "round"], default: "daily" }, from: { type: "string", description: "YYYY-MM-DD" }, to: { type: "string", description: "YYYY-MM-DD" }, limit: { type: "integer", minimum: 1, maximum: 1e3, description: "round interval only" } }, required: ["token"], additionalProperties: false }, annotations: ro },
@@ -13933,7 +13938,6 @@ var TOOLS = [
   { name: "get_dex_price", title: "Live DEX price on Base", description: "Live DEX price of one token read onchain at one block from keldrin's verified pools (Uniswap v3, Aerodrome, Slipstream, plain Uniswap v4 vs USDC/WETH/ETH): price per token in USD, estimated 2% depth, the main (deepest usable) pool and every pool's status.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_snapshot", title: "All verified stocks in one answer", description: "Every Coinbase tokenized stock on Base with a verified Chainlink NAV feed: latest NAV with round id, freshness, main DEX price with gap vs NAV, next corporate action, plus the US session. Uses the caller's 3 free snapshots/reports per day; after that it returns the paid x402 link ($0.05 USDC on Base) and never pays by itself.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_report", title: "Everything on one stock", description: "Corporate actions with evidence, market context (live NAV, freshness, DEX gap), 30 daily NAV closes with round ids and every verified DEX pool, for one token. Uses the caller's 3 free snapshots/reports per day; after that it returns the paid x402 link and never pays by itself.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
-  { name: "check_asset", title: "Asset Check before acting on a token", description: "One call before an app or agent interacts with a tokenized stock: documented checks on verified records, each with result (pass/review/fail/unknown/info), reason code, timestamp and evidence: identity, issuance (tokens exist), official Chainlink NAV and its freshness, US market session, verified DEX price, NAV vs DEX gap (2% threshold), measured liquidity (2% depth; you decide what is enough), corporate actions within 7 days, multiplier. Plus a rule-based status: all_checks_passed / review_required / insufficient_information / verification_failed. Not advice and never a statement that a trade is safe; 'unknown' never means fine.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_market_session", title: "US equity session now", description: "Whether the US stock market is open right now, with next open/close and last close (NYSE calendar 2026-2027; beyond it: calendar_not_covered).", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { ...ro, idempotentHint: false } }
 ];
 var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -13968,8 +13972,8 @@ async function callTool(db2, name, args, client) {
         const rows = (await db2.query(
           "SELECT a.symbol, a.contract_address, a.name, a.multiplier_wad::text AS multiplier_wad, EXISTS (SELECT 1 FROM nav_feeds f WHERE lower(f.token_address)=lower(a.contract_address)) AS has_nav FROM assets a ORDER BY a.symbol"
         )).rows.filter((r) => (!q || r.symbol.toLowerCase().includes(q) || (r.name ?? "").toLowerCase().includes(q)) && (!args.with_nav_only || r.has_nav));
-        const body = { data: rows.slice(0, 200).map((r) => ({ ...r, coverage_level: cov ? cov.get(r.contract_address.toLowerCase())?.coverage_level ?? "unknown" : "unknown" })), meta: { count: rows.length, shown: Math.min(rows.length, 200) } };
-        return toolResult({ status: 200, body }, () => `${rows.length} tracked token(s)${q ? ` matching "${q}"` : ""}; ${rows.filter((r) => r.has_nav).length} with an indexed Chainlink NAV feed.`);
+        const body = { data: rows.slice(0, 200).map((r) => ({ ...r, coverage_level: cov ? cov.get(r.contract_address.toLowerCase())?.coverage_level ?? "unknown" : "unknown" })), meta: { count: rows.length, shown: Math.min(rows.length, 200), next: "check_asset {token}: every documented check on one token in one call (identity, NAV and freshness, session, DEX price and gap, liquidity, corporate actions)" } };
+        return toolResult({ status: 200, body }, () => `${rows.length} tracked token(s)${q ? ` matching "${q}"` : ""}; ${rows.filter((r) => r.has_nav).length} with an indexed Chainlink NAV feed. Next: check_asset with a symbol or contract (e.g. ${rows[0]?.symbol ?? "NVDAc"}) runs every documented check on it in one call.`);
       }
       case "get_corporate_actions": {
         const out = await assetCorporateActions(db2, await resolveToken(db2, args.token));
@@ -14081,7 +14085,7 @@ async function handleMcp(db2, raw, client = "mcp") {
           protocolVersion: version3,
           capabilities: { tools: {} },
           serverInfo: { name: "keldrin", title: "keldrin", version: PACKAGE_VERSION },
-          instructions: "keldrin is the verified record for tokenized stocks on Base (today: those issued by Coinbase). Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5, Bankr, BaseStonk, Feel.cash and Sento; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, check_asset for documented pre-execution checks in one call (never a 'safe to trade' verdict), get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer."
+          instructions: "keldrin is the verified record for tokenized stocks on Base (today: those issued by Coinbase). Start with check_asset {token} (a symbol like NVDAc or a contract): every documented check on one token in one call. Use get_corporate_actions for dividends/splits/multipliers, get_nav_history for Chainlink NAV with round ids, get_risk for NAV-based volatility and drawdown, get_earnings for SEC earnings releases, get_adoption / list_stock_pairs for how stocks are used as pair assets on launch platforms (Clanker v5, Bankr, BaseStonk, Feel.cash and Sento; not a stock price), get_market_context for session + NAV freshness + DEX gap, get_dex_price for onchain DEX prices, check_asset for documented pre-execution checks in one call (never a 'safe to trade' verdict), get_snapshot / get_report for everything in one answer (3 free per day, then a paid x402 link; never pay without the user). Values are facts with provenance, not trade signals or advice. 'unknown' is a valid answer."
         });
       }
       case "ping":
