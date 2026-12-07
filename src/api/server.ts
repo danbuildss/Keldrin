@@ -129,8 +129,11 @@ export function dbFailureReason(e: unknown): string {
 }
 
 /** Read a request body up to `max` bytes; null if larger. Vercel may pre-parse JSON into req.body. */
-async function readBody(req: IncomingMessage, max: number): Promise<string | null> {
-  const pre = (req as unknown as { body?: unknown }).body;
+export async function readBody(req: IncomingMessage, max: number): Promise<string | null> {
+  // Vercel parses a JSON body lazily and its getter THROWS on invalid JSON: hand back text that fails JSON.parse,
+  // so each caller answers its own 400 (MCP: Parse error -32700) instead of a 500
+  let pre: unknown;
+  try { pre = (req as unknown as { body?: unknown }).body; } catch { return "\u0000invalid json"; }
   if (pre !== undefined && pre !== null) {
     const s = typeof pre === "string" ? pre : Buffer.isBuffer(pre) ? pre.toString("utf8") : JSON.stringify(pre);
     return Buffer.byteLength(s) > max ? null : s;
