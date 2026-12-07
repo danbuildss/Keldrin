@@ -400,7 +400,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
         db.query<{ n: number; verified: number }>("SELECT count(*)::int n, count(*) FILTER (WHERE identity_state='verified')::int verified FROM assets"),
         db.query<{ n: number }>("SELECT count(*)::int n FROM records"),
         db.query<{ n: number }>("SELECT count(*)::int n FROM confirmed_records"),
-        db.query<Json>("SELECT run_id, kind, started_at, finished_at, head_block::text, outcome, summary FROM runs ORDER BY started_at DESC LIMIT 1"),
+        db.query<Json>("SELECT run_id, kind, started_at, finished_at, head_block::text, outcome, summary FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1" /* the robot's own run record; calendar completion markers are not runs (fix 2026-12-07) */),
       ]);
       return send(res, 200, ok({
         status: run.rows[0]?.outcome === "ok" ? "ok" : "degraded",

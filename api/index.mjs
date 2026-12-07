@@ -14553,7 +14553,7 @@ async function stats(db2) {
     one("SELECT count(DISTINCT entry_id)::int AS n FROM calendar_entries"),
     // served pools only: those in each token's latest CONFIRMED review (the same rule as /v1/assets/{c}/dex)
     one("SELECT count(*) FILTER (WHERE v.verdict = 'CONFIRMED' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v.detail->'covered') c WHERE lower(c) = lower(p.venue || ':' || p.pool_ref)))::int AS n, count(DISTINCT lower(p.token_address)) FILTER (WHERE v.verdict = 'CONFIRMED' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v.detail->'covered') c WHERE lower(c) = lower(p.venue || ':' || p.pool_ref)))::int AS tokens, count(*)::int AS discovered FROM dex_pools p LEFT JOIN LATERAL (SELECT verdict, detail FROM dex_reviews r WHERE r.chain_id = p.chain_id AND lower(r.token_address) = lower(p.token_address) ORDER BY checked_at DESC LIMIT 1) v ON true WHERE p.chain_id = $1", [CHAIN_ID]),
-    one(`SELECT count(*)::int AS n, count(*) FILTER (WHERE outcome = 'ok')::int AS ok, to_char(max(finished_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_at, (SELECT outcome FROM runs ORDER BY started_at DESC LIMIT 1) AS last_outcome FROM runs`)
+    one(`SELECT count(*)::int AS n, count(*) FILTER (WHERE outcome = 'ok')::int AS ok, to_char(max(finished_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_at, (SELECT outcome FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1) AS last_outcome FROM runs WHERE kind = 'discover'`)
   ]);
   let payments = null;
   let payments_unavailable_reason;
@@ -15316,7 +15316,10 @@ async function handleRoute(db2, req, res) {
         db2.query("SELECT count(*)::int n, count(*) FILTER (WHERE identity_state='verified')::int verified FROM assets"),
         db2.query("SELECT count(*)::int n FROM records"),
         db2.query("SELECT count(*)::int n FROM confirmed_records"),
-        db2.query("SELECT run_id, kind, started_at, finished_at, head_block::text, outcome, summary FROM runs ORDER BY started_at DESC LIMIT 1")
+        db2.query(
+          "SELECT run_id, kind, started_at, finished_at, head_block::text, outcome, summary FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1"
+          /* the robot's own run record; calendar completion markers are not runs (fix 2026-12-07) */
+        )
       ]);
       return send(res, 200, ok({
         status: run.rows[0]?.outcome === "ok" ? "ok" : "degraded",
