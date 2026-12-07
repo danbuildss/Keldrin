@@ -53,7 +53,11 @@ test("roadmap commits exist in this repository's history, and each shipped item 
   const { execFileSync } = await import("node:child_process");
   let haveGit = true;
   try { execFileSync("git", ["rev-parse", "--git-dir"], { stdio: "ignore" }); } catch { haveGit = false; }
-  if (!haveGit) return; // CI checks out full history (fetch-depth: 0), so this runs there
+  if (!haveGit) return;
+  // The research robot checks out only the latest commit and runs `npm test` before its work: a shallow clone must not
+  // fail here (it did 4-6 Dec 2026 and skipped three nights of corporate-action discovery). CI checks out full history
+  // (fetch-depth: 0), so the check still runs before every merge.
+  if (execFileSync("git", ["rev-parse", "--is-shallow-repository"], { encoding: "utf8" }).trim() === "true") return;
   const day = (sha: string) => execFileSync("git", ["log", "-1", "--format=%as", `${sha}^{commit}`], { encoding: "utf8" }).trim();
   for (const it of [...rm.items, ...rm.changelog]) {
     const shas = (it.proof ?? []).filter((p: any) => p.type === "commit").map((p: any) => p.url.split("/").pop());
@@ -146,5 +150,19 @@ test("HTTP: /v1/analytics is served, cached, and listed for agents", async () =>
     const oa = JSON.parse(readFileSync(new URL("../openapi/keldrin.v1.json", import.meta.url), "utf8"));
     assert.ok(oa.paths["/v1/analytics"], "openapi lists /v1/analytics");
     assert.ok(oa.paths["/roadmap.json"], "openapi lists /roadmap.json");
+  } finally { srv.close(); await db.close(); }
+});
+
+test("/health and /v1/stats report the robot's own run, not the calendar completion marker (fix 2026-12-07)", async () => {
+  const db = await openDb();
+  await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ('r-1','discover','2026-12-06T21:23:00Z','2026-12-06T21:25:00Z','ok','{}'), ('calendar:snap-1','calendar','2026-12-06T21:25:30Z','2026-12-06T21:38:00Z','complete','{}')");
+  const srv = await serve(db, 0);
+  try {
+    const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+    const h = (await (await fetch(base + "/health")).json()).data;
+    assert.equal(h.status, "ok");
+    assert.equal(h.last_run.run_id, "r-1");
+    const s = (await (await fetch(base + "/v1/stats")).json()).data.research_runs;
+    assert.deepEqual([s.total, s.ok, s.last_outcome], [1, 1, "ok"], "the marker is not a research run");
   } finally { srv.close(); await db.close(); }
 });
