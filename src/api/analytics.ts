@@ -54,8 +54,25 @@ export async function uptime(db: PGlite, nowIso = new Date().toISOString()): Pro
   return { value: Number(((r.ok_runs / r.runs) * 100).toFixed(2)), unit: "percent", status: "measured", runs: r.runs, runs_all_passed: r.ok_runs, first_run: r.first, last_run: r.last, ...base };
 }
 
+/** The latest weekly verification run (kind 'weekly' in status_checks): each re-check with its result, as stored. */
+export async function weeklyVerification(db: PGlite): Promise<J> {
+  const base = { schedule: "Mondays 06:17 UTC (.github/workflows/weekly-verify.yml), or by hand", method: "verify-nav / verify-dex on 3 rotating stocks against Base's public RPC, every linked SEC filing re-opened and its quoted clause searched, every roadmap proof link opened." };
+  let rows: { run_id: string; name: string; ok: boolean; detail: string; checked_at: string }[];
+  try {
+    rows = (await db.query<{ run_id: string; name: string; ok: boolean; detail: string; checked_at: string }>(
+      `SELECT run_id, name, ok, detail, to_char(checked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS checked_at FROM status_checks
+        WHERE kind = 'weekly' AND run_id = (SELECT run_id FROM status_checks WHERE kind = 'weekly' AND name = $1 ORDER BY checked_at DESC, id DESC LIMIT 1) AND name <> $1 ORDER BY id`,
+      [RUN_STORED],
+    )).rows;
+  } catch {
+    return { value: null, status: "not_yet_measured", reason: "status-check storage is not set up yet", ...base };
+  }
+  if (!rows.length) return { value: null, status: "not_yet_measured", reason: "no completely stored weekly run yet", ...base };
+  return { status: "measured", run_id: rows[0].run_id, checked_at: rows[0].checked_at, all_passed: rows.every((r) => r.ok), checks: rows.map((r) => ({ name: r.name, ok: r.ok, detail: r.detail })), ...base };
+}
+
 export async function analytics(db: PGlite, getOverview: () => Promise<Out>, now = new Date()): Promise<Out> {
-  const [st, ev, ov, cov, sid, up] = await Promise.all([
+  const [st, ev, ov, cov, sid, up, wk] = await Promise.all([
     section(async () => {
       const s = await stats(db);
       if (s.status !== 200) throw new Error(`stats HTTP ${s.status}`);
@@ -81,6 +98,7 @@ export async function analytics(db: PGlite, getOverview: () => Promise<Out>, now
       return (typeof r === "string" ? JSON.parse(r) : r) as J;
     }),
     section(() => uptime(db, now.toISOString())),
+    section(() => weeklyVerification(db)),
   ]);
   const d = st.v as J | null;
   const u = (d?.usage ?? null) as J | null;
@@ -146,6 +164,7 @@ export async function analytics(db: PGlite, getOverview: () => Promise<Out>, now
         corporate_actions: ca,
         freshness: fresh,
         uptime: up.v ?? { value: null, status: "not_yet_measured", reason: up.reason },
+        weekly_verification: wk.v ?? { value: null, status: "not_yet_measured", reason: wk.reason },
         usage: u
           ? { window_days: u.window_days, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, ...notFound(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." }
           : { value: null, unavailable_reason: "usage log unavailable right now" },

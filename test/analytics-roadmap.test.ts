@@ -68,7 +68,7 @@ test("roadmap commits exist in this repository's history, and each shipped item 
 });
 
 test("pages: /analytics and /roadmap use the shared menu, read live sources, no banned words, no token content", () => {
-  for (const f of ["analytics.html", "roadmap.html"]) {
+  for (const f of ["analytics.html", "roadmap.html", "verification.html"]) {
     const h = pub(f);
     assert.match(h, /<nav id="nav"><\/nav>/, f);
     assert.match(h, /<footer id="foot"><\/footer>/, f);
@@ -137,6 +137,16 @@ test("GET /v1/analytics: live sections, invariants, failed sources null with a r
     assert.equal(u.runs, 3);
     assert.equal(u.runs_all_passed, 2);
     assert.equal(u.value, 66.67);
+    // weekly verification: only a completely stored run is shown, with every re-check as stored
+    const { weeklyVerification } = await import("../src/api/analytics.ts");
+    assert.equal((await weeklyVerification(db)).status, "not_yet_measured", "gh-4-1 has no run stored row");
+    await db.query("SELECT status_check_record('gh-7-1', 'weekly', 'verify-nav nvdac', true, '10 of 10 match', null)");
+    await db.query("SELECT status_check_record('gh-7-1', 'weekly', 'sec filings open and match quotes', true, '24 filings', null)");
+    await db.query("SELECT status_check_record('gh-7-1', 'weekly', 'run stored', true, '2 results stored', 2)");
+    const w = await weeklyVerification(db);
+    assert.equal(w.status, "measured");
+    assert.equal(w.all_passed, true);
+    assert.deepEqual((w.checks as { name: string }[]).map((c) => c.name), ["verify-nav nvdac", "sec filings open and match quotes"]);
   } finally { await db.close(); }
 });
 

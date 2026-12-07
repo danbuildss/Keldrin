@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin verification · how every fact is checked</title>
+<meta name="description" content="How keldrin verifies tokenized-stock data: primary sources, an independent checker with its own code, login and data provider, rechecks, what is rejected, the latest results and how to reproduce them.">
+<meta property="og:title" content="keldrin verification · how every fact is checked">
+<meta property="og:description" content="How keldrin verifies tokenized-stock data: primary sources, an independent checker with its own code, login and data provider, rechecks, what is rejected, the latest results and how to reproduce them.">
+<link rel="canonical" href="https://usekeldrin.co/verification">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/verification">
+<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: Know a tokenized stock is real before you act on it. Agents and apps trade tokenized stocks on Base; keldrin checks every fact first, with proof.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<nav id="nav"></nav>
+<style>
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px}
+.step{border:1px solid var(--line);padding:14px;background:#fff;min-width:0}
+.step .k{font-family:var(--mono);font-size:11px;color:var(--blue)}
+.step h3{font-size:15px;margin:4px 0 6px}
+.step p{font-size:13px;color:#444;line-height:1.5;margin:0}
+.cat{border:1px solid var(--line);padding:14px;background:#fff;margin-top:10px;min-width:0}
+.cat h3{font-size:15px;margin:0 0 8px}
+.cat dl{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;margin:0;font-size:13px;line-height:1.5}
+.cat dt{font-family:var(--mono);font-size:11px;color:var(--mute);text-transform:uppercase;padding-top:2px}
+.cat dd{margin:0;color:#333;overflow-wrap:anywhere}
+@media(max-width:520px){.cat dl{grid-template-columns:1fr}.cat dt{padding-top:6px}}
+.sec h2{font-size:17px;margin:0 0 12px}
+pre.cmd{background:#0b0b14;color:#e8e8f0;padding:12px;font-family:var(--mono);font-size:12px;overflow-x:auto;white-space:pre;margin:8px 0 0}
+.res{font-family:var(--mono);font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.ok{color:var(--good,#0a7a3d)}.no{color:var(--bad,#b00020)}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+</style>
+<main class="wrap">
+<section class="rv"><span class="label">Verification</span><h1>How keldrin verifies.</h1>
+<p class="lead">Research once. Verify independently. Serve many. Every fact keldrin serves was re-derived by a separate checker, with its own code, its own database login and its own data provider. When the evidence is missing or disagrees, the answer is unknown, not a guess.</p></section>
+
+<section class="sec" aria-labelledby="h1s"><h2 id="h1s">The lifecycle of a fact</h2>
+<div class="steps">
+<div class="step"><span class="k">1 · SOURCE</span><h3>Primary sources only</h3><p>Token contracts and issuer events on Base, the issuer's registry and corporate-action records, Chainlink NAV feeds, SEC filings, canonical DEX factories.</p></div>
+<div class="step"><span class="k">2 · INDEPENDENT CHECK</span><h3>A second, separate checker</h3><p>Shares no code with the robot that found the fact. Re-fetches every source and gives each claim CONFIRMED, REJECTED or UNSURE. One REJECTED rejects the record; one UNSURE keeps it unpublished.</p></div>
+<div class="step"><span class="k">3 · RECHECK</span><h3>Checked again, on a schedule</h3><p>Corporate actions and NAV samples every daily run, DEX pools at least weekly, SEC quotes and the public CLI checks every week, service and data checks every 6 hours.</p></div>
+<div class="step"><span class="k">4 · SERVE</span><h3>Only confirmed, with proof</h3><p>The API serves a record only if its latest review CONFIRMED that exact payload (by hash). Asset Check answers pass, review or unknown, never "safe".</p></div>
+</div></section>
+
+<section class="sec" aria-labelledby="h2s"><h2 id="h2s">What is verified, how and how often</h2>
+<div class="cat"><h3>Token identity</h3><dl><dt>Source</dt><dd>Issuer registry (Coinbase) and the token contract on Base</dd><dt>Check</dt><dd>Every tracked token: the robot compares the registry's symbol and ISIN with the contract onchain; a mismatch is never shown as verified. Every token with a corporate-action record: the separate checker also re-reads symbol and ISIN at the action block and confirms the contract with the issuer's factory</dd><dt>How often</dt><dd>Every daily run</dd><dt>Data provider</dt><dd>Robot: its own provider. Separate checker: Base public RPC</dd></dl></div>
+<div class="cat"><h3>Corporate actions (dividends, splits)</h3><dl><dt>Source</dt><dd>Issuer announcements and multiplier events onchain; the issuer's corporate-action record; SEC filings for dates and amounts</dd><dt>Check</dt><dd>Multiplier before and after at the effective block, block hash and time, every announcement log, the caller's issuer role, the issuer record, the ratio arithmetic; the SEC clause is quoted with its sha256</dd><dt>How often</dt><dd>Every applied action, every daily run; SEC quotes weekly</dd><dt>Data provider</dt><dd>Base public RPC; sec.gov with a declared contact</dd></dl></div>
+<div class="cat"><h3>Official NAV (Chainlink)</h3><dl><dt>Source</dt><dd>The token's Chainlink NAV feed, every round with its round id</dd><dt>Check</dt><dd>A random sample of 50 stored rounds per feed plus each phase's ends, re-read with getRoundData; aggregator decimals, phase windows and description must match</dd><dt>How often</dt><dd>Every daily run; 3 stocks a week through the public CLI</dd><dt>Data provider</dt><dd>Base public RPC</dd></dl></div>
+<div class="cat"><h3>DEX pools and prices</h3><dl><dt>Source</dt><dd>Canonical factories (Uniswap v3/v4, Aerodrome)</dd><dt>Check</dt><dd>Each pool re-derived from the factory or the v4 PoolManager; tokens and fee must match. Prices are read live per request at a stated block</dd><dt>How often</dt><dd>Pools at least weekly and whenever a new pool appears; 3 prices a week through the public CLI</dd><dt>Data provider</dt><dd>Base public RPC</dd></dl></div>
+<div class="cat"><h3>Launch platforms and earnings</h3><dl><dt>Source</dt><dd>Platform factories and launch receipts; SEC 8-K item 2.02 filings</dd><dt>Check</dt><dd>Launches and pools re-derived per platform by its own checker; earnings filing headers re-read</dd><dt>How often</dt><dd>Every daily run</dd><dt>Data provider</dt><dd>Base public RPC; sec.gov</dd></dl></div>
+</section>
+
+<section class="sec" aria-labelledby="h3s"><h2 id="h3s">Latest results</h2>
+<div class="panel"><p class="note" id="asof">loading…</p><div id="live" class="res"><p class="skeleton">loading live results…</p></div></div></section>
+
+<section class="sec" aria-labelledby="h4s"><h2 id="h4s">Wrong data is rejected: tested</h2>
+<div class="panel"><p class="note" style="margin:0 0 8px">Wrong or missing evidence is fed into the real checkers. None of it may come out as a pass. Each case is a test that runs before every change.</p>
+<ul class="note" style="margin:0 0 0 18px;line-height:1.8">
+<li>Wrong multiplier or ratio → REJECTED</li>
+<li>Wrong activation block → REJECTED on the live chain (the demo below); in the offline test, where the next block is not recorded, UNSURE</li>
+<li>Another stock's contract, or the wrong symbol → REJECTED</li>
+<li>Announcements removed → REJECTED</li>
+<li>Data provider down, or the issuer's API down → UNSURE</li>
+<li>The chain or the issuer's record disagreeing with the claim → REJECTED</li>
+<li>A pool the canonical factory does not know → REJECTED</li>
+<li>A checker on the same provider as the robot → UNSURE (not independent)</li>
+<li>A NAV feed silent past its own rhythm → unexpectedly_stale; no measured rhythm → unknown</li>
+<li>A record whose latest review is REJECTED or UNSURE, or whose review covers a different payload → not served</li>
+</ul>
+<p class="note" style="margin-top:8px">Source: <a href="https://github.com/danbuildss/Keldrin/blob/main/test/bad-data-rejected.test.ts">test/bad-data-rejected.test.ts</a> and <a href="https://github.com/danbuildss/Keldrin/blob/main/test/asset-check-failclosed.test.ts">the Asset Check fault tests</a>.</p></div></section>
+
+<section class="sec" aria-labelledby="h5s"><h2 id="h5s">Reproduce it yourself</h2>
+<div class="panel"><p class="note" style="margin:0">Re-read served NAV rounds onchain and compare every field:</p>
+<pre class="cmd">npx keldrin verify-nav NVDAc --n=20</pre>
+<p class="note" style="margin:10px 0 0">Re-read the main pool's price onchain at the same block:</p>
+<pre class="cmd">npx keldrin verify-dex NVDAc</pre>
+<p class="note" style="margin:10px 0 0">Watch keldrin catch wrong data: a local copy of the API serves one wrong NAV round and one wrong price, and wrong copies of a real corporate-action record go to the independent checker:</p>
+<pre class="cmd">git clone https://github.com/danbuildss/Keldrin &amp;&amp; cd Keldrin
+npm ci &amp;&amp; node scripts/demo-wrong-data.ts NVDAc</pre>
+<p class="note" style="margin-top:8px">Exit code 1 means a mismatch was found. No keys, no payments; everything is read from public endpoints.</p></div></section>
+
+<section class="sec" id="limits" aria-labelledby="h6s" style="padding-top:0"><div class="panel"><h2 id="h6s">Limits, stated plainly</h2><ul class="note" style="margin:8px 0 0 18px;line-height:1.8">
+<li>Every data provider reads the same Base chain. Base's public RPC, used by the checker, is operated by Base, part of Coinbase, which also issues these tokens and runs the registry. A second provider protects against one provider's error, not against the chain or the issuer itself.</li>
+<li>Identity of tokens without a corporate action is cross-checked by the robot (registry against chain), not yet by the separate checker.</li>
+<li>Live NAV and DEX values are read at request time with their round id or block, not re-verified per request. Anyone can re-check them with the commands above.</li>
+<li>SEC quotes are re-checked weekly, not daily. "Applied on the payable date" is a timing match; the amount check flags only gross mismatches, because measured dividends change the token by 0.50 to 0.66 of the size the NAV implies, for a reason not yet established.</li>
+<li>Verification depends on the daily robot. From 4 to 6 Dec 2026 a test bug made it skip identity and corporate-action discovery for three nights; Asset Check reported identity as unknown instead of passing, and the 6-hourly check now names a skipped run as a robot outage. Fixed 7 Dec.</li>
+<li>There is no statistical anomaly detection: checks are exact comparisons against primary sources.</li>
+<li>Facts with provenance, not investment advice, not a price oracle.</li></ul></div></section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, getJson, nav } from "/site.js";
+nav("Verification");
+const when = (iso) => { if (!iso) return "unknown"; const t = new Date(iso); return isNaN(t) ? esc(iso) : t.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }) + " UTC"; };
+const mark = (ok) => ok === true ? '<span class="ok">ok</span>' : ok === false ? '<span class="no">FAIL</span>' : "—";
+async function load() {
+  const r = await getJson("/v1/analytics");
+  if (!r.ok) { $("#live").innerHTML = `<p class="note">Live results unavailable right now (HTTP ${esc(r.status)}). Source: <a href="/v1/analytics">/v1/analytics</a>.</p>`; return; }
+  const d = r.body.data, out = [];
+  $("#asof").innerHTML = `Read live from <a href="/v1/analytics">/v1/analytics</a> at ${when(r.body.meta?.as_of)}.`;
+  const wk = d.weekly_verification;
+  if (wk?.status === "measured") {
+    out.push(`<p style="margin:0 0 6px"><b>Weekly verification</b>, ${when(wk.checked_at)}: ${wk.all_passed ? "every re-check passed" : "a re-check failed"}</p>`);
+    for (const c of wk.checks) out.push(`<div>${mark(c.ok)} ${esc(c.name)}: ${esc(c.detail)}</div>`);
+  } else out.push(`<p style="margin:0">Weekly verification: ${esc(wk?.reason ?? "not yet measured")}</p>`);
+  const vd = d.verified_data;
+  if (vd && vd.value !== null) {
+    const nf = vd.nav_feeds ?? {}, dp = vd.dex_pools_verified ?? {}, rr = vd.research_runs ?? {};
+    out.push(`<p style="margin:12px 0 6px"><b>Daily robot</b></p>`);
+    out.push(`<div>NAV feeds independently confirmed: ${esc(nf.independently_confirmed ?? "?")} of ${esc(nf.total ?? "?")}</div>`);
+    out.push(`<div>DEX pools verified: ${esc(dp.count ?? "?")} across ${esc(dp.tokens ?? "?")} tokens</div>`);
+    out.push(`<div>Robot runs ok: ${esc(rr.ok ?? "?")} of ${esc(rr.total ?? "?")}, last finished ${when(rr.last_finished_at)}</div>`);
+  }
+  const ca = d.corporate_actions;
+  if (ca && ca.value !== null) out.push(`<div>Confirmed corporate-action records: ${esc(ca.confirmed_records)} (${esc(ca.applied_on_payable_date)} applied on the payable date, ${esc(ca.late)} late, ${esc(ca.applied_no_dated_declaration)} with no dated declaration)</div>`);
+  const up = d.uptime;
+  out.push(`<p style="margin:12px 0 6px"><b>Every 6 hours</b></p><div>All checks passed: ${up?.status === "measured" ? `${esc(up.value)}% of ${esc(up.runs)} runs (30 days)` : esc(up?.reason ?? "not yet measured")}. Details on <a href="/analytics">/analytics</a>.</div>`);
+  $("#live").innerHTML = out.join("");
+}
+load();
+</script>
+</body>
+</html>

@@ -9119,6 +9119,7 @@ import { timingSafeEqual } from "node:crypto";
 // src/config.ts
 var CHAIN_ID = 8453;
 var RPC_URL = process.env.BASE_RPC_URL || "https://mainnet.base.org";
+var VERIFY_RPC_URL = process.env.VERIFY_RPC_URL || "https://mainnet.base.org";
 var RPC_AUTH_HEADERS = process.env.BASE_RPC_BEARER ? { authorization: `Bearer ${process.env.BASE_RPC_BEARER}` } : {};
 var RPC_PUBLIC_LABEL = new URL(RPC_URL).origin;
 var ALLOWED_HOSTS = /* @__PURE__ */ new Set([
@@ -14643,8 +14644,23 @@ async function uptime(db2, nowIso = (/* @__PURE__ */ new Date()).toISOString()) 
   if (!r || r.runs === 0) return { value: null, status: "not_yet_measured", reason: "no stored status-check runs in the window yet", ...base };
   return { value: Number((r.ok_runs / r.runs * 100).toFixed(2)), unit: "percent", status: "measured", runs: r.runs, runs_all_passed: r.ok_runs, first_run: r.first, last_run: r.last, ...base };
 }
+async function weeklyVerification(db2) {
+  const base = { schedule: "Mondays 06:17 UTC (.github/workflows/weekly-verify.yml), or by hand", method: "verify-nav / verify-dex on 3 rotating stocks against Base's public RPC, every linked SEC filing re-opened and its quoted clause searched, every roadmap proof link opened." };
+  let rows;
+  try {
+    rows = (await db2.query(
+      `SELECT run_id, name, ok, detail, to_char(checked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS checked_at FROM status_checks
+        WHERE kind = 'weekly' AND run_id = (SELECT run_id FROM status_checks WHERE kind = 'weekly' AND name = $1 ORDER BY checked_at DESC, id DESC LIMIT 1) AND name <> $1 ORDER BY id`,
+      [RUN_STORED]
+    )).rows;
+  } catch {
+    return { value: null, status: "not_yet_measured", reason: "status-check storage is not set up yet", ...base };
+  }
+  if (!rows.length) return { value: null, status: "not_yet_measured", reason: "no completely stored weekly run yet", ...base };
+  return { status: "measured", run_id: rows[0].run_id, checked_at: rows[0].checked_at, all_passed: rows.every((r) => r.ok), checks: rows.map((r) => ({ name: r.name, ok: r.ok, detail: r.detail })), ...base };
+}
 async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
-  const [st, ev, ov, cov, sid, up] = await Promise.all([
+  const [st, ev, ov, cov, sid, up, wk] = await Promise.all([
     section(async () => {
       const s = await stats(db2);
       if (s.status !== 200) throw new Error(`stats HTTP ${s.status}`);
@@ -14669,7 +14685,8 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
       const r = (await db2.query("SELECT stockid_stats() AS s")).rows[0]?.s;
       return typeof r === "string" ? JSON.parse(r) : r;
     }),
-    section(() => uptime(db2, now.toISOString()))
+    section(() => uptime(db2, now.toISOString())),
+    section(() => weeklyVerification(db2))
   ]);
   const d = st.v;
   const u = d?.usage ?? null;
@@ -14728,6 +14745,7 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
         corporate_actions: ca,
         freshness: fresh,
         uptime: up.v ?? { value: null, status: "not_yet_measured", reason: up.reason },
+        weekly_verification: wk.v ?? { value: null, status: "not_yet_measured", reason: wk.reason },
         usage: u ? { window_days: u.window_days, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, ...notFound(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." } : { value: null, unavailable_reason: "usage log unavailable right now" },
         payments: pay ? { x402_payments: pay.payments, internal_test_payments: pay.internal_test_payments, external_payments: pay.external_payments, external_paying_wallets: pay.external_paying_wallets, counted_at: pay.counted_at, source: "/v1/stats#x402_payments", note: "Payments from keldrin's own wallets are internal tests, not revenue." } : { value: null, unavailable_reason: String(d?.x402_payments_unavailable_reason ?? "payment records unavailable right now") },
         integrations: d ? { confirmed_external_integrations: d.confirmed_external_integrations.length, source: "/v1/stats#confirmed_external_integrations", note: "Counted only when the other team confirms in writing." } : { value: null, unavailable_reason: "counts unavailable right now" },

@@ -9,7 +9,8 @@ import { RPC_URL } from "../config.ts";
 
 type Transport = { rpc: (method: string, params: unknown[]) => Promise<any>; getJson: (url: string) => Promise<any> };
 
-export const VERIFY_RPC_URL = process.env.VERIFY_RPC_URL || "https://mainnet.base.org";
+export { VERIFY_RPC_URL } from "../config.ts";
+import { VERIFY_RPC_URL } from "../config.ts";
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let rid = 0;
 export const navTransport: Transport = {
