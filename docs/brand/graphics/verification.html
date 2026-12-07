@@ -1,0 +1,71 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>keldrin verification graphic</title>
+<style>
+:root{--blue:#0000FF;--w:#fff;--dim:rgba(255,255,255,.74);--line:rgba(255,255,255,.28);--card:rgba(255,255,255,.07);--mono:"JetBrains Mono",monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1600px;height:900px;background:var(--blue);color:var(--w);font-family:Inter,sans-serif;overflow:hidden;
+ background-image:radial-gradient(rgba(255,255,255,.16) 1.2px,transparent 1.3px);background-size:28px 28px}
+.wrap{padding:64px 80px 0;height:100%;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:center}
+.brand{display:flex;align-items:center;gap:14px;font-weight:700;font-size:40px;letter-spacing:-.02em}
+.brand svg{width:42px;height:42px}
+.kick{font-family:var(--mono);font-size:19px;color:var(--dim)}
+h1{font-size:66px;line-height:1.06;letter-spacing:-.035em;font-weight:700;margin-top:44px}
+.sub{font-size:24px;color:var(--dim);margin-top:14px}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:40px;position:relative}
+.step{border:1.5px solid var(--line);background:var(--card);border-radius:16px;padding:24px 24px 26px;position:relative}
+.step:nth-child(1){z-index:4}.step:nth-child(2){z-index:3}.step:nth-child(3){z-index:2}
+.step:not(:last-child)::after{content:"→";position:absolute;right:-11px;top:50%;transform:translate(50%,-50%);width:34px;height:34px;border-radius:50%;background:var(--blue);border:1.5px solid #fff;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--w)}
+.n{font-family:var(--mono);font-size:16px;color:var(--dim)}
+.step h3{font-size:27px;letter-spacing:-.02em;margin:8px 0 10px}
+.step p{font-size:17.5px;line-height:1.42;color:var(--dim)}
+.chips{display:flex;flex-direction:column;gap:8px;margin-top:2px}
+.chip{font-family:var(--mono);font-size:15.5px;display:flex;gap:10px;align-items:baseline}
+.chip b{display:inline-block;min-width:104px;font-weight:500;padding:3px 9px;border-radius:6px;text-align:center}
+.ok b{background:#fff;color:var(--blue)}
+.no b{border:1.5px solid #fff;color:#fff}
+.un b{border:1.5px dashed rgba(255,255,255,.8);color:#fff}
+.chip span{color:var(--dim);font-family:Inter,sans-serif;font-size:16px}
+.step.serve{background:#fff;color:var(--blue);border-color:#fff}
+.step.serve .n,.step.serve p{color:rgba(0,0,255,.78)}
+.low{display:grid;grid-template-columns:1.55fr 1fr;gap:22px;margin-top:22px}.box h4{margin-bottom:16px}
+.box{border:1.5px solid var(--line);border-radius:16px;padding:22px 26px;background:var(--card)}
+.box h4{font-family:var(--mono);font-weight:500;font-size:16px;color:var(--dim);margin-bottom:12px;letter-spacing:.02em}
+.rej{display:grid;grid-template-columns:1fr 1fr;gap:12px 30px;font-size:19px}
+.rej div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(255,255,255,.14);padding-bottom:10px}
+.rej em{font-style:normal;font-family:var(--mono);font-size:15.5px;white-space:nowrap}
+.proof{display:flex;flex-direction:column;justify-content:center}
+.big{font-size:74px;font-weight:700;letter-spacing:-.04em;line-height:1}
+.big small{font-size:30px;letter-spacing:-.01em;font-weight:600;margin-left:10px}
+.proof p{font-size:18px;color:var(--dim);margin-top:10px;line-height:1.4}
+.foot{margin-top:auto;border-top:1px solid var(--line);display:flex;justify-content:space-between;padding:20px 0 26px;font-family:var(--mono);font-size:18px;color:var(--dim)}
+.foot b{color:#fff;font-weight:500}
+</style></head>
+<body><div class="wrap">
+<div class="top">
+  <div class="brand"><svg viewBox="0 0 32 32"><path fill="#fff" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</div>
+  <div class="kick">how keldrin verifies tokenized-stock data</div>
+</div>
+<h1>Research once. Verify independently.<br>Serve only what is CONFIRMED.</h1>
+<div class="flow">
+  <div class="step"><div class="n">01</div><h3>Collect</h3><p>Primary sources only: issuer registry and announcements, token contracts on Base, Chainlink NAV feeds, DEX factories, SEC filings.</p></div>
+  <div class="step"><div class="n">02</div><h3>Re-derive</h3><p>A separate checker with its own code, its own database login and its own data provider reads the sources again.</p></div>
+  <div class="step"><div class="n">03</div><h3>Verdict</h3><div class="chips">
+    <div class="chip ok"><b>CONFIRMED</b><span>evidence matches</span></div>
+    <div class="chip no"><b>REJECTED</b><span>evidence contradicts</span></div>
+    <div class="chip un"><b>UNSURE</b><span>evidence missing</span></div></div></div>
+  <div class="step serve"><div class="n">04</div><h3>Serve</h3><p>The API serves a record only when its latest review is CONFIRMED for that exact record. Anything else is not served.</p></div>
+</div>
+<div class="low">
+  <div class="box"><h4>WRONG DATA IS REJECTED · TESTED</h4><div class="rej">
+    <div>Wrong multiplier or ratio<em>→ REJECTED</em></div>
+    <div>Data provider down<em>→ UNSURE</em></div>
+    <div>Another stock's contract<em>→ REJECTED</em></div>
+    <div>Checker on the robot's provider<em>→ UNSURE</em></div>
+    <div>Wrong symbol<em>→ REJECTED</em></div>
+    <div>Tampered NAV or DEX price<em>→ MISMATCH</em></div>
+  </div></div>
+  <div class="box proof"><h4>LIVE RE-CHECK · 7 DEC 2026</h4><div class="big">13 / 13<small>CONFIRMED</small></div><p>published corporate actions, re-derived from the Base chain</p></div>
+</div>
+<div class="foot"><span>Asset Check: <b>pass · review · unknown</b>. Never a "safe to trade" verdict.</span><span><b>usekeldrin.co/verification</b></span></div>
+</div></body></html>
