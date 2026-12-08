@@ -91,11 +91,31 @@ test("community: official X and Telegram links with their brand marks on home, p
   assert.doesNotMatch(read("stockid.html"), /join to (reveal|unlock|get)/i);
 });
 
-test("no-token statement on the home page, Stock ID and its stats page", () => {
+test("token: footers point to the one official address page, none says there is no token", () => {
   const read = (f: string) => readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8");
-  assert.match(read("index.html"), /keldrin has no official token/);
-  assert.match(read("stockid.html"), /keldrin has no official token, and Stock ID is not associated with any airdrop, token or financial reward/);
-  assert.match(read("stockid/stats.html"), /keldrin has no official token/);
+  for (const f of ["index.html", "stockid.html", "stockid/stats.html", "site.js"]) {
+    assert.doesNotMatch(read(f), /no official token/, f);
+    assert.match(read(f), /The only official \$KELD address is at <a href="\/token">usekeldrin\.co\/token<\/a>/, f);
+  }
+  assert.match(read("stockid.html"), /Stock ID is not associated with any airdrop, token or financial reward and is not connected to \$KELD/);
+  assert.match(read("sitemap.xml"), /usekeldrin\.co\/token</);
+});
+
+test("token page: addresses only in the constants block, empty or malformed shows Coming at launch, copy rules hold", () => {
+  const html = readFileSync(new URL("../public/token.html", import.meta.url), "utf8");
+  const block = html.match(/<script type="application\/json" id="keld">([\s\S]*?)<\/script>/);
+  assert.ok(block, "constants block");
+  const K = JSON.parse(block![1]);
+  for (const k of ["CONTRACT_ADDRESS", "PROJECT_WALLET", "LAUNCH_DATE", "POOL_URL"]) assert.ok(k in K, k);
+  for (const k of ["CONTRACT_ADDRESS", "PROJECT_WALLET"]) assert.ok(K[k] === "" || /^0x[0-9a-fA-F]{40}$/.test(K[k]), k);
+  const rest = html.replace(block![0], "");
+  assert.doesNotMatch(rest, /0x[0-9a-fA-F]{6,}/, "no address outside the constants block");
+  assert.match(rest, /\^0x\[0-9a-fA-F\]\{40\}\$/, "format check before display");
+  assert.match(rest, /Coming at launch/);
+  const visible = rest.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
+  for (const bad of [/fair launch/i, /TSLAc/, /partnership/i, /yield/i, /dividend/i, /cccc/i, /\bprice\b/i, /market cap/i, /perk/i, /no official token/i]) assert.doesNotMatch(visible, bad, String(bad));
+  assert.match(visible, /The data stays free and is never gated\. The token is optional\./);
+  assert.match(visible, /after a short opening sniper-protection period/);
 });
 
 test("menu: five top-level items (Stock ID, Product, Developers, Research, Pricing); every page link still reachable", () => {

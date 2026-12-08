@@ -127,7 +127,7 @@ ${o.draft ? `<div class="draft"><div class="wrap"><b>DRAFT · not published.</b>
   <div class="limits"><b>Verification, sources and limits</b><p style="margin-top:8px">${esc(p.verification ?? "")}</p><ul style="margin-top:8px">${((p.limitations ?? []) as string[]).map((l) => `<li>${esc(l.replace(/\s*\(docs\/research\/[A-Z_]+\.md\)/, ""))}</li>`).join("")}</ul>
   <p style="margin-top:8px">Sources: ${((p.sources ?? []) as string[]).map((s) => (s.startsWith("https://usekeldrin.co/") ? `<a href="${esc(s)}">${esc(s.replace("https://usekeldrin.co", ""))}</a>` : esc(s))).join(" · ")}. Methodology: <a href="/docs#verification">/docs#verification</a>. Edition sha256 <span style="font-family:var(--mono)">${esc(o.sha.slice(0, 16))}</span>.</p></div>
 </main>
-<footer><div class="wrap"><span><a href="/research">All editions</a> · <a href="/">keldrin</a> · <a href="/legal#privacy">Privacy</a></span><span>${esc(p.not_advice ?? "Facts with provenance, not investment advice.")} keldrin has no official token.</span></div></footer>
+<footer><div class="wrap"><span><a href="/research">All editions</a> · <a href="/">keldrin</a> · <a href="/legal#privacy">Privacy</a></span><span>${esc(p.not_advice ?? "Facts with provenance, not investment advice.")} The only official $KELD address is at <a href="/token">usekeldrin.co/token</a>.</span></div></footer>
 </body></html>`;
 }
 
