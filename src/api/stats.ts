@@ -6,10 +6,12 @@ import { snapshot } from "./trial.ts";
 //  - GET /v1/stats     Transparency: counts read from real tables, plus keldrin's x402 payments counted onchain.
 //  - GET /v1/overview  Explorer list: the snapshot's fields for every verified stock, free, CDN-cached and refreshed in the background (at most about 30 min old).
 //                      The paid snapshot (x402) is the live, at-request version.
-// Nothing here is typed by hand except the list of confirmed external integrations (currently none).
+// Nothing here is typed by hand except the list of confirmed external integrations (founder-approved entries only).
 
 type Out = { status: number; body: unknown };
-export const CONFIRMED_INTEGRATIONS: { name: string; since: string; evidence: string }[] = [];
+export const CONFIRMED_INTEGRATIONS: { name: string; since: string; evidence: string }[] = [
+  { name: "NAVigator", since: "2026-12-07", evidence: "Confirmed in writing by NAVigator's founder on 2026-12-07; its public repo calls keldrin's /v1/assets/{token}/check, /v1/events and /v1/overview, tagged x-keldrin-client: navigator (https://github.com/DeepFriedDog/NAVigator#readme)" },
+];
 import { PAYOUT } from "../pipeline/payments.ts";
 import { usageSummary } from "./usage.ts";
 

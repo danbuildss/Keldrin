@@ -1,6 +1,6 @@
 # NAVigator integration brief (P0)
 
-Prepared 2026-12-01. Status: **requirements known; proposal stage**. Nothing is shipped to NAVigator yet, and NAVigator's
+Prepared 2026-12-01. Status update 2026-12-08: **integrated (in production)**, confirmed in writing by NAVigator on 2026-12-07 and counted on /v1/stats. Original status: requirements known; proposal stage. Nothing is shipped to NAVigator yet, and NAVigator's
 offers (attribution in app and repo, joint announcement, Fair Swap access) are proposed, not delivered.
 
 - Customer: Adrian Stratulat, founder of NAVigator (requested the integration, proposed shipping v1 this week).

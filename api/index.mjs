@@ -14555,7 +14555,9 @@ async function submitContact(db2, raw, client) {
 var PAYOUT = "0xb98f0de777eea8c481b64e33d3e0066cea38fa91";
 
 // src/api/stats.ts
-var CONFIRMED_INTEGRATIONS = [];
+var CONFIRMED_INTEGRATIONS = [
+  { name: "NAVigator", since: "2026-12-07", evidence: "Confirmed in writing by NAVigator's founder on 2026-12-07; its public repo calls keldrin's /v1/assets/{token}/check, /v1/events and /v1/overview, tagged x-keldrin-client: navigator (https://github.com/DeepFriedDog/NAVigator#readme)" }
+];
 function internalWallets(env = process.env.KELDRIN_INTERNAL_WALLETS ?? "") {
   return /* @__PURE__ */ new Set([PAYOUT.toLowerCase(), ...env.split(",").map((w) => w.trim().toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w))]);
 }
