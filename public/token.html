@@ -22,13 +22,16 @@
 <link rel="stylesheet" href="/site.css">
 <script defer src="/_vercel/insights/script.js"></script>
 <!-- keldrin $KELD: official addresses. Paste verified values only. Leave "" until the value is verified.
+     VENUES: more places $KELD trades, added only after checking onchain that they use this exact contract, e.g.
+     [{"name": "FOMO", "url": "https://..."}]. A venue whose link does not contain CONTRACT_ADDRESS is not shown.
      An empty or malformed value renders "Coming at launch" and no link. Nothing else on this page holds an address. -->
 <script type="application/json" id="keld">
 {
   "CONTRACT_ADDRESS": "",
   "PROJECT_WALLET": "",
   "LAUNCH_DATE": "",
-  "POOL_URL": ""
+  "POOL_URL": "",
+  "VENUES": []
 }
 </script>
 </head>
@@ -62,6 +65,7 @@
 .official .pending{color:rgba(255,255,255,.8)}
 .official .cp{background:transparent;color:#fff;border-color:#fff}.official .cp:hover{background:#fff;color:var(--blue)}
 .official p{font-size:15px;line-height:1.6;max-width:720px;margin-top:18px}
+.official .trades{margin-top:22px}.official .trades b{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:500;margin-bottom:2px}
 .official .warn{border-top:1px solid rgba(255,255,255,.4);margin-top:24px;padding-top:18px}
 .sec2{padding:56px 0 0}
 .sec2 h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.035em;font-weight:600;line-height:1.05}
@@ -114,6 +118,7 @@ details p{padding:0 0 16px;font-size:15px;line-height:1.6;color:#333}
   <h2 id="oh">This is the only official $KELD address.</h2>
   <div class="big" data-k="ca"></div>
   <div class="acts" data-acts="ca-big"></div>
+  <div class="trades" id="trades" hidden><b>Where $KELD trades</b><div class="acts" data-acts="venues"></div></div>
   <p>The official contract address is published here, in the @usekeldrin launch Article and in Dan's post from @danbuildss. Any other address is fake.</p>
   <p class="warn">Lookalike tokens can use the same name, the same ticker and a similar-looking address. Check the full address, character by character, against this page. keldrin will never DM you, ask for a seed phrase, or ask you to connect a wallet to claim anything.</p>
 </div></section>
@@ -209,7 +214,10 @@ const copyBtn = (value, text) => {
 };
 const fill = (key, nodes) => document.querySelectorAll(`[data-acts="${key}"]`).forEach((el) => { el.replaceChildren(...nodes()); el.hidden = nodes().length === 0; });
 fill("ca", () => ca ? [copyBtn(ca, "Copy"), link(`https://basescan.org/token/${ca}`, "BaseScan ↗")] : []);
-fill("ca-big", () => ca ? [copyBtn(ca, "Copy address"), link(`https://www.clanker.world/clanker/${ca}`, "Clanker ↗"), link(`https://basescan.org/token/${ca}`, "BaseScan ↗"), ...(pool ? [link(pool, "Pool ↗")] : []), link(`https://dexscreener.com/base/${ca}`, "DexScreener ↗")] : []);
+fill("ca-big", () => ca ? [copyBtn(ca, "Copy address")] : []);
+const venues = (Array.isArray(K.VENUES) ? K.VENUES : []).filter((v) => v && typeof v.name === "string" && v.name.trim() && typeof v.url === "string" && /^https:\/\//.test(v.url) && ca && v.url.toLowerCase().includes(ca.toLowerCase()));
+fill("venues", () => ca ? [link(`https://www.clanker.world/clanker/${ca}`, "Clanker ↗"), ...venues.map((v) => link(v.url, v.name.trim().slice(0, 40) + " ↗")), ...(pool ? [link(pool, "Pool ↗")] : []), link(`https://dexscreener.com/base/${ca}`, "DexScreener ↗"), link(`https://basescan.org/token/${ca}`, "BaseScan ↗")] : []);
+document.getElementById("trades").hidden = !ca;
 fill("wallet", () => wallet ? [copyBtn(wallet, "Copy"), link(`https://basescan.org/address/${wallet}`, "BaseScan ↗")] : []);
 </script>
 </body>

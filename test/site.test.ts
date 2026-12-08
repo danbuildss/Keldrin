@@ -106,12 +106,14 @@ test("token page: addresses only in the constants block, empty or malformed show
   const block = html.match(/<script type="application\/json" id="keld">([\s\S]*?)<\/script>/);
   assert.ok(block, "constants block");
   const K = JSON.parse(block![1]);
-  for (const k of ["CONTRACT_ADDRESS", "PROJECT_WALLET", "LAUNCH_DATE", "POOL_URL"]) assert.ok(k in K, k);
+  for (const k of ["CONTRACT_ADDRESS", "PROJECT_WALLET", "LAUNCH_DATE", "POOL_URL", "VENUES"]) assert.ok(k in K, k);
+  assert.ok(Array.isArray(K.VENUES));
   for (const k of ["CONTRACT_ADDRESS", "PROJECT_WALLET"]) assert.ok(K[k] === "" || /^0x[0-9a-fA-F]{40}$/.test(K[k]), k);
   const rest = html.replace(block![0], "");
   assert.doesNotMatch(rest, /0x[0-9a-fA-F]{6,}/, "no address outside the constants block");
   assert.match(rest, /\^0x\[0-9a-fA-F\]\{40\}\$/, "format check before display");
   assert.match(rest, /Coming at launch/);
+  assert.match(rest, /v\.url\.toLowerCase\(\)\.includes\(ca\.toLowerCase\(\)\)/, "a venue link must contain the official address");
   const visible = rest.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
   for (const bad of [/fair launch/i, /TSLAc/, /partnership/i, /yield/i, /dividend/i, /cccc/i, /\bprice\b/i, /market cap/i, /perk/i, /no official token/i]) assert.doesNotMatch(visible, bad, String(bad));
   assert.match(visible, /The data stays free and is never gated\. The token is optional\./);
