@@ -5,7 +5,7 @@ The central record of builder conversations and evidence of demand. Rules:
 - Nobody is a customer, partner or integration until there is an **explicit commitment**.
 - Interest is not demand: rank evidence as payment > signed commitment > integration in progress > specific request > praise.
 
-Detail lives in `docs/DEMAND_MATRIX.md` (needs → capabilities), `docs/INTEGRATION_PIPELINE.md` (who and status) and `docs/TOKEN_RESEARCH.md` (exploratory, separate from approved scope).
+Detail lives in `docs/DEMAND_MATRIX.md` (needs → capabilities), `docs/INTEGRATION_PIPELINE.md` (who and status) and token research (exploratory, separate from approved scope; kept in the private repo).
 
 ## Summary (as of 2026-11-28)
 
@@ -40,7 +40,7 @@ Every traction claim belongs to exactly one class. Only the last four count as e
 - **What he builds / needs it for:** unknown. Ask.
 - **Existing solutions he uses:** unknown. Ask.
 - **Pain point stated:** none specific yet.
-- **Proposal:** a token model (gated access, public earnings calls, fee-funded stock treasury). This goes to `docs/TOKEN_RESEARCH.md` only; nothing is committed.
+- **Proposal:** a token model (gated access, public earnings calls, fee-funded stock treasury). This goes to the private token research notes only; nothing is committed.
 - **Evidence level:** specific request plus praise. **Classification:** prospect; not a customer, partner or integration.
 - **Follow-up questions for the DM (founder):**
   1. What are you building, and where would Keldrin data plug in?

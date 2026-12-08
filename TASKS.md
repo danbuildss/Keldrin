@@ -28,7 +28,7 @@
 | T024 | P1 (proposed) | Dividend history endpoint per company | PROPOSED | SEC XBRL + 8-Ks |
 | T025 | P1 (proposed) | `/v1/assets/{contract}/context`: Chainlink reference value + freshness | PROPOSED | Reference, not a price; market-hours caveat |
 | T026 | P1 (proposed) | DEX liquidity/volume (own indexing or partner) and XBRL fundamentals | PROPOSED | Partner terms; sizeable |
-| T027 | P2 | Token research (exploratory, no build) | OPEN (research only) | docs/TOKEN_RESEARCH.md; legal advice; founder approval before anything |
+| T027 | P2 | Token research (exploratory, no build) | OPEN (research only) | private repo; legal advice; founder approval before anything |
 
 Phase 1 (approved 2026-11-27, re-sequenced): DONE locally, see BACKEND_PROOF.md. Proposed Phase 2 (needs approval):
 
@@ -120,3 +120,5 @@ Phase 2 (2026-11-27): DONE — gate passed (BACKEND_PROOF.md). P2-01 SEC calenda
 | T101 | P1 | /verification methodology page, `scripts/demo-wrong-data.ts` live demo, verification graphic content | BUILT 2026-12-07 (page + demo in review; graphic content sent to founder, designer makes the visual) | DECISIONS.md 2026-12-07 |
 | T102 | P1 | Usage fixes: faster pairs/leaderboard/overview, MCP leads to check_asset, 5xx and 404 breakdown | BUILT 2026-12-07 (in review); breakdown query with founder | DECISIONS.md 2026-12-07 |
 | T103 | P2 | Second Aerodrome Slipstream factory (0x9CB2…7a76) in /dex, requested by NAVigator; verify factory and fee hook onchain first | PLANNED after the Stocks Maxxing submission (founder 2026-12-07) | NAVigator message 2026-12-07 |
+| T104 | P3 | Split "(not found: other)" into a few more labels (browser icons, robots.txt, bots), still without storing path text | PLANNED after the Stocks Maxxing submission (founder 2026-12-07) | STATUS.md error breakdown 2026-12-07 |
+| T105 | P2 | Stock ID verified discovery and onboarding: "Explore your first stock" panel (5-8 stocks that pass identity, NAV, DEX pool, liquidity and freshness checks), outbound links to Base App and Bankr only, panel and click analytics. Free, no wallet connection, no custody, no execution, no recommendations, no affiliate fees, no token promotion | PROPOSED (founder brief 2026-12-07): feasibility study after the Stocks Maxxing submission (deep links, eligibility, privacy of conversion metric, cost), then a proposal for approval. Nothing built | founder brief 2026-12-07 |

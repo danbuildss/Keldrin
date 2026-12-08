@@ -1,5 +1,7 @@
 # Status | 2026-11-28 (Clanker + Bankr adoption, launch refinements)
 
+**End of day 2026-12-07.** Merged: #93 (verification week), #94 (faster adoption pages, MCP starts with check_asset), #95 (invalid JSON on /mcp is a 400). Demo script: docs/HACKATHON_DEMO_SCRIPT.md (record weekdays 15:30–22:00 WAT). NAVigator integration live (their message 2026-12-07); second Aerodrome factory and extra 404 labels planned after submission. **Next:** Wed 9 rehearsal and "wrong data is caught" post; Thu 10 morning re-run fact sheet + live checks + scene-4 screenshot, founder records and submits; token work waits for the verified address.
+
 **Error breakdown (2026-12-07, founder ran the read-only query; last 14 days, outside traffic).** Server errors 13: 11 were the slow pairs/leaderboard/overview pages hitting the time limit (avg 10.5 s, max 14.2 s; last 4 Dec), fixed in #94 (live after merge: leaderboard 7.2 → 4.6 s, pairs 6.2 → 3.6 s); 2 on /mcp were invalid JSON crashing in the host's body parser (reproduced; now a 400 Parse error); 2 on the Stock ID image (1 Dec, ~1 s, not reproduced; no stored cause). Not found 1,239: 744 before 4 Dec carry the old unsplit label; since then 428 "other" (outside /v1, from 102 clients; path text is not stored by design), 44 wrong MCP paths (helpful reply), 4 docs placeholders, 3 scanner probes, 15 real routes asked for an unknown token.
 
 **Usage fixes (2026-12-07, founder: "approve 1, 2, 3").** 1) Pairs, leaderboard and platform overview: each platform's queries now run side by side and read only that platform's pool reviews (same answer; all-platform pages took 6–7 s against a 15 s server and 8 s query limit). Which pages produced the 13 server errors is in the private request log; a read-only query for the founder (5xx by page with time taken, and 404s by kind) gives the exact list and item 3's split. 2) MCP: check_asset is listed first ("Start here"), the server instructions start with it, and list_assets suggests it as the next step. Not changed: wrong-MCP-path and ticker replies (helpful since 4 Dec). Tests 321 pass. **Next:** founder runs the query and merges; second Aerodrome factory for NAVigator after submission.
@@ -191,7 +193,7 @@ Launch video C is made; ideas A and B saved in docs/launch-video/IDEAS.md.
 
 ## Customer Discovery 001 (2026-11-27)
 - CD-001 Hector (Stocks Maxxing Telegram admin): asked for earnings, dividends and onchain data; suggested a token. Prospect only. CD-002 Bankr unchanged (prospect). See CUSTOMER_DISCOVERY.md, docs/DEMAND_MATRIX.md, docs/INTEGRATION_PIPELINE.md.
-- Token: exploratory only (docs/TOKEN_RESEARCH.md). "Public calls" and "a treasury of stocks" conflict with CLAUDE.md; nothing built.
+- Token: exploratory only (notes kept in the private repo). "Public calls" and "a treasury of stocks" conflict with CLAUDE.md; nothing built.
 - Proposed scope changes (TASKS.md T021–T026; T020 earnings releases approved and built 2026-11-28): announced upcoming earnings dates; headline results; derived ex-dividend date; dividend history; asset context endpoint; DEX market data and fundamentals as P1. Excluded: results vs expectations (needs licensed consensus).
 - Recommended order: Phase 4 scheduling first, then earnings.
 
