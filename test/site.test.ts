@@ -116,7 +116,7 @@ test("token page: addresses only in the constants block, empty or malformed show
   assert.match(rest, /v\.url\.toLowerCase\(\)\.includes\(ca\.toLowerCase\(\)\)/, "a venue link must contain the official address");
   const visible = rest.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
   for (const bad of [/fair launch/i, /TSLAc/, /partnership/i, /yield/i, /dividend/i, /cccc/i, /\bprice\b/i, /market cap/i, /perk/i, /no official token/i]) assert.doesNotMatch(visible, bad, String(bad));
-  assert.match(visible, /The data stays free and is never gated\. The token is optional\./);
+  assert.match(visible, /The data stays free\. The token is optional\./);
   assert.match(visible, /after a short opening sniper-protection period/);
 });
 

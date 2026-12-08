@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>keldrin token · the only official $KELD address</title>
-<meta name="description" content="The only official $KELD contract address, the setup and where the creator fees go. The data stays free and is never gated. The token is optional.">
+<meta name="description" content="The only official $KELD contract address, the setup and where the creator fees go. The data stays free. The token is optional.">
 <meta property="og:title" content="keldrin token · the only official $KELD address">
-<meta property="og:description" content="The only official $KELD contract address, the setup and where the creator fees go. The data stays free and is never gated. The token is optional.">
+<meta property="og:description" content="The only official $KELD contract address, the setup and where the creator fees go. The data stays free. The token is optional.">
 <link rel="canonical" href="https://usekeldrin.co/token">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://usekeldrin.co/token">
@@ -27,9 +27,10 @@
      An empty or malformed value renders "Coming at launch" and no link. Nothing else on this page holds an address. -->
 <script type="application/json" id="keld">
 {
-  "CONTRACT_ADDRESS": "",
+  "CONTRACT_ADDRESS": "0xc9aC8ABB30A5b390433DF02f285BB771fb2fCccC",
   "PROJECT_WALLET": "",
-  "LAUNCH_DATE": "",
+  "LAUNCH_DATE": "8 Dec 2026",
+  "LAUNCH_TX": "0x6dfe0e4869ac24b778359eec829576125a1882ab9eb3c027d2169f16d1220a43",
   "POOL_URL": "",
   "VENUES": []
 }
@@ -95,7 +96,7 @@ details p{padding:0 0 16px;font-size:15px;line-height:1.6;color:#333}
 <div class="wrap hero">
   <div>
     <h1>keldrin<br>token.</h1>
-    <p class="lead">$KELD is a token on Base, launched through Clanker. Its creator fees help fund keldrin. The data stays free and is never gated. The token is optional.</p>
+    <p class="lead">$KELD is a token on Base, launched through Clanker. Its creator fees help fund keldrin. The data stays free. The token is optional.</p>
     <div class="btns"><a class="btn primary" href="#official">See the official address ↓</a><a class="btn" href="#fees">Where the fees go ↓</a></div>
   </div>
   <aside class="slip" aria-label="Token facts">
@@ -125,7 +126,7 @@ details p{padding:0 0 16px;font-size:15px;line-height:1.6;color:#333}
 
 <div class="wrap">
 <section class="sec2" id="principle" aria-labelledby="ph"><h2 id="ph">Free data. Optional token.</h2>
-  <p class="body">The data stays free and is never gated. The token is optional.</p>
+  <p class="body">The data stays free. The token is optional.</p>
   <p class="body">You can ignore $KELD completely and still use every keldrin product: the API, the MCP server, Stock ID and the research.</p>
 </section>
 
@@ -150,7 +151,7 @@ details p{padding:0 0 16px;font-size:15px;line-height:1.6;color:#333}
     <tr><td>Team allocation</td><td>None</td></tr>
     <tr><td>Presale</td><td>None</td></tr>
     <tr><td>Trading fee</td><td>1% on buys and 1% on sells, after a short opening sniper-protection period when the fee is higher</td></tr>
-    <tr><td>Fee split</td><td>0.5% of each trade to Clanker, 0.5% of each trade to the keldrin project wallet</td></tr>
+    <tr><td>Fee split</td><td>Set onchain at launch: 100% of the fee goes to the creator side (keldrin). 0% is burned and 0% is paid to holders. <span data-launchtx></span></td></tr>
     <tr><td>Holder payouts</td><td>None</td></tr>
     <tr><td>Burns</td><td>None</td></tr>
     <tr><td>Buybacks</td><td>None</td></tr>
@@ -176,7 +177,7 @@ details p{padding:0 0 16px;font-size:15px;line-height:1.6;color:#333}
 
 <section class="sec2" id="questions" aria-labelledby="qh"><h2 id="qh">Questions.</h2>
   <div style="margin-top:18px">
-  <details><summary>Do I need $KELD to use keldrin?</summary><p>No. The data stays free and is never gated. The token is optional.</p></details>
+  <details><summary>Do I need $KELD to use keldrin?</summary><p>No. The data stays free. The token is optional.</p></details>
   <details><summary>What is the official contract address?</summary><p>The one shown on this page: <span class="addr" data-k="ca"></span>. It is the same in the @usekeldrin launch Article and in Dan's post from @danbuildss. Any other address is fake.</p></details>
   <details><summary>Where do the creator fees go?</summary><p>To one dedicated project wallet, shown on this page. They fund keldrin under the budget above: 40% infrastructure and verification, 30% engineering and product, 15% marketing and distribution, 15% treasury and operational reserves.</p></details>
   <details><summary>Is there a team allocation?</summary><p>No. The full supply goes into a locked pool. There is no team allocation and no presale.</p></details>
@@ -198,6 +199,8 @@ const ok = (v) => typeof v === "string" && ADDR.test(v.trim());
 const ca = ok(K.CONTRACT_ADDRESS) ? K.CONTRACT_ADDRESS.trim() : "";
 const wallet = ok(K.PROJECT_WALLET) ? K.PROJECT_WALLET.trim() : "";
 const pool = typeof K.POOL_URL === "string" && /^https:\/\/(dexscreener\.com|www\.clanker\.world)\//.test(K.POOL_URL.trim()) ? K.POOL_URL.trim() : "";
+const launchTx = ca && typeof K.LAUNCH_TX === "string" && /^0x[0-9a-fA-F]{64}$/.test(K.LAUNCH_TX.trim()) ? K.LAUNCH_TX.trim() : "";
+document.querySelectorAll("[data-launchtx]").forEach((e) => { if (!launchTx) return; const l = document.createElement("a"); l.href = `https://basescan.org/tx/${launchTx}`; l.target = "_blank"; l.rel = "noopener"; l.textContent = "Launch transaction ↗"; e.appendChild(l); });
 const date = ca && typeof K.LAUNCH_DATE === "string" ? K.LAUNCH_DATE.trim() : "";
 const PENDING = "Coming at launch";
 const put = (key, v) => document.querySelectorAll(`[data-k="${key}"]`).forEach((el) => { el.textContent = v || PENDING; el.classList.toggle("pending", !v); });
