@@ -28,7 +28,7 @@
 | T024 | P1 (proposed) | Dividend history endpoint per company | PROPOSED | SEC XBRL + 8-Ks |
 | T025 | P1 (proposed) | `/v1/assets/{contract}/context`: Chainlink reference value + freshness | PROPOSED | Reference, not a price; market-hours caveat |
 | T026 | P1 (proposed) | DEX liquidity/volume (own indexing or partner) and XBRL fundamentals | PROPOSED | Partner terms; sizeable |
-| T027 | P2 | Token research (exploratory, no build) | OPEN (research only) | docs/TOKEN_RESEARCH.md; legal advice; founder approval before anything |
+| T027 | P2 | Token research (exploratory, no build) | OPEN (research only) | private repo; legal advice; founder approval before anything |
 
 Phase 1 (approved 2026-11-27, re-sequenced): DONE locally, see BACKEND_PROOF.md. Proposed Phase 2 (needs approval):
 

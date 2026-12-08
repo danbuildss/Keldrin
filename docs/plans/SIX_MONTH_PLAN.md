@@ -1,6 +1,6 @@
 # keldrin: six-month plan, December 2026 to May 2027 (shared with the founder 2026-12-07)
 
-Based on ROADMAP.md (approved 2026-11-28: "approve roadmap") and docs/FUTURE_PLAN.md. Each build step still needs
+Based on ROADMAP.md (approved 2026-11-28: "approve roadmap") and the long-term plan (kept in the private repo). Each build step still needs
 its own approval. Targets are goals, not forecasts.
 
 ## Our edge (what others can't easily copy)

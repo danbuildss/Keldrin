@@ -193,7 +193,7 @@ Launch video C is made; ideas A and B saved in docs/launch-video/IDEAS.md.
 
 ## Customer Discovery 001 (2026-11-27)
 - CD-001 Hector (Stocks Maxxing Telegram admin): asked for earnings, dividends and onchain data; suggested a token. Prospect only. CD-002 Bankr unchanged (prospect). See CUSTOMER_DISCOVERY.md, docs/DEMAND_MATRIX.md, docs/INTEGRATION_PIPELINE.md.
-- Token: exploratory only (docs/TOKEN_RESEARCH.md). "Public calls" and "a treasury of stocks" conflict with CLAUDE.md; nothing built.
+- Token: exploratory only (notes kept in the private repo). "Public calls" and "a treasury of stocks" conflict with CLAUDE.md; nothing built.
 - Proposed scope changes (TASKS.md T021–T026; T020 earnings releases approved and built 2026-11-28): announced upcoming earnings dates; headline results; derived ex-dividend date; dividend history; asset context endpoint; DEX market data and fundamentals as P1. Excluded: results vs expectations (needs licensed consensus).
 - Recommended order: Phase 4 scheduling first, then earnings.
 
