@@ -1,7 +1,7 @@
 {
  "schema_version": "roadmap-1",
  "updated_at": "2026-12-09T00:00:00Z",
- "disclaimer": "Items under Building now, Next and Exploring are plans, not promises. Dates are targets. Proposed items are not approved.",
+ "disclaimer": "Items that are In progress, Planned or Exploring are plans, not promises. Target windows, not release dates. Exploring items are not committed. Progress depends on demand, resources, technical feasibility and the rules that apply.",
  "source": "https://github.com/danbuildss/Keldrin/blob/main/public/roadmap.json",
  "items": [
   {
@@ -25,7 +25,8 @@
      "url": "https://usekeldrin.co/v1/events"
     }
    ],
-   "order": 1
+   "order": 1,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-nav-history",
@@ -43,7 +44,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/b8cab6c"
     }
    ],
-   "order": 2
+   "order": 2,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-dex",
@@ -61,7 +63,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/4c759b9"
     }
    ],
-   "order": 3
+   "order": 3,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-mcp",
@@ -84,7 +87,8 @@
      "url": "https://usekeldrin.co/agents"
     }
    ],
-   "order": 4
+   "order": 4,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-cli",
@@ -102,7 +106,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/2c5b5ed"
     }
    ],
-   "order": 5
+   "order": 5,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-x402",
@@ -120,7 +125,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/d9c0593"
     }
    ],
-   "order": 6
+   "order": 6,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-pages",
@@ -143,7 +149,8 @@
      "url": "https://usekeldrin.co/transparency"
     }
    ],
-   "order": 7
+   "order": 7,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-earnings",
@@ -161,7 +168,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/a676748"
     }
    ],
-   "order": 8
+   "order": 8,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-adoption",
@@ -189,7 +197,8 @@
      "url": "https://usekeldrin.co/adoption"
     }
    ],
-   "order": 9
+   "order": 9,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-asset-check",
@@ -212,7 +221,8 @@
      "url": "https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/check"
     }
    ],
-   "order": 10
+   "order": 10,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-stockid",
@@ -235,7 +245,8 @@
      "url": "https://usekeldrin.co/stockid"
     }
    ],
-   "order": 11
+   "order": 11,
+   "pillar": "stockid"
   },
   {
    "id": "rm-stockid-stats",
@@ -258,7 +269,8 @@
      "url": "https://usekeldrin.co/stockid/stats"
     }
    ],
-   "order": 12
+   "order": 12,
+   "pillar": "stockid"
   },
   {
    "id": "rm-usage",
@@ -276,7 +288,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/ec98065"
     }
    ],
-   "order": 13
+   "order": 13,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-stock-cards",
@@ -299,7 +312,8 @@
      "url": "https://usekeldrin.co/stocks/NVDAc"
     }
    ],
-   "order": 14
+   "order": 14,
+   "pillar": "stockid"
   },
   {
    "id": "rm-research",
@@ -322,7 +336,8 @@
      "url": "https://usekeldrin.co/research"
     }
    ],
-   "order": 15
+   "order": 15,
+   "pillar": "media"
   },
   {
    "id": "rm-domain",
@@ -340,7 +355,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/6d6ec8e"
     }
    ],
-   "order": 16
+   "order": 16,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-basestonk",
@@ -358,7 +374,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/92fcef8"
     }
    ],
-   "order": 17
+   "order": 17,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-stockid-builder",
@@ -376,7 +393,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/fc42974"
     }
    ],
-   "order": 18
+   "order": 18,
+   "pillar": "stockid"
   },
   {
    "id": "rm-unknown-blocks",
@@ -394,7 +412,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/6081054"
     }
    ],
-   "order": 19
+   "order": 19,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-paper",
@@ -417,7 +436,8 @@
      "url": "https://usekeldrin.co/paper"
     }
    ],
-   "order": 20
+   "order": 20,
+   "pillar": "media"
   },
   {
    "id": "rm-more-platforms",
@@ -440,7 +460,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/5184cae"
     }
    ],
-   "order": 21
+   "order": 21,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-failclosed",
@@ -458,7 +479,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/bafe80f"
     }
    ],
-   "order": 22
+   "order": 22,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-23-5-wording",
@@ -476,7 +498,8 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/4f23a7d"
     }
    ],
-   "order": 23
+   "order": 23,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-sec-all-issued",
@@ -494,59 +517,190 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/5f0829e"
     }
    ],
-   "order": 24
+   "order": 24,
+   "pillar": "intelligence"
   },
   {
    "id": "rm-checks-uptime",
    "title": "Automated daily and weekly data checks, with a public uptime record",
-   "column": "building",
-   "status": "building",
+   "column": "shipped",
+   "status": "shipped",
    "approval": "approved",
-   "approved_on": "2026-12-04",
-   "date": null,
-   "target": "Dec 2026",
-   "why": "Every 6 hours keldrin re-checks its own numbers (sums add up, nothing overdue, no feed silent); weekly it re-reads NAV, DEX prices and SEC filings at the source. Results are stored so uptime is measured, not claimed.",
-   "proof": [],
-   "order": 1
+   "date": "2026-12-04",
+   "target": null,
+   "why": "Every 6 hours keldrin re-checks its own numbers; weekly it re-reads NAV, DEX prices and SEC filings at the source. Results are stored so uptime is measured, not claimed.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit e18709b",
+     "url": "https://github.com/danbuildss/Keldrin/commit/e18709b"
+    },
+    {
+     "type": "commit",
+     "label": "Commit 5727971",
+     "url": "https://github.com/danbuildss/Keldrin/commit/5727971"
+    },
+    {
+     "type": "commit",
+     "label": "Commit bda055b",
+     "url": "https://github.com/danbuildss/Keldrin/commit/bda055b"
+    },
+    {
+     "type": "page",
+     "label": "Live: /analytics",
+     "url": "https://usekeldrin.co/analytics"
+    }
+   ],
+   "pillar": "intelligence",
+   "order": 25
   },
   {
    "id": "rm-extended-hours",
    "title": "Extended-hours NAV freshness and night-session label",
-   "column": "building",
-   "status": "building",
+   "column": "shipped",
+   "status": "shipped",
    "approval": "approved",
-   "approved_on": "2026-12-04",
-   "date": null,
-   "target": "Dec 2026",
-   "why": "The NAV feeds update about 24/5 and Nasdaq announced overnight trading; keldrin labels the hours and checks the NAV against its own extended-hours rhythm.",
-   "proof": [],
-   "order": 2
+   "date": "2026-12-04",
+   "target": null,
+   "why": "The NAV feeds update about 24/5; keldrin labels the hours and checks the NAV against its own extended-hours rhythm.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 7e34372",
+     "url": "https://github.com/danbuildss/Keldrin/commit/7e34372"
+    }
+   ],
+   "pillar": "intelligence",
+   "order": 26
   },
   {
    "id": "rm-amount-check",
    "title": "Amount check on applied dividends",
-   "column": "building",
-   "status": "building",
+   "column": "shipped",
+   "status": "shipped",
    "approval": "approved",
-   "approved_on": "2026-12-04",
-   "date": null,
-   "target": "Dec 2026",
+   "date": "2026-12-04",
+   "target": null,
    "why": "An on-time adjustment is a timing match; this also checks that the size of the change fits the declared dividend at the official NAV.",
-   "proof": [],
-   "order": 3
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 55e14c2",
+     "url": "https://github.com/danbuildss/Keldrin/commit/55e14c2"
+    },
+    {
+     "type": "commit",
+     "label": "Commit bda055b",
+     "url": "https://github.com/danbuildss/Keldrin/commit/bda055b"
+    }
+   ],
+   "pillar": "intelligence",
+   "order": 27
   },
   {
    "id": "rm-roadmap-analytics",
    "title": "Public roadmap and analytics pages",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-12-04",
+   "target": null,
+   "why": "Everyone can see the work and check every number at its source.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 228d904",
+     "url": "https://github.com/danbuildss/Keldrin/commit/228d904"
+    },
+    {
+     "type": "page",
+     "label": "Live: /analytics",
+     "url": "https://usekeldrin.co/analytics"
+    }
+   ],
+   "pillar": "intelligence",
+   "order": 28
+  },
+  {
+   "id": "rm-verification-page",
+   "title": "Verification method page and live checks",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-12-07",
+   "target": null,
+   "why": "How each field is checked, with real numbers, limitations and commands anyone can run.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 536a807",
+     "url": "https://github.com/danbuildss/Keldrin/commit/536a807"
+    },
+    {
+     "type": "page",
+     "label": "Live: /verification",
+     "url": "https://usekeldrin.co/verification"
+    }
+   ],
+   "pillar": "intelligence",
+   "order": 29
+  },
+  {
+   "id": "rm-token-page",
+   "title": "Official $KELD address page",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-12-09",
+   "target": null,
+   "why": "One page with the only official address, the setup, the fee budget, and grants, bounties and suggestions.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Commit 55cfc3d",
+     "url": "https://github.com/danbuildss/Keldrin/commit/55cfc3d"
+    },
+    {
+     "type": "commit",
+     "label": "Commit 456606f",
+     "url": "https://github.com/danbuildss/Keldrin/commit/456606f"
+    },
+    {
+     "type": "page",
+     "label": "Live: /token",
+     "url": "https://usekeldrin.co/token"
+    }
+   ],
+   "pillar": "keld",
+   "order": 30
+  },
+  {
+   "id": "rm-integrations",
+   "title": "Developer integrations",
    "column": "building",
    "status": "building",
    "approval": "approved",
-   "approved_on": "2026-12-04",
    "date": null,
    "target": "Dec 2026",
-   "why": "Let everyone see the work and check every number at its source.",
+   "why": "Working with builders who want to integrate keldrin. The public API, MCP and research stay free.",
    "proof": [],
-   "order": 4
+   "pillar": "intelligence",
+   "order": 1,
+   "approved_on": "2026-12-09"
+  },
+  {
+   "id": "rm-correction-log",
+   "title": "Public correction log",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "date": null,
+   "target": "Dec 2026",
+   "why": "Every correction to the record, with a date and what changed.",
+   "proof": [],
+   "pillar": "intelligence",
+   "order": 1,
+   "approved_on": "2026-12-09"
   },
   {
    "id": "rm-error-triage",
@@ -558,18 +712,7 @@
    "target": "Dec 2026",
    "why": "Many external 4xx answers are requests for routes that do not exist; each one is a broken link or a missing feature.",
    "proof": [],
-   "order": 1
-  },
-  {
-   "id": "rm-method-log",
-   "title": "Verification method page and accuracy log v1",
-   "column": "next",
-   "status": "proposed",
-   "approval": "proposed",
-   "date": null,
-   "target": "Dec 2026",
-   "why": "Publish how each field is checked and every correction with a date.",
-   "proof": [],
+   "pillar": "intelligence",
    "order": 2
   },
   {
@@ -582,6 +725,7 @@
    "target": null,
    "why": "Headline counts should not be read as a trend until the change between dates is explained.",
    "proof": [],
+   "pillar": "intelligence",
    "order": 3
   },
   {
@@ -590,51 +734,110 @@
    "column": "next",
    "status": "planned",
    "approval": "approved",
-   "approved_on": "2026-12-09",
    "date": null,
    "target": "Jan 2027",
    "why": "After each month closes: what came in, what it paid for against the budget, and what shipped, with the transactions. The first log follows the first full month.",
    "proof": [],
-   "order": 4
+   "pillar": "keld",
+   "order": 4,
+   "approved_on": "2026-12-09"
   },
   {
-   "id": "rm-grants-bounties",
-   "title": "Builder grants and verification bounties",
+   "id": "rm-council",
+   "title": "Community Council: open suggestions",
    "column": "next",
    "status": "planned",
    "approval": "approved",
-   "approved_on": "2026-12-09",
    "date": null,
-   "target": null,
-   "why": "Grants for builders who ship work on or around keldrin; bounties for a confirmed finding, such as a wrong record or a stale check. Paid for the work or the finding, never for holding. Every payout appears in the monthly log.",
+   "target": "Jan 2027",
+   "why": "Anyone, holder or not, can suggest what keldrin looks at next and nominate builders. A suggestion guides the work; it does not bind it and it is not a vote.",
    "proof": [],
-   "order": 5
+   "pillar": "community",
+   "order": 5,
+   "approved_on": "2026-12-09"
   },
   {
-   "id": "rm-suggestions",
-   "title": "Open suggestions: what to look at next",
+   "id": "rm-grants",
+   "title": "Builder grants",
    "column": "next",
    "status": "planned",
    "approval": "approved",
-   "approved_on": "2026-12-09",
    "date": null,
-   "target": null,
-   "why": "Anyone can suggest what keldrin looks at next and nominate builders. A suggestion guides the work; it does not bind it and it is not a vote.",
+   "target": "Jan 2027",
+   "why": "For builders who ship work on or around keldrin: integrations, open-source tools, research, agent apps. Paid for the work, never for holding. Every payout appears in the monthly log.",
    "proof": [],
-   "order": 6
+   "pillar": "community",
+   "order": 6,
+   "approved_on": "2026-12-09"
+  },
+  {
+   "id": "rm-bounties",
+   "title": "Verification bounties",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "date": null,
+   "target": "Jan 2027",
+   "why": "For a confirmed finding, such as a wrong record, a stale check or a misidentified asset. Paid for the finding, never for holding. Every payout appears in the monthly log.",
+   "proof": [],
+   "pillar": "community",
+   "order": 7,
+   "approved_on": "2026-12-09"
+  },
+  {
+   "id": "rm-stockid-discovery",
+   "title": "Stock ID: easier discovery, worth coming back to",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "date": null,
+   "target": "Feb 2027",
+   "why": "Make Stock ID something people come back to and share.",
+   "proof": [],
+   "pillar": "stockid",
+   "order": 8,
+   "approved_on": "2026-12-09"
+  },
+  {
+   "id": "rm-industry-reports",
+   "title": "Regular industry reports",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "date": null,
+   "target": "Feb 2027",
+   "why": "Recurring reports on the programmable equity economy, from data keldrin verifies itself.",
+   "proof": [],
+   "pillar": "media",
+   "order": 9,
+   "approved_on": "2026-12-09"
   },
   {
    "id": "rm-six-month-report",
-   "title": "Six-month report and the next plan",
+   "title": "Six-month transparency report and the next plan",
    "column": "next",
    "status": "planned",
    "approval": "approved",
-   "approved_on": "2026-12-09",
    "date": null,
    "target": "May 2027",
    "why": "Review what worked from December to May, publish it, and set the next plan.",
    "proof": [],
-   "order": 7
+   "pillar": "keld",
+   "order": 10,
+   "approved_on": "2026-12-09"
+  },
+  {
+   "id": "rm-premium",
+   "title": "Premium developer services",
+   "column": "exploring",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": "Mar 2027",
+   "why": "Deeper verification and monitoring for businesses that need it. The public API, MCP and research stay free under their published limits.",
+   "proof": [],
+   "pillar": "intelligence",
+   "order": 1
   },
   {
    "id": "rm-robinhood",
@@ -646,18 +849,7 @@
    "target": null,
    "why": "A second issuer, with corporate actions applied onchain there.",
    "proof": [],
-   "order": 1
-  },
-  {
-   "id": "rm-webhooks",
-   "title": "Webhooks or alerts for corporate actions and stale NAV",
-   "column": "exploring",
-   "status": "proposed",
-   "approval": "proposed",
-   "date": null,
-   "target": null,
-   "why": "Only if integrators ask for them.",
-   "proof": [],
+   "pillar": "intelligence",
    "order": 2
   },
   {
@@ -668,8 +860,9 @@
    "approval": "proposed",
    "date": null,
    "target": null,
-   "why": "A verified record across issuers.",
+   "why": "A verified record across issuers, where demand justifies it.",
    "proof": [],
+   "pillar": "intelligence",
    "order": 3
   },
   {
@@ -682,7 +875,99 @@
    "target": null,
    "why": "A wrong identity pass would be a product failure, so other issuers need their own identity rules first.",
    "proof": [],
+   "pillar": "intelligence",
    "order": 4
+  },
+  {
+   "id": "rm-webhooks",
+   "title": "Webhooks or alerts for corporate actions and stale NAV",
+   "column": "exploring",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": null,
+   "why": "Only if integrators ask for them.",
+   "proof": [],
+   "pillar": "intelligence",
+   "order": 5
+  },
+  {
+   "id": "rm-stockid-distribution",
+   "title": "New distribution channels for Stock ID",
+   "column": "exploring",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": "Feb 2027",
+   "why": "Bringing Stock ID closer to the apps people already use.",
+   "proof": [],
+   "pillar": "stockid",
+   "order": 6
+  },
+  {
+   "id": "rm-instinct-research",
+   "title": "Instinct: research and creator interviews",
+   "column": "exploring",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": "Jan 2027",
+   "why": "A future keldrin launchpad for projects and AI agents with working products, paired with verified tokenized stocks. \"Launch with proof.\" No Instinct token.",
+   "proof": [],
+   "pillar": "instinct",
+   "order": 7
+  },
+  {
+   "id": "rm-instinct-prototype",
+   "title": "Instinct: private prototype, only if approved",
+   "column": "exploring",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": "Mar 2027",
+   "why": "Built only if the research says go and it is approved.",
+   "proof": [],
+   "pillar": "instinct",
+   "order": 8
+  },
+  {
+   "id": "rm-instinct-pilot",
+   "title": "Instinct: controlled pilot, only if feasible",
+   "column": "exploring",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": "Apr 2027",
+   "why": "Subject to technical, commercial and regulatory feasibility.",
+   "proof": [],
+   "pillar": "instinct",
+   "order": 9
+  },
+  {
+   "id": "rm-instinct-community",
+   "title": "Instinct community",
+   "column": "exploring",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": "Apr 2027",
+   "why": "Builder nominations and project feedback. Community input never overrides independent verification.",
+   "proof": [],
+   "pillar": "community",
+   "order": 10
+  },
+  {
+   "id": "rm-publication",
+   "title": "A dedicated industry publication",
+   "column": "exploring",
+   "status": "proposed",
+   "approval": "proposed",
+   "date": null,
+   "target": "Feb 2027",
+   "why": "Covering the companies, builders, markets and infrastructure of programmable equities.",
+   "proof": [],
+   "pillar": "media",
+   "order": 11
   }
  ],
  "changelog": [
@@ -1105,6 +1390,125 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/2c5b5ed"
     }
    ]
+  }
+ ],
+ "title": "Building for the programmable equity economy.",
+ "window": "Dec 2026 to May 2027",
+ "pillars": [
+  {
+   "id": "intelligence",
+   "num": "01",
+   "title": "Intelligence",
+   "summary": "Verified data and infrastructure"
+  },
+  {
+   "id": "stockid",
+   "num": "02",
+   "title": "Stock ID",
+   "summary": "Identity and discovery"
+  },
+  {
+   "id": "instinct",
+   "num": "03",
+   "title": "Instinct",
+   "summary": "Launchpad, in research"
+  },
+  {
+   "id": "community",
+   "num": "04",
+   "title": "Community",
+   "summary": "Council, grants, bounties"
+  },
+  {
+   "id": "media",
+   "num": "05",
+   "title": "Media",
+   "summary": "Research and live shows"
+  },
+  {
+   "id": "keld",
+   "num": "06",
+   "title": "$KELD",
+   "summary": "Fee transparency"
+  }
+ ],
+ "months": [
+  {
+   "month": "Dec 2026",
+   "theme": "Foundation",
+   "summary": "Reliability, verification, developer integrations and the public roadmap."
+  },
+  {
+   "month": "Jan 2027",
+   "theme": "Ecosystem",
+   "summary": "First monthly fee log; Council, grants and bounties frameworks; Instinct research."
+  },
+  {
+   "month": "Feb 2027",
+   "theme": "Distribution",
+   "summary": "Stock ID discovery, regular industry reports, media."
+  },
+  {
+   "month": "Mar 2027",
+   "theme": "Expansion",
+   "summary": "Checks and coverage builders asked for; premium services explored."
+  },
+  {
+   "month": "Apr 2027",
+   "theme": "Programmable markets",
+   "summary": "Wider coverage and distribution; an Instinct pilot only if feasible."
+  },
+  {
+   "month": "May 2027",
+   "theme": "Scale",
+   "summary": "Review what worked, six-month report, next roadmap."
+  }
+ ],
+ "live": [
+  {
+   "title": "Asset Check",
+   "pillar": "intelligence",
+   "url": "https://usekeldrin.co/docs"
+  },
+  {
+   "title": "NAV history, corporate actions and earnings",
+   "pillar": "intelligence",
+   "url": "https://usekeldrin.co/explorer"
+  },
+  {
+   "title": "DEX pools, adoption data and risk",
+   "pillar": "intelligence",
+   "url": "https://usekeldrin.co/adoption"
+  },
+  {
+   "title": "Free API, MCP and CLI",
+   "pillar": "intelligence",
+   "url": "https://usekeldrin.co/agents"
+  },
+  {
+   "title": "Verification method and live checks",
+   "pillar": "intelligence",
+   "url": "https://usekeldrin.co/verification"
+  },
+  {
+   "title": "Stock ID cards",
+   "pillar": "stockid",
+   "url": "https://usekeldrin.co/stockid"
+  },
+  {
+   "title": "keldrin Research",
+   "pillar": "media",
+   "url": "https://usekeldrin.co/research"
+  },
+  {
+   "title": "The Programmable Equity Economy (X Space)",
+   "pillar": "media",
+   "url": null
+  },
+  {
+   "title": "Official address page",
+   "pillar": "keld",
+   "url": "https://usekeldrin.co/token"
   }
  ]
 }
