@@ -13,7 +13,10 @@ const pub = (f: string) => readFileSync(new URL(`../public/${f}`, import.meta.ur
 const fx = JSON.parse(readFileSync(new URL("../fixtures/recorded/googlc-e82812a6.json", import.meta.url), "utf8"));
 const rm = JSON.parse(pub("roadmap.json"));
 // price/returns talk about a token, promises, people-counting: never on these pages or in the roadmap
-const BANNED = [/\$KELD/i, /\bKELD\b/, /market cap/i, /guarantee/i, /\byield\b/i, /\bprofit\b/i, /\breturns?\b(?! a| the| an| 4)/i, /will ship by/i, /\busers\b/i, /token price/i, /airdrop/i, /cccc/i];
+// The token launched on 2026-12-08: from 2026-12-09 (founder approval) the roadmap may carry a separate $KELD section, so the
+// KELD words are banned on /analytics and /verification only (TOKEN_WORDS); the price/returns/promise words stay banned everywhere.
+const TOKEN_WORDS = [/\$KELD/i, /\bKELD\b/];
+const BANNED = [/market cap/i, /guarantee/i, /\byield\b/i, /\bprofit\b/i, /\breturns?\b(?! a| the| an| 4)/i, /will ship by/i, /\busers\b/i, /token price/i, /airdrop/i, /cccc/i];
 const ok200 = async () => ({ status: 200, body: { data: { market: { session: "closed", extended_session: "overnight", overnight_session: { status: "announced_not_confirmed" }, calendar_version: "nyse-2026-2027.1" }, stocks: [{ symbol: "NVDAc", staleness: { state: "expected_closed", extended: { state: "fresh" } } }, { symbol: "AAPLc", staleness: { state: "unexpectedly_stale" } }] }, meta: { as_of: "2026-12-04T10:00:00Z" } } });
 
 test("roadmap.json: schema, proof for every shipped item, commit links only to this repository, plans are proposed or approved", () => {
@@ -49,6 +52,17 @@ test("roadmap.json: schema, proof for every shipped item, commit links only to t
   for (const c of rm.changelog) assert.ok(rm.items.some((i: any) => i.id === c.roadmap_item_id && i.column === "shipped"), c.id);
   const text = JSON.stringify(rm);
   for (const b of BANNED) assert.doesNotMatch(text, b, String(b));
+  // six pillars, six months (Dec to May), live products and every item tied to a pillar
+  const pillars = new Set(rm.pillars.map((p: any) => p.id));
+  assert.deepEqual([...pillars], ["intelligence", "stockid", "instinct", "community", "media", "keld"]);
+  assert.deepEqual(rm.months.map((m: any) => m.month), ["Dec 2026", "Jan 2027", "Feb 2027", "Mar 2027", "Apr 2027", "May 2027"]);
+  for (const i of [...rm.items, ...rm.live]) assert.ok(pillars.has(i.pillar), `${i.id ?? i.title}: pillar`);
+  for (const l of rm.live) assert.ok(l.url === null || /^https:\/\/usekeldrin\.co\//.test(l.url), l.title);
+  // never promised on the public roadmap (founder 2026-12-09): token utility, stock distributions, staking, partner launch venues
+  // (shipped items may name the launchpads keldrin reads data from; plans may not name partner venues)
+  const plans = JSON.stringify([rm.months, rm.live, rm.items.filter((i: any) => i.column !== "shipped")]);
+  for (const b of [/utility/i, /distribution of (tokenized )?stocks/i, /holders? (will )?receive/i, /staking/i, /Clanker/i, /Bankr/i, /Base App/i, /(an|the|its) Instinct token/i]) assert.doesNotMatch(plans, b, String(b));
+  assert.match(plans, /No Instinct token/);
 });
 
 test("roadmap commits exist in this repository's history, and each shipped item is dated by its newest commit", async () => {
@@ -77,7 +91,7 @@ test("pages: /analytics and /roadmap use the shared menu, read live sources, no 
     // visible text and attributes only (code words such as `return` are not prose)
     const visible = h.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<style[\s\S]*?<\/style>/g, " ");
     const strings = [...h.matchAll(/(?:label|def|caveat|verify|missing): "([^"]*)"/g)].map((m) => m[1]).join(" | ");
-    for (const b of BANNED) { assert.doesNotMatch(visible, b, `${f}: ${b}`); assert.doesNotMatch(strings, b, `${f} (script text): ${b}`); }
+    for (const b of f === "roadmap.html" ? BANNED : [...TOKEN_WORDS, ...BANNED]) { assert.doesNotMatch(visible, b, `${f}: ${b}`); assert.doesNotMatch(strings, b, `${f} (script text): ${b}`); }
     assert.doesNotMatch(h, /<script[^>]+src="https?:/, `${f}: no external scripts`);
   }
   const a = pub("analytics.html");
