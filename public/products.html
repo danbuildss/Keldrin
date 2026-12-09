@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin products: five APIs for tokenized stocks</title>
+<meta name="description" content="keldrin's live APIs for tokenized stocks on Base: Tokenized Stocks, Asset Verification, Market Events, Adoption Intelligence and Reports. REST, MCP and CLI, callable by ticker, every value with its proof.">
+<meta property="og:title" content="keldrin products: five APIs for tokenized stocks">
+<meta property="og:description" content="Tokenized Stocks, Asset Verification, Market Events, Adoption Intelligence and Reports. REST, MCP and CLI, callable by ticker, every value with its proof.">
+<link rel="canonical" href="https://usekeldrin.co/products">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/products">
+<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: Know a tokenized stock is real before you act on it.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+.pr section{padding:44px 0;border-top:1px solid var(--line)}
+.pr section:first-of-type{border-top:0}
+.pr h2{font-size:clamp(22px,2.6vw,28px);letter-spacing:-.02em;margin:6px 0 8px;font-weight:600}
+.pr p,.pr li{font-size:14px;line-height:1.7;color:#333;max-width:780px}
+.pr code{font-family:var(--mono);font-size:12px;background:#f2f3f7;padding:1px 5px;overflow-wrap:anywhere}
+.pr .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+.pr .stats div{border:1px solid var(--line);padding:14px 16px}
+.pr .stats b{display:block;font-size:24px;font-weight:600;letter-spacing:-.02em}
+.pr .stats span{font-family:var(--mono);font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.pr .fam{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;align-items:start}
+.pr .fam .q{font-size:17px;color:#111;font-weight:500;margin:0 0 8px}
+.pr .fam ul{list-style:none;margin:0;padding:0}
+.pr .fam li{padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.pr .fam li:last-child{border-bottom:0}
+.pr .fam li small{display:block;color:var(--mute);font-size:12px;line-height:1.5}
+.pr .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pr .tag{font-family:var(--mono);font-size:11px;border:1px solid var(--line);padding:3px 8px}
+.pr .tag.free{border-color:var(--blue);color:var(--blue)}
+.pr .try{display:inline-block;margin-top:14px;font-size:14px;font-weight:600;color:var(--blue);text-decoration:none}
+.pr .try:hover{text-decoration:underline}
+@media(max-width:860px){.pr .fam{grid-template-columns:minmax(0,1fr)}.pr .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap pr">
+<section class="rv"><span class="label">Products</span><h1>Five APIs for tokenized stocks.</h1>
+<p class="lead">Everything keldrin knows about tokenized stocks on Base, grouped by the question it answers. Each product works over the REST API and MCP, takes a ticker or a contract address, and returns facts with their proof, or "unknown" with the reason.</p>
+<div class="stats" aria-live="polite">
+  <div><b id="s-assets">…</b><span>tokens tracked</span></div>
+  <div><b id="s-verified">…</b><span>identity-verified</span></div>
+  <div><b id="s-tools">…</b><span>MCP tools</span></div>
+  <div><b id="s-records">…</b><span>confirmed records</span></div>
+</div>
+<p class="note" style="margin-top:10px" id="s-note">Counts are read live from <a href="/health">/health</a> and the MCP server when this page loads.</p></section>
+
+<section id="ticker"><span class="label">New</span><h2>Call any product by ticker.</h2>
+<p><code>NVDA</code>, <code>nvdac</code> and <code>NVDAc</code> now work anywhere a contract address does, over REST and MCP. A ticker is accepted only when it names exactly one identity-verified token, and the response headers say which one. If a ticker is unknown or matches more than one token, the API refuses it and tells you why. It never guesses.</p>
+<pre data-copy><code>curl BASE/v1/assets/NVDA/check
+curl "BASE/v1/events?symbol=NVDA"</code></pre></section>
+
+<section id="tokenized-stocks"><div class="fam">
+<div><span class="label">01 · Tokenized Stocks</span><h2>Tokenized Stocks</h2>
+<p class="q">Which tokenized stocks exist, and what is each one worth right now?</p>
+<p>The official Chainlink NAV with round ids, its freshness, the US market session, live DEX prices from verified pools, and NAV-based risk.</p>
+<div class="meta"><span class="tag free">Free</span><span class="tag">REST · MCP</span></div>
+<a class="try" href="/playground?endpoint=market-context&amp;token=NVDAc">Try it in the playground →</a></div>
+<ul>
+<li><code>GET /v1/assets</code><small>Every tracked token with identity, issuance and coverage level</small></li>
+<li><code>GET /v1/assets/NVDA/market-context</code><small>Session, live NAV and freshness, DEX gap</small></li>
+<li><code>GET /v1/assets/NVDA/nav/history</code><small>Official NAV history with round ids</small></li>
+<li><code>GET /v1/assets/NVDA/dex</code><small>Live DEX price, depth and verified pools</small></li>
+<li><code>GET /v1/assets/NVDA/risk</code><small>Volatility, drawdown and returns from official closes</small></li>
+<li><code>GET /v1/market/session</code><small>US market session now</small></li>
+<li>MCP: <code>list_assets</code> <code>get_market_context</code> <code>get_nav_history</code> <code>get_dex_price</code> <code>get_risk</code> <code>get_market_session</code></li>
+</ul></div></section>
+
+<section id="asset-verification"><div class="fam">
+<div><span class="label">02 · Asset Verification</span><h2>Asset Verification</h2>
+<p class="q">Is this token what it claims to be, before I act on it?</p>
+<p>Asset Check runs every documented check on one token in one call: identity, issuance, NAV and freshness, session, DEX price and gap, liquidity, corporate actions and multiplier. Each check has a result, a reason and evidence. It is never a statement that a trade is safe.</p>
+<div class="meta"><span class="tag free">Free</span><span class="tag">REST · MCP</span></div>
+<a class="try" href="/playground?endpoint=check&amp;token=NVDAc">Try it in the playground →</a> · <a class="try" href="/verification">How we verify →</a></div>
+<ul>
+<li><code>GET /v1/assets/NVDA/check</code><small>Asset Check: every documented check, with evidence</small></li>
+<li><code>GET /v1/assets/NVDA</code><small>One token's identity record</small></li>
+<li><code>GET /health</code><small>Service status, last research run, verified counts</small></li>
+<li>MCP: <code>check_asset</code></li>
+</ul></div></section>
+
+<section id="market-events"><div class="fam">
+<div><span class="label">03 · Market Events</span><h2>Market Events</h2>
+<p class="q">What is happening to this stock, and when does it hit onchain?</p>
+<p>Dividends, splits and multiplier changes, linked from the SEC filing or announcement to the onchain multiplier step. Includes upcoming events with expected dates, earnings releases from SEC 8-K filings, and a changes feed for polling.</p>
+<div class="meta"><span class="tag free">Free</span><span class="tag">REST · MCP</span></div>
+<a class="try" href="/playground?endpoint=events">Try it in the playground →</a></div>
+<ul>
+<li><code>GET /v1/events?symbol=NVDA</code><small>Applied and upcoming corporate actions</small></li>
+<li><code>GET /v1/calendar</code><small>Dividend calendar, reviewed entries only</small></li>
+<li><code>GET /v1/changes?since=…</code><small>What changed since your last call</small></li>
+<li><code>GET /v1/actions</code><small>Confirmed corporate-action records with review ids</small></li>
+<li><code>GET /v1/assets/NVDA/corporate-actions</code><small>One token's multiplier history with evidence</small></li>
+<li><code>GET /v1/assets/NVDA/earnings</code><small>Earnings releases from SEC 8-K item 2.02</small></li>
+<li>MCP: <code>get_corporate_actions</code> <code>get_earnings</code></li>
+</ul></div></section>
+
+<section id="adoption"><div class="fam">
+<div><span class="label">04 · Adoption Intelligence</span><h2>Adoption Intelligence</h2>
+<p class="q">How are tokenized stocks used onchain as pair assets?</p>
+<p>Community tokens launched against a stock on Clanker v5, Bankr, BaseStonk, Feel.cash and Sento, with pools, swaps and stock-side volume from independently verified pools. These pools price the community token in the stock, never the stock itself.</p>
+<div class="meta"><span class="tag free">Free</span><span class="tag">REST · MCP</span></div>
+<a class="try" href="/playground?endpoint=adoption&amp;token=NVDAc">Try it in the playground →</a> · <a class="try" href="/adoption">See the data →</a></div>
+<ul>
+<li><code>GET /v1/assets/NVDA/adoption</code><small>One stock's launches, pools, swaps and volume</small></li>
+<li><code>GET /v1/adoption/leaderboard</code><small>Stocks ranked by the last 7 days</small></li>
+<li><code>GET /v1/pairs/overview</code><small>Every stock used as a pair, all platforms</small></li>
+<li><code>GET /v1/pairs</code><small>Each verified launch and its pool</small></li>
+<li>MCP: <code>get_adoption</code> <code>list_stock_pairs</code></li>
+</ul></div></section>
+
+<section id="reports"><div class="fam">
+<div><span class="label">05 · Reports</span><h2>Reports</h2>
+<p class="q">Everything on one stock, or every stock, in one answer.</p>
+<p>The report combines corporate actions with evidence, market context, 30 daily NAV closes with round ids and every verified DEX pool. The snapshot covers every verified stock at once.</p>
+<div class="meta"><span class="tag free">3 free a day</span><span class="tag">then $0.05 USDC via x402</span><span class="tag">REST · MCP</span></div>
+<a class="try" href="/docs">Read the docs →</a></div>
+<ul>
+<li><code>GET /v1/report?token=NVDA</code><small>Everything on one stock</small></li>
+<li><code>GET /v1/snapshot</code><small>Every verified stock in one answer</small></li>
+<li>MCP: <code>get_report</code> <code>get_snapshot</code><small>Agents never pay by themselves: after the free answers they return the paid link</small></li>
+</ul></div></section>
+
+<section><span class="label">Get started</span><h2>Connect in one command.</h2>
+<pre data-copy><code>claude mcp add --transport http keldrin BASE/mcp</code></pre>
+<p>Or call the REST API directly: <a href="/docs">docs</a> · <a href="/openapi.json">OpenAPI 3.1</a> · <a href="/llms.txt">llms.txt</a> · <a href="/agents">agents guide</a>.</p>
+<p class="note">Facts with provenance, not investment advice or trade signals. keldrin never trades and is not an oracle. Not affiliated with Base, Coinbase or Chainlink.</p></section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, getJson, nav, copyButtons } from "/site.js";
+nav("All products");
+document.querySelectorAll("main code").forEach((el) => { if (el.textContent.includes("BASE/")) el.textContent = el.textContent.replaceAll("BASE/", location.origin + "/"); });
+copyButtons();
+const n = (v) => (typeof v === "number" ? v.toLocaleString("en-US") : "—");
+getJson("/health").then((r) => {
+  const d = r.ok && r.body && r.body.data;
+  $("#s-assets").textContent = n(d && d.assets);
+  $("#s-verified").textContent = n(d && d.assets_identity_verified);
+  $("#s-records").textContent = n(d && d.records_confirmed);
+  if (!d) $("#s-note").textContent = "Live counts are unavailable right now; see /health.";
+});
+getJson("/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }).then((r) => {
+  const t = r.ok && r.body && r.body.result && r.body.result.tools;
+  $("#s-tools").textContent = Array.isArray(t) ? String(t.length) : "—";
+});
+</script>
+</body>
+</html>

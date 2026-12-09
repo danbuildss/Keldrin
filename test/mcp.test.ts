@@ -72,7 +72,7 @@ test("MCP tools: list_assets, corporate actions by symbol or address, clear tool
     assert.deepEqual(byAddr.body.result.structuredContent.data.map((e: any) => e.event_id), bySym.body.result.structuredContent.data.map((e: any) => e.event_id));
     const unknown = await call("get_corporate_actions", { token: "NOPEc" });
     assert.equal(unknown.body.result.isError, true);
-    assert.match(unknown.body.result.content[0].text, /no token with exact symbol/);
+    assert.match(unknown.body.result.content[0].text, /no identity-verified token with the ticker NOPEc/);
     delete process.env.NAV_HISTORY_PUBLIC;
     const off = await call("get_nav_history", { token: "GOOGLc" });
     assert.equal(off.body.result.isError, true);

@@ -134,8 +134,26 @@ test("menu: five top-level items (Stock ID, Products, Developers, Research, Pric
   assert.match(readFileSync(new URL("../public/index.html", import.meta.url), "utf8"), /<nav id="nav"><\/nav>/, "home uses the shared menu");
   // 2026-12-09: three links per dropdown; the rest live in a four-column footer on every page
   const menu = js.slice(js.indexOf("const MENU"), js.indexOf("const NAV_CSS"));
-  assert.equal((menu.match(/\["\//g) || []).length, 6, "six dropdown links");
+  assert.equal((menu.match(/\["\//g) || []).length, 7, "seven dropdown links (All products + three per group)");
   const foot = js.slice(js.indexOf("const FOOT"), js.indexOf("const MENU"));
   for (const h of ["Product", "Developers", "Trust", "Company"]) assert.match(foot, new RegExp(`<h5>${h}</h5>`), h);
   for (const href of ["/verification", "/transparency", "/analytics", "/roadmap", "/health", "/contact", "/token", "/legal"]) assert.ok(foot.includes(`href="${href}"`), `footer ${href}`);
+});
+
+test("products page: five families, ticker examples, every listed endpoint and MCP tool exists", async () => {
+  const html = readFileSync(new URL("../public/products.html", import.meta.url), "utf8");
+  for (const h of ["Tokenized Stocks", "Asset Verification", "Market Events", "Adoption Intelligence", "Reports"]) assert.match(html, new RegExp(`<h2>${h}</h2>`), h);
+  const spec = JSON.parse(readFileSync(new URL("../openapi/keldrin.v1.json", import.meta.url), "utf8"));
+  const routes = [...html.matchAll(/<code>GET (\/[^<\s?]+)/g)].map((m) => m[1].replace(/\/NVDA(?=\/|$)/, "/{contract}"));
+  assert.ok(routes.length >= 15, "lists the live endpoints");
+  for (const r of routes) assert.ok(spec.paths[r], `products page lists ${r}, which is in openapi.json`);
+  const { TOOLS } = await import("../src/api/mcp.ts");
+  const names = new Set((TOOLS as { name: string }[]).map((t) => t.name));
+  const listed = [...html.matchAll(/<code>([a-z]+_[a-z_]+)<\/code>/g)].map((m) => m[1]);
+  for (const t of listed) assert.ok(names.has(t), `MCP tool ${t} exists`);
+  assert.equal(new Set(listed).size, names.size, "every MCP tool appears on the page");
+  // no hard-coded counts: the stats are filled from /health and tools/list
+  assert.match(html, /getJson\("\/health"\)/);
+  assert.doesNotMatch(html, /never gated|100% free/i);
+  assert.match(readFileSync(new URL("../public/sitemap.xml", import.meta.url), "utf8"), /usekeldrin\.co\/products</);
 });

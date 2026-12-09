@@ -1,3 +1,4 @@
+import { lookupTicker } from "./helpErrors.ts";
 import type { PGlite } from "@electric-sql/pglite";
 import { createHash } from "node:crypto";
 import { TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL } from "../db/pg.ts";
@@ -162,8 +163,12 @@ export async function snapshot(db: PGlite, now = new Date(), readRound: RoundRea
 /** Everything Keldrin verifies about one token: corporate actions, market context, 30 daily NAV closes, DEX pools (one DEX read). */
 export async function report(db: PGlite, token: string, now = new Date(), readRound: RoundReader = liveLatestRound, readDex: DexReader = liveDex): Promise<Out> {
   const t = token.trim();
-  if (!t || t.length > 64) return err(400, "TOKEN_REQUIRED", "pass ?token=<exact symbol or 0x contract address>, e.g. NVDAc");
-  const rows = (await db.query<{ contract_address: string; symbol: string }>(ADDR.test(t) ? "SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)" : "SELECT contract_address, symbol FROM assets WHERE symbol=$1", [t])).rows;
+  if (!t || t.length > 64) return err(400, "TOKEN_REQUIRED", "pass ?token=<ticker or 0x contract address>, e.g. NVDAc or NVDA");
+  // same ticker lookup as the rest of the API first (NVDA, nvdac → NVDAc; identity-verified tokens only, never a guess),
+  // then the earlier exact-symbol match
+  const m = ADDR.test(t) ? null : await lookupTicker(db, t, true);
+  if (m === "ambiguous") return err(409, "AMBIGUOUS_SYMBOL", `more than one tracked token has the ticker ${t.slice(0, 40)}`, "pass the contract address");
+  const rows = m ? [{ contract_address: m.contract, symbol: m.symbol }] : (await db.query<{ contract_address: string; symbol: string }>(ADDR.test(t) ? "SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)" : "SELECT contract_address, symbol FROM assets WHERE symbol=$1", [t])).rows;
   if (rows.length === 0) return err(404, "UNKNOWN_ASSET", `no tracked token ${t.slice(0, 64)}`, "GET /v1/assets lists tracked tokens");
   if (rows.length > 1) return err(409, "AMBIGUOUS_SYMBOL", `${rows.length} tokens use symbol ${t.slice(0, 40)}`, "pass the contract address");
   const a = rows[0];
