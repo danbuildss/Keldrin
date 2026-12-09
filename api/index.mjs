@@ -9240,8 +9240,16 @@ var keldrin_v1_default = {
             required: true,
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
-            }
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         responses: {
@@ -9300,15 +9308,24 @@ var keldrin_v1_default = {
             in: "query",
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
-            }
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           },
           {
             name: "symbol",
             in: "query",
-            description: "Exact token symbol (e.g. GOOGLc). Prefer contract.",
+            description: "Ticker such as NVDAc or NVDA (case-insensitive; identity-verified tokens only). 404 UNKNOWN_SYMBOL if none, 409 AMBIGUOUS_SYMBOL if more than one; 400 CONFLICTING_TOKEN if contract names a different token.",
             schema: {
-              type: "string"
+              type: "string",
+              pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
             }
           },
           {
@@ -9385,7 +9402,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        description: "Changed 2026-12-09: symbol= now uses the shared ticker lookup (case-insensitive, NVDA \u2192 NVDAc, identity-verified tokens only), so a symbol of an unverified token returns 404 UNKNOWN_SYMBOL, and contract= with a symbol= naming a different token returns 400 CONFLICTING_TOKEN."
       }
     },
     "/v1/actions/{record_id}": {
@@ -9516,7 +9534,24 @@ var keldrin_v1_default = {
             in: "query",
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
+          },
+          {
+            name: "symbol",
+            in: "query",
+            description: "Ticker such as NVDAc or NVDA (case-insensitive; identity-verified tokens only). 404 UNKNOWN_SYMBOL if none, 409 AMBIGUOUS_SYMBOL if more than one; 400 CONFLICTING_TOKEN if contract names a different token.",
+            schema: {
+              type: "string",
+              pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
             }
           },
           {
@@ -9580,7 +9615,24 @@ var keldrin_v1_default = {
             in: "query",
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
+          },
+          {
+            name: "symbol",
+            in: "query",
+            description: "Ticker such as NVDAc or NVDA (case-insensitive; identity-verified tokens only). 404 UNKNOWN_SYMBOL if none, 409 AMBIGUOUS_SYMBOL if more than one; 400 CONFLICTING_TOKEN if contract names a different token.",
+            schema: {
+              type: "string",
+              pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
             }
           },
           {
@@ -9676,7 +9728,24 @@ var keldrin_v1_default = {
             in: "query",
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
+          },
+          {
+            name: "symbol",
+            in: "query",
+            description: "Ticker such as NVDAc or NVDA (case-insensitive; identity-verified tokens only). 404 UNKNOWN_SYMBOL if none, 409 AMBIGUOUS_SYMBOL if more than one; 400 CONFLICTING_TOKEN if contract names a different token.",
+            schema: {
+              type: "string",
+              pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
             }
           },
           {
@@ -9753,8 +9822,16 @@ var keldrin_v1_default = {
             required: true,
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
-            }
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           },
           {
             name: "interval",
@@ -10061,8 +10138,16 @@ var keldrin_v1_default = {
             required: true,
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
-            }
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         responses: {
@@ -10113,8 +10198,16 @@ var keldrin_v1_default = {
             required: true,
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
-            }
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         responses: {
@@ -10155,8 +10248,16 @@ var keldrin_v1_default = {
             required: true,
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
-            }
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         responses: {
@@ -10934,8 +11035,16 @@ var keldrin_v1_default = {
             required: true,
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
-            }
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         responses: {
@@ -10993,8 +11102,16 @@ var keldrin_v1_default = {
             required: true,
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
-            }
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         responses: {
@@ -11028,8 +11145,16 @@ var keldrin_v1_default = {
             required: true,
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
-            }
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         responses: {
@@ -11230,8 +11355,16 @@ var keldrin_v1_default = {
             required: true,
             schema: {
               type: "string",
-              pattern: "^0x[0-9a-fA-F]{40}$"
-            }
+              anyOf: [
+                {
+                  pattern: "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  pattern: "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            description: "Token contract address (0x\u2026), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         responses: {
@@ -12608,6 +12741,86 @@ async function assetCorporateActions(db2, contract) {
   };
 }
 
+// src/api/helpErrors.ts
+var SYMBOL = /^[A-Za-z][A-Za-z0-9.]{0,11}$/;
+var PLACEHOLDER = /^(%7B|\{).*(%7D|\})$/i;
+var MCP_ENDPOINT = "POST https://usekeldrin.co/mcp";
+function isMcpGuess(p) {
+  if (p === "/mcp") return false;
+  return /^\/(api\/|v1\/)?(mcp|sse|a2a)(\/|:|$)/i.test(p) || /^\/messages?$/i.test(p);
+}
+function mcpWrongPath() {
+  return {
+    error: {
+      code: "WRONG_MCP_PATH",
+      message: "keldrin's MCP server has one endpoint: POST /mcp (Streamable HTTP, stateless JSON responses; no SSE stream)",
+      hint: `${MCP_ENDPOINT} with one JSON-RPC message, e.g. {"jsonrpc":"2.0","id":1,"method":"tools/list"}. Claude Code: claude mcp add --transport http keldrin https://usekeldrin.co/mcp. Local stdio: npx -y keldrin mcp`,
+      endpoint: "https://usekeldrin.co/mcp"
+    }
+  };
+}
+async function badAddress(db2, value, path) {
+  const base = { code: "BAD_ADDRESS", message: "contract must be a 0x-prefixed 20-byte address" };
+  let v = value;
+  try {
+    v = decodeURIComponent(value);
+  } catch {
+  }
+  if (PLACEHOLDER.test(value) || PLACEHOLDER.test(v)) {
+    return { error: { ...base, message: "{contract} is a placeholder from the docs: replace it with a token's contract address", hint: "GET /v1/assets lists every tracked token with its contract address" } };
+  }
+  if (SYMBOL.test(v)) {
+    const m = await findBySymbol(db2, v);
+    if (m && m !== "ambiguous") {
+      const parts = path.split("/");
+      const fixed = parts[1] === "v1" && parts[2] === "assets" && parts[3] === value ? [...parts.slice(0, 3), m.contract, ...parts.slice(4)].join("/") : null;
+      return {
+        error: {
+          ...base,
+          message: `"${m.given}" is a ticker; this route takes the token's contract address`,
+          hint: fixed ? `GET ${fixed}` : `use contract=${m.contract}`,
+          did_you_mean: { symbol: m.symbol, contract: m.contract, ...fixed ? { url: fixed } : {} }
+        }
+      };
+    }
+    const why = m === null ? "no tracked token has that ticker" : "more than one tracked token has that ticker";
+    return { error: { ...base, message: `"${v}" is not a contract address, and ${why}`, hint: "GET /v1/assets lists every tracked token with its contract address" } };
+  }
+  return { error: { ...base, hint: "GET /v1/assets lists every tracked token with its contract address" } };
+}
+async function lookupTicker(db2, value, decoded = false) {
+  let v = value;
+  if (!decoded) try {
+    v = decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+  if (!SYMBOL.test(v)) return null;
+  return findBySymbol(db2, v);
+}
+async function findBySymbol(db2, s) {
+  try {
+    const rows = (await db2.query(
+      "SELECT symbol, contract_address FROM assets WHERE chain_id=$1 AND identity_state='verified' AND (lower(symbol)=lower($2) OR lower(symbol)=lower($2)||'c') ORDER BY (lower(symbol)=lower($2)) DESC, symbol LIMIT 2",
+      [CHAIN_ID, s]
+    )).rows;
+    if (!rows.length) return null;
+    if (rows.length > 1 && rows[0].symbol.toLowerCase() === rows[1].symbol.toLowerCase()) return "ambiguous";
+    return { symbol: rows[0].symbol, contract: rows[0].contract_address, given: s };
+  } catch {
+    return null;
+  }
+}
+var V1_WORDS = /* @__PURE__ */ new Set(["assets", "asset", "actions", "events", "changes", "calendar", "pairs", "adoption", "market", "overview", "stats", "snapshot", "report", "stockid", "tokens", "token", "stocks", "stock", "prices", "price", "quote", "quotes", "nav", "dex", "risk", "earnings", "check", "search", "docs", "health", "mcp", "openapi", "symbols", "dividends", "splits", "corporate-actions", "corporate_actions", "news", "history"]);
+function notFoundKind(path) {
+  if (isMcpGuess(path)) return "(not found: MCP path)";
+  if (/\.(php|env|git|asp|aspx|cgi|bak|sql|ini|yml|yaml)\b|wp-|wordpress|xmlrpc|phpmyadmin|(^|\/)(admin|login|cgi-bin|\.git|\.env)(\/|$)/i.test(path)) return "(not found: scanner probe)";
+  if (/%7B|\{/i.test(path)) return "(not found: docs placeholder)";
+  const v1 = path.match(/^\/v1\/([^/]+)/);
+  if (v1) return V1_WORDS.has(v1[1].toLowerCase()) ? `(not found: /v1/${v1[1].toLowerCase()})` : "(not found: /v1/?)";
+  return "(not found: other)";
+}
+
 // src/api/risk.ts
 var RISK_METHOD = "risk-1";
 var sd = (r) => {
@@ -13901,8 +14114,10 @@ async function snapshot(db2, now = /* @__PURE__ */ new Date(), readRound = liveL
 }
 async function report(db2, token, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
   const t = token.trim();
-  if (!t || t.length > 64) return err(400, "TOKEN_REQUIRED", "pass ?token=<exact symbol or 0x contract address>, e.g. NVDAc");
-  const rows = (await db2.query(ADDR.test(t) ? "SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)" : "SELECT contract_address, symbol FROM assets WHERE symbol=$1", [t])).rows;
+  if (!t || t.length > 64) return err(400, "TOKEN_REQUIRED", "pass ?token=<ticker or 0x contract address>, e.g. NVDAc or NVDA");
+  const m = ADDR.test(t) ? null : await lookupTicker(db2, t, true);
+  if (m === "ambiguous") return err(409, "AMBIGUOUS_SYMBOL", `more than one tracked token has the ticker ${t.slice(0, 40)}`, "pass the contract address");
+  const rows = m ? [{ contract_address: m.contract, symbol: m.symbol }] : (await db2.query(ADDR.test(t) ? "SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)" : "SELECT contract_address, symbol FROM assets WHERE symbol=$1", [t])).rows;
   if (rows.length === 0) return err(404, "UNKNOWN_ASSET", `no tracked token ${t.slice(0, 64)}`, "GET /v1/assets lists tracked tokens");
   if (rows.length > 1) return err(409, "AMBIGUOUS_SYMBOL", `${rows.length} tokens use symbol ${t.slice(0, 40)}`, "pass the contract address");
   const a = rows[0];
@@ -13934,7 +14149,7 @@ async function report(db2, token, now = /* @__PURE__ */ new Date(), readRound = 
 
 // src/api/mcp.ts
 var PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-var tokenArg = { type: "string", description: "Token contract address (0x\u2026) or exact Coinbase symbol, e.g. NVDAc. Addresses are preferred." };
+var tokenArg = { type: "string", description: "Token contract address (0x\u2026) or ticker: NVDAc, nvdac or NVDA all work when they name exactly one identity-verified token. Addresses are preferred." };
 var ro = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
 var TOOLS = [
   { name: "check_asset", title: "Asset Check before acting on a token", description: "Start here. One call before an app or agent interacts with a tokenized stock: documented checks on verified records, each with result (pass/review/fail/unknown/info), reason code, timestamp and evidence: identity, issuance (tokens exist), official Chainlink NAV and its freshness, US market session, verified DEX price, NAV vs DEX gap (2% threshold), measured liquidity (2% depth; you decide what is enough), corporate actions within 7 days, multiplier. Plus a rule-based status: all_checks_passed / review_required / insufficient_information / verification_failed. Not advice and never a statement that a trade is safe; 'unknown' never means fine.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
@@ -13954,13 +14169,16 @@ var TOOLS = [
 var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var ADDR2 = /^0x[0-9a-fA-F]{40}$/;
 async function resolveToken(db2, token) {
-  if (typeof token !== "string" || !token.trim()) throw new ToolError("token is required (contract address or exact symbol)");
+  if (typeof token !== "string" || !token.trim()) throw new ToolError("token is required (contract address or ticker, e.g. NVDAc or NVDA)");
   const t = token.trim();
   if (ADDR2.test(t)) return t;
+  const r = await lookupTicker(db2, t, true);
+  if (r === "ambiguous") throw new ToolError(`more than one tracked token has the ticker ${t.slice(0, 40)}; pass the contract address`);
+  if (r) return r.contract;
   const m = (await db2.query("SELECT contract_address FROM assets WHERE symbol = $1", [t])).rows;
-  if (m.length === 0) throw new ToolError(`no token with exact symbol ${t.slice(0, 40)}; use list_assets or a contract address`);
   if (m.length > 1) throw new ToolError(`${m.length} tokens use symbol ${t.slice(0, 40)}; pass the contract address`);
-  return m[0].contract_address;
+  if (m.length === 1) return m[0].contract_address;
+  throw new ToolError(`no identity-verified token with the ticker ${t.slice(0, 40)}; use list_assets or a contract address`);
 }
 var ToolError = class extends Error {
 };
@@ -14367,76 +14585,6 @@ function campaignSvg() {
 async function campaignPng() {
   const { Resvg: Resvg3, fonts } = await assets();
   return new Resvg3(campaignSvg(), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
-}
-
-// src/api/helpErrors.ts
-var SYMBOL = /^[A-Za-z][A-Za-z0-9.]{0,11}$/;
-var PLACEHOLDER = /^(%7B|\{).*(%7D|\})$/i;
-var MCP_ENDPOINT = "POST https://usekeldrin.co/mcp";
-function isMcpGuess(p) {
-  if (p === "/mcp") return false;
-  return /^\/(api\/|v1\/)?(mcp|sse|a2a)(\/|:|$)/i.test(p) || /^\/messages?$/i.test(p);
-}
-function mcpWrongPath() {
-  return {
-    error: {
-      code: "WRONG_MCP_PATH",
-      message: "keldrin's MCP server has one endpoint: POST /mcp (Streamable HTTP, stateless JSON responses; no SSE stream)",
-      hint: `${MCP_ENDPOINT} with one JSON-RPC message, e.g. {"jsonrpc":"2.0","id":1,"method":"tools/list"}. Claude Code: claude mcp add --transport http keldrin https://usekeldrin.co/mcp. Local stdio: npx -y keldrin mcp`,
-      endpoint: "https://usekeldrin.co/mcp"
-    }
-  };
-}
-async function badAddress(db2, value, path) {
-  const base = { code: "BAD_ADDRESS", message: "contract must be a 0x-prefixed 20-byte address" };
-  let v = value;
-  try {
-    v = decodeURIComponent(value);
-  } catch {
-  }
-  if (PLACEHOLDER.test(value) || PLACEHOLDER.test(v)) {
-    return { error: { ...base, message: "{contract} is a placeholder from the docs: replace it with a token's contract address", hint: "GET /v1/assets lists every tracked token with its contract address" } };
-  }
-  if (SYMBOL.test(v)) {
-    const m = await findBySymbol(db2, v);
-    if (m && m !== "ambiguous") {
-      const parts = path.split("/");
-      const fixed = parts[1] === "v1" && parts[2] === "assets" && parts[3] === value ? [...parts.slice(0, 3), m.contract, ...parts.slice(4)].join("/") : null;
-      return {
-        error: {
-          ...base,
-          message: `"${m.given}" is a ticker; this route takes the token's contract address`,
-          hint: fixed ? `GET ${fixed}` : `use contract=${m.contract}`,
-          did_you_mean: { symbol: m.symbol, contract: m.contract, ...fixed ? { url: fixed } : {} }
-        }
-      };
-    }
-    const why = m === null ? "no tracked token has that ticker" : "more than one tracked token has that ticker";
-    return { error: { ...base, message: `"${v}" is not a contract address, and ${why}`, hint: "GET /v1/assets lists every tracked token with its contract address" } };
-  }
-  return { error: { ...base, hint: "GET /v1/assets lists every tracked token with its contract address" } };
-}
-async function findBySymbol(db2, s) {
-  try {
-    const rows = (await db2.query(
-      "SELECT symbol, contract_address FROM assets WHERE chain_id=$1 AND identity_state='verified' AND (lower(symbol)=lower($2) OR lower(symbol)=lower($2)||'c') ORDER BY (lower(symbol)=lower($2)) DESC, symbol LIMIT 2",
-      [CHAIN_ID, s]
-    )).rows;
-    if (!rows.length) return null;
-    if (rows.length > 1 && rows[0].symbol.toLowerCase() === rows[1].symbol.toLowerCase()) return "ambiguous";
-    return { symbol: rows[0].symbol, contract: rows[0].contract_address, given: s };
-  } catch {
-    return null;
-  }
-}
-var V1_WORDS = /* @__PURE__ */ new Set(["assets", "asset", "actions", "events", "changes", "calendar", "pairs", "adoption", "market", "overview", "stats", "snapshot", "report", "stockid", "tokens", "token", "stocks", "stock", "prices", "price", "quote", "quotes", "nav", "dex", "risk", "earnings", "check", "search", "docs", "health", "mcp", "openapi", "symbols", "dividends", "splits", "corporate-actions", "corporate_actions", "news", "history"]);
-function notFoundKind(path) {
-  if (isMcpGuess(path)) return "(not found: MCP path)";
-  if (/\.(php|env|git|asp|aspx|cgi|bak|sql|ini|yml|yaml)\b|wp-|wordpress|xmlrpc|phpmyadmin|(^|\/)(admin|login|cgi-bin|\.git|\.env)(\/|$)/i.test(path)) return "(not found: scanner probe)";
-  if (/%7B|\{/i.test(path)) return "(not found: docs placeholder)";
-  const v1 = path.match(/^\/v1\/([^/]+)/);
-  if (v1) return V1_WORDS.has(v1[1].toLowerCase()) ? `(not found: /v1/${v1[1].toLowerCase()})` : "(not found: /v1/?)";
-  return "(not found: other)";
 }
 
 // src/api/usage.ts
@@ -15005,7 +15153,11 @@ var ADDR6 = /^0x[0-9a-fA-F]{40}$/;
 var escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function send(res, status, body, type = "application/json", cacheOverride) {
   const cache3 = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
-  res.writeHead(status, { "content-type": type, "cache-control": cache3, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS" });
+  if (status >= 400) {
+    res.removeHeader("x-keldrin-resolved-symbol");
+    res.removeHeader("x-keldrin-resolved-contract");
+  }
+  res.writeHead(status, { "content-type": type, "cache-control": cache3, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
 var lastOverview = null;
@@ -15033,7 +15185,9 @@ Corporate-action records are derived from chain state and independently re-verif
 Records state what is unknown instead of guessing. Informational only: not an oracle, not advice.
 Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app serves the same API). A product of Somehow Internet. X: https://x.com/usekeldrin \xB7 Telegram: https://t.me/usekeldrin. The only official $KELD contract address is published at https://usekeldrin.co/token. Stock ID is not associated with any airdrop or financial reward.
 
-- GET /v1/events?status=predicted|verified_matched|late|confirmed_onchain&contract=0x... \u2014 one list of applied and upcoming corporate actions (ticker, event_type, status, confidence, expected_adjustment_date, multiplier_delta, sec_filing_url, quoted_text, onchain_tx)
+Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets/nvdac/dex, /v1/events?symbol=NVDA. A ticker is accepted only when it names exactly one identity-verified token (the response headers x-keldrin-resolved-symbol and x-keldrin-resolved-contract say which); otherwise 400 with the reason. Addresses stay the most precise input.
+
+- GET /v1/events?status=predicted|verified_matched|late|confirmed_onchain&contract=0x...&symbol=NVDA \u2014 one list of applied and upcoming corporate actions (ticker, event_type, status, confidence, expected_adjustment_date, multiplier_delta, sec_filing_url, quoted_text, onchain_tx)
 - GET /v1/changes?since=2026-11-27T00:00:00Z \u2014 events added or changed since a timestamp (poll this)
 - GET /v1/assets \u2014 tokens, identity checks, current multiplier (WAD), coverage_level (full | market | identity | unverified | unknown) and capabilities per token (full = verified NAV, risk, market context, corporate actions; DEX where verified pools exist)
 - GET /v1/assets/{contract}/corporate-actions \u2014 one token's verified dividends, splits and multiplier changes (multiplier and uiMultiplier before/after in WAD, effective time, announcement txs, evidence links). Balances never change; the multiplier does
@@ -15139,6 +15293,33 @@ async function handleRoute(db2, req, res) {
     if (req.method === "OPTIONS") return send(res, 204, "", "text/plain");
     const url = new URL(req.url ?? "/", "http://localhost");
     const p = url.pathname.replace(/\/+$/, "") || "/";
+    const toContract = async (v, decoded = false) => {
+      if (ADDR6.test(v)) return v;
+      const t = await lookupTicker(db2, v, decoded);
+      if (!t || t === "ambiguous") return null;
+      res.setHeader("x-keldrin-resolved-symbol", t.symbol);
+      res.setHeader("x-keldrin-resolved-contract", t.contract);
+      return t.contract;
+    };
+    const contractParam = async () => {
+      const c = url.searchParams.get("contract");
+      const s = url.searchParams.get("symbol");
+      let out = null;
+      if (c) {
+        out = await toContract(c, true);
+        if (!out) return { error: [400, await badAddress(db2, c, p)] };
+      }
+      if (s) {
+        const t = await toContract(s, true);
+        if (!t) {
+          const amb = await lookupTicker(db2, s, true) === "ambiguous";
+          return { error: amb ? [409, err3("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "query by contract address")] : [404, err3("UNKNOWN_SYMBOL", "no identity-verified token has that ticker", "GET /v1/assets lists every tracked token (symbol such as NVDAc, or NVDA)")] };
+        }
+        if (out && out.toLowerCase() !== t.toLowerCase()) return { error: [400, err3("CONFLICTING_TOKEN", "contract and symbol name different tokens", "send one of them")] };
+        out = t;
+      }
+      return { contract: out };
+    };
     const isMcp = p === "/mcp" && req.method === "POST";
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
@@ -15182,8 +15363,9 @@ async function handleRoute(db2, req, res) {
     if (p === "/mcp") return send(res, 405, err3("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
     if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
-      const contract = url.searchParams.get("contract");
-      if (contract && !ADDR6.test(contract)) return send(res, 400, await badAddress(db2, contract, p));
+      const cp = await contractParam();
+      if (cp.error) return send(res, cp.error[0], cp.error[1]);
+      const contract = cp.contract;
       const status = url.searchParams.get("status");
       if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err3("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
       let since = null;
@@ -15373,8 +15555,9 @@ async function handleRoute(db2, req, res) {
       }));
     }
     if (p === "/v1/calendar") {
-      const contract = url.searchParams.get("contract");
-      if (contract && !ADDR6.test(contract)) return send(res, 400, await badAddress(db2, contract, p));
+      const cp = await contractParam();
+      if (cp.error) return send(res, cp.error[0], cp.error[1]);
+      const contract = cp.contract;
       const state = url.searchParams.get("state");
       if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err3("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
       const snap = (await db2.query("SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY 2 DESC LIMIT 1")).rows[0];
@@ -15418,33 +15601,38 @@ async function handleRoute(db2, req, res) {
     }
     const ck = p.match(/^\/v1\/assets\/([^/]+)\/check$/);
     if (ck) {
-      if (!ADDR6.test(ck[1])) return send(res, 400, await badAddress(db2, ck[1], p));
-      const out = await assetCheck(db2, ck[1]);
+      const ckc = await toContract(ck[1]);
+      if (!ckc) return send(res, 400, await badAddress(db2, ck[1], p));
+      const out = await assetCheck(db2, ckc);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, "no-store");
     }
     const dm = p.match(/^\/v1\/assets\/([^/]+)\/dex$/);
     if (dm) {
-      if (!ADDR6.test(dm[1])) return send(res, 400, await badAddress(db2, dm[1], p));
-      const out = await liveDex(db2, dm[1]);
+      const dmc = await toContract(dm[1]);
+      if (!dmc) return send(res, 400, await badAddress(db2, dm[1], p));
+      const out = await liveDex(db2, dmc);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body, void 0, "no-store");
     }
     const cm = p.match(/^\/v1\/assets\/([^/]+)\/(market-context|corporate-actions)$/);
     if (cm) {
-      if (!ADDR6.test(cm[1])) return send(res, 400, await badAddress(db2, cm[1], p));
+      const cmc = await toContract(cm[1]);
+      if (!cmc) return send(res, 400, await badAddress(db2, cm[1], p));
       if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
-      const out = cm[2] === "market-context" ? await marketContext(db2, cm[1]) : await assetCorporateActions(db2, cm[1]);
+      const out = cm[2] === "market-context" ? await marketContext(db2, cmc) : await assetCorporateActions(db2, cmc);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body, void 0, cm[2] === "market-context" ? "no-store" : void 0);
     }
     const em = p.match(/^\/v1\/assets\/([^/]+)\/earnings$/);
     if (em) {
-      if (!ADDR6.test(em[1])) return send(res, 400, await badAddress(db2, em[1], p));
-      const out = await assetEarnings(db2, em[1]);
+      const emc = await toContract(em[1]);
+      if (!emc) return send(res, 400, await badAddress(db2, em[1], p));
+      const out = await assetEarnings(db2, emc);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const adm = p.match(/^\/v1\/assets\/([^/]+)\/adoption$/);
     if (adm) {
-      if (!ADDR6.test(adm[1])) return send(res, 400, await badAddress(db2, adm[1], p));
-      const out = await assetAdoption(db2, adm[1]);
+      const admc = await toContract(adm[1]);
+      if (!admc) return send(res, 400, await badAddress(db2, adm[1], p));
+      const out = await assetAdoption(db2, admc);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     if (p === "/v1/pairs" || p === "/v1/pairs/overview" || p === "/v1/adoption/leaderboard") {
@@ -15456,36 +15644,33 @@ async function handleRoute(db2, req, res) {
     }
     const rm = p.match(/^\/v1\/assets\/([^/]+)\/risk$/);
     if (rm) {
-      if (!ADDR6.test(rm[1])) return send(res, 400, await badAddress(db2, rm[1], p));
+      const rmc = await toContract(rm[1]);
+      if (!rmc) return send(res, 400, await badAddress(db2, rm[1], p));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
-      const out = await assetRisk(db2, rm[1]);
+      const out = await assetRisk(db2, rmc);
       return send(res, out.status, out.status === 200 ? meta(out.body) : out.body);
     }
     const nm = p.match(/^\/v1\/assets\/([^/]+)\/nav\/history$/);
     if (nm) {
-      if (!ADDR6.test(nm[1])) return send(res, 400, await badAddress(db2, nm[1], p));
+      const nmc = await toContract(nm[1]);
+      if (!nmc) return send(res, 400, await badAddress(db2, nm[1], p));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
-      const out = await navHistory(db2, nm[1], url.searchParams);
+      const out = await navHistory(db2, nmc, url.searchParams);
       const body = out.status === 200 ? { ...out.body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...out.body.meta } } : out.body;
       return send(res, out.status, body);
     }
     const am = p.match(/^\/v1\/assets\/([^/]+)$/);
     if (am) {
-      if (!ADDR6.test(am[1])) return send(res, 400, await badAddress(db2, am[1], p));
-      const row = (await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [am[1]])).rows[0];
-      if (!row) return send(res, 404, err3("UNKNOWN_ASSET", `no tracked asset ${am[1]}`, "GET /v1/assets lists tracked tokens"));
+      const amc = await toContract(am[1]);
+      if (!amc) return send(res, 400, await badAddress(db2, am[1], p));
+      const row = (await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [amc])).rows[0];
+      if (!row) return send(res, 404, err3("UNKNOWN_ASSET", `no tracked asset ${amc}`, "GET /v1/assets lists tracked tokens"));
       return send(res, 200, ok(row));
     }
     if (p === "/v1/actions") {
-      let contract = url.searchParams.get("contract");
-      const symbol = url.searchParams.get("symbol");
-      if (contract && !ADDR6.test(contract)) return send(res, 400, await badAddress(db2, contract, p));
-      if (!contract && symbol) {
-        const m = (await db2.query("SELECT contract_address FROM assets WHERE symbol = $1", [symbol])).rows;
-        if (m.length === 0) return send(res, 404, err3("UNKNOWN_SYMBOL", `no token with exact symbol ${symbol}`, "symbols are exact token symbols such as GOOGLc; prefer contract="));
-        if (m.length > 1) return send(res, 409, err3("AMBIGUOUS_SYMBOL", `${m.length} tokens use symbol ${symbol}`, "query by contract address"));
-        contract = m[0].contract_address;
-      }
+      const cp = await contractParam();
+      if (cp.error) return send(res, cp.error[0], cp.error[1]);
+      const contract = cp.contract;
       const limit = Number(url.searchParams.get("limit") ?? 50);
       if (!Number.isInteger(limit) || limit < 1 || limit > 200) return send(res, 400, err3("BAD_LIMIT", "limit must be an integer 1-200"));
       const rawCursor = url.searchParams.get("cursor");
