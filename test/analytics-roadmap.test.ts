@@ -40,7 +40,9 @@ test("roadmap.json: schema, proof for every shipped item, commit links only to t
       else assert.match(p.url, /^https:\/\/usekeldrin\.co\//);
     }
   }
-  for (const c of rm.items.filter((i: any) => i.column === "next" || i.column === "exploring")) assert.equal(c.approval, "proposed");
+  // exploring is never approved; next is proposed, or approved for a later month (status planned, with its DECISIONS.md date)
+  for (const c of rm.items.filter((i: any) => i.column === "exploring")) assert.equal(c.approval, "proposed");
+  for (const c of rm.items.filter((i: any) => i.column === "next")) assert.ok(c.approval === "proposed" || (c.approval === "approved" && c.status === "planned"), c.id);
   // changelog newest first, each tied to a shipped item with the same proof
   const dates = rm.changelog.map((c: any) => c.date);
   assert.deepEqual(dates, [...dates].sort().reverse());
