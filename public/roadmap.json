@@ -1,6 +1,6 @@
 {
  "schema_version": "roadmap-1",
- "updated_at": "2026-12-04T00:00:00Z",
+ "updated_at": "2026-12-09T00:00:00Z",
  "disclaimer": "Items under Building now, Next and Exploring are plans, not promises. Dates are targets. Proposed items are not approved.",
  "source": "https://github.com/danbuildss/Keldrin/blob/main/public/roadmap.json",
  "items": [
@@ -583,6 +583,58 @@
    "why": "Headline counts should not be read as a trend until the change between dates is explained.",
    "proof": [],
    "order": 3
+  },
+  {
+   "id": "rm-fee-log",
+   "title": "Monthly public log of what the creator fees funded",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-09",
+   "date": null,
+   "target": "Jan 2027",
+   "why": "After each month closes: what came in, what it paid for against the budget, and what shipped, with the transactions. The first log follows the first full month.",
+   "proof": [],
+   "order": 4
+  },
+  {
+   "id": "rm-grants-bounties",
+   "title": "Builder grants and verification bounties",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-09",
+   "date": null,
+   "target": null,
+   "why": "Grants for builders who ship work on or around keldrin; bounties for a confirmed finding, such as a wrong record or a stale check. Paid for the work or the finding, never for holding. Every payout appears in the monthly log.",
+   "proof": [],
+   "order": 5
+  },
+  {
+   "id": "rm-suggestions",
+   "title": "Open suggestions: what to look at next",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-09",
+   "date": null,
+   "target": null,
+   "why": "Anyone can suggest what keldrin looks at next and nominate builders. A suggestion guides the work; it does not bind it and it is not a vote.",
+   "proof": [],
+   "order": 6
+  },
+  {
+   "id": "rm-six-month-report",
+   "title": "Six-month report and the next plan",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-09",
+   "date": null,
+   "target": "May 2027",
+   "why": "Review what worked from December to May, publish it, and set the next plan.",
+   "proof": [],
+   "order": 7
   },
   {
    "id": "rm-robinhood",

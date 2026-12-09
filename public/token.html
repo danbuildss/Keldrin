@@ -91,7 +91,7 @@ details p{padding:0 0 16px;font-size:15px;line-height:1.6;color:#333}
 .disc{margin-top:48px;font-size:13px;color:var(--mute);max-width:780px;line-height:1.6}
 @media(max-width:860px){.hero{grid-template-columns:1fr;gap:28px;padding-top:36px}.truth div{grid-template-columns:1fr;gap:6px}}
 </style>
-<div class="sub"><div class="wrap"><a href="#official">Official address</a><a href="#not">What it is not</a><a href="#setup">Setup</a><a href="#fees">Fees</a><a href="#questions">Questions</a></div></div>
+<div class="sub"><div class="wrap"><a href="#official">Official address</a><a href="#not">What it is not</a><a href="#setup">Setup</a><a href="#fees">Fees</a><a href="#community">Grants and bounties</a><a href="#questions">Questions</a></div></div>
 <main>
 <div class="wrap hero">
   <div>
@@ -152,7 +152,7 @@ details p{padding:0 0 16px;font-size:15px;line-height:1.6;color:#333}
     <tr><td>Presale</td><td>None</td></tr>
     <tr><td>Trading fee</td><td>1% on buys and 1% on sells, after a short opening sniper-protection period when the fee is higher</td></tr>
     <tr><td>Fee split</td><td>Set onchain at launch: 100% of the fee goes to the creator side (keldrin). 0% is burned and 0% is paid to holders. <span data-launchtx></span></td></tr>
-    <tr><td>Holder payouts</td><td>None</td></tr>
+    <tr><td>Holder payouts</td><td>None. Grants and bounties pay for work or a confirmed finding, never for holding.</td></tr>
     <tr><td>Burns</td><td>None</td></tr>
     <tr><td>Buybacks</td><td>None</td></tr>
   </tbody></table></div>
@@ -167,6 +167,7 @@ details p{padding:0 0 16px;font-size:15px;line-height:1.6;color:#333}
     <div><b>15%</b><span>marketing and distribution<i class="bar" style="display:block;width:37.5%"></i></span></div>
     <div><b>15%</b><span>treasury and operational reserves<i class="bar" style="display:block;width:37.5%"></i></span></div>
   </div>
+  <p class="body">Verification bounties come out of the 40% for infrastructure and verification. Builder grants come out of the 30% for engineering and product. The split stays the same.</p>
   <div class="panel wallet"><span class="label">Project wallet</span><div class="addr" style="margin-top:8px" data-k="wallet"></div><div class="acts" data-acts="wallet"></div>
   <p class="body" style="font-size:14px;margin-top:12px">This is the one wallet that receives the creator fees. Holding $KELD gives no claim on the fees.</p></div>
 </section>
@@ -175,13 +176,23 @@ details p{padding:0 0 16px;font-size:15px;line-height:1.6;color:#333}
   <p class="body">After each month closes, we publish a log here: what came in, what it paid for against the budget, and what shipped. The first log comes after the first full month.</p>
 </section>
 
+<section class="sec2" id="community" aria-labelledby="ch"><h2 id="ch">Grants, bounties and suggestions.</h2>
+  <p class="body">None of these is open yet. We will share how each one works when it is ready.</p>
+  <div class="truth">
+    <div><s>BUILDER GRANTS.</s><p><b>For the work.</b> Creator fees may fund builders who ship work on or around keldrin. A grant is for the work, not for holding $KELD.</p></div>
+    <div><s>VERIFICATION BOUNTIES.</s><p><b>For the finding.</b> Creator fees may fund a confirmed finding, such as a wrong record or a stale check. A bounty is for the finding, not for holding $KELD.</p></div>
+    <div><s>SUGGESTIONS.</s><p><b>Open to anyone.</b> Anyone, holder or not, can suggest what we look at next and nominate builders. A suggestion guides the work. It does not bind it, and it is not a vote.</p></div>
+  </div>
+  <p class="body">Anything the fees pay out will be in the monthly log.</p>
+</section>
+
 <section class="sec2" id="questions" aria-labelledby="qh"><h2 id="qh">Questions.</h2>
   <div style="margin-top:18px">
   <details><summary>Do I need $KELD to use keldrin?</summary><p>No. The data stays free. The token is optional.</p></details>
   <details><summary>What is the official contract address?</summary><p>The one shown on this page: <span class="addr" data-k="ca"></span>. It is the same in the @usekeldrin launch Article and in Dan's post from @danbuildss. Any other address is fake.</p></details>
   <details><summary>Where do the creator fees go?</summary><p>To one dedicated project wallet, shown on this page. They fund keldrin under the budget above: 40% infrastructure and verification, 30% engineering and product, 15% marketing and distribution, 15% treasury and operational reserves.</p></details>
   <details><summary>Is there a team allocation?</summary><p>No. The full supply goes into a locked pool. There is no team allocation and no presale.</p></details>
-  <details><summary>Does holding $KELD give me anything?</summary><p>Holding $KELD gives no claim on the creator fees and no ownership in keldrin. There is no utility.</p></details>
+  <details><summary>Does holding $KELD give me anything?</summary><p>Holding $KELD gives no claim on the creator fees and no ownership in keldrin. There is no utility. Builder grants and verification bounties pay for work or a confirmed finding, never for holding, and anyone can make a suggestion, holder or not.</p></details>
   <details><summary>What if I see another $KELD token?</summary><p>Treat it as fake unless its full address matches this page, character by character.</p></details>
   </div>
   <p class="disc">This is not financial advice. $KELD is not equity, a security or a stock, and it is not a promise of returns. Tokens can lose all their value. Do your own research.</p>

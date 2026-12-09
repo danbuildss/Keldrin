@@ -118,6 +118,12 @@ test("token page: addresses only in the constants block, empty or malformed show
   for (const bad of [/fair launch/i, /TSLAc/, /partnership/i, /yield/i, /dividend/i, /cccc/i, /\bprice\b/i, /market cap/i, /perk/i, /no official token/i]) assert.doesNotMatch(visible, bad, String(bad));
   assert.match(visible, /The data stays free\. The token is optional\./);
   assert.match(visible, /after a short opening sniper-protection period/);
+  // 2026-12-09: grants and bounties pay for work, never for holding; suggestions are open to anyone, so holding unlocks nothing
+  assert.match(visible, /A grant is for the work, not for holding \$KELD\./);
+  assert.match(visible, /A bounty is for the finding, not for holding \$KELD\./);
+  assert.match(visible, /Anyone, holder or not, can suggest/);
+  assert.match(visible, /it is not a vote/);
+  assert.doesNotMatch(visible, /only holders/i);
 });
 
 test("menu: five top-level items (Stock ID, Product, Developers, Research, Pricing); every page link still reachable", () => {
