@@ -140,7 +140,7 @@ footer{position:relative;overflow:hidden;background:var(--ink);color:rgba(255,25
 footer .glow{position:absolute;left:50%;bottom:-38%;width:max(1100px,120vw);transform:translateX(-50%);z-index:-2;filter:blur(26px) saturate(1.2);opacity:.85;pointer-events:none}
 footer::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(11,11,15,.55) 1px,transparent 1px),linear-gradient(90deg,rgba(11,11,15,.55) 1px,transparent 1px);background-size:6px 6px}
 footer::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,var(--ink) 0%,rgba(11,11,15,.55) 55%,rgba(11,11,15,.25) 100%)}
-footer .cols{display:grid;grid-template-columns:1.4fr repeat(3,1fr) 1.6fr;gap:28px}
+footer .cols{display:grid;grid-template-columns:1.3fr repeat(4,1fr) 1.6fr;gap:24px}
 footer h5{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:rgba(255,255,255,.5);text-transform:uppercase;margin-bottom:12px}
 footer .cols a{display:block;font-size:13.5px;color:rgba(255,255,255,.78);line-height:2}
 footer .cols a:hover{color:#fff}
@@ -162,7 +162,7 @@ footer .socials .soc{display:inline-flex;line-height:1}
 .rv{opacity:0;transform:translateY(22px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
 .rv.in{opacity:1;transform:none}
 @media(max-width:900px){.hero .grid{grid-template-columns:minmax(0,1fr)}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}.nums div{border-right:0;border-bottom:1px solid var(--line)}.nums div:nth-child(odd){border-right:1px solid var(--line)}.nums div:last-child{grid-column:1/-1;border-bottom:0;border-right:0}
-  .doors,.cov,.more .cards{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg)}footer .cols{grid-template-columns:1fr 1fr}footer .cols>div:last-child{grid-column:1/-1}}
+  .doors,.cov,.more .cards{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg)}footer .cols{grid-template-columns:1fr 1fr}footer .cols>div:first-child,footer .cols>div:last-child{grid-column:1/-1}}
 @media(max-width:560px){section.s{padding:64px 0}.hero{padding-top:40px}.answer{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.answer div:last-child{grid-column:1/-1}.portal{padding:96px 0 90px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv,.steps li,.answer{opacity:1!important;transform:none!important}html{scroll-behavior:auto}}
 </style>
@@ -263,9 +263,10 @@ footer .socials .soc{display:inline-flex;line-height:1}
 <div class="wrap">
   <div class="cols">
     <div><a class="brand" href="/"><svg style="color:#fff"><use href="#logo"/></svg>keldrin</a><p style="font-size:12.5px;margin-top:10px;line-height:1.5">Know a tokenized stock is real before you act on it. The verified record for tokenized stocks on Base.</p><div class="socials"><a class="soc" href="https://x.com/usekeldrin" target="_blank" rel="noopener" aria-label="keldrin on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a class="soc" href="https://t.me/usekeldrin" target="_blank" rel="noopener" aria-label="keldrin community on Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg></a></div></div>
-    <div><h5>Product</h5><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/agents">MCP for agents</a><a href="/stockid">Stock ID</a><a href="/research">Research</a><a href="https://www.npmjs.com/package/keldrin" target="_blank" rel="noopener">CLI on npm</a><a href="/token">Token</a></div>
-    <div><h5>Developers</h5><a href="/docs">Documentation</a><a href="/docs#api">API reference</a><a href="/openapi.json">OpenAPI</a><a href="/llms.txt">llms.txt (for agents)</a><a href="/health">Status</a></div>
-    <div><h5>Company</h5><a href="/contact">Contact and partnerships</a><a href="/transparency">Transparency</a><a href="/legal">Privacy and terms</a></div>
+    <div><h5>Product</h5><a href="/explorer">Explorer</a><a href="/adoption">Adoption</a><a href="/stockid">Stock ID</a><a href="/research">Research</a></div>
+    <div><h5>Developers</h5><a href="/docs">Docs</a><a href="/agents">Agents (MCP)</a><a href="/playground">Playground</a><a href="/health">API status</a><a href="/openapi.json">OpenAPI</a><a href="/llms.txt">llms.txt</a><a href="https://www.npmjs.com/package/keldrin" target="_blank" rel="noopener">CLI on npm</a></div>
+    <div><h5>Trust</h5><a href="/verification">Verification</a><a href="/transparency">Transparency</a><a href="/analytics">Analytics</a><a href="/roadmap">Roadmap</a></div>
+    <div><h5>Company</h5><a href="/token">Token</a><a href="/contact">Contact</a><a href="/legal">Privacy and terms</a></div>
     <div><h5>Feedback</h5>
       <form class="fb" id="fb" novalidate>
         <input name="email" type="email" placeholder="Email" required maxlength="200" autocomplete="email" aria-label="Email">
