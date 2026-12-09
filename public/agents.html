@@ -144,7 +144,7 @@ node mcp-demo.mjs</code></pre>
 <footer id="foot"></footer>
 <script type="module">
 import { $, esc, getJson, nav, copyButtons } from "/site.js";
-nav("Agents");
+nav("Agents (MCP)");
 document.querySelectorAll("main code, main p").forEach((el) => { if (el.innerHTML.includes("BASE/")) el.innerHTML = el.innerHTML.replaceAll("BASE/", location.origin + "/"); });
 copyButtons();
 const rpc = (method, params) => getJson("/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, ...(params ? { params } : {}) }) });
