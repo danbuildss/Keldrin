@@ -62,6 +62,16 @@ export async function badAddress(db: PGlite, value: string, path: string): Promi
   return { error: { ...base, hint: "GET /v1/assets lists every tracked token with its contract address" } };
 }
 
+/** Ticker lookup (founder, 2026-12-09: "let NVDA or NVDAc work anywhere a contract address works"). A ticker is
+ *  accepted only when it names exactly one identity-verified token; anything else (unknown, ambiguous, malformed)
+ *  returns null or "ambiguous" and the caller must send an address. Fail closed: never a guess. */
+export async function lookupTicker(db: PGlite, value: string): Promise<{ symbol: string; contract: string; given: string } | "ambiguous" | null> {
+  let v = value;
+  try { v = decodeURIComponent(value); } catch { return null; }
+  if (!SYMBOL.test(v)) return null;
+  return findBySymbol(db, v);
+}
+
 /** A verified token by ticker, tolerant of case and of a missing trailing "c" (NVDA → NVDAc). */
 async function findBySymbol(db: PGlite, s: string): Promise<{ symbol: string; contract: string; given: string } | "ambiguous" | null> {
   try {

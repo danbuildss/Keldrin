@@ -140,14 +140,14 @@ test("helpful errors: a ticker gets its contract address, a docs placeholder and
     await upsertAsset(db, asset("0xb200000000000000000000000000000000000001", "DUPc"));
     await upsertAsset(db, asset("0xb200000000000000000000000000000000000002", "DUPc"));
     const sym = (await db.query<{ symbol: string }>("SELECT symbol FROM assets WHERE lower(contract_address)=lower($1)", [GOOGL])).rows[0].symbol;
+    // ticker lookup (founder, 2026-12-09): a ticker that names exactly one verified token works like its address
+    const byAddr = await get(`/v1/assets/${GOOGL}`);
     for (const given of [sym, sym.toLowerCase(), sym.replace(/c$/, "")]) {
-      const r = await get(`/v1/assets/${given}/check`);
-      assert.equal(r.status, 400, given);
-      assert.equal(r.body.error.code, "BAD_ADDRESS");
-      assert.equal(r.body.error.did_you_mean.contract.toLowerCase(), GOOGL.toLowerCase(), given);
-      assert.equal(r.body.error.did_you_mean.url, `/v1/assets/${r.body.error.did_you_mean.contract}/check`);
+      const r = await get(`/v1/assets/${given}`);
+      assert.equal(r.status, 200, given);
+      assert.equal(r.body.data.contract_address.toLowerCase(), GOOGL.toLowerCase(), given);
+      assert.deepEqual(r.body.data, byAddr.body.data, given);
     }
-    assert.equal((await get(`/v1/events?contract=${sym}`)).body.error.did_you_mean.contract.toLowerCase(), GOOGL.toLowerCase());
     const amb = (await get("/v1/assets/DUPc/risk")).body.error;
     assert.equal(amb.did_you_mean, undefined, "two tokens share the ticker: no guess");
     assert.match(amb.message, /more than one/);
@@ -163,9 +163,6 @@ test("helpful errors: a ticker gets its contract address, a docs placeholder and
     }
     assert.notEqual(((await (await fetch(base + "/mcp-demo.mjs")).json()) as any).error.code, "WRONG_MCP_PATH");
     assert.notEqual(((await (await fetch(base + "/.well-known/mcp.json")).json()) as any).error.code, "WRONG_MCP_PATH");
-    // a ticker in a query parameter: the address, but never a rewritten URL
-    const q = (await get(`/v1/events?contract=${sym}`)).body.error.did_you_mean;
-    assert.equal(q.url, undefined);
     // the real endpoint is untouched
     assert.equal((await fetch(base + "/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }), headers: { "content-type": "application/json" } })).status, 200);
     assert.equal((await get(`/v1/assets/${GOOGL}`)).status, 200);
@@ -242,6 +239,60 @@ test("calendar serves only CONFIRMED entries from the latest snapshot, filterabl
     assert.equal((await get("/v1/calendar?state=soon")).body.error.code, "BAD_STATE");
     assert.equal((await get("/v1/calendar?contract=0x1")).body.error.code, "BAD_ADDRESS");
     await assert.rejects(db.query("DELETE FROM calendar_entries"), /append-only/);
+  } finally {
+    srv.close();
+    await db.close();
+  }
+});
+
+test("ticker lookup: NVDAc, nvdac and NVDA work wherever an address does, only for one identity-verified token", async () => {
+  const { db, srv } = await setup();
+  const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+  try {
+    const UNV = "0xb200000000000000000000000000000000000009";
+    await upsertAsset(db, { ...asset(UNV, "FAKEc"), identity_state: "mismatch" as never });
+    const ins = await insertRecord(db, structuredClone(fx.record));
+    await insertReview(db, review({ ...fx.record, revision: 1 }, ins.hash, "CONFIRMED", "r9"));
+    // path segment: same answer as the address, and the response says which token the ticker resolved to
+    for (const t of ["GOOGLc", "googlc", "GOOGL", "googl"]) {
+      const r = await fetch(`${base}/v1/assets/${t}/corporate-actions`);
+      assert.equal(r.status, 200, t);
+      assert.equal(r.headers.get("x-keldrin-resolved-symbol"), "GOOGLc", t);
+      assert.equal(r.headers.get("x-keldrin-resolved-contract")?.toLowerCase(), GOOGL.toLowerCase(), t);
+      assert.match(r.headers.get("access-control-expose-headers") ?? "", /x-keldrin-resolved-contract/);
+    }
+    const byAddr = await fetch(`${base}/v1/assets/${GOOGL}/corporate-actions`);
+    assert.equal(byAddr.headers.get("x-keldrin-resolved-symbol"), null, "an address needs no resolution");
+    // query parameters: symbol= and a ticker in contract= both filter; before, symbol= on /v1/events was ignored
+    const all = (await (await fetch(`${base}/v1/actions`)).json()) as any;
+    for (const q of ["symbol=GOOGL", "symbol=googlc", "contract=GOOGLc", `contract=${GOOGL}&symbol=GOOGL`]) {
+      const r = (await (await fetch(`${base}/v1/actions?${q}`)).json()) as any;
+      assert.equal(r.data.length, all.data.length, q);
+    }
+    for (const route of ["/v1/events", "/v1/changes?since=2020-01-01T00:00:00Z", "/v1/calendar"]) {
+      const sep = route.includes("?") ? "&" : "?";
+      assert.equal((await fetch(`${base}${route}${sep}symbol=GOOGL`)).status, 200, route);
+      assert.equal((await fetch(`${base}${route}${sep}symbol=NOPE`)).status, 404, route);
+    }
+    // fail closed: unknown, unverified, ambiguous, conflicting
+    assert.equal((await fetch(`${base}/v1/assets/NOPE/check`)).status, 400);
+    assert.equal((await fetch(`${base}/v1/assets/FAKEc/check`)).status, 400, "an unverified token is never resolved by ticker");
+    assert.equal((await fetch(`${base}/v1/events?symbol=FAKEc`)).status, 404);
+    await upsertAsset(db, asset("0xb200000000000000000000000000000000000001", "DUPc"));
+    await upsertAsset(db, asset("0xb200000000000000000000000000000000000002", "DUPc"));
+    assert.equal((await fetch(`${base}/v1/events?symbol=DUP`)).status, 409);
+    assert.equal((await fetch(`${base}/v1/assets/DUP/dex`)).status, 400);
+    const conflict = await fetch(`${base}/v1/events?contract=0xb200000000000000000000000000000000000001&symbol=GOOGL`);
+    assert.equal(conflict.status, 400);
+    assert.equal(((await conflict.json()) as any).error.code, "CONFLICTING_TOKEN");
+    // MCP takes the same tickers
+    const mcp = async (token: string) => (await (await fetch(`${base}/mcp`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_corporate_actions", arguments: { token } } }) })).json()) as any;
+    assert.notEqual((await mcp("GOOGL")).result.isError, true);
+    // an exact registry symbol keeps its earlier MCP behaviour (check_asset then reports the failed identity);
+    // the lenient forms never reach an unverified token
+    assert.equal((await mcp("FAKE")).result.isError, true);
+    assert.equal((await mcp("fakec")).result.isError, true);
+    assert.equal((await mcp("DUP")).result.isError, true);
   } finally {
     srv.close();
     await db.close();

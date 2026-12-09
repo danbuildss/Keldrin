@@ -1,3 +1,4 @@
+import { lookupTicker } from "./helpErrors.ts";
 import type { PGlite } from "@electric-sql/pglite";
 import { assetCorporateActions } from "./assetActions.ts";
 import { navHistory } from "./nav.ts";
@@ -17,7 +18,7 @@ import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialU
 // serves (verified data only, the same fail-closed rules and the same NAV switch). No sessions, no state.
 
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-const tokenArg = { type: "string", description: "Token contract address (0x…) or exact Coinbase symbol, e.g. NVDAc. Addresses are preferred." };
+const tokenArg = { type: "string", description: "Token contract address (0x…) or ticker: NVDAc, nvdac or NVDA all work when they name exactly one identity-verified token. Addresses are preferred." };
 const ro = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
 
 export const TOOLS = [
@@ -42,13 +43,17 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
 
 async function resolveToken(db: PGlite, token: unknown): Promise<string> {
-  if (typeof token !== "string" || !token.trim()) throw new ToolError("token is required (contract address or exact symbol)");
+  if (typeof token !== "string" || !token.trim()) throw new ToolError("token is required (contract address or ticker, e.g. NVDAc or NVDA)");
   const t = token.trim();
   if (ADDR.test(t)) return t;
   const m = (await db.query<{ contract_address: string }>("SELECT contract_address FROM assets WHERE symbol = $1", [t])).rows;
-  if (m.length === 0) throw new ToolError(`no token with exact symbol ${t.slice(0, 40)}; use list_assets or a contract address`);
   if (m.length > 1) throw new ToolError(`${m.length} tokens use symbol ${t.slice(0, 40)}; pass the contract address`);
-  return m[0].contract_address;
+  if (m.length === 1) return m[0].contract_address;
+  // the same ticker lookup as the REST API: case-insensitive, NVDA → NVDAc, identity-verified tokens only, never a guess
+  const r = await lookupTicker(db, t);
+  if (r === "ambiguous") throw new ToolError(`more than one tracked token has the ticker ${t.slice(0, 40)}; pass the contract address`);
+  if (!r) throw new ToolError(`no identity-verified token with the ticker ${t.slice(0, 40)}; use list_assets or a contract address`);
+  return r.contract;
 }
 class ToolError extends Error {}
 

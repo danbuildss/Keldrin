@@ -57,6 +57,7 @@ nav("Playground");
 const BASE = location.origin;
 // Allowlist: only keldrin's own free, read-only routes. No server-side proxy, so no other host can be reached.
 const EPS = [
+  { id: "check", label: "Asset Check: every documented check on one token in one call", path: (c) => `/v1/assets/${c}/check`, token: true },
   { id: "market-context", label: "Market context: session, live NAV, freshness, DEX gap", path: (c) => `/v1/assets/${c}/market-context`, token: true },
   { id: "nav-daily", label: "NAV history: official daily closes with round ids", path: (c, f) => `/v1/assets/${c}/nav/history?interval=daily&from=${f}`, token: true, from: true },
   { id: "nav-round", label: "NAV history: every official round (paged)", path: (c) => `/v1/assets/${c}/nav/history?interval=round&limit=20`, token: true },

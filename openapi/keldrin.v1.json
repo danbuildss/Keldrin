@@ -91,8 +91,16 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
-            }
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         "responses": {
@@ -151,15 +159,24 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
-            }
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           },
           {
             "name": "symbol",
             "in": "query",
-            "description": "Exact token symbol (e.g. GOOGLc). Prefer contract.",
+            "description": "Ticker such as NVDAc or NVDA (case-insensitive; identity-verified tokens only). 404 UNKNOWN_SYMBOL if none, 409 AMBIGUOUS_SYMBOL if more than one; 400 CONFLICTING_TOKEN if contract names a different token.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
             }
           },
           {
@@ -367,7 +384,24 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "description": "Ticker such as NVDAc or NVDA (case-insensitive; identity-verified tokens only). 404 UNKNOWN_SYMBOL if none, 409 AMBIGUOUS_SYMBOL if more than one; 400 CONFLICTING_TOKEN if contract names a different token.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
             }
           },
           {
@@ -431,7 +465,24 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "description": "Ticker such as NVDAc or NVDA (case-insensitive; identity-verified tokens only). 404 UNKNOWN_SYMBOL if none, 409 AMBIGUOUS_SYMBOL if more than one; 400 CONFLICTING_TOKEN if contract names a different token.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
             }
           },
           {
@@ -527,7 +578,24 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "description": "Ticker such as NVDAc or NVDA (case-insensitive; identity-verified tokens only). 404 UNKNOWN_SYMBOL if none, 409 AMBIGUOUS_SYMBOL if more than one; 400 CONFLICTING_TOKEN if contract names a different token.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
             }
           },
           {
@@ -604,8 +672,16 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
-            }
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           },
           {
             "name": "interval",
@@ -912,8 +988,16 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
-            }
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         "responses": {
@@ -964,8 +1048,16 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
-            }
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         "responses": {
@@ -1006,8 +1098,16 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
-            }
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         "responses": {
@@ -1785,8 +1885,16 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
-            }
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         "responses": {
@@ -1844,8 +1952,16 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
-            }
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         "responses": {
@@ -1879,8 +1995,16 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
-            }
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         "responses": {
@@ -2081,8 +2205,16 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^0x[0-9a-fA-F]{40}$"
-            }
+              "anyOf": [
+                {
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9.]{0,11}$"
+                }
+              ]
+            },
+            "description": "Token contract address (0x…), or a ticker such as NVDAc, nvdac or NVDA. A ticker is accepted only when it names exactly one identity-verified token; the response then carries x-keldrin-resolved-symbol and x-keldrin-resolved-contract headers. Otherwise 400 BAD_ADDRESS with a hint. Addresses are preferred."
           }
         ],
         "responses": {

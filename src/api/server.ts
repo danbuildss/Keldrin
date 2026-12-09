@@ -14,7 +14,7 @@ import { assetCheck } from "./assetCheck.ts";
 import { campaignPng, cardPng, stockId } from "./stockid.ts";
 import { stockIdEvent } from "./usage.ts";
 import { clientKind, clientName, logRequest, routeTemplate, usageSummary } from "./usage.ts";
-import { badAddress, isMcpGuess, mcpWrongPath } from "./helpErrors.ts";
+import { badAddress, isMcpGuess, lookupTicker, mcpWrongPath } from "./helpErrors.ts";
 import { submitContact, submitFeedback } from "./feedback.ts";
 import { overview, stats } from "./stats.ts";
 import { analytics } from "./analytics.ts";
@@ -37,7 +37,7 @@ const ADDR = /^0x[0-9a-fA-F]{40}$/;
 const escHtml = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 function send(res: ServerResponse, status: number, body: Json | string, type = "application/json", cacheOverride?: string) {
   const cache = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
-  res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS" });
+  res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
 
@@ -69,7 +69,9 @@ Corporate-action records are derived from chain state and independently re-verif
 Records state what is unknown instead of guessing. Informational only: not an oracle, not advice.
 Home: https://usekeldrin.co (the previous address https://keldrin.vercel.app serves the same API). A product of Somehow Internet. X: https://x.com/usekeldrin · Telegram: https://t.me/usekeldrin. The only official $KELD contract address is published at https://usekeldrin.co/token. Stock ID is not associated with any airdrop or financial reward.
 
-- GET /v1/events?status=predicted|verified_matched|late|confirmed_onchain&contract=0x... — one list of applied and upcoming corporate actions (ticker, event_type, status, confidence, expected_adjustment_date, multiplier_delta, sec_filing_url, quoted_text, onchain_tx)
+Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets/nvdac/dex, /v1/events?symbol=NVDA. A ticker is accepted only when it names exactly one identity-verified token (the response headers x-keldrin-resolved-symbol and x-keldrin-resolved-contract say which); otherwise 400 with the reason. Addresses stay the most precise input.
+
+- GET /v1/events?status=predicted|verified_matched|late|confirmed_onchain&contract=0x...&symbol=NVDA — one list of applied and upcoming corporate actions (ticker, event_type, status, confidence, expected_adjustment_date, multiplier_delta, sec_filing_url, quoted_text, onchain_tx)
 - GET /v1/changes?since=2026-11-27T00:00:00Z — events added or changed since a timestamp (poll this)
 - GET /v1/assets — tokens, identity checks, current multiplier (WAD), coverage_level (full | market | identity | unverified | unknown) and capabilities per token (full = verified NAV, risk, market context, corporate actions; DEX where verified pools exist)
 - GET /v1/assets/{contract}/corporate-actions — one token's verified dividends, splits and multiplier changes (multiplier and uiMultiplier before/after in WAD, effective time, announcement txs, evidence links). Balances never change; the multiplier does
@@ -175,6 +177,36 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (req.method === "OPTIONS") return send(res, 204, "", "text/plain");
     const url = new URL(req.url ?? "/", "http://localhost");
     const p = url.pathname.replace(/\/+$/, "") || "/";
+    // Ticker lookup: an address passes through; a ticker that names exactly one identity-verified token becomes its
+    // contract (and the response says so in x-keldrin-resolved-*); anything else is null and the caller gets 400.
+    const toContract = async (v: string): Promise<string | null> => {
+      if (ADDR.test(v)) return v;
+      const t = await lookupTicker(db, v);
+      if (!t || t === "ambiguous") return null;
+      res.setHeader("x-keldrin-resolved-symbol", t.symbol);
+      res.setHeader("x-keldrin-resolved-contract", t.contract);
+      return t.contract;
+    };
+    // contract= and symbol= query parameters (either may be a ticker or an address); both given must name one token
+    const contractParam = async (): Promise<{ contract: string | null; error?: undefined } | { error: [number, Json] }> => {
+      const c = url.searchParams.get("contract");
+      const s = url.searchParams.get("symbol");
+      let out: string | null = null;
+      if (c) {
+        out = await toContract(c);
+        if (!out) return { error: [400, await badAddress(db, c, p)] };
+      }
+      if (s) {
+        const t = await toContract(s);
+        if (!t) {
+          const amb = (await lookupTicker(db, s)) === "ambiguous";
+          return { error: amb ? [409, err("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "query by contract address")] : [404, err("UNKNOWN_SYMBOL", "no identity-verified token has that ticker", "GET /v1/assets lists every tracked token (symbol such as NVDAc, or NVDA)")] };
+        }
+        if (out && out.toLowerCase() !== t.toLowerCase()) return { error: [400, err("CONFLICTING_TOKEN", "contract and symbol name different tokens", "send one of them")] };
+        out = t;
+      }
+      return { contract: out };
+    };
     // Non-GET routes: the remote MCP endpoint (JSON-RPC over POST; every tool is read-only) and the website feedback form.
     const isMcp = p === "/mcp" && req.method === "POST";
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
@@ -223,8 +255,9 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
 
     if (p === "/v1/events" || p === "/v1/changes") {
-      const contract = url.searchParams.get("contract");
-      if (contract && !ADDR.test(contract)) return send(res, 400, await badAddress(db, contract, p));
+      const cp = await contractParam();
+      if (cp.error) return send(res, cp.error[0], cp.error[1]);
+      const contract = cp.contract;
       const status = url.searchParams.get("status");
       if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
       let since: number | null = null;
@@ -418,8 +451,9 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
 
     if (p === "/v1/calendar") {
-      const contract = url.searchParams.get("contract");
-      if (contract && !ADDR.test(contract)) return send(res, 400, await badAddress(db, contract, p));
+      const cp = await contractParam();
+      if (cp.error) return send(res, cp.error[0], cp.error[1]);
+      const contract = cp.contract;
       const state = url.searchParams.get("state");
       if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
       const snap = (await db.query<{ snapshot_id: string; as_of: string }>("SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY 2 DESC LIMIT 1")).rows[0];
@@ -467,33 +501,38 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     // Asset Check (strategy v2 Phase 4): documented pre-execution checks composed from verified answers; read live, never cached
     const ck = p.match(/^\/v1\/assets\/([^/]+)\/check$/);
     if (ck) {
-      if (!ADDR.test(ck[1])) return send(res, 400, await badAddress(db, ck[1], p));
-      const out = await assetCheck(db, ck[1]);
+      const ckc = await toContract(ck[1]);
+      if (!ckc) return send(res, 400, await badAddress(db, ck[1], p));
+      const out = await assetCheck(db, ckc);
       return send(res, out.status, out.status === 200 ? withMeta(out.body as Json) : (out.body as Json), undefined, "no-store");
     }
     const dm = p.match(/^\/v1\/assets\/([^/]+)\/dex$/);
     if (dm) {
-      if (!ADDR.test(dm[1])) return send(res, 400, await badAddress(db, dm[1], p));
-      const out = await liveDex(db, dm[1]);
+      const dmc = await toContract(dm[1]);
+      if (!dmc) return send(res, 400, await badAddress(db, dm[1], p));
+      const out = await liveDex(db, dmc);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json), undefined, "no-store"); // live onchain read
     }
     const cm = p.match(/^\/v1\/assets\/([^/]+)\/(market-context|corporate-actions)$/);
     if (cm) {
-      if (!ADDR.test(cm[1])) return send(res, 400, await badAddress(db, cm[1], p));
+      const cmc = await toContract(cm[1]);
+      if (!cmc) return send(res, 400, await badAddress(db, cm[1], p));
       if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
-      const out = cm[2] === "market-context" ? await marketContext(db, cm[1]) : await assetCorporateActions(db, cm[1]);
+      const out = cm[2] === "market-context" ? await marketContext(db, cmc) : await assetCorporateActions(db, cmc);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json), undefined, cm[2] === "market-context" ? "no-store" : undefined);
     }
     const em = p.match(/^\/v1\/assets\/([^/]+)\/earnings$/);
     if (em) {
-      if (!ADDR.test(em[1])) return send(res, 400, await badAddress(db, em[1], p));
-      const out = await assetEarnings(db as never, em[1]);
+      const emc = await toContract(em[1]);
+      if (!emc) return send(res, 400, await badAddress(db, em[1], p));
+      const out = await assetEarnings(db as never, emc);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json));
     }
     const adm = p.match(/^\/v1\/assets\/([^/]+)\/adoption$/);
     if (adm) {
-      if (!ADDR.test(adm[1])) return send(res, 400, await badAddress(db, adm[1], p));
-      const out = await assetAdoption(db, adm[1]);
+      const admc = await toContract(adm[1]);
+      if (!admc) return send(res, 400, await badAddress(db, adm[1], p));
+      const out = await assetAdoption(db, admc);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json));
     }
     if (p === "/v1/pairs" || p === "/v1/pairs/overview" || p === "/v1/adoption/leaderboard") {
@@ -506,38 +545,35 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     const rm = p.match(/^\/v1\/assets\/([^/]+)\/risk$/);
     if (rm) {
-      if (!ADDR.test(rm[1])) return send(res, 400, await badAddress(db, rm[1], p));
+      const rmc = await toContract(rm[1]);
+      if (!rmc) return send(res, 400, await badAddress(db, rm[1], p));
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
-      const out = await assetRisk(db, rm[1]);
+      const out = await assetRisk(db, rmc);
       return send(res, out.status, out.status === 200 ? meta(out.body as Json) : (out.body as Json));
     }
     const nm = p.match(/^\/v1\/assets\/([^/]+)\/nav\/history$/);
     if (nm) {
-      if (!ADDR.test(nm[1])) return send(res, 400, await badAddress(db, nm[1], p));
+      const nmc = await toContract(nm[1]);
+      if (!nmc) return send(res, 400, await badAddress(db, nm[1], p));
       // Off until the founder records a decision on Chainlink data rights (DECISIONS.md); set NAV_HISTORY_PUBLIC=true to serve.
       if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
-      const out = await navHistory(db, nm[1], url.searchParams);
+      const out = await navHistory(db, nmc, url.searchParams);
       const body = out.status === 200 ? { ...(out.body as Json), meta: { as_of: new Date().toISOString(), schema_version: SCHEMA_VERSION, ...((out.body as Json).meta as Json) } } : out.body;
       return send(res, out.status, body);
     }
     const am = p.match(/^\/v1\/assets\/([^/]+)$/);
     if (am) {
-      if (!ADDR.test(am[1])) return send(res, 400, await badAddress(db, am[1], p));
-      const row = (await db.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [am[1]])).rows[0];
-      if (!row) return send(res, 404, err("UNKNOWN_ASSET", `no tracked asset ${am[1]}`, "GET /v1/assets lists tracked tokens"));
+      const amc = await toContract(am[1]);
+      if (!amc) return send(res, 400, await badAddress(db, am[1], p));
+      const row = (await db.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [amc])).rows[0];
+      if (!row) return send(res, 404, err("UNKNOWN_ASSET", `no tracked asset ${amc}`, "GET /v1/assets lists tracked tokens"));
       return send(res, 200, ok(row));
     }
 
     if (p === "/v1/actions") {
-      let contract = url.searchParams.get("contract");
-      const symbol = url.searchParams.get("symbol");
-      if (contract && !ADDR.test(contract)) return send(res, 400, await badAddress(db, contract, p));
-      if (!contract && symbol) {
-        const m = (await db.query<{ contract_address: string }>("SELECT contract_address FROM assets WHERE symbol = $1", [symbol])).rows;
-        if (m.length === 0) return send(res, 404, err("UNKNOWN_SYMBOL", `no token with exact symbol ${symbol}`, "symbols are exact token symbols such as GOOGLc; prefer contract="));
-        if (m.length > 1) return send(res, 409, err("AMBIGUOUS_SYMBOL", `${m.length} tokens use symbol ${symbol}`, "query by contract address"));
-        contract = m[0].contract_address;
-      }
+      const cp = await contractParam();
+      if (cp.error) return send(res, cp.error[0], cp.error[1]);
+      const contract = cp.contract;
       const limit = Number(url.searchParams.get("limit") ?? 50);
       if (!Number.isInteger(limit) || limit < 1 || limit > 200) return send(res, 400, err("BAD_LIMIT", "limit must be an integer 1-200"));
       // Opaque composite cursor (effective_block, record_id): no record is skipped when several share a
