@@ -46,14 +46,16 @@ async function resolveToken(db: PGlite, token: unknown): Promise<string> {
   if (typeof token !== "string" || !token.trim()) throw new ToolError("token is required (contract address or ticker, e.g. NVDAc or NVDA)");
   const t = token.trim();
   if (ADDR.test(t)) return t;
+  // the same ticker lookup as the REST API first (case-insensitive, NVDA → NVDAc, identity-verified tokens only,
+  // never a guess), so a ticker names the same token everywhere
+  const r = await lookupTicker(db, t, true);
+  if (r === "ambiguous") throw new ToolError(`more than one tracked token has the ticker ${t.slice(0, 40)}; pass the contract address`);
+  if (r) return r.contract;
+  // then the earlier behaviour: an exact registry symbol in any identity state (check_asset then reports the failed identity)
   const m = (await db.query<{ contract_address: string }>("SELECT contract_address FROM assets WHERE symbol = $1", [t])).rows;
   if (m.length > 1) throw new ToolError(`${m.length} tokens use symbol ${t.slice(0, 40)}; pass the contract address`);
   if (m.length === 1) return m[0].contract_address;
-  // the same ticker lookup as the REST API: case-insensitive, NVDA → NVDAc, identity-verified tokens only, never a guess
-  const r = await lookupTicker(db, t);
-  if (r === "ambiguous") throw new ToolError(`more than one tracked token has the ticker ${t.slice(0, 40)}; pass the contract address`);
-  if (!r) throw new ToolError(`no identity-verified token with the ticker ${t.slice(0, 40)}; use list_assets or a contract address`);
-  return r.contract;
+  throw new ToolError(`no identity-verified token with the ticker ${t.slice(0, 40)}; use list_assets or a contract address`);
 }
 class ToolError extends Error {}
 

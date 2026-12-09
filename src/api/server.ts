@@ -37,6 +37,7 @@ const ADDR = /^0x[0-9a-fA-F]{40}$/;
 const escHtml = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 function send(res: ServerResponse, status: number, body: Json | string, type = "application/json", cacheOverride?: string) {
   const cache = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
+  if (status >= 400) { res.removeHeader("x-keldrin-resolved-symbol"); res.removeHeader("x-keldrin-resolved-contract"); }
   res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
@@ -179,9 +180,9 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     const p = url.pathname.replace(/\/+$/, "") || "/";
     // Ticker lookup: an address passes through; a ticker that names exactly one identity-verified token becomes its
     // contract (and the response says so in x-keldrin-resolved-*); anything else is null and the caller gets 400.
-    const toContract = async (v: string): Promise<string | null> => {
+    const toContract = async (v: string, decoded = false): Promise<string | null> => {
       if (ADDR.test(v)) return v;
-      const t = await lookupTicker(db, v);
+      const t = await lookupTicker(db, v, decoded);
       if (!t || t === "ambiguous") return null;
       res.setHeader("x-keldrin-resolved-symbol", t.symbol);
       res.setHeader("x-keldrin-resolved-contract", t.contract);
@@ -193,13 +194,13 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       const s = url.searchParams.get("symbol");
       let out: string | null = null;
       if (c) {
-        out = await toContract(c);
+        out = await toContract(c, true);
         if (!out) return { error: [400, await badAddress(db, c, p)] };
       }
       if (s) {
-        const t = await toContract(s);
+        const t = await toContract(s, true);
         if (!t) {
-          const amb = (await lookupTicker(db, s)) === "ambiguous";
+          const amb = (await lookupTicker(db, s, true)) === "ambiguous";
           return { error: amb ? [409, err("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "query by contract address")] : [404, err("UNKNOWN_SYMBOL", "no identity-verified token has that ticker", "GET /v1/assets lists every tracked token (symbol such as NVDAc, or NVDA)")] };
         }
         if (out && out.toLowerCase() !== t.toLowerCase()) return { error: [400, err("CONFLICTING_TOKEN", "contract and symbol name different tokens", "send one of them")] };

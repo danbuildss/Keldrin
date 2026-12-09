@@ -164,13 +164,11 @@ export async function snapshot(db: PGlite, now = new Date(), readRound: RoundRea
 export async function report(db: PGlite, token: string, now = new Date(), readRound: RoundReader = liveLatestRound, readDex: DexReader = liveDex): Promise<Out> {
   const t = token.trim();
   if (!t || t.length > 64) return err(400, "TOKEN_REQUIRED", "pass ?token=<ticker or 0x contract address>, e.g. NVDAc or NVDA");
-  let rows = (await db.query<{ contract_address: string; symbol: string }>(ADDR.test(t) ? "SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)" : "SELECT contract_address, symbol FROM assets WHERE symbol=$1", [t])).rows;
-  if (rows.length === 0 && !ADDR.test(t)) {
-    // same ticker lookup as the rest of the API (NVDA, nvdac → NVDAc; identity-verified tokens only, never a guess)
-    const m = await lookupTicker(db, t);
-    if (m === "ambiguous") return err(409, "AMBIGUOUS_SYMBOL", `more than one tracked token has the ticker ${t.slice(0, 40)}`, "pass the contract address");
-    if (m) rows = [{ contract_address: m.contract, symbol: m.symbol }];
-  }
+  // same ticker lookup as the rest of the API first (NVDA, nvdac → NVDAc; identity-verified tokens only, never a guess),
+  // then the earlier exact-symbol match
+  const m = ADDR.test(t) ? null : await lookupTicker(db, t, true);
+  if (m === "ambiguous") return err(409, "AMBIGUOUS_SYMBOL", `more than one tracked token has the ticker ${t.slice(0, 40)}`, "pass the contract address");
+  const rows = m ? [{ contract_address: m.contract, symbol: m.symbol }] : (await db.query<{ contract_address: string; symbol: string }>(ADDR.test(t) ? "SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)" : "SELECT contract_address, symbol FROM assets WHERE symbol=$1", [t])).rows;
   if (rows.length === 0) return err(404, "UNKNOWN_ASSET", `no tracked token ${t.slice(0, 64)}`, "GET /v1/assets lists tracked tokens");
   if (rows.length > 1) return err(409, "AMBIGUOUS_SYMBOL", `${rows.length} tokens use symbol ${t.slice(0, 40)}`, "pass the contract address");
   const a = rows[0];

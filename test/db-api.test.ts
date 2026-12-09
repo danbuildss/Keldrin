@@ -285,9 +285,15 @@ test("ticker lookup: NVDAc, nvdac and NVDA work wherever an address does, only f
     const conflict = await fetch(`${base}/v1/events?contract=0xb200000000000000000000000000000000000001&symbol=GOOGL`);
     assert.equal(conflict.status, 400);
     assert.equal(((await conflict.json()) as any).error.code, "CONFLICTING_TOKEN");
+    assert.equal(conflict.headers.get("x-keldrin-resolved-symbol"), null, "no resolution headers on an error");
+    // a ticker names the same token over REST and MCP, even when an unverified token uses that exact symbol
+    await upsertAsset(db, { ...asset("0xb200000000000000000000000000000000000008", "GOOGL"), identity_state: "mismatch" as never });
+    assert.equal((await fetch(`${base}/v1/assets/GOOGL/corporate-actions`)).headers.get("x-keldrin-resolved-contract")?.toLowerCase(), GOOGL.toLowerCase());
     // MCP takes the same tickers
     const mcp = async (token: string) => (await (await fetch(`${base}/mcp`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_corporate_actions", arguments: { token } } }) })).json()) as any;
-    assert.notEqual((await mcp("GOOGL")).result.isError, true);
+    const viaMcp = await mcp("GOOGL");
+    assert.notEqual(viaMcp.result.isError, true);
+    assert.equal(viaMcp.result.structuredContent.meta.symbol, "GOOGLc", "MCP resolves GOOGL to the verified token, like REST");
     // an exact registry symbol keeps its earlier MCP behaviour (check_asset then reports the failed identity);
     // the lenient forms never reach an unverified token
     assert.equal((await mcp("FAKE")).result.isError, true);

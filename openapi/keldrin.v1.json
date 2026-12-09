@@ -253,7 +253,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Changed 2026-12-09: symbol= now uses the shared ticker lookup (case-insensitive, NVDA → NVDAc, identity-verified tokens only), so a symbol of an unverified token returns 404 UNKNOWN_SYMBOL, and contract= with a symbol= naming a different token returns 400 CONFLICTING_TOKEN."
       }
     },
     "/v1/actions/{record_id}": {
