@@ -55,8 +55,8 @@ proof, or a clear "unknown".
 Registry as io.github.danbuildss/keldrin); a CLI (`npx keldrin`, v0.7.3) that re-checks served values against Base;
 an agent guide at /skill.md; and a one-call snapshot or report at $0.05 USDC on Base through x402 (3 free a day).
 
-**What was built during the Quest Period:** everything, from 27 Nov 2026 to submission. That is 313 commits and 88
-merged pull requests (on 4 Dec) in a public repository (https://github.com/danbuildss/Keldrin), each phase independently
+**What was built during the Quest Period:** everything, from 27 Nov 2026 to submission. That is 372 commits and 102
+merged pull requests (on 10 Dec) in a public repository (https://github.com/danbuildss/Keldrin), each phase independently
 reviewed before release.
 
 **Links:**
@@ -70,7 +70,8 @@ reviewed before release.
 - Code: https://github.com/danbuildss/Keldrin
 - npm: https://www.npmjs.com/package/keldrin
 
-**Say plainly:** 0 confirmed external integrations and 0 external paying wallets so far (re-check on the day). The
+**Say plainly:** 1 confirmed external integration (NAVigator, confirmed in writing by its founder on 7 Dec; its public
+repo calls Asset Check, /v1/events and /v1/overview) and 0 external paying wallets so far (re-checked 10 Dec). The
 3 x402 payments are our own tests. The Bankr app (bankr.bot/apps/keldrin-adoption) was built by the founder, so it
 proves the API can power an app, not adoption. External usage is requests from hashed network addresses, not people.
 
@@ -79,38 +80,38 @@ proves the API can power an app, not adoption. External usage is requests from h
 Generated with `node scripts/fact-sheet.mjs`. **Run it again on submission day and paste the new numbers**; a
 number older than a day is not used.
 
-Generated 2026-12-04T09:19:42.904Z from live public endpoints at https://usekeldrin.co. Re-run on the day; every line names its source.
+Generated 2026-12-10T07:12:15.041Z from live public endpoints at https://usekeldrin.co. Re-run on the day; every line names its source.
 
 keldrin is the verified record for tokenized stocks on Base: identity, official Chainlink NAV with round ids, corporate actions, verified DEX prices and pre-execution checks, through REST, MCP, CLI and x402. Read-only. Not advice, not a price oracle, not a trading agent.
 
 ## Coverage
 
-Source: [/v1/stats](https://usekeldrin.co/v1/stats), as of 2026-12-04T09:16:34.221Z.
+Source: [/v1/stats](https://usekeldrin.co/v1/stats), as of 2026-12-10T07:12:10.741Z.
 
-- Tokenized stocks tracked (Coinbase registry, identity-checked): 478
-- Issued (supply above zero onchain): 236; registered but not issued: 242
+- Tokenized stocks tracked (Coinbase registry, identity-checked): 488
+- Issued (supply above zero onchain): 236; registered but not issued: 252
 - Official NAV feeds independently confirmed: 13 of 13
-- NAV rounds indexed: 39,433 (2026-08-03 to 2026-12-03)
-- Verified DEX pools: 779 across 83 tokens
-- Confirmed corporate-action records: 13
-- Research robot runs ok: 26 of 26, last finished 2026-12-03T21:26:48Z
+- NAV rounds indexed: 42,461 (2026-08-03 to 2026-12-09)
+- Verified DEX pools: 791 across 83 tokens
+- Confirmed corporate-action records: 15
+- Research robot runs ok: 30 of 30, last finished 2026-12-09T21:28:21Z
 
 ## Usage (honest numbers)
 
-- External API requests since 2026-11-29: 10,754 from about 1,060 hashed network addresses (an address is not a person); about 211 seen on 2 or more days
-- x402 paid calls: 3 total, 0 external (internal tests: 3), counted onchain at 2026-12-03T21:48:19Z
-- Confirmed external integrations: 0
+- External API requests since 2026-11-29: 18,512 from about 1,323 hashed network addresses (an address is not a person); about 280 seen on 2 or more days
+- x402 paid calls: 3 total, 0 external (internal tests: 3), counted onchain at 2026-12-09T21:50:56Z
+- Confirmed external integrations: 1
 
 ## Corporate actions: applied on time?
 
 - Applied onchain on the company's declared payable date: 7 ([/v1/events?status=verified_matched](https://usekeldrin.co/v1/events?status=verified_matched))
 - Applied late: 1 ([/v1/events?status=late](https://usekeldrin.co/v1/events?status=late)): MRVLc payable 2026-10-29, applied 2026-11-06
-- Applied and verified, no dated company declaration matched: 5 ([/v1/events?status=confirmed_onchain](https://usekeldrin.co/v1/events?status=confirmed_onchain))
-- Expected in the next 30 days: 11 ([/v1/events?within_days=30](https://usekeldrin.co/v1/events?within_days=30))
+- Applied and verified, no dated company declaration matched: 7 ([/v1/events?status=confirmed_onchain](https://usekeldrin.co/v1/events?status=confirmed_onchain))
+- Expected in the next 30 days: 14 ([/v1/events?within_days=30](https://usekeldrin.co/v1/events?within_days=30))
 
 ## Official NAV right now
 
-Source: [/v1/overview](https://usekeldrin.co/v1/overview), US session "pre" at 2026-12-04 04:19 New York.
+Source: [/v1/overview](https://usekeldrin.co/v1/overview), US session "closed" at 2026-12-10 02:12 New York.
 
 - Feeds by freshness: expected_closed 13
 - The NAV feeds update about 24/5 (Sunday 20:00 to Friday 20:00 ET), not only in the regular session (docs/research/SESSION_23_5.md).
@@ -119,18 +120,20 @@ Source: [/v1/overview](https://usekeldrin.co/v1/overview), US session "pre" at 2
 
 Source: [/v1/adoption/leaderboard](https://usekeldrin.co/v1/adoption/leaderboard). Launches and swaps against a stock token; not a stock price and not a recommendation.
 
-- NVDAc on Bankr: 4,369 launches, 40,044 swaps (7 days: 29)
-- METAc on Bankr: 539 launches, 3,073 swaps (7 days: 2)
-- GOOGLc on Bankr: 445 launches, 58,485 swaps (7 days: 9)
-- SPCXc on Bankr: 382 launches, 24,062 swaps (7 days: 6)
-- AAPLc on Bankr: 319 launches, 2,797 swaps (7 days: 12)
+- NVDAc on Bankr: 4,441 launches, 40,089 swaps (7 days: 46)
+- NVDAc on Feel.cash: 899 launches, 7,374 swaps (7 days: 64)
+- AAPLc on Feel.cash: 784 launches, 39,285 swaps (7 days: 96)
+- METAc on Bankr: 600 launches, 3,073 swaps (7 days: 0)
+- GOOGLc on Bankr: 499 launches, 58,488 swaps (7 days: 7)
 
 ## Freshness
 
-- Last research run 2026-12-03T21:26:48.350Z, outcome ok ([/health](https://usekeldrin.co/health))
+- Last research run 2026-12-09T21:28:21.241Z, outcome ok ([/health](https://usekeldrin.co/health))
 
 Also show:
 - **x402 transactions (internal tests, say so):** see /v1/stats `x402_payments.transactions`, each on basescan.org.
+- **Published records re-verified (10 Dec, 07:14 UTC):** all 15 confirmed corporate-action records re-derived from
+  Base by the independent verifier: 15/15 CONFIRMED.
 - **Re-check it yourself:** `npx keldrin verify-nav NVDAc` and `npx keldrin verify-dex NVDAc`.
 - **Verification audit (4 Dec):** an independent re-check of a sample of published records against primary sources.
   See docs/audit/VERIFICATION_AUDIT_2026-12-04.md once merged.
