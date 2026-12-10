@@ -25,11 +25,14 @@ if (!examples.length) { console.error("no examples found on " + SITE + "/docs");
 // ~/.curlrc, Node (and npx) loads the fetch preload, Python gets an opener with the header. The examples run unchanged.
 const PRELOAD = resolve(fileURLToPath(new URL("./internal-preload.mjs", import.meta.url)));
 const PY_MARK = 'import urllib.request as _u\n_o = _u.build_opener(); _o.addheaders = [("x-keldrin-internal", "1"), ("User-Agent", "Python-urllib")]; _u.install_opener(_o)\n';
-let failed = 0;
-for (const ex of examples) {
+// A dropped connection is retried once (2026-12-09/10: GitHub's runner lost the connection after ~40 ms on different
+// examples in different runs, while every site check passed). A wrong answer, a non-network error or a second network
+// failure still fails the example.
+const CURL_NETWORK_EXIT = new Set([5, 6, 7, 16, 18, 28, 35, 52, 55, 56]); // resolve, connect, HTTP/2, partial, timeout, TLS, empty reply, send/recv
+const NETWORK_TEXT = /fetch failed|cannot reach|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket hang up|UND_ERR_|Connection reset|timed out/i;
+async function attempt(ex) {
   const dir = mkdtempSync(join(tmpdir(), "keldrin-ex-"));
-  const t = Date.now();
-  let out = "", ok = false;
+  let out = "", ok = false, network = false;
   try {
     writeFileSync(join(dir, ".curlrc"), 'header = "x-keldrin-internal: 1"\n');
     const env = { ...process.env, HOME: dir, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import ${PRELOAD}`.trim(), npm_config_cache: process.env.npm_config_cache ?? join(process.env.HOME ?? dir, ".npm") };
@@ -40,11 +43,24 @@ for (const ex of examples) {
     ok = ex.expect.test(out);
   } catch (e) {
     out = String(e.stderr || e.message);
+    network = (ex.kind === "shell" && CURL_NETWORK_EXIT.has(e.code)) || NETWORK_TEXT.test(out);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  if (!ok) failed++;
-  console.log(`${ok ? "PASS" : "FAIL"}  ${ex.id.padEnd(18)} ${ex.kind.padEnd(6)} ${String(Date.now() - t).padStart(5)} ms  ${out.replace(/\s+/g, " ").slice(0, 110)}`);
+  return { out, ok, network };
+}
+let failed = 0;
+for (const ex of examples) {
+  const t = Date.now();
+  let r = await attempt(ex);
+  let note = "";
+  if (!r.ok && r.network) {
+    await new Promise((ok) => setTimeout(ok, 5000));
+    r = await attempt(ex);
+    note = "(retried after a dropped connection) ";
+  }
+  if (!r.ok) failed++;
+  console.log(`${r.ok ? "PASS" : "FAIL"}  ${ex.id.padEnd(18)} ${ex.kind.padEnd(6)} ${String(Date.now() - t).padStart(5)} ms  ${note}${r.out.replace(/\s+/g, " ").slice(0, 110)}`);
 }
 console.log(`\n${examples.length - failed}/${examples.length} documented examples work against ${SITE}.`);
 process.exit(failed ? 1 : 0);
