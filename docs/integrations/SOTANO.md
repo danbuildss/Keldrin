@@ -1,7 +1,8 @@
 # Sotano integration (verified 2026-12-10)
 
-Status: **integrated (in production)**, verified from the live site on 2026-12-10 (~10:10 UTC). The founder relayed that
-Sotano deployed it. Not yet counted on /v1/stats (that needs the founder's approval, as for NAVigator).
+Status: **integrated (in production)**, verified from the live site on 2026-12-10 (~10:10 UTC). Confirmed by Sotano to
+the founder, who also saw the panel and its "Source: keldrin" link on the live coin page. Counted on /v1/stats from
+2026-12-10 (founder-approved).
 
 ## What Sotano shows
 
@@ -40,7 +41,7 @@ each, 2026-12-10).
 ## Limitations of this review
 
 - The example coin is Sotano's own token (STNO). Its page also needs Sotano's separate data backend, which this review
-  did not load, so the rendered page and which stock its vault holds were not seen here. The keldrin panel was checked
+  did not load; the founder confirmed the rendered panel and its link on the live page. The keldrin values were checked
   through Sotano's own route and its page script.
 - Sotano's calls to keldrin are server side and carry no client tag, so keldrin cannot count them in its usage logs.
   Suggested: send `x-keldrin-client: sotano`.

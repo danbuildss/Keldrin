@@ -50,7 +50,7 @@ test("stats: counts come from the tables; a failed onchain read is reported, nev
     assert.equal(ok.body.data.dex_pools_verified.discovered, 2);
     assert.equal(ok.body.data.assets_tracked, 1);
     assert.equal(ok.body.data.x402_payments.payments, 1);
-    assert.deepEqual(ok.body.data.confirmed_external_integrations.map((i: { name: string }) => i.name), ["NAVigator"]);
+    assert.deepEqual(ok.body.data.confirmed_external_integrations.map((i: { name: string }) => i.name), ["NAVigator", "Sotano"]);
     for (const i of ok.body.data.confirmed_external_integrations) assert.match(i.evidence, /^Confirmed in writing/);
     assert.equal(ok.body.data.x402_payments.external_paying_wallets, 1);
     assert.ok(ok.body.data.x402_payments.to_block);
