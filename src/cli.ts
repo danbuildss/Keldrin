@@ -9,7 +9,7 @@ import { buildIssuerActionRecord, hashRecord, type IssuerActionRecord } from "./
 import { hashReconciliation, reconcileAction } from "./pipeline/reconcile.ts";
 import { verifyIdentities } from "./pipeline/registry.ts";
 import { verifyDeclaration, verifyIssuerAction, verifyIssuerAnnouncement, verifyReconciliation } from "./verify/verify.ts";
-import { buildCalendar, mergeIssuerAnnounced } from "./pipeline/calendar.ts";
+import { buildCalendar, mergeIssuerAnnounced, deriveState, type CalendarEntry } from "./pipeline/calendar.ts";
 import { scanLogs } from "./pipeline/indexer.ts";
 import { getCorporateAction } from "./adapters/coinbase.ts";
 import { canonicalJson } from "./lib/canonical.ts";
@@ -138,6 +138,10 @@ async function reconcileAll(only?: string[]) {
   await db.close();
 }
 
+/** Above this many tokens with SEC unreachable, the calendar run fails and the previous snapshot stays in use. */
+const CALENDAR_MAX_SEC_UNAVAILABLE = 10;
+const CALENDAR_MAX_CARRY_DAYS = 7;
+
 async function calendar(symbols?: string[]) {
   const db = await openDb(DB_DIR);
   // SEC declarations are scanned for every issued token (founder, 2026-12-04, option c), not only tokens that already
@@ -166,16 +170,68 @@ async function calendar(symbols?: string[]) {
   }
   const secScope = [...new Set([...scope, ...pending.map((p) => p.symbol)])];
   const built = await buildCalendar(db, secScope, asOf);
+  // SEC timed out for some tokens (2026-12-09: a 504 on one filing failed the whole calendar). Keep each such token's
+  // entries from the previous complete run (at most CALENDAR_MAX_CARRY_DAYS old) for display, re-deriving their state and
+  // marking them carried_over. Every such token leaves sec_scope, so Asset Check reports its corporate-action check as
+  // unknown (fail closed). Too many unavailable → fail as before.
+  const carriedReview = new Map<string, unknown>();
+  const carried: string[] = [];
+  if (built.unavailable.length > CALENDAR_MAX_SEC_UNAVAILABLE) throw new Error(`SEC unavailable for ${built.unavailable.length} tokens (more than ${CALENDAR_MAX_SEC_UNAVAILABLE}): ${built.unavailable.slice(0, 3).map((u) => u.symbol + ": " + u.reason).join("; ")}`);
+  if (built.unavailable.length) {
+    const prev = (await db.query<{ snapshot_id: string; summary: any }>("SELECT summary->>'snapshot_id' AS snapshot_id, summary FROM runs WHERE kind='calendar' AND outcome='complete' ORDER BY started_at DESC LIMIT 1")).rows[0];
+    const prevSummary = prev ? (typeof prev.summary === "string" ? JSON.parse(prev.summary) : prev.summary) : null;
+    // a token carried last run left that run's sec_scope but is listed in sec_carried_over; the 7-day cap ends the carry
+    const prevScope: string[] = [...(Array.isArray(prevSummary?.sec_scope) ? prevSummary.sec_scope : []), ...(Array.isArray(prevSummary?.sec_carried_over) ? prevSummary.sec_carried_over : [])];
+    const today = asOf.toISOString().slice(0, 10);
+    for (const u of built.unavailable) {
+      // the token always leaves sec_scope: SEC was not read for it today, so Asset Check must not claim it was
+      secScope.splice(secScope.indexOf(u.symbol), 1);
+      if (!prev?.snapshot_id || !prevScope.includes(u.symbol)) {
+        console.log(`calendar: SEC unavailable for ${u.symbol} and no previous scan to keep (${u.reason})`);
+        continue;
+      }
+      const rows = (await db.query<{ payload: any; review: any }>(
+        "SELECT payload, review FROM calendar_entries WHERE snapshot_id=$1 AND lower(contract_address)=lower($2) AND payload->'declaration' IS NOT NULL AND payload->'declaration' <> 'null'::jsonb",
+        [prev.snapshot_id, u.contract_address],
+      )).rows;
+      let kept = 0;
+      for (const row of rows) {
+        const e = (typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload) as CalendarEntry;
+        // keep the date SEC was last actually read; stop carrying after CALENDAR_MAX_CARRY_DAYS
+        const scannedAt = e.carried_over?.scanned_at ?? e.as_of;
+        if (asOf.getTime() - new Date(scannedAt).getTime() > CALENDAR_MAX_CARRY_DAYS * 86_400_000) continue;
+        const d = e.declaration!;
+        const st = await deriveState(db, u.contract_address, d.record_date!, d.payable_date!, today);
+        e.state = st.state;
+        e.applied_record_id = st.applied_record_id;
+        e.expected_adjustment_date = st.state === "applied" ? null : d.payable_date!;
+        e.issuer_announcement = null;
+        e.basis = e.basis.replace(/ The issuer has also announced this action onchain \(status [^)]*\)\./, "");
+        e.carried_over = { from_snapshot_id: e.carried_over?.from_snapshot_id ?? prev.snapshot_id, scanned_at: scannedAt, reason: "SEC could not be read in this run: " + u.reason };
+        built.entries.push(e);
+        // reuse only the declaration part of the previous review (issuer claims are re-checked below), with its own date
+        const prevReview = (typeof row.review === "string" ? JSON.parse(row.review) : row.review) as { claims?: { claim: string; verdict: string }[]; checked_at?: string; declaration_checked_at?: string } | null;
+        const claims = (prevReview?.claims ?? []).filter((c) => /^declar/i.test(c.claim)); // verifyDeclaration's claims: "declaration …" and "declared amount …"
+        const verdict = claims.some((c) => c.verdict === "REJECTED") ? "REJECTED" : !claims.length || claims.some((c) => c.verdict === "UNSURE") ? "UNSURE" : "CONFIRMED";
+        carriedReview.set(e.entry_id, { verdict, claims, checked_at: prevReview?.declaration_checked_at ?? prevReview?.checked_at ?? null });
+        kept++;
+      }
+      carried.push(u.symbol);
+      console.log(`calendar: SEC unavailable for ${u.symbol}; kept ${kept} entr(ies) from ${prev.snapshot_id} for display, marked carried_over (${u.reason})`);
+    }
+  }
   const entries = mergeIssuerAnnounced(built.entries, pending, asOf);
   const skipped = built.skipped;
   if (built.notApplicable.length) console.log("calendar: " + built.notApplicable.length + " past declaration(s) not applicable to the token: " + built.notApplicable.map((n) => n.symbol + " (" + n.reason + ")").join("; "));
   const out: unknown[] = [];
   for (const e of entries) {
     const parts = [] as { verdict: string; claims: unknown[] }[];
-    if (e.declaration) parts.push(await verifyDeclaration(JSON.parse(JSON.stringify(e.declaration))));
+    // a carried-over declaration keeps the review it passed in the previous run (SEC is not reachable to re-read it now)
+    if (e.declaration) parts.push(e.carried_over && carriedReview.has(e.entry_id) ? (carriedReview.get(e.entry_id) as { verdict: string; claims: unknown[] }) : await verifyDeclaration(JSON.parse(JSON.stringify(e.declaration))));
     if (e.issuer_announcement) parts.push(await verifyIssuerAnnouncement(e.token.contract_address, JSON.parse(JSON.stringify(e.issuer_announcement))));
     const verdict = parts.some((p) => p.verdict === "REJECTED") ? "REJECTED" : parts.some((p) => p.verdict === "UNSURE") || !parts.length ? "UNSURE" : "CONFIRMED";
-    const review = { verdict, claims: parts.flatMap((p) => p.claims), checked_at: new Date().toISOString() };
+    const carriedAt = e.carried_over ? (carriedReview.get(e.entry_id) as { checked_at?: string | null } | undefined)?.checked_at ?? null : undefined;
+    const review = { verdict, claims: parts.flatMap((p) => p.claims), checked_at: new Date().toISOString(), ...(carriedAt !== undefined ? { declaration_checked_at: carriedAt } : {}) };
     await db.query(
       "INSERT INTO calendar_entries (snapshot_id, entry_id, as_of, contract_address, state, payable_date, payload, review_verdict, review) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
       [snapshotId, e.entry_id, e.as_of, e.token.contract_address, e.state, e.declaration?.payable_date ?? null, JSON.stringify(e), review.verdict, JSON.stringify(review)],
@@ -186,7 +242,7 @@ async function calendar(symbols?: string[]) {
   // completion marker, written only after every entry: Asset Check trusts a snapshot only with this row, and only when
   // the issuer-announced side ran (2026-12-04 review: a skipped side or a run that stopped halfway read as "no action")
   await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ($1,'calendar',$2,now(),$3,$4)",
-    ["calendar:" + snapshotId, asOf.toISOString(), issuerSideOk ? "complete" : "issuer_side_skipped", JSON.stringify({ snapshot_id: snapshotId, entries: entries.length, issuer_side_ok: issuerSideOk, sec_scope: secScope, skipped })]);
+    ["calendar:" + snapshotId, asOf.toISOString(), issuerSideOk ? "complete" : "issuer_side_skipped", JSON.stringify({ snapshot_id: snapshotId, entries: entries.length, issuer_side_ok: issuerSideOk, sec_scope: secScope, skipped, sec_unavailable: built.unavailable, sec_carried_over: carried })]);
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "calendar-latest.json"), JSON.stringify({ snapshot_id: snapshotId, as_of: asOf.toISOString(), scope: secScope, skipped, not_applicable: built.notApplicable, entries: out }, null, 1) + "\n");
   console.log("calendar: " + entries.length + " entr(ies) for " + scope.length + " token(s); skipped " + JSON.stringify(skipped));

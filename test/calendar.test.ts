@@ -26,3 +26,38 @@ test("an issuer-only announcement gets no invented date", () => {
   assert.equal(e.declaration, null);
   assert.equal(out[0].token.symbol, "NVDAc", "dated entries sort before undated ones");
 });
+
+test("isTransientSecError: SEC outages and dropped connections are transient; real errors are not", async () => {
+  const { isTransientSecError } = await import("../src/pipeline/calendar.ts");
+  const { HttpError } = await import("../src/lib/http.ts");
+  for (const s of [429, 500, 502, 503, 504]) assert.equal(isTransientSecError(new HttpError(`HTTP ${s}`, s, "u")), true, String(s));
+  for (const s of [0, 400, 403, 404]) assert.equal(isTransientSecError(new HttpError(`HTTP ${s}`, s, "u")), false, String(s));
+  assert.equal(isTransientSecError(new TypeError("fetch failed")), true);
+  assert.equal(isTransientSecError(Object.assign(new Error("x"), { name: "TimeoutError" })), true);
+  assert.equal(isTransientSecError(new Error("read ECONNRESET")), true);
+  assert.equal(isTransientSecError(new Error("unexpected answer from SEC search")), false);
+  assert.equal(isTransientSecError(new SyntaxError("Unexpected token")), false);
+});
+
+test("buildCalendar: an SEC outage on one token marks it unavailable instead of failing the calendar; a 404 still fails", async () => {
+  const { buildCalendar } = await import("../src/pipeline/calendar.ts");
+  const { openDb, upsertAsset } = await import("../src/db/db.ts");
+  const { LIMITS } = await import("../src/config.ts");
+  const A = "0xb2000000000000000000002d0ba3164cc74f58b7";
+  const db = await openDb();
+  const real = globalThis.fetch;
+  const attempts = LIMITS.maxAttempts;
+  LIMITS.maxAttempts = 1; // no backoff sleeps in the test
+  try {
+    await upsertAsset(db, { chain_id: 8453, contract_address: A, symbol_registry: "NVDAc", symbol_onchain: "NVDAc", name: "NVIDIA", decimals_registry: 8, decimals_onchain: 8, isin_registry: null, isin_onchain: null, is_b20: true, multiplier_wad: "1000000000000000000", registry_multiplier_double: 1, first_mint_date: "2026-06-01", observed_block: "100", checks: [], identity_state: "verified" } as never);
+    await db.query("INSERT INTO sec_companies (chain_id, contract_address, cik, company_name, ticker, evidence) VALUES (8453, $1, '0001045810', 'NVIDIA CORP', 'NVDA', '[]')", [A]);
+    globalThis.fetch = (async () => new Response("gateway timeout", { status: 504 })) as typeof fetch;
+    const out = await buildCalendar(db, ["NVDAc"], new Date("2026-12-10T00:00:00Z"));
+    assert.equal(out.entries.length, 0);
+    assert.equal(out.unavailable.length, 1);
+    assert.equal(out.unavailable[0].symbol, "NVDAc");
+    assert.match(out.unavailable[0].reason, /504/);
+    globalThis.fetch = (async () => new Response("not found", { status: 404 })) as typeof fetch;
+    await assert.rejects(buildCalendar(db, ["NVDAc"], new Date("2026-12-10T00:00:00Z")));
+  } finally { globalThis.fetch = real; LIMITS.maxAttempts = attempts; await db.close(); }
+});

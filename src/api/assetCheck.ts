@@ -126,8 +126,8 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
   // 9. corporate actions. "Nothing soon" is claimed only from a recent calendar in which no entry for this token was
   // left unreviewed; an announced action without an evidenced date may apply at any time, so it is never "not soon".
   // Limitation: the calendar lists only tokens with an entry, so a token the run missed cannot be told apart.
-  if (events === null || cal === null || cal.snapshot_id === null || !cal.complete || tooOld(cal.as_of) || cal.unreviewed > 0) {
-    const why = events === null || cal === null ? "corporate actions unavailable right now" : cal.snapshot_id === null ? "no completed calendar run" : !cal.complete ? "the latest calendar run did not check issuer announcements" : tooOld(cal.as_of) ? `latest calendar older than ${THRESHOLDS.max_record_age_hours} h` : "an entry for this token did not pass review";
+  if (events === null || cal === null || cal.snapshot_id === null || !cal.complete || tooOld(cal.as_of) || !cal.sec_scope || cal.unreviewed > 0) {
+    const why = events === null || cal === null ? "corporate actions unavailable right now" : cal.snapshot_id === null ? "no completed calendar run" : !cal.complete ? "the latest calendar run did not check issuer announcements" : tooOld(cal.as_of) ? `latest calendar older than ${THRESHOLDS.max_record_age_hours} h` : !cal.sec_scope ? "SEC filings for this token were not read in the latest calendar run" : "an entry for this token did not pass review";
     checks.push(check("corporate_action", "unknown", "corporate_actions_unknown", cal?.as_of ?? null, null, why));
   } else {
     const today = at.slice(0, 10), until = new Date(now.getTime() + THRESHOLDS.corporate_action_window_days * 86_400_000).toISOString().slice(0, 10);
