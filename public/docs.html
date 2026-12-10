@@ -224,6 +224,7 @@ curl BASE/research/index.json</code></pre>
 <li>Live reads at request time: market context NAV, DEX prices, the session.</li>
 <li>Indexed by the research robot, which runs once a day: corporate actions, NAV history, earnings, DEX pool discovery, onchain adoption. <code>GET /health</code> shows the last run.</li>
 <li>Cached: <code>/v1/overview</code> (a few minutes), <code>/v1/stats</code> (up to about 20 minutes).</li>
+<li>The session is the US exchange's regular session for the underlying stock, not whether a venue is trading the token: DEXs and other venues can trade outside these hours. <code>extended_session</code> labels pre, post and overnight hours.</li>
 <li>The Chainlink NAV updates during US market hours and holds its last value while the market is closed; <code>expected_closed</code> tells you that apart from a stale feed.</li>
 </ul>
 
@@ -292,7 +293,7 @@ const EPS = [
   ["/v1/assets/{contract}/nav/history", "Chainlink NAV history with round ids (daily or every round)"],
   ["/v1/assets/{contract}/risk", "Volatility, drawdown and returns from official NAV closes"],
   ["/v1/assets/{contract}/market-context", "Session, live NAV with age and staleness, DEX price and gap vs NAV"],
-  ["/v1/market/session", "The US equity session right now"],
+  ["/v1/market/session", "The US exchange session for the underlying stocks right now (not venue availability)"],
   ["/v1/assets/{contract}/dex", "Live DEX price and 2% depth from verified pools at one block"],
   ["/v1/assets/{contract}/earnings", "SEC 8-K item 2.02 earnings releases with acceptance time"],
   ["/v1/assets/{contract}/adoption", "Launches on six Base platforms paired with the stock, swaps and volume"],

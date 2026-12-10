@@ -37,7 +37,7 @@ Docs: `https://usekeldrin.co/llms.txt` · contract: `https://usekeldrin.co/opena
 - "What was AAPLc's NAV every trading day last month, with proof?" → `GET /v1/assets/{token}/nav/history?interval=daily&from=YYYY-MM-DD`
 - "When did NVIDIA last report earnings, with the filing?" → `GET /v1/assets/{token}/earnings` (SEC 8-K item 2.02 with SEC's acceptance time; past releases only, no predicted dates)
 - "How volatile is NVDAc, and what was its worst drawdown?" → `GET /v1/assets/{token}/risk` (from official NAV closes; history, not a forecast)
-- "Is the NAV I see fresh, or is the market closed?" → `GET /v1/assets/{token}/market-context`
+- "Is the NAV I see fresh, or is the market closed?" → `GET /v1/assets/{token}/market-context`. Its session is the US exchange's regular session for the underlying stock, not whether a venue is trading the token.
 - "What does the token trade at on Base right now, and how deep is the market?" → `GET /v1/assets/{token}/dex`
 - "How many tokens have launched against NVDAc on Clanker, and how much trades in those pools?" → `GET /v1/assets/{token}/adoption` (verified Clanker v5 pools: launches, swaps, stock-side volume net/tax/gross; these pools price the community token in the stock, never the stock itself)
 - "Which stocks do builders pair new tokens with?" → `GET /v1/pairs/overview?platform=clanker`; the pools themselves → `GET /v1/pairs?stock={token}`

@@ -870,7 +870,7 @@
     },
     "/v1/market/session": {
       "get": {
-        "summary": "US equity session right now (NYSE calendar 2026-2027)",
+        "summary": "US exchange regular session for the underlying stocks right now (NYSE calendar 2026-2027); not venue availability",
         "responses": {
           "200": {
             "description": "Session",
