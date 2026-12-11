@@ -22,8 +22,12 @@
     "build:npm": "esbuild src/npm/cli.ts --bundle --platform=node --format=esm --target=node20 --outfile=npm/cli.js --log-level=warning"
   },
   "dependencies": {
+    "@coinbase/cdp-sdk": "1.64.0",
     "@electric-sql/pglite": "0.5.16",
     "@resvg/resvg-wasm": "2.6.2",
+    "@x402/core": "2.32.0",
+    "@x402/evm": "2.32.0",
+    "@x402/extensions": "2.32.0",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "pg": "8.23.1",

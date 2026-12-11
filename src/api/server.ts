@@ -25,6 +25,7 @@ import { coverageMap, MISSING_REASONS, UNKNOWN_COVERAGE } from "./coverage.ts";
 import { stockCardData, stockCardPng } from "./stockCard.ts";
 import { renderEdition, editionCardPng, hookTitles } from "./research.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
+import { adapter, freePath, isX402Path, x402Configured, x402Server } from "./x402.ts";
 
 // Read-only API. Serves ONLY records whose latest review CONFIRMED the exact payload hash
 // (view `confirmed_records`). Phase 1: localhost only; deployment needs founder approval.
@@ -38,7 +39,7 @@ const escHtml = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&
 function send(res: ServerResponse, status: number, body: Json | string, type = "application/json", cacheOverride?: string) {
   const cache = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
   if (status >= 400) { res.removeHeader("x-keldrin-resolved-symbol"); res.removeHeader("x-keldrin-resolved-contract"); }
-  res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left" });
+  res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
 
@@ -83,6 +84,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /v1/snapshot — every stock with a verified Chainlink NAV feed in one answer: live NAV + freshness, main DEX price + gap vs NAV, next corporate action, plus the session. 3 free complete answers per client per day (shared with /v1/report), then HTTP 402 with the paid x402 link ($0.05 USDC on Base): https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot
 - GET /v1/report?token=<symbol or address> — everything about one token in one answer: corporate actions, market context, 30 daily NAV closes, DEX pools. Same 3 free tries, then $0.05 via x402: https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-report
 - Paid via x402 on our origin (forward to Bankr x402 Cloud, same terms): GET /api/snapshot and GET /api/report?token= — x402 v2, scheme exact, eip155:8453, USDC amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Only a 2xx is charged; sign once, never re-sign automatically.
+- Paid via x402 directly on usekeldrin.co (Coinbase CDP facilitator; listed on Agentic Market once switched on, 503 X402_NOT_CONFIGURED until then): GET /x402/snapshot and /x402/report?token= ($0.05 each), and GET /x402/check?token=, /x402/events[?token=], /x402/market-context?token=, /x402/dex?token=, /x402/adoption ($0.001 each; listed as keldrin Asset Check, Corporate Actions, Market Context, DEX Price, Adoption Intelligence). x402 v2, scheme exact, eip155:8453, USDC, payTo 0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726. The same answers as the free routes; only a complete 200 answer is settled.
 - GET /v1/overview — every verified stock's NAV, freshness, DEX price and gap, next corporate action (free, CDN-cached and refreshed in the background, normally a few minutes old and at most about 30 min; the paid snapshot is live)
 - GET /v1/analytics — every public metric in one dated object (coverage, verified data, corporate-action timing, NAV freshness, uptime from stored status checks, usage as requests and hashed addresses, Stock ID counters) with sources and consistency checks; a failed source is null with unavailable_reason
 - GET /roadmap.json — the public roadmap (shipped with proof, building, next, exploring) and changelog
@@ -213,7 +215,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
-    const retry = rateLimited(fwd || req.socket?.remoteAddress || "unknown");
+    const retry = paidInner.has(req) ? null : rateLimited(fwd || req.socket?.remoteAddress || "unknown"); // a paid call's inner read was already counted
     if (retry !== null) {
       res.setHeader("retry-after", String(retry));
       return send(res, 429, err("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
@@ -221,6 +223,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), undefined, "no-store");
     // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work
     if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (isX402Path(p)) return handlePaid(db, req, res, p, url);
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
       const raw = await readBody(req, max);
@@ -630,6 +633,91 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     // Never return internal details (SQL, hosts) to clients; log them server-side.
     console.error("keldrin api error:", (e as Error).stack ?? e);
     return send(res, 500, err("INTERNAL", "internal error", "retry later; if it persists the service is degraded (see /health)"));
+  }
+}
+
+// ---------- keldrin's own x402 routes (Agentic Market listing, approved 2026-12-11) ----------
+/** Requests made internally to answer a paid call: not rate-limited a second time. */
+const paidInner = new WeakSet<object>();
+type Captured = { status: number; headers: Record<string, string>; body: string };
+
+/** Answers a paid route from the same code as its free route, captured instead of sent. */
+async function paidAnswer(db: PGlite, req: IncomingMessage, p: string, url: URL, path: string): Promise<Captured> {
+  const headers: Record<string, string> = {};
+  if (p === "/x402/snapshot" || p === "/x402/report") {
+    // the free routes count free tries; the paid answer must not use (or need) one
+    const out = p === "/x402/snapshot" ? await snapshot(db) : await report(db, (url.searchParams.get("token") ?? "").trim());
+    const b = out.body as Json;
+    const body = out.status === 200 ? { ...b, meta: { as_of: new Date().toISOString(), schema_version: SCHEMA_VERSION, ...((b.meta as Json) ?? {}) } } : b;
+    return { status: out.status, headers: { "content-type": "application/json" }, body: JSON.stringify(body, null, 1) };
+  }
+  const inner = Object.assign(Object.create(req) as IncomingMessage, { url: path, method: "GET" });
+  paidInner.add(inner);
+  const cap: Captured = { status: 200, headers, body: "" };
+  const fake = {
+    statusCode: 200,
+    setHeader(k: string, v: unknown) { headers[k.toLowerCase()] = String(v); return fake; },
+    getHeader(k: string) { return headers[k.toLowerCase()]; },
+    removeHeader(k: string) { delete headers[k.toLowerCase()]; },
+    writeHead(st: number, h: Record<string, unknown> = {}) { cap.status = st; fake.statusCode = st; for (const [k, v] of Object.entries(h)) headers[k.toLowerCase()] = String(v); return fake; },
+    end(b?: unknown) { cap.body = b == null ? "" : String(b); return fake; },
+  };
+  await handleRoute(db, inner, fake as unknown as ServerResponse);
+  return cap;
+}
+
+function writeOut(res: ServerResponse, status: number, headers: Record<string, string>, body: string) {
+  // one header per name: the library uses "Content-Type"/"Cache-Control", keldrin lowercase; the later value wins
+  const one: Record<string, string> = {};
+  for (const [k, v] of Object.entries(headers)) one[k.toLowerCase()] = v;
+  res.writeHead(status, { ...one, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, x-keldrin-resolved-symbol, x-keldrin-resolved-contract" });
+  res.end(body);
+}
+
+/**
+ * x402 flow on one paid route: no payment -> 402 with the payment requirements (and the Bazaar declaration);
+ * verified payment -> compute the answer; only a 200 answer is settled, anything else cancels and nothing is charged.
+ */
+async function handlePaid(db: PGlite, req: IncomingMessage, res: ServerResponse, p: string, url: URL) {
+  const fp = freePath(p, url);
+  if ("error" in fp) return send(res, 400, err("BAD_REQUEST", fp.error, "GET /v1/assets lists every tracked token"), undefined, "no-store");
+  if (!x402Configured()) return send(res, 503, err("X402_NOT_CONFIGURED", "keldrin's direct x402 routes are not switched on yet; nothing was charged", `the same answer is free at ${fp.path.split("?")[0]} (snapshot and report: 3 free a day), or pay through the Bankr links in /llms.txt`), undefined, "no-store");
+  const unavailable = () => send(res, 503, err("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), undefined, "no-store");
+  let http: Awaited<ReturnType<typeof x402Server>>;
+  try { http = await x402Server(); } catch { return unavailable(); }
+  const ad = adapter(req, p, url);
+  const context = { adapter: ad, path: p, decodedPath: p, method: req.method ?? "GET", paymentHeader: ad.getHeader("payment-signature") };
+  let result: Awaited<ReturnType<typeof http.processHTTPRequest>>;
+  try { result = await http.processHTTPRequest(context as never); } catch { return unavailable(); }
+  if (result.type === "no-payment-required") return send(res, 500, err("X402_ROUTE_MISSING", "paid route is not configured"), undefined, "no-store");
+  if (result.type === "payment-error") {
+    const r = result.response;
+    const hdrs: Record<string, string> = Object.fromEntries(Object.entries(r.headers).map(([k, v]) => [k, String(v)]));
+    let body = typeof r.body === "string" ? r.body : JSON.stringify(r.body ?? {});
+    // the 402 body repeats the PAYMENT-REQUIRED header (decoded) so clients that read the body see the same requirements
+    const pr = hdrs["PAYMENT-REQUIRED"] ?? hdrs["payment-required"];
+    if (r.status === 402 && pr && !r.isHtml) { try { body = JSON.stringify(JSON.parse(Buffer.from(pr, "base64").toString("utf8"))); for (const k of Object.keys(hdrs)) if (k.toLowerCase() === "content-type") delete hdrs[k]; hdrs["content-type"] = "application/json"; } catch { /* keep the library's body */ } }
+    if (!Object.keys(hdrs).some((k) => k.toLowerCase() === "content-type")) hdrs["content-type"] = r.isHtml ? "text/html; charset=utf-8" : "application/json";
+    return writeOut(res, r.status, hdrs, body);
+  }
+  // payment verified (not yet settled): compute the answer first
+  let answer: Captured;
+  try { answer = await paidAnswer(db, req, p, url, fp.path); } catch { answer = { status: 500, headers: { "content-type": "application/json" }, body: JSON.stringify(err("INTERNAL", "unexpected error; nothing was charged")) }; }
+  if (answer.status !== 200) {
+    const cancel = await result.cancellationDispatcher.cancel({ reason: "handler_failed", responseStatus: answer.status }).catch(() => null);
+    const fail = cancel ? http.createFailurePathSettlementHeaders(cancel as never, result.beforeHandlerSettlement, result.paymentPayload, "no-store") : null;
+    return writeOut(res, answer.status, { ...answer.headers, ...Object.fromEntries(Object.entries(fail ?? {}).map(([k, v]) => [k, String(v)])), "cache-control": "no-store" }, answer.body);
+  }
+  try {
+    const settled = await http.processSettlement(result.paymentPayload, result.paymentRequirements, result.declaredExtensions,
+      { request: context as never, responseBody: Buffer.from(answer.body), responseHeaders: answer.headers }, undefined, result.beforeHandlerSettlement);
+    if (!settled.success) {
+      const r = settled.response;
+      return writeOut(res, r.status, { "content-type": "application/json", ...Object.fromEntries(Object.entries(r.headers).map(([k, v]) => [k, String(v)])), "cache-control": "no-store" }, typeof r.body === "string" ? r.body : JSON.stringify(r.body ?? {}));
+    }
+    return writeOut(res, 200, { ...answer.headers, ...Object.fromEntries(Object.entries(settled.headers).map(([k, v]) => [k, String(v)])), "cache-control": "private, no-store" }, answer.body);
+  } catch {
+    return send(res, 402, err("SETTLEMENT_FAILED", "the payment could not be confirmed as settled, so no answer is given; check the payment transaction before paying again"), undefined, "no-store");
   }
 }
 

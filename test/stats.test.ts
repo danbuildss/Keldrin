@@ -67,7 +67,7 @@ test("payments: the robot scans incrementally from its last scanned block and ne
     const base = fakeChain();
     const rpc = async (m: string, p: any[]) => {
       if (m === "eth_getBlockByNumber") return { number: "0x" + head.toString(16) };
-      if (m === "eth_getLogs") { ranges.push(p[0].fromBlock); return base(m, p); }
+      if (m === "eth_getLogs") { if (p[0].topics[1] !== null) ranges.push(p[0].fromBlock); return base(m, p); } // Bankr scan only
       return base(m, p);
     };
     const first = await indexPayments(db, rpc, "test");
@@ -101,5 +101,46 @@ test("payments: the robot only scans up to the finalized block, and a missing re
     assert.equal((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM x402_payment_scans")).rows[0].n, 0, "no scan row: the blocks are retried next run");
   } finally {
     await db.close();
+  }
+});
+
+test("direct x402 payments (Coinbase CDP): only an EIP-3009 transfer of $0.05 or $0.001 into the direct payout counts; internal and external are separated", async () => {
+  const { scanDirectPayments, DIRECT_PAY_TO } = await import("../src/pipeline/payments.ts");
+  const AUTH = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5";
+  const FOUNDER = "0x2222222222222222222222222222222222222222";
+  const pay = (from: string, n: number, auth = true) => ({ blockNumber: "0x3c2a010", status: "0x1", logs: [...(auth ? [{ address: USDC, topics: [AUTH, pad(from), "0x" + "77".repeat(32)], data: "0x" }] : []), { address: USDC, topics: [TRANSFER, pad(from), pad(DIRECT_PAY_TO)], data: amt(n) }] });
+  const receipts: Record<string, unknown> = {
+    "0xc1": pay(BUYER, 1000), // external, $0.001
+    "0xc2": pay(BUYER, 50000), // external, $0.05
+    "0xc3": pay(FOUNDER, 1000), // founder's own test payment
+    "0xc4": pay(BUYER, 1000, false), // plain transfer, not an x402 settlement
+    "0xc5": pay(BUYER, 7000), // other amount
+    "0xc6": { ...pay(BUYER, 1000), status: "0x0" }, // reverted
+    "0xc7": { blockNumber: "0x3c2a010", status: "0x1", logs: [{ address: USDC, topics: [AUTH, pad(FOUNDER), "0x" + "77".repeat(32)], data: "0x" }, { address: USDC, topics: [TRANSFER, pad(BUYER), pad(DIRECT_PAY_TO)], data: amt(1000) }] }, // authorization by someone else
+  };
+  const rpc = async (m: string, p: any[]) => {
+    if (m === "eth_getBlockByNumber") return { number: "0x" + (63_085_000).toString(16) };
+    if (m === "eth_getLogs") return p[0].topics[1] === null ? Object.keys(receipts).map((h) => ({ transactionHash: h, topics: [], data: "0x" })) : [];
+    if (m === "eth_getTransactionReceipt") return receipts[p[0]];
+    throw new Error("unexpected " + m);
+  };
+  const found = await scanDirectPayments(rpc, 63_080_000n, 63_085_000n);
+  assert.deepEqual(found.map((x) => [x.tx_hash, x.amount_raw]), [["0xc1", 1000n], ["0xc2", 50000n], ["0xc3", 1000n]]);
+  const prev = process.env.KELDRIN_INTERNAL_WALLETS;
+  process.env.KELDRIN_INTERNAL_WALLETS = FOUNDER;
+  const db = await openDb();
+  try {
+    await indexPayments(db, rpc, "test");
+    const s = (await stats(db)).body as any;
+    const x = s.data.x402_payments;
+    assert.equal(x.payments, 3);
+    assert.equal(x.internal_test_payments, 1);
+    assert.equal(x.external_payments, 2);
+    assert.equal(x.external_revenue_usdc, "0.051000");
+    assert.equal(x.internal_test_usdc, "0.001000");
+    assert.deepEqual(x.by_rail, { all: { bankr: 0, direct: 3 }, external: { bankr: 0, direct: 2 } });
+  } finally {
+    await db.close();
+    if (prev === undefined) delete process.env.KELDRIN_INTERNAL_WALLETS; else process.env.KELDRIN_INTERNAL_WALLETS = prev;
   }
 });

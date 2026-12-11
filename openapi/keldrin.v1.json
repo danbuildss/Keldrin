@@ -2237,6 +2237,872 @@
           }
         }
       }
+    },
+    "/x402/snapshot": {
+      "get": {
+        "operationId": "x402Snapshot",
+        "summary": "keldrin Snapshot ($0.05 USDC on Base, x402; listed on Agentic Market)",
+        "description": "keldrin Snapshot: every Coinbase tokenized stock on Base with a verified Chainlink NAV feed in one answer: latest NAV with round id and age, freshness, main DEX price and gap vs NAV, next corporate action, and the US market session. Free alternative: GET https://usekeldrin.co/v1/snapshot (no payment, rate-limited, 3 a day). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/snapshot. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        "externalDocs": {
+          "url": "https://usekeldrin.co/docs"
+        },
+        "x-payment-info": {
+          "price": "0.05",
+          "currency": "USDC",
+          "network": "eip155:8453",
+          "scheme": "exact",
+          "x402Version": 2,
+          "amount": "50000",
+          "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "payTo": "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726",
+          "facilitator": "Coinbase CDP",
+          "free_alternative": "/v1/snapshot"
+        },
+        "responses": {
+          "200": {
+            "description": "Complete answer (charged once; PAYMENT-RESPONSE header holds the settlement receipt)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": {
+                    "market": {
+                      "session": "open"
+                    },
+                    "count": 13,
+                    "stocks": [
+                      {
+                        "symbol": "NVDAc",
+                        "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+                        "nav": {
+                          "nav": "124.97344201",
+                          "round_id": "36893488147419105724",
+                          "updated_at": "2026-12-11T14:37:14.000Z",
+                          "age_s": 249
+                        },
+                        "staleness": {
+                          "state": "fresh"
+                        },
+                        "dex": {
+                          "price_usd": "124.66571533",
+                          "nav_premium_pct": -0.2462
+                        },
+                        "next_corporate_action": {
+                          "event_type": "dividend",
+                          "expected_adjustment_date": "2026-12-23",
+                          "per_share": "0.25"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required (x402 v2): terms in the PAYMENT-REQUIRED header (base64 JSON, repeated in the body), with the resource and the Bazaar discovery extension. scheme exact, eip155:8453, USDC amount 50000.",
+            "headers": {
+              "payment-required": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 JSON with the x402 payment requirements"
+              }
+            }
+          },
+          "503": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/x402/report": {
+      "get": {
+        "operationId": "x402Report",
+        "summary": "keldrin Report ($0.05 USDC on Base, x402; listed on Agentic Market)",
+        "description": "keldrin Report: everything keldrin verifies about one tokenized stock on Base: corporate actions with SEC and onchain evidence, market context with live Chainlink NAV, 30 daily NAV closes with round ids, and every verified DEX pool. Free alternative: GET https://usekeldrin.co/v1/report?token=<token> (no payment, rate-limited, 3 a day). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/report?token=. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        "externalDocs": {
+          "url": "https://usekeldrin.co/docs"
+        },
+        "x-payment-info": {
+          "price": "0.05",
+          "currency": "USDC",
+          "network": "eip155:8453",
+          "scheme": "exact",
+          "x402Version": 2,
+          "amount": "50000",
+          "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "payTo": "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726",
+          "facilitator": "Coinbase CDP",
+          "free_alternative": "/v1/report?token="
+        },
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "NVDAc",
+            "description": "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete answer (charged once; PAYMENT-RESPONSE header holds the settlement receipt)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": {
+                    "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+                    "symbol": "NVDAc",
+                    "corporate_actions": [],
+                    "market_context": {
+                      "nav": {
+                        "nav": "124.97344201",
+                        "round_id": "36893488147419105724",
+                        "updated_at": "2026-12-11T14:37:14.000Z",
+                        "age_s": 249
+                      },
+                      "staleness": {
+                        "state": "fresh"
+                      }
+                    },
+                    "nav_daily_30d": {
+                      "data": []
+                    },
+                    "dex_pools": {
+                      "main": {
+                        "venue": "uniswap_v3",
+                        "price_usd": "124.66571533"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required (x402 v2): terms in the PAYMENT-REQUIRED header (base64 JSON, repeated in the body), with the resource and the Bazaar discovery extension. scheme exact, eip155:8453, USDC amount 50000.",
+            "headers": {
+              "payment-required": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 JSON with the x402 payment requirements"
+              }
+            }
+          },
+          "503": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/x402/check": {
+      "get": {
+        "operationId": "x402Check",
+        "summary": "keldrin Asset Check ($0.001 USDC on Base, x402; listed on Agentic Market)",
+        "description": "keldrin Asset Check: every documented check on one tokenized stock on Base: identity, issuance, official Chainlink price and freshness, DEX price agreement, liquidity, market session and corporate actions. Each check is pass, review, fail or unknown, with evidence. Free alternative: GET https://usekeldrin.co/v1/assets/{token}/check (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/check. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        "externalDocs": {
+          "url": "https://usekeldrin.co/docs"
+        },
+        "x-payment-info": {
+          "price": "0.001",
+          "currency": "USDC",
+          "network": "eip155:8453",
+          "scheme": "exact",
+          "x402Version": 2,
+          "amount": "1000",
+          "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "payTo": "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726",
+          "facilitator": "Coinbase CDP",
+          "free_alternative": "/v1/assets/{token}/check"
+        },
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "NVDAc",
+            "description": "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete answer (charged once; PAYMENT-RESPONSE header holds the settlement receipt)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": {
+                    "symbol": "NVDAc",
+                    "status": "all_checks_passed",
+                    "counts": {
+                      "pass": 8,
+                      "review": 0,
+                      "fail": 0,
+                      "unknown": 0,
+                      "info": 2
+                    },
+                    "checks": [
+                      {
+                        "id": "identity",
+                        "result": "pass",
+                        "code": "identity_verified",
+                        "evidence": {
+                          "observed_block": "68737743"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required (x402 v2): terms in the PAYMENT-REQUIRED header (base64 JSON, repeated in the body), with the resource and the Bazaar discovery extension. scheme exact, eip155:8453, USDC amount 1000.",
+            "headers": {
+              "payment-required": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 JSON with the x402 payment requirements"
+              }
+            }
+          },
+          "503": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/x402/events": {
+      "get": {
+        "operationId": "x402Events",
+        "summary": "keldrin Corporate Actions ($0.001 USDC on Base, x402; listed on Agentic Market)",
+        "description": "keldrin Corporate Actions: applied and upcoming dividends, splits and multiplier changes for Coinbase tokenized stocks on Base, each with its SEC filing link and the onchain multiplier before and after. Optional token filter. Free alternative: GET https://usekeldrin.co/v1/events (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/events. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        "externalDocs": {
+          "url": "https://usekeldrin.co/docs"
+        },
+        "x-payment-info": {
+          "price": "0.001",
+          "currency": "USDC",
+          "network": "eip155:8453",
+          "scheme": "exact",
+          "x402Version": 2,
+          "amount": "1000",
+          "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "payTo": "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726",
+          "facilitator": "Coinbase CDP",
+          "free_alternative": "/v1/events"
+        },
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "NVDAc",
+            "description": "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete answer (charged once; PAYMENT-RESPONSE header holds the settlement receipt)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "ticker": "NVDAc",
+                      "event_type": "dividend",
+                      "status": "predicted",
+                      "per_share": "0.25",
+                      "record_date": "2026-12-02",
+                      "payable_date": "2026-12-23",
+                      "sec_filing_url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm"
+                    }
+                  ],
+                  "meta": {
+                    "count": 2
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required (x402 v2): terms in the PAYMENT-REQUIRED header (base64 JSON, repeated in the body), with the resource and the Bazaar discovery extension. scheme exact, eip155:8453, USDC amount 1000.",
+            "headers": {
+              "payment-required": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 JSON with the x402 payment requirements"
+              }
+            }
+          },
+          "503": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/x402/market-context": {
+      "get": {
+        "operationId": "x402MarketContext",
+        "summary": "keldrin Market Context ($0.001 USDC on Base, x402; listed on Agentic Market)",
+        "description": "keldrin Market Context: for one tokenized stock on Base: whether the US market is open (NYSE calendar, extended and overnight labels), the latest official Chainlink NAV with round id and age, whether it is fresh or stale, and the DEX price gap. Free alternative: GET https://usekeldrin.co/v1/assets/{token}/market-context (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/market-context. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        "externalDocs": {
+          "url": "https://usekeldrin.co/docs"
+        },
+        "x-payment-info": {
+          "price": "0.001",
+          "currency": "USDC",
+          "network": "eip155:8453",
+          "scheme": "exact",
+          "x402Version": 2,
+          "amount": "1000",
+          "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "payTo": "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726",
+          "facilitator": "Coinbase CDP",
+          "free_alternative": "/v1/assets/{token}/market-context"
+        },
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "NVDAc",
+            "description": "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete answer (charged once; PAYMENT-RESPONSE header holds the settlement receipt)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": {
+                    "symbol": "NVDAc",
+                    "market": {
+                      "session": "open",
+                      "next_close": "2026-12-11T21:00:00.000Z"
+                    },
+                    "nav": {
+                      "nav": "124.97344201",
+                      "round_id": "36893488147419105724",
+                      "updated_at": "2026-12-11T14:37:14.000Z",
+                      "age_s": 249
+                    },
+                    "staleness": {
+                      "state": "fresh"
+                    },
+                    "dex": {
+                      "price_usd": "124.66571533",
+                      "nav_premium_pct": -0.2462
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required (x402 v2): terms in the PAYMENT-REQUIRED header (base64 JSON, repeated in the body), with the resource and the Bazaar discovery extension. scheme exact, eip155:8453, USDC amount 1000.",
+            "headers": {
+              "payment-required": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 JSON with the x402 payment requirements"
+              }
+            }
+          },
+          "503": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/x402/dex": {
+      "get": {
+        "operationId": "x402Dex",
+        "summary": "keldrin DEX Price ($0.001 USDC on Base, x402; listed on Agentic Market)",
+        "description": "keldrin DEX Price: onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, depth within 2%, whether other pools corroborate it, and every verified pool. Thin markets are flagged. Free alternative: GET https://usekeldrin.co/v1/assets/{token}/dex (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/dex. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        "externalDocs": {
+          "url": "https://usekeldrin.co/docs"
+        },
+        "x-payment-info": {
+          "price": "0.001",
+          "currency": "USDC",
+          "network": "eip155:8453",
+          "scheme": "exact",
+          "x402Version": 2,
+          "amount": "1000",
+          "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "payTo": "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726",
+          "facilitator": "Coinbase CDP",
+          "free_alternative": "/v1/assets/{token}/dex"
+        },
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "NVDAc",
+            "description": "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete answer (charged once; PAYMENT-RESPONSE header holds the settlement receipt)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": {
+                    "symbol": "NVDAc",
+                    "block": "69048280",
+                    "main": {
+                      "venue": "uniswap_v3",
+                      "quote": "WETH",
+                      "price_usd": "124.83148936",
+                      "depth_2pct_usd": 6844.79,
+                      "corroborated": true,
+                      "thin_market": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required (x402 v2): terms in the PAYMENT-REQUIRED header (base64 JSON, repeated in the body), with the resource and the Bazaar discovery extension. scheme exact, eip155:8453, USDC amount 1000.",
+            "headers": {
+              "payment-required": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 JSON with the x402 payment requirements"
+              }
+            }
+          },
+          "503": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/x402/adoption": {
+      "get": {
+        "operationId": "x402Adoption",
+        "summary": "keldrin Adoption Intelligence ($0.001 USDC on Base, x402; listed on Agentic Market)",
+        "description": "keldrin Adoption Intelligence: how tokenized stocks are used as the pair asset for token launches on Base, per stock and platform (Clanker v5, Bankr, BaseStonk, Feel.cash, Sento): launches, verified pools, swaps and volume. Not a stock price. Free alternative: GET https://usekeldrin.co/v1/pairs/overview (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/pairs/overview. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        "externalDocs": {
+          "url": "https://usekeldrin.co/docs"
+        },
+        "x-payment-info": {
+          "price": "0.001",
+          "currency": "USDC",
+          "network": "eip155:8453",
+          "scheme": "exact",
+          "x402Version": 2,
+          "amount": "1000",
+          "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "payTo": "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726",
+          "facilitator": "Coinbase CDP",
+          "free_alternative": "/v1/pairs/overview"
+        },
+        "responses": {
+          "200": {
+            "description": "Complete answer (charged once; PAYMENT-RESPONSE header holds the settlement receipt)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "symbol": "NVDAc",
+                      "label": "Bankr",
+                      "launches": 4443,
+                      "pools_traded": 138,
+                      "swaps": {
+                        "all": 40122,
+                        "7d": 78
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required (x402 v2): terms in the PAYMENT-REQUIRED header (base64 JSON, repeated in the body), with the resource and the Bazaar discovery extension. scheme exact, eip155:8453, USDC amount 1000.",
+            "headers": {
+              "payment-required": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64 JSON with the x402 payment requirements"
+              }
+            }
+          },
+          "503": {
+            "description": "Error (never charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

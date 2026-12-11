@@ -11,14 +11,20 @@ export const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 export const ROUTER = "0x8aee621035d93deb3c0c1177fac252dc2dd501a0";
 export const PAYOUT = "0xb98f0de777eea8c481b64e33d3e0066cea38fa91";
 export const PRICE_RAW = 50_000n; // $0.05 USDC (6 decimals)
+// keldrin's own x402 routes on usekeldrin.co (Agentic Market, approved 2026-12-11): the Coinbase CDP facilitator settles
+// each payment as one USDC transferWithAuthorization (EIP-3009) from the payer straight to this address.
+export const DIRECT_PAY_TO = "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726";
+export const DIRECT_PRICES_RAW = [50_000n, 1_000n]; // $0.05 (snapshot, report) and $0.001 (the five others)
+export const DIRECT_ROUTER = "cdp-direct"; // stored in x402_payments.router for direct payments (no router contract)
+const AUTHORIZATION_USED = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5"; // AuthorizationUsed(address,bytes32)
 export const PAYMENTS_FROM_BLOCK = 63_080_000n; // keldrin's Bankr endpoints went live after this block (2026-11-27)
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const CHUNK = 10_000n;
 const pad = (a: string) => "0x" + a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
 
 export type Rpc = (method: string, params: unknown[]) => Promise<any>;
-type Log = { transactionHash: string; blockNumber?: string; topics: string[]; data: string; address?: string };
-export type Payment = { tx_hash: string; block_number: bigint; payer: string; amount_raw: bigint };
+type Log = { transactionHash: string; blockNumber?: string; topics: string[]; data: string; address?: string; logIndex?: string };
+export type Payment = { tx_hash: string; block_number: bigint; payer: string; amount_raw: bigint; router?: string; payout?: string };
 
 /** Payments in [from, to]: forwards router -> payout, then each forward's receipt must hold a 50000 transfer into the router. */
 export async function scanPayments(rpc: Rpc, from: bigint, to: bigint): Promise<Payment[]> {
@@ -37,6 +43,37 @@ export async function scanPayments(rpc: Rpc, from: bigint, to: bigint): Promise<
     const inbound = rc.logs.find((l) => l.address?.toLowerCase() === USDC.toLowerCase() && l.topics[0] === TRANSFER && l.topics[2]?.toLowerCase() === pad(ROUTER) && BigInt(l.data) === PRICE_RAW);
     if (inbound) out.push({ tx_hash: tx.toLowerCase(), block_number: BigInt(rc.blockNumber), payer: "0x" + inbound.topics[1].slice(26).toLowerCase(), amount_raw: PRICE_RAW });
   }
+  return [...out, ...(await scanDirectPayments(rpc, from, to))];
+}
+
+/**
+ * Direct payments in [from, to]: a USDC transfer of exactly $0.05 or $0.001 into DIRECT_PAY_TO made by an EIP-3009
+ * authorization (USDC's AuthorizationUsed for the same payer immediately before it), which is how x402 "exact" settles.
+ * A plain USDC transfer into the same wallet is not counted. Limit: the facilitator is not identified, so another
+ * x402 seller's payment of the same amount to this address would also count; a dedicated payout wallet avoids that.
+ */
+export async function scanDirectPayments(rpc: Rpc, from: bigint, to: bigint): Promise<Payment[]> {
+  const ins: Log[] = [];
+  for (let a = from; a <= to; a += CHUNK) {
+    const b = a + CHUNK - 1n < to ? a + CHUNK - 1n : to;
+    ins.push(...((await rpc("eth_getLogs", [{ address: USDC, topics: [TRANSFER, null, pad(DIRECT_PAY_TO)], fromBlock: "0x" + a.toString(16), toBlock: "0x" + b.toString(16) }])) as Log[]));
+  }
+  const out: Payment[] = [];
+  for (const tx of [...new Set(ins.map((l) => l.transactionHash))]) {
+    const rc = (await rpc("eth_getTransactionReceipt", [tx])) as { blockNumber: string; status?: string; logs: Log[] } | null;
+    if (!rc) throw new Error(`receipt unavailable for ${tx}`);
+    if (rc.status !== undefined && rc.status !== "0x1") continue;
+    // USDC's transferWithAuthorization emits AuthorizationUsed(payer, nonce) and then Transfer(payer, to, value):
+    // count a transfer only when the log right before it is that payer's AuthorizationUsed
+    const logs = rc.logs;
+    const isUsdc = (l?: Log) => l?.address?.toLowerCase() === USDC.toLowerCase();
+    const i = logs.findIndex((l, k) => isUsdc(l) && l.topics[0] === TRANSFER && l.topics[2]?.toLowerCase() === pad(DIRECT_PAY_TO) && DIRECT_PRICES_RAW.includes(BigInt(l.data))
+      && isUsdc(logs[k - 1]) && logs[k - 1].topics[0] === AUTHORIZATION_USED && logs[k - 1].topics[1]?.toLowerCase() === l.topics[1]?.toLowerCase());
+    if (i < 0) continue;
+    const pay = logs[i];
+    const payer = "0x" + pay.topics[1].slice(26).toLowerCase();
+    out.push({ tx_hash: tx.toLowerCase(), block_number: BigInt(rc.blockNumber), payer, amount_raw: BigInt(pay.data), router: DIRECT_ROUTER, payout: DIRECT_PAY_TO.toLowerCase() });
+  }
   return out;
 }
 
@@ -52,7 +89,7 @@ export async function indexPayments(db: PGlite, rpc: Rpc, rpcHost: string): Prom
   const found = await scanPayments(rpc, from, to);
   for (const p of found) {
     await db.query("INSERT INTO x402_payments (chain_id, tx_hash, block_number, payer, amount_raw, router, payout) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",
-      [CHAIN_ID, p.tx_hash, p.block_number.toString(), p.payer, p.amount_raw.toString(), ROUTER, PAYOUT]);
+      [CHAIN_ID, p.tx_hash, p.block_number.toString(), p.payer, p.amount_raw.toString(), p.router ?? ROUTER, p.payout ?? PAYOUT]);
   }
   await db.query("INSERT INTO x402_payment_scans (scan_id, chain_id, from_block, to_block, payments_found, rpc_host) VALUES ($1,$2,$3,$4,$5,$6)",
     [randomUUID(), CHAIN_ID, from.toString(), to.toString(), found.length, rpcHost]);

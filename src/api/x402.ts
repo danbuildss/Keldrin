@@ -1,0 +1,171 @@
+import type { IncomingMessage } from "node:http";
+
+// Output examples are real answers from 11 Dec 2026, trimmed.
+// Agentic Market listing (approved by the founder 2026-12-11): keldrin's own x402 routes on usekeldrin.co, settled by
+// the Coinbase CDP facilitator and declaring the x402 Bazaar discovery extension, so each route is indexed on Agentic
+// Market after its first settled payment. The answers are the same verified answers as the free routes; only a
+// complete 200 answer is charged (anything else cancels the verified payment and nothing settles).
+// The free API, the Bankr x402 endpoints and /v1/snapshot + /v1/report's 3 free tries are unchanged.
+// Needs CDP_API_KEY_ID and CDP_API_KEY_SECRET (founder adds them in Vercel); without them every route answers 503.
+
+import { DIRECT_PAY_TO } from "../pipeline/payments.ts";
+export const X402_PAY_TO = DIRECT_PAY_TO; // founder's public payout address, 2026-12-11 (one constant, shared with the payment counter)
+export const X402_NETWORK = "eip155:8453"; // Base mainnet, USDC
+export const X402_ORIGIN = "https://usekeldrin.co";
+
+type Json = Record<string, unknown>;
+type Route = { name: string; price: string; what: string; free: string; token: "required" | "optional" | "none"; example: Json; description: string };
+
+const TOKEN_DESC = "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address";
+export const X402_DOCS = X402_ORIGIN + "/docs";
+export const X402_ICON = X402_ORIGIN + "/icon.png";
+
+/** The listing text: what it returns, the free alternative, the docs link and the charging rule (500 characters at most). */
+const listing = (r: Omit<Route, "description">) =>
+  `${r.name}: ${r.what} Free alternative: GET ${X402_ORIGIN}${r.free}${r.token === "required" && r.free.endsWith("?token=") ? "<token>" : ""} (no payment, rate-limited${r.free.startsWith("/v1/snapshot") || r.free.startsWith("/v1/report") ? ", 3 a day" : ""}). Docs: ${X402_DOCS}. Data with provenance, not advice; only a complete answer is charged.`;
+
+const ROUTES: Record<string, Omit<Route, "description">> = {
+  "/x402/snapshot": {
+    name: "keldrin Snapshot", price: "$0.05", token: "none", free: "/v1/snapshot",
+    what: "every Coinbase tokenized stock on Base with a verified Chainlink NAV feed in one answer: latest NAV with round id and age, freshness, main DEX price and gap vs NAV, next corporate action, and the US market session.",
+    example: { data: { market: { session: "open" }, count: 13, stocks: [{ symbol: "NVDAc", token: "0xb20000000000000000000078ee7ce2fE4908108C", nav: { nav: "124.97344201", round_id: "36893488147419105724", updated_at: "2026-12-11T14:37:14.000Z", age_s: 249 }, staleness: { state: "fresh" }, dex: { price_usd: "124.66571533", nav_premium_pct: -0.2462 }, next_corporate_action: { event_type: "dividend", expected_adjustment_date: "2026-12-23", per_share: "0.25" } }] } },
+  },
+  "/x402/report": {
+    name: "keldrin Report", price: "$0.05", token: "required", free: "/v1/report?token=",
+    what: "everything keldrin verifies about one tokenized stock on Base: corporate actions with SEC and onchain evidence, market context with live Chainlink NAV, 30 daily NAV closes with round ids, and every verified DEX pool.",
+    example: { data: { token: "0xb20000000000000000000078ee7ce2fE4908108C", symbol: "NVDAc", corporate_actions: [], market_context: { nav: { nav: "124.97344201", round_id: "36893488147419105724", updated_at: "2026-12-11T14:37:14.000Z", age_s: 249 }, staleness: { state: "fresh" } }, nav_daily_30d: { data: [] }, dex_pools: { main: { venue: "uniswap_v3", price_usd: "124.66571533" } } } },
+  },
+  "/x402/check": {
+    name: "keldrin Asset Check", price: "$0.001", token: "required", free: "/v1/assets/{token}/check",
+    what: "every documented check on one tokenized stock on Base: identity, issuance, official Chainlink price and freshness, DEX price agreement, liquidity, market session and corporate actions. Each check is pass, review, fail or unknown, with evidence.",
+    example: { data: { symbol: "NVDAc", status: "all_checks_passed", counts: { pass: 8, review: 0, fail: 0, unknown: 0, info: 2 }, checks: [{ id: "identity", result: "pass", code: "identity_verified", evidence: { observed_block: "68737743" } }] } },
+  },
+  "/x402/events": {
+    name: "keldrin Corporate Actions", price: "$0.001", token: "optional", free: "/v1/events",
+    what: "applied and upcoming dividends, splits and multiplier changes for Coinbase tokenized stocks on Base, each with its SEC filing link and the onchain multiplier before and after. Optional token filter.",
+    example: { data: [{ ticker: "NVDAc", event_type: "dividend", status: "predicted", per_share: "0.25", record_date: "2026-12-02", payable_date: "2026-12-23", sec_filing_url: "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm" }], meta: { count: 2 } },
+  },
+  "/x402/market-context": {
+    name: "keldrin Market Context", price: "$0.001", token: "required", free: "/v1/assets/{token}/market-context",
+    what: "for one tokenized stock on Base: whether the US market is open (NYSE calendar, extended and overnight labels), the latest official Chainlink NAV with round id and age, whether it is fresh or stale, and the DEX price gap.",
+    example: { data: { symbol: "NVDAc", market: { session: "open", next_close: "2026-12-11T21:00:00.000Z" }, nav: { nav: "124.97344201", round_id: "36893488147419105724", updated_at: "2026-12-11T14:37:14.000Z", age_s: 249 }, staleness: { state: "fresh" }, dex: { price_usd: "124.66571533", nav_premium_pct: -0.2462 } } },
+  },
+  "/x402/dex": {
+    name: "keldrin DEX Price", price: "$0.001", token: "required", free: "/v1/assets/{token}/dex",
+    what: "onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, depth within 2%, whether other pools corroborate it, and every verified pool. Thin markets are flagged.",
+    example: { data: { symbol: "NVDAc", block: "69048280", main: { venue: "uniswap_v3", quote: "WETH", price_usd: "124.83148936", depth_2pct_usd: 6844.79, corroborated: true, thin_market: false } } },
+  },
+  "/x402/adoption": {
+    name: "keldrin Adoption Intelligence", price: "$0.001", token: "none", free: "/v1/pairs/overview",
+    what: "how tokenized stocks are used as the pair asset for token launches on Base, per stock and platform (Clanker v5, Bankr, BaseStonk, Feel.cash, Sento): launches, verified pools, swaps and volume. Not a stock price.",
+    example: { data: [{ symbol: "NVDAc", label: "Bankr", launches: 4443, pools_traded: 138, swaps: { all: 40122, "7d": 78 } }] },
+  },
+};
+
+/** Paid route -> name, price, listing description and the free route it mirrors. */
+export const X402_ROUTES: Record<string, Route> = Object.fromEntries(Object.entries(ROUTES).map(([p, r]) => [p, { ...r, description: listing(r) }]));
+
+export const isX402Path = (p: string) => Object.prototype.hasOwnProperty.call(X402_ROUTES, p);
+
+/** The free path a paid request mirrors, or an error when the token parameter is missing or malformed. */
+export function freePath(p: string, url: URL): { path: string } | { error: string } {
+  const r = X402_ROUTES[p];
+  const token = (url.searchParams.get("token") ?? "").trim();
+  if (r.token === "required" && !token) return { error: "token is required (symbol such as NVDAc, ticker NVDA, or contract address)" };
+  if (token && !/^(0x[0-9a-fA-F]{40}|[A-Za-z][A-Za-z0-9.]{0,11})$/.test(token)) return { error: "token must be a symbol, ticker or contract address" };
+  if (p === "/x402/report") return { path: `/v1/report?token=${encodeURIComponent(token)}` };
+  if (p === "/x402/events") return { path: token ? `/v1/events?symbol=${encodeURIComponent(token)}` : "/v1/events" };
+  return { path: r.free.replace("{token}", encodeURIComponent(token)) };
+}
+
+export const x402Configured = () => Boolean(process.env.CDP_API_KEY_ID && process.env.CDP_API_KEY_SECRET);
+
+/** Route configs for x402HTTPResourceServer (exported for tests). */
+export async function routeConfigs(): Promise<Json> {
+  const { declareDiscoveryExtension } = await import("@x402/extensions/bazaar");
+  const out: Json = {};
+  for (const [path, r] of Object.entries(X402_ROUTES)) {
+    const query = r.token === "none" ? {} : {
+      input: { token: "NVDAc" },
+      inputSchema: { properties: { token: { type: "string", description: TOKEN_DESC } }, ...(r.token === "required" ? { required: ["token"] } : {}) },
+    };
+    out[`GET ${path}`] = {
+      accepts: { scheme: "exact", price: r.price, network: X402_NETWORK, payTo: X402_PAY_TO, maxTimeoutSeconds: 60 },
+      resource: X402_ORIGIN + path,
+      description: r.description,
+      mimeType: "application/json",
+      serviceName: r.name, // each service listed on its own, all under the keldrin brand (32 printable ASCII max)
+      tags: ["keldrin", "tokenized-stocks", "base", "verification", "chainlink"],
+      iconUrl: X402_ICON,
+      extensions: declareDiscoveryExtension({ ...query, output: { example: r.example } }),
+    };
+  }
+  return out;
+}
+
+type HttpServer = import("@x402/core/server").x402HTTPResourceServer;
+let serverPromise: Promise<HttpServer> | null = null;
+
+/** Builds (once per instance) the resource server: CDP facilitator, exact EVM scheme, Bazaar extension. */
+export const CDP_FACILITATOR_URL = "https://api.cdp.coinbase.com/platform/v2/x402";
+
+/**
+ * Coinbase's CDP facilitator client, as @coinbase/cdp-sdk/x402's createCdpFacilitatorClient builds it (a JWT per
+ * endpoint from the CDP API key), using only the SDK's auth module: the x402 entry point also loads optional Solana
+ * packages keldrin doesn't use. The key authenticates keldrin to the facilitator; it holds no funds.
+ */
+async function cdpFacilitator(HTTPFacilitatorClient: typeof import("@x402/core/server").HTTPFacilitatorClient) {
+  const { generateJwt } = await import("@coinbase/cdp-sdk/auth");
+  const apiKeyId = process.env.CDP_API_KEY_ID as string, apiKeySecret = process.env.CDP_API_KEY_SECRET as string;
+  const u = new URL(CDP_FACILITATOR_URL);
+  const base = u.pathname.replace(/\/$/, "");
+  const auth = async (path: string, method: string) => ({
+    Authorization: `Bearer ${await generateJwt({ apiKeyId, apiKeySecret, requestMethod: method, requestHost: u.host, requestPath: path })}`,
+    "Correlation-Context": "sdkLanguage=typescript,source=keldrin",
+  });
+  return new HTTPFacilitatorClient({
+    url: CDP_FACILITATOR_URL,
+    createAuthHeaders: async () => {
+      const [verify, settle, supported] = await Promise.all([auth(`${base}/verify`, "POST"), auth(`${base}/settle`, "POST"), auth(`${base}/supported`, "GET")]);
+      return { verify, settle, supported };
+    },
+  });
+}
+
+let facilitatorOverride: unknown = null;
+/** Tests only: use this facilitator instead of Coinbase's CDP facilitator (and drop the cached server). */
+export function useFacilitator(f: unknown) { facilitatorOverride = f; serverPromise = null; }
+
+export function x402Server(): Promise<HttpServer> {
+  serverPromise ??= (async () => {
+    const core = await import("@x402/core/server");
+    const { ExactEvmScheme } = await import("@x402/evm/exact/server");
+    const { bazaarResourceServerExtension } = await import("@x402/extensions/bazaar");
+    const fac = facilitatorOverride ?? (await cdpFacilitator(core.HTTPFacilitatorClient));
+    const rs = new core.x402ResourceServer(fac as never);
+    rs.register(X402_NETWORK as never, new ExactEvmScheme());
+    rs.registerExtension(bazaarResourceServerExtension);
+    const http = new core.x402HTTPResourceServer(rs, (await routeConfigs()) as never);
+    await http.initialize();
+    return http;
+  })().catch((e) => { serverPromise = null; throw e; });
+  return serverPromise;
+}
+/** Tests only: drop the cached server and any test facilitator. */
+export function resetX402Server() { serverPromise = null; facilitatorOverride = null; }
+
+/** HTTPAdapter over a raw Node request (path and query from the already-normalised URL). */
+export function adapter(req: IncomingMessage, path: string, url: URL) {
+  const h = (n: string) => { const v = req.headers[n.toLowerCase()]; return Array.isArray(v) ? v[0] : v; };
+  return {
+    getHeader: h,
+    getMethod: () => req.method ?? "GET",
+    getPath: () => path,
+    getUrl: () => X402_ORIGIN + path + url.search,
+    getAcceptHeader: () => h("accept") ?? "",
+    getUserAgent: () => h("user-agent") ?? "",
+    getQueryParams: () => Object.fromEntries(url.searchParams),
+    getQueryParam: (n: string) => url.searchParams.get(n) ?? undefined,
+    getBody: () => undefined,
+  };
+}
