@@ -1,6 +1,6 @@
 {
   "name": "keldrin",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "keldrin CLI (know a tokenized stock is real before you act on it): verified corporate actions, Chainlink NAV history, market context and DEX prices for Coinbase tokenized stocks on Base, with onchain re-verification. Includes a stdio MCP bridge.",
   "keywords": [
     "tokenized-stocks",
