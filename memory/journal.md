@@ -73,3 +73,8 @@
 ## 2026-12-11 — Agentic Market: four token routes not listed
 - Vercel logs: all 7 routes got `bazaar: processing` from the CDP facilitator on settle (no rejection at settle time).
 - Listed: snapshot, adoption, events. Missing: report, check, market-context, dex. Only difference in metadata: the missing four had `{token}` / `<token>` placeholders in their descriptions (likely tripping the async metadata screen). Replaced with a concrete example (NVDAc). Unconfirmed until re-paid and re-checked.
+- Update (same day): all 7 now listed. Report was listed with the old `<token>` text, and dex/market-context from payments made before #112, so the placeholders were probably not the cause; Coinbase indexing took about an hour, not 15 minutes.
+
+## 2026-12-11 — MCP Registry republish prep (0.7.4)
+- Live registry latest (0.7.3) still shows the old description; server.json was edited after that publish. A republish needs a new version, and "one version everywhere" (drift test) ties it to the CLI, so everything moves to 0.7.4 (no code change besides the number).
+- Order after merge: run "Publish CLI to npm" (0.7.4) first, because skill.md now pins keldrin@0.7.4, then "Publish to MCP Registry" (0.7.4).

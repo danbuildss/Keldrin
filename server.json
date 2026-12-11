@@ -3,7 +3,7 @@
   "name": "io.github.danbuildss/keldrin",
   "title": "keldrin",
   "description": "Know a tokenized stock is real before you act on it. Verified data for tokenized stocks on Base.",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "websiteUrl": "https://usekeldrin.co",
   "remotes": [
     {
