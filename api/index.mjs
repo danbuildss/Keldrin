@@ -41688,6 +41688,537 @@ var init_bazaar = __esm({
   }
 });
 
+// node_modules/@x402/extensions/dist/esm/chunk-5R6UOCTE.mjs
+function normalizeServiceCodes(s) {
+  if (typeof s === "string") return [s];
+  if (Array.isArray(s)) return s;
+  return [];
+}
+function encodeCborMap(data) {
+  const entries = [];
+  let mapSize2 = 0;
+  if (data.a) {
+    mapSize2++;
+    entries.push(encodeCborString("a"));
+    entries.push(encodeCborString(data.a));
+  }
+  if (data.w) {
+    mapSize2++;
+    entries.push(encodeCborString("w"));
+    entries.push(encodeCborString(data.w));
+  }
+  const serviceCodes = normalizeServiceCodes(data.s);
+  if (serviceCodes.length > 0) {
+    mapSize2++;
+    entries.push(encodeCborString("s"));
+    entries.push(encodeCborArray(serviceCodes));
+  }
+  if (data.m) {
+    mapSize2++;
+    entries.push(encodeCborString("m"));
+    entries.push(encodeCborValue(data.m));
+  }
+  const header = encodeCborMajorType(5, mapSize2);
+  const totalLength = header.length + entries.reduce((sum, e2) => sum + e2.length, 0);
+  const result = new Uint8Array(totalLength);
+  let offset = 0;
+  result.set(header, offset);
+  offset += header.length;
+  for (const entry of entries) {
+    result.set(entry, offset);
+    offset += entry.length;
+  }
+  return result;
+}
+function encodeCborString(value) {
+  const encoded = new TextEncoder().encode(value);
+  const header = encodeCborMajorType(3, encoded.length);
+  const result = new Uint8Array(header.length + encoded.length);
+  result.set(header, 0);
+  result.set(encoded, header.length);
+  return result;
+}
+function encodeCborArray(values) {
+  const header = encodeCborMajorType(4, values.length);
+  const encodedValues = values.map(encodeCborString);
+  const totalLength = header.length + encodedValues.reduce((sum, e2) => sum + e2.length, 0);
+  const result = new Uint8Array(totalLength);
+  let offset = 0;
+  result.set(header, offset);
+  offset += header.length;
+  for (const encoded of encodedValues) {
+    result.set(encoded, offset);
+    offset += encoded.length;
+  }
+  return result;
+}
+function encodeCborMajorType(majorType, value) {
+  const mt = majorType << 5;
+  const argument = BigInt(value);
+  if (argument < 0n || argument > MAX_UINT64) {
+    throw new Error(`CBOR value out of range: ${value}`);
+  }
+  if (argument <= 23n) {
+    return new Uint8Array([mt | Number(argument)]);
+  }
+  const width = CBOR_ARGUMENT_WIDTHS.find(({ bytes }) => argument < 1n << BigInt(bytes * 8));
+  if (!width) {
+    throw new Error(`CBOR value out of range: ${value}`);
+  }
+  const header = new Uint8Array(1 + width.bytes);
+  header[0] = mt | width.info;
+  for (let i = 0; i < width.bytes; i++) {
+    header[width.bytes - i] = Number(argument >> BigInt(i * 8) & 0xffn);
+  }
+  return header;
+}
+function concatBytes(parts) {
+  const result = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.length;
+  }
+  return result;
+}
+function compareBytes(a, b) {
+  const common = Math.min(a.length, b.length);
+  for (let i = 0; i < common; i++) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return a.length - b.length;
+}
+function encodeCborValue(value) {
+  if (typeof value === "string") {
+    return encodeCborString(value);
+  }
+  if (typeof value === "number" || typeof value === "bigint") {
+    if (typeof value === "number" && !Number.isSafeInteger(value)) {
+      throw new Error(`CBOR metadata number must be a safe integer, use bigint instead: ${value}`);
+    }
+    return encodeCborMajorType(0, value);
+  }
+  if (isMetadataArray(value)) {
+    return concatBytes([encodeCborMajorType(4, value.length), ...value.map(encodeCborValue)]);
+  }
+  if (!isPlainObject2(value)) {
+    throw new Error(`Unsupported CBOR metadata value: ${describeValue(value)}`);
+  }
+  const entries = Object.entries(value).map(([key, entry]) => ({ key: encodeCborString(key), value: encodeCborValue(entry) })).sort((a, b) => compareBytes(a.key, b.key));
+  return concatBytes([
+    encodeCborMajorType(5, entries.length),
+    ...entries.flatMap((entry) => [entry.key, entry.value])
+  ]);
+}
+function isPlainObject2(value) {
+  if (typeof value !== "object" || value === null) return false;
+  const prototype2 = Object.getPrototypeOf(value);
+  return prototype2 === Object.prototype || prototype2 === null;
+}
+function describeValue(value) {
+  if (value === null) return "null";
+  if (typeof value === "object") return value.constructor?.name ?? "object";
+  return typeof value;
+}
+function isMetadataArray(value) {
+  return Array.isArray(value);
+}
+function encodeBuilderCodeSuffix(data) {
+  const cborBytes = encodeCborMap(data);
+  const cborLength = cborBytes.length;
+  if (cborLength > MAX_CBOR_LENGTH) {
+    throw new Error(`Builder code CBOR data is ${cborLength} bytes, maximum is ${MAX_CBOR_LENGTH}`);
+  }
+  const lengthHigh = cborLength >> 8 & 255;
+  const lengthLow = cborLength & 255;
+  const suffixBytes = new Uint8Array(cborLength + 2 + 1 + 16);
+  let offset = 0;
+  suffixBytes.set(cborBytes, offset);
+  offset += cborLength;
+  suffixBytes[offset++] = lengthHigh;
+  suffixBytes[offset++] = lengthLow;
+  suffixBytes[offset++] = SCHEMA_2_ID;
+  const markerBytes = hexToBytes2(ERC_8021_MARKER);
+  suffixBytes.set(markerBytes, offset);
+  return `0x${bytesToHex2(suffixBytes)}`;
+}
+function hexToBytes2(hex3) {
+  const bytes = new Uint8Array(hex3.length / 2);
+  for (let i = 0; i < hex3.length; i += 2) {
+    bytes[i / 2] = parseInt(hex3.substring(i, i + 2), 16);
+  }
+  return bytes;
+}
+function bytesToHex2(bytes) {
+  return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function parseBuilderCodeSuffixFromCalldata(calldata) {
+  const hex3 = calldata.startsWith("0x") ? calldata.slice(2) : calldata;
+  const markerPos = hex3.lastIndexOf(ERC_8021_MARKER.toLowerCase());
+  if (markerPos < 6) {
+    return void 0;
+  }
+  if (parseInt(hex3.slice(markerPos - 2, markerPos), 16) !== SCHEMA_2_ID) {
+    return void 0;
+  }
+  const cborLength = parseInt(hex3.slice(markerPos - 6, markerPos - 2), 16);
+  const suffixStart = markerPos - 6 - cborLength * 2;
+  if (suffixStart < 0 || suffixStart + (cborLength + 19) * 2 !== hex3.length) {
+    return void 0;
+  }
+  const bytes = hexToBytes2(hex3.slice(suffixStart, markerPos - 6));
+  let o = 0;
+  if (bytes[o] >> 5 !== 5) {
+    return void 0;
+  }
+  const mapInfo = bytes[o++] & 31;
+  const mapSize2 = mapInfo <= 23 ? mapInfo : mapInfo === 24 ? bytes[o++] : void 0;
+  if (mapSize2 === void 0) {
+    return void 0;
+  }
+  const result = {};
+  for (let entry = 0; entry < mapSize2; entry++) {
+    if (bytes[o] >> 5 !== 3) {
+      return void 0;
+    }
+    const keyInfo = bytes[o++] & 31;
+    const keyLen = keyInfo <= 23 ? keyInfo : keyInfo === 24 ? bytes[o++] : void 0;
+    if (keyLen === void 0) {
+      return void 0;
+    }
+    const key = new TextDecoder().decode(bytes.subarray(o, o + keyLen));
+    o += keyLen;
+    if (key === "a" || key === "w") {
+      if (bytes[o] >> 5 !== 3) {
+        return void 0;
+      }
+      const valueInfo = bytes[o++] & 31;
+      const valueLen = valueInfo <= 23 ? valueInfo : valueInfo === 24 ? bytes[o++] : void 0;
+      if (valueLen === void 0) {
+        return void 0;
+      }
+      result[key] = new TextDecoder().decode(bytes.subarray(o, o + valueLen));
+      o += valueLen;
+      continue;
+    }
+    if (key === "s") {
+      if (bytes[o] >> 5 !== 4) {
+        return void 0;
+      }
+      const arrayInfo = bytes[o++] & 31;
+      const arraySize2 = arrayInfo <= 23 ? arrayInfo : arrayInfo === 24 ? bytes[o++] : void 0;
+      if (arraySize2 === void 0) {
+        return void 0;
+      }
+      const codes = [];
+      for (let i = 0; i < arraySize2; i++) {
+        if (bytes[o] >> 5 !== 3) {
+          return void 0;
+        }
+        const itemInfo = bytes[o++] & 31;
+        const itemLen = itemInfo <= 23 ? itemInfo : itemInfo === 24 ? bytes[o++] : void 0;
+        if (itemLen === void 0) {
+          return void 0;
+        }
+        codes.push(new TextDecoder().decode(bytes.subarray(o, o + itemLen)));
+        o += itemLen;
+      }
+      if (codes.length > 0) {
+        result.s = codes;
+      }
+      continue;
+    }
+    if (key === "m") {
+      const cursor = { bytes, offset: o };
+      try {
+        result.m = readCborMap(cursor);
+      } catch {
+        return void 0;
+      }
+      o = cursor.offset;
+      continue;
+    }
+    return void 0;
+  }
+  return result;
+}
+function peekMajorType(cursor) {
+  if (cursor.offset >= cursor.bytes.length) {
+    throw new Error("Unexpected end of CBOR data");
+  }
+  return cursor.bytes[cursor.offset] >> 5;
+}
+function readCborArgument(cursor) {
+  peekMajorType(cursor);
+  const info = cursor.bytes[cursor.offset++] & 31;
+  if (info <= 23) {
+    return BigInt(info);
+  }
+  const width = CBOR_ARGUMENT_WIDTHS.find((w) => w.info === info);
+  if (!width || cursor.offset + width.bytes > cursor.bytes.length) {
+    throw new Error("Unsupported CBOR argument");
+  }
+  let argument = 0n;
+  for (let i = 0; i < width.bytes; i++) {
+    argument = argument << 8n | BigInt(cursor.bytes[cursor.offset++]);
+  }
+  return argument;
+}
+function readCborLength(cursor) {
+  const length = readCborArgument(cursor);
+  if (length > BigInt(cursor.bytes.length - cursor.offset)) {
+    throw new Error("CBOR length exceeds available data");
+  }
+  return Number(length);
+}
+function readCborText(cursor) {
+  if (peekMajorType(cursor) !== 3) {
+    throw new Error("Expected CBOR text string");
+  }
+  const length = readCborLength(cursor);
+  const text = new TextDecoder().decode(
+    cursor.bytes.subarray(cursor.offset, cursor.offset + length)
+  );
+  cursor.offset += length;
+  return text;
+}
+function readCborValue(cursor) {
+  switch (peekMajorType(cursor)) {
+    case 0:
+      return readCborArgument(cursor);
+    case 3:
+      return readCborText(cursor);
+    case 4: {
+      const items = [];
+      for (let remaining = readCborLength(cursor); remaining > 0; remaining--) {
+        items.push(readCborValue(cursor));
+      }
+      return items;
+    }
+    case 5:
+      return readCborMap(cursor);
+    default:
+      throw new Error("Unsupported CBOR type in metadata");
+  }
+}
+function readCborMap(cursor) {
+  if (peekMajorType(cursor) !== 5) {
+    throw new Error("Expected CBOR map");
+  }
+  const entries = [];
+  for (let remaining = readCborLength(cursor); remaining > 0; remaining--) {
+    entries.push([readCborText(cursor), readCborValue(cursor)]);
+  }
+  return Object.fromEntries(entries);
+}
+function declareBuilderCodeExtension(appCode, serviceCodes) {
+  if (!BUILDER_CODE_PATTERN.test(appCode)) {
+    throw new Error(
+      `Invalid builder code: "${appCode}". Must be 1-32 characters, lowercase alphanumeric and underscores only.`
+    );
+  }
+  const codes = serviceCodes === void 0 ? [] : [].concat(serviceCodes);
+  if (codes.length > MAX_SERVER_SERVICE_CODES) {
+    throw new Error(
+      `Too many service codes: ${codes.length} exceeds the maximum of ${MAX_SERVER_SERVICE_CODES}.`
+    );
+  }
+  for (const code of codes) {
+    if (!BUILDER_CODE_PATTERN.test(code)) {
+      throw new Error(
+        `Invalid builder code: "${code}". Must be 1-32 characters, lowercase alphanumeric and underscores only.`
+      );
+    }
+  }
+  return {
+    info: codes.length > 0 ? { a: appCode, s: codes } : { a: appCode },
+    schema: BUILDER_CODE_SCHEMA
+  };
+}
+function extractClientExtension(extensions) {
+  const info = extensions?.[BUILDER_CODE]?.info;
+  if (typeof info !== "object" || info === null || Array.isArray(info)) return void 0;
+  return info;
+}
+function resolveServiceCodes(raw) {
+  const candidates = typeof raw === "string" ? [raw] : Array.isArray(raw) ? raw : [];
+  return candidates.filter((v) => typeof v === "string" && BUILDER_CODE_PATTERN.test(v)).slice(0, MAX_ECHOED_SERVICE_CODES);
+}
+var BUILDER_CODE, ERC_8021_MARKER, SCHEMA_2_ID, BUILDER_CODE_PATTERN, MAX_CLIENT_SERVICE_CODES, MAX_SERVER_SERVICE_CODES, MAX_FACILITATOR_SERVICE_CODES, MAX_SERVICE_CODES, MAX_CBOR_LENGTH, MAX_UINT64, CBOR_ARGUMENT_WIDTHS, BUILDER_CODE_SCHEMA, builderCodeResourceServerExtension, BuilderCodeClientExtension, MAX_ECHOED_SERVICE_CODES, BuilderCodeFacilitatorExtension;
+var init_chunk_5R6UOCTE = __esm({
+  "node_modules/@x402/extensions/dist/esm/chunk-5R6UOCTE.mjs"() {
+    BUILDER_CODE = "builder-code";
+    ERC_8021_MARKER = "80218021802180218021802180218021";
+    SCHEMA_2_ID = 2;
+    BUILDER_CODE_PATTERN = /^[a-z0-9_]{1,32}$/;
+    MAX_CLIENT_SERVICE_CODES = 5;
+    MAX_SERVER_SERVICE_CODES = 5;
+    MAX_FACILITATOR_SERVICE_CODES = 1;
+    MAX_SERVICE_CODES = MAX_CLIENT_SERVICE_CODES + MAX_SERVER_SERVICE_CODES + MAX_FACILITATOR_SERVICE_CODES;
+    MAX_CBOR_LENGTH = 65535;
+    MAX_UINT64 = (1n << 64n) - 1n;
+    CBOR_ARGUMENT_WIDTHS = [
+      { info: 24, bytes: 1 },
+      { info: 25, bytes: 2 },
+      { info: 26, bytes: 4 },
+      { info: 27, bytes: 8 }
+    ];
+    BUILDER_CODE_SCHEMA = {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      properties: {
+        a: {
+          type: "string",
+          pattern: "^[a-z0-9_]{1,32}$",
+          description: "App builder code"
+        },
+        w: {
+          type: "string",
+          pattern: "^[a-z0-9_]{1,32}$",
+          description: "Wallet builder code"
+        },
+        s: {
+          type: "array",
+          maxItems: MAX_SERVICE_CODES,
+          items: {
+            type: "string",
+            pattern: "^[a-z0-9_]{1,32}$"
+          },
+          description: "Service builder codes"
+        }
+      },
+      additionalProperties: false
+    };
+    builderCodeResourceServerExtension = {
+      key: BUILDER_CODE
+    };
+    BuilderCodeClientExtension = class {
+      /**
+       * Creates a client extension that attaches the given service code(s) to payments.
+       *
+       * Accepts a single code or an array of codes so layered clients (e.g. an MCP
+       * middleware) can attribute multiple participants. Codes are normalized to an
+       * array and sent as the `s` field.
+       *
+       * @param serviceCodes - Client service code(s) (`s`), each 1-32 lowercase alphanumeric/underscore characters
+       */
+      constructor(serviceCodes) {
+        this.key = BUILDER_CODE;
+        const codes = Array.isArray(serviceCodes) ? serviceCodes : [serviceCodes];
+        if (codes.length > MAX_CLIENT_SERVICE_CODES) {
+          throw new Error(
+            `Too many service codes: ${codes.length} exceeds the maximum of ${MAX_CLIENT_SERVICE_CODES}.`
+          );
+        }
+        for (const code of codes) {
+          if (!BUILDER_CODE_PATTERN.test(code)) {
+            throw new Error(
+              `Invalid builder code: "${code}". Must be 1-32 characters, lowercase alphanumeric and underscores only.`
+            );
+          }
+        }
+        this.serviceCodes = codes;
+      }
+      /**
+       * Attaches this client's service code(s) (`s`).
+       *
+       * @param payload - Payment payload to enrich
+       * @param _ - Server payment requirements; core merges server extension data
+       * @returns Payment payload with builder-code extension data
+       */
+      async enrichPaymentPayload(payload, _) {
+        return {
+          ...payload,
+          extensions: {
+            ...payload.extensions,
+            [BUILDER_CODE]: { info: { s: this.serviceCodes } }
+          }
+        };
+      }
+    };
+    MAX_ECHOED_SERVICE_CODES = MAX_CLIENT_SERVICE_CODES + MAX_SERVER_SERVICE_CODES;
+    BuilderCodeFacilitatorExtension = class {
+      /**
+       * Creates a facilitator extension that encodes builder-code attribution at settlement.
+       *
+       * @param config - Optional facilitator builder-code configuration (wallet code `w`, service code `s`)
+       */
+      constructor(config2 = {}) {
+        this.key = BUILDER_CODE;
+        if (config2.builderCode && !BUILDER_CODE_PATTERN.test(config2.builderCode)) {
+          throw new Error(
+            `Invalid builder code: "${config2.builderCode}". Must be 1-32 characters, lowercase alphanumeric and underscores only.`
+          );
+        }
+        if (config2.serviceCode && !BUILDER_CODE_PATTERN.test(config2.serviceCode)) {
+          throw new Error(
+            `Invalid builder code: "${config2.serviceCode}". Must be 1-32 characters, lowercase alphanumeric and underscores only.`
+          );
+        }
+        this.config = config2;
+      }
+      /**
+       * Builds the ERC-8021 Schema 2 calldata suffix for a settlement transaction.
+       *
+       * - On v2 payloads, `a` is read from the client's payment payload extensions.
+       * - On v1 payloads, client `a` is omitted (no resource-server echo gate); `s` is still read.
+       * - `w` is the facilitator's own code when configured.
+       * - The facilitator's own `s` entry (`config.serviceCode`) is appended after the
+       *   echoed client/server codes, within its own {@link MAX_FACILITATOR_SERVICE_CODES}
+       *   reservation.
+       *
+       * - `m` is the settlement metadata supplied by the settling mechanism in `ctx.metadata`.
+       *   It is never read from the client payload.
+       *
+       * @param ctx - Settlement context with payment-payload extensions and optional metadata
+       * @returns Hex-encoded ERC-8021 builder-code calldata suffix, or undefined when no attribution or metadata is present
+       */
+      buildDataSuffix(ctx) {
+        const clientExt = extractClientExtension(ctx.paymentPayload.extensions);
+        const a = ctx.paymentPayload.x402Version === 2 && typeof clientExt?.a === "string" && BUILDER_CODE_PATTERN.test(clientExt.a) ? clientExt.a : void 0;
+        const echoedServiceCodes = resolveServiceCodes(clientExt?.s);
+        const s = this.config.serviceCode && !echoedServiceCodes.includes(this.config.serviceCode) ? [...echoedServiceCodes, this.config.serviceCode] : echoedServiceCodes;
+        const hasMetadata = ctx.metadata !== void 0 && Object.keys(ctx.metadata).length > 0;
+        const data = {
+          ...this.config.builderCode && { w: this.config.builderCode },
+          ...a && { a },
+          ...s.length > 0 && { s },
+          ...hasMetadata && { m: ctx.metadata }
+        };
+        if (!data.a && !data.w && !data.m && (!data.s || Array.isArray(data.s) && data.s.length === 0)) {
+          return void 0;
+        }
+        return encodeBuilderCodeSuffix(data);
+      }
+    };
+  }
+});
+
+// node_modules/@x402/extensions/dist/esm/builder-code/index.mjs
+var builder_code_exports = {};
+__export(builder_code_exports, {
+  BUILDER_CODE: () => BUILDER_CODE,
+  BUILDER_CODE_PATTERN: () => BUILDER_CODE_PATTERN,
+  BUILDER_CODE_SCHEMA: () => BUILDER_CODE_SCHEMA,
+  BuilderCodeClientExtension: () => BuilderCodeClientExtension,
+  BuilderCodeFacilitatorExtension: () => BuilderCodeFacilitatorExtension,
+  ERC_8021_MARKER: () => ERC_8021_MARKER,
+  MAX_CLIENT_SERVICE_CODES: () => MAX_CLIENT_SERVICE_CODES,
+  MAX_FACILITATOR_SERVICE_CODES: () => MAX_FACILITATOR_SERVICE_CODES,
+  MAX_SERVER_SERVICE_CODES: () => MAX_SERVER_SERVICE_CODES,
+  MAX_SERVICE_CODES: () => MAX_SERVICE_CODES,
+  SCHEMA_2_ID: () => SCHEMA_2_ID,
+  builderCodeResourceServerExtension: () => builderCodeResourceServerExtension,
+  declareBuilderCodeExtension: () => declareBuilderCodeExtension,
+  encodeBuilderCodeSuffix: () => encodeBuilderCodeSuffix,
+  parseBuilderCodeSuffixFromCalldata: () => parseBuilderCodeSuffixFromCalldata
+});
+var init_builder_code = __esm({
+  "node_modules/@x402/extensions/dist/esm/builder-code/index.mjs"() {
+    init_chunk_5R6UOCTE();
+  }
+});
+
 // node_modules/axios/lib/helpers/bind.js
 function bind(fn, thisArg) {
   return function wrap2() {
@@ -41781,9 +42312,9 @@ function merge2(...objs) {
       }
     }
     const existing = hasOwnProperty(result, targetKey) ? result[targetKey] : void 0;
-    if (isPlainObject2(existing) && isPlainObject2(val)) {
+    if (isPlainObject3(existing) && isPlainObject3(val)) {
       result[targetKey] = merge2(existing, val);
-    } else if (isPlainObject2(val)) {
+    } else if (isPlainObject3(val)) {
       result[targetKey] = merge2({}, val);
     } else if (isArray(val)) {
       result[targetKey] = val.slice();
@@ -41813,7 +42344,7 @@ function merge2(...objs) {
 function isSpecCompliantForm(thing) {
   return !!(thing && isFunction(thing.append) && thing[toStringTag] === "FormData" && thing[iterator]);
 }
-var toString, getPrototypeOf, iterator, toStringTag, hasOwnProperty, isUnsafeObjectKey, isPrototypeBoundary, isSafeAndFullyMutable, hasOwnInPrototypeChain, getSafeProp, toSafeFlatObject, kindOf, kindOfTest, typeOfTest, isArray, isUndefined, isArrayBuffer, isString, isFunction, isNumber, isObject2, isBoolean, isPlainObject2, isEmptyObject, isDate, isFile, isReactNativeBlob, isReactNative, isBlob, isFileList, isSet, isStream, G, FormDataCtor, isFormData, isURLSearchParams, isReadableStream, isRequest, isResponse, isHeaders, trim2, _global, isContextDefined, extend2, stripBOM, inherits, toFlatObject, endsWith, toArray, isTypedArray, forEachEntry, matchAll, isHTMLForm, toCamelCase, propertyIsEnumerable, isRegExp, reduceDescriptors, freezeMethods, toObjectSet, noop, toFiniteNumber, toJSONObject, isAsyncFn, isThenable, _setImmediate, asap, isIterable, isSafeIterable, utils_default;
+var toString, getPrototypeOf, iterator, toStringTag, hasOwnProperty, isUnsafeObjectKey, isPrototypeBoundary, isSafeAndFullyMutable, hasOwnInPrototypeChain, getSafeProp, toSafeFlatObject, kindOf, kindOfTest, typeOfTest, isArray, isUndefined, isArrayBuffer, isString, isFunction, isNumber, isObject2, isBoolean, isPlainObject3, isEmptyObject, isDate, isFile, isReactNativeBlob, isReactNative, isBlob, isFileList, isSet, isStream, G, FormDataCtor, isFormData, isURLSearchParams, isReadableStream, isRequest, isResponse, isHeaders, trim2, _global, isContextDefined, extend2, stripBOM, inherits, toFlatObject, endsWith, toArray, isTypedArray, forEachEntry, matchAll, isHTMLForm, toCamelCase, propertyIsEnumerable, isRegExp, reduceDescriptors, freezeMethods, toObjectSet, noop, toFiniteNumber, toJSONObject, isAsyncFn, isThenable, _setImmediate, asap, isIterable, isSafeIterable, utils_default;
 var init_utils3 = __esm({
   "node_modules/axios/lib/utils.js"() {
     "use strict";
@@ -41915,7 +42446,7 @@ var init_utils3 = __esm({
     isNumber = typeOfTest("number");
     isObject2 = (thing) => thing !== null && typeof thing === "object";
     isBoolean = (thing) => thing === true || thing === false;
-    isPlainObject2 = (val) => {
+    isPlainObject3 = (val) => {
       if (!isObject2(val)) {
         return false;
       }
@@ -42229,7 +42760,7 @@ var init_utils3 = __esm({
       isNumber,
       isBoolean,
       isObject: isObject2,
-      isPlainObject: isPlainObject2,
+      isPlainObject: isPlainObject3,
       isEmptyObject,
       isReadableStream,
       isRequest,
@@ -69462,6 +69993,7 @@ var editionCardPng = (p, edition, title) => svgToPng(editionCardSvg(p, edition, 
 var X402_PAY_TO = DIRECT_PAY_TO;
 var X402_NETWORK = "eip155:8453";
 var X402_ORIGIN = "https://usekeldrin.co";
+var KELDRIN_BUILDER_CODE = "bc_51yh7k8a";
 var TOKEN_DESC = "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address";
 var X402_DOCS = X402_ORIGIN + "/docs";
 var X402_ICON = X402_ORIGIN + "/icon.png";
@@ -69538,6 +70070,7 @@ function freePath(p, url3) {
 var x402Configured = () => Boolean(process.env.CDP_API_KEY_ID && process.env.CDP_API_KEY_SECRET);
 async function routeConfigs() {
   const { declareDiscoveryExtension: declareDiscoveryExtension2 } = await Promise.resolve().then(() => (init_bazaar(), bazaar_exports));
+  const { declareBuilderCodeExtension: declareBuilderCodeExtension2, BUILDER_CODE: BUILDER_CODE2 } = await Promise.resolve().then(() => (init_builder_code(), builder_code_exports));
   const out = {};
   for (const [path, r] of Object.entries(X402_ROUTES)) {
     const query = r.token === "none" ? {} : {
@@ -69553,7 +70086,7 @@ async function routeConfigs() {
       // each service listed on its own, all under the keldrin brand (32 printable ASCII max)
       tags: ["keldrin", "tokenized-stocks", "base", "verification", "chainlink"],
       iconUrl: X402_ICON,
-      extensions: declareDiscoveryExtension2({ ...query, output: { example: r.example } })
+      extensions: { ...declareDiscoveryExtension2({ ...query, output: { example: r.example } }), [BUILDER_CODE2]: declareBuilderCodeExtension2(KELDRIN_BUILDER_CODE) }
     };
   }
   return out;
@@ -69583,10 +70116,12 @@ function x402Server() {
     const core = await Promise.resolve().then(() => (init_server(), server_exports));
     const { ExactEvmScheme: ExactEvmScheme2 } = await Promise.resolve().then(() => (init_server2(), server_exports2));
     const { bazaarResourceServerExtension: bazaarResourceServerExtension2 } = await Promise.resolve().then(() => (init_bazaar(), bazaar_exports));
+    const { builderCodeResourceServerExtension: builderCodeResourceServerExtension2 } = await Promise.resolve().then(() => (init_builder_code(), builder_code_exports));
     const fac = facilitatorOverride ?? await cdpFacilitator(core.HTTPFacilitatorClient);
     const rs = new core.x402ResourceServer(fac);
     rs.register(X402_NETWORK, new ExactEvmScheme2());
     rs.registerExtension(bazaarResourceServerExtension2);
+    rs.registerExtension(builderCodeResourceServerExtension2);
     const http3 = new core.x402HTTPResourceServer(rs, await routeConfigs());
     await http3.initialize();
     return http3;
