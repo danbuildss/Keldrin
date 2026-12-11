@@ -20,6 +20,7 @@ Coinbase CDP key in Vercel. Until then every `/x402/*` route answers `503 X402_N
 - Each 402 carries a `resource` object (url, description, mimeType, serviceName, tags, PNG iconUrl) and the Bazaar
   discovery extension (input example and schema, real output example). Listing text: what it returns, the free
   alternative, the docs link, "not advice; only a complete answer is charged". 500 characters at most (tested).
+- Every 402 also declares keldrin's Base builder code `bc_51yh7k8a` (x402 builder-code extension, ERC-8021 app code `a`). A facilitator that supports the extension appends it to the settlement transaction's calldata; whether Coinbase's facilitator does is confirmed only by reading a settled transaction.
 - Answers come from the same code as the free routes (no second data pipeline). Snapshot and report paid calls do
   not use a free try.
 - Unchanged: every free REST route, MCP, CLI, the 3 free tries, and the Bankr x402 endpoints (`/api/snapshot`,

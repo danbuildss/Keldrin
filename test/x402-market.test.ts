@@ -129,6 +129,7 @@ test("x402: no payment -> 402 with resource, Base USDC requirement to the founde
       assert.match(pre.headers.get("access-control-allow-headers") ?? "", /PAYMENT-SIGNATURE/i, "browser clients can send the payment header");
       assert.ok(pr.extensions?.bazaar?.info, "Bazaar info block");
       assert.ok(pr.extensions.bazaar.schema, "Bazaar schema");
+      assert.deepEqual(pr.extensions["builder-code"]?.info, { a: "bc_51yh7k8a" }, "keldrin's Base builder code is declared as the app code");
       const body = (await r.json()) as any;
       assert.equal(body.resource.url, pr.resource.url, "the body repeats the header for clients that read the body");
       const snap = decode((await fetch(base + "/x402/snapshot")).headers.get("payment-required"));

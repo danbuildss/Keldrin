@@ -12,6 +12,9 @@ import { DIRECT_PAY_TO } from "../pipeline/payments.ts";
 export const X402_PAY_TO = DIRECT_PAY_TO; // founder's public payout address, 2026-12-11 (one constant, shared with the payment counter)
 export const X402_NETWORK = "eip155:8453"; // Base mainnet, USDC
 export const X402_ORIGIN = "https://usekeldrin.co";
+/** keldrin's Base builder code (ERC-8021, founder 2026-12-11): declared as the app code on every paid route, so a
+ *  facilitator that supports the x402 builder-code extension appends it to the settlement transaction. Public, not a secret. */
+export const KELDRIN_BUILDER_CODE = "bc_51yh7k8a";
 
 type Json = Record<string, unknown>;
 type Route = { name: string; price: string; what: string; free: string; token: "required" | "optional" | "none"; example: Json; description: string };
@@ -83,6 +86,7 @@ export const x402Configured = () => Boolean(process.env.CDP_API_KEY_ID && proces
 /** Route configs for x402HTTPResourceServer (exported for tests). */
 export async function routeConfigs(): Promise<Json> {
   const { declareDiscoveryExtension } = await import("@x402/extensions/bazaar");
+  const { declareBuilderCodeExtension, BUILDER_CODE } = await import("@x402/extensions/builder-code");
   const out: Json = {};
   for (const [path, r] of Object.entries(X402_ROUTES)) {
     const query = r.token === "none" ? {} : {
@@ -97,7 +101,7 @@ export async function routeConfigs(): Promise<Json> {
       serviceName: r.name, // each service listed on its own, all under the keldrin brand (32 printable ASCII max)
       tags: ["keldrin", "tokenized-stocks", "base", "verification", "chainlink"],
       iconUrl: X402_ICON,
-      extensions: declareDiscoveryExtension({ ...query, output: { example: r.example } }),
+      extensions: { ...declareDiscoveryExtension({ ...query, output: { example: r.example } }), [BUILDER_CODE]: declareBuilderCodeExtension(KELDRIN_BUILDER_CODE) },
     };
   }
   return out;
@@ -141,10 +145,12 @@ export function x402Server(): Promise<HttpServer> {
     const core = await import("@x402/core/server");
     const { ExactEvmScheme } = await import("@x402/evm/exact/server");
     const { bazaarResourceServerExtension } = await import("@x402/extensions/bazaar");
+    const { builderCodeResourceServerExtension } = await import("@x402/extensions/builder-code");
     const fac = facilitatorOverride ?? (await cdpFacilitator(core.HTTPFacilitatorClient));
     const rs = new core.x402ResourceServer(fac as never);
     rs.register(X402_NETWORK as never, new ExactEvmScheme());
     rs.registerExtension(bazaarResourceServerExtension);
+    rs.registerExtension(builderCodeResourceServerExtension);
     const http = new core.x402HTTPResourceServer(rs, (await routeConfigs()) as never);
     await http.initialize();
     return http;
