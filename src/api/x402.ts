@@ -25,7 +25,7 @@ export const X402_ICON = X402_ORIGIN + "/icon.png";
 
 /** The listing text: what it returns, the free alternative, the docs link and the charging rule (500 characters at most). */
 const listing = (r: Omit<Route, "description">) =>
-  `${r.name}: ${r.what} Free alternative: GET ${X402_ORIGIN}${r.free}${r.token === "required" && r.free.endsWith("?token=") ? "<token>" : ""} (no payment, rate-limited${r.free.startsWith("/v1/snapshot") || r.free.startsWith("/v1/report") ? ", 3 a day" : ""}). Docs: ${X402_DOCS}. Data with provenance, not advice; only a complete answer is charged.`;
+  `${r.name}: ${r.what} Free alternative: GET ${X402_ORIGIN}${r.free.replace("{token}", "NVDAc")}${r.token === "required" && r.free.endsWith("?token=") ? "NVDAc" : ""} (no payment, rate-limited${r.free.startsWith("/v1/snapshot") || r.free.startsWith("/v1/report") ? ", 3 a day" : ""}). Docs: ${X402_DOCS}. Data with provenance, not advice; only a complete answer is charged.`;
 
 const ROUTES: Record<string, Omit<Route, "description">> = {
   "/x402/snapshot": {
