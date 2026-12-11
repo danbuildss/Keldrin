@@ -25,7 +25,7 @@ import { coverageMap, MISSING_REASONS, UNKNOWN_COVERAGE } from "./coverage.ts";
 import { stockCardData, stockCardPng } from "./stockCard.ts";
 import { renderEdition, editionCardPng, hookTitles } from "./research.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
-import { adapter, freePath, isX402Path, x402Configured, x402Server } from "./x402.ts";
+import { adapter, freePath, isX402Path, x402Configured, x402Server, X402_ROUTES } from "./x402.ts";
 
 // Read-only API. Serves ONLY records whose latest review CONFIRMED the exact payload hash
 // (view `confirmed_records`). Phase 1: localhost only; deployment needs founder approval.
@@ -680,8 +680,11 @@ function writeOut(res: ServerResponse, status: number, headers: Record<string, s
  */
 async function handlePaid(db: PGlite, req: IncomingMessage, res: ServerResponse, p: string, url: URL) {
   const fp = freePath(p, url);
-  if ("error" in fp) return send(res, 400, err("BAD_REQUEST", fp.error, "GET /v1/assets lists every tracked token"), undefined, "no-store");
-  if (!x402Configured()) return send(res, 503, err("X402_NOT_CONFIGURED", "keldrin's direct x402 routes are not switched on yet; nothing was charged", `the same answer is free at ${fp.path.split("?")[0]} (snapshot and report: 3 free a day), or pay through the Bankr links in /llms.txt`), undefined, "no-store");
+  // A request without a payment always gets the 402 terms, even without a token: discovery (Agentic Market) and
+  // validators call the bare resource URL. The token is checked before any payment is verified, so nothing is charged.
+  const badToken = () => send(res, 400, err("BAD_REQUEST", "error" in fp ? fp.error : "bad request", "GET /v1/assets lists every tracked token; nothing was charged"), undefined, "no-store");
+  if ("error" in fp && req.headers["payment-signature"]) return badToken();
+  if (!x402Configured()) return send(res, 503, err("X402_NOT_CONFIGURED", "keldrin's direct x402 routes are not switched on yet; nothing was charged", `the same answer is free at ${("error" in fp ? X402_ROUTES[p].free : fp.path).split("?")[0]} (snapshot and report: 3 free a day), or pay through the Bankr links in /llms.txt`), undefined, "no-store");
   const unavailable = () => send(res, 503, err("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), undefined, "no-store");
   let http: Awaited<ReturnType<typeof x402Server>>;
   try { http = await x402Server(); } catch { return unavailable(); }
@@ -700,6 +703,7 @@ async function handlePaid(db: PGlite, req: IncomingMessage, res: ServerResponse,
     if (!Object.keys(hdrs).some((k) => k.toLowerCase() === "content-type")) hdrs["content-type"] = r.isHtml ? "text/html; charset=utf-8" : "application/json";
     return writeOut(res, r.status, hdrs, body);
   }
+  if ("error" in fp) return badToken(); // unreachable: a request with a payment and a bad token was answered above
   // payment verified (not yet settled): compute the answer first
   let answer: Captured;
   try { answer = await paidAnswer(db, req, p, url, fp.path); } catch { answer = { status: 500, headers: { "content-type": "application/json" }, body: JSON.stringify(err("INTERNAL", "unexpected error; nothing was charged")) }; }
