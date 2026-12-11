@@ -247,6 +247,19 @@ curl BASE/research/index.json</code></pre>
 <pre data-copy><code>curl -i BASE/api/snapshot</code></pre>
 <p>Full payment rules for agents: <a href="/skill.md">/skill.md</a>.</p>
 
+<h3 id="x402-direct">Paid routes on usekeldrin.co (Coinbase facilitator, Agentic Market)</h3>
+<p>The same verified answers as the free API, sold per call over x402 v2 and settled by Coinbase's CDP facilitator. Each one is listed on its own on Agentic Market. They answer <code>503 X402_NOT_CONFIGURED</code> until keldrin switches them on (nothing is charged). Terms: scheme <code>exact</code>, network <code>eip155:8453</code>, USDC, payTo <code>0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726</code>. Only a complete 200 answer is settled; an error answer cancels the payment. One payment settles once: sending the same <code>PAYMENT-SIGNATURE</code> again is refused, not charged twice. If a paid call times out, check the payment transaction before paying again.</p>
+<div class="scroll"><table><thead><tr><th>Paid route</th><th>Listed as</th><th>Price</th><th>Free alternative</th></tr></thead><tbody>
+<tr><td><code>GET /x402/snapshot</code></td><td>keldrin Snapshot</td><td>0.05 USDC</td><td><code>GET /v1/snapshot</code> (3 a day)</td></tr>
+<tr><td><code>GET /x402/report?token=</code></td><td>keldrin Report</td><td>0.05 USDC</td><td><code>GET /v1/report?token=</code> (3 a day)</td></tr>
+<tr><td><code>GET /x402/check?token=</code></td><td>keldrin Asset Check</td><td>0.001 USDC</td><td><code>GET /v1/assets/{token}/check</code></td></tr>
+<tr><td><code>GET /x402/events[?token=]</code></td><td>keldrin Corporate Actions</td><td>0.001 USDC</td><td><code>GET /v1/events</code></td></tr>
+<tr><td><code>GET /x402/market-context?token=</code></td><td>keldrin Market Context</td><td>0.001 USDC</td><td><code>GET /v1/assets/{token}/market-context</code></td></tr>
+<tr><td><code>GET /x402/dex?token=</code></td><td>keldrin DEX Price</td><td>0.001 USDC</td><td><code>GET /v1/assets/{token}/dex</code></td></tr>
+<tr><td><code>GET /x402/adoption</code></td><td>keldrin Adoption Intelligence</td><td>0.001 USDC</td><td><code>GET /v1/pairs/overview</code></td></tr>
+</tbody></table></div>
+<p><code>token</code> is a symbol such as <code>NVDAc</code>, the ticker <code>NVDA</code>, or the contract address. Response examples and parameters: <a href="/openapi.json">OpenAPI</a>. The Bankr links above keep working unchanged.</p>
+
 <h2 id="limits">Pricing and rate limits</h2>
 <div class="scroll"><table><thead><tr><th></th><th>Free</th><th>Paid</th></tr></thead><tbody>
 <tr><td>REST API, MCP, CLI</td><td>Yes, no key</td><td>—</td></tr>

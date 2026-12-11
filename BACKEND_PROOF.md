@@ -268,3 +268,18 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
 - `node scripts/demo-wrong-data.ts` (live API + chain): verify-nav real → exit 0, one round +1% → MISMATCH exit 1; verify-dex real → match exit 0, price +5% → MISMATCH 4.76% exit 1; NVDAc record unchanged → CONFIRMED; multiplier +0.1%, block +1, another stock's contract → REJECTED.
 - `npm test`: 321 pass, 0 fail, 7 skipped; real Postgres (pg-writer + bad-data-rejected) 26/26.
 - First weekly verification (gh-47784500800-1): NAV 30/30, DEX 3/3, SEC 24/24, roadmap 36/36.
+
+## 2026-12-11: Agentic Market x402 routes (PR, not deployed)
+
+- Seven paid routes under /x402/*, settled by Coinbase's CDP facilitator, Bazaar discovery declared. Offline proof
+  with a fake facilitator (test/x402-market.test.ts): no keys means 503 and no charge; no payment means 402 with the
+  resource object and Bazaar info and schema; a verified payment settles only for a 200 answer; an error answer
+  cancels; replaying the same payment is refused with no second settlement; an unreachable facilitator gives 503;
+  credentials never appear in responses or docs; OpenAPI and llms.txt match the code.
+- Direct payment counting (test/stats.test.ts): an EIP-3009 transfer of exactly $0.05 or $0.001 is counted;
+  plain transfers, other amounts, reverted transactions and someone else's authorization are not; internal and
+  external are split.
+- Two independent reviews in separate contexts found no blockers. Fixed: duplicate headers, the CORS preflight,
+  the retry wording after a lost settlement, token trimming, and tying each transfer to its authorization.
+- Full suite: 344 tests, 337 pass, 0 fail, 7 skipped. `npm audit --omit=dev`: 0 vulnerabilities.
+- Not proven yet: a real CDP settlement and the live validator (both need the founder's key and the merge).

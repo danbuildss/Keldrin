@@ -13,13 +13,13 @@ export const CONFIRMED_INTEGRATIONS: { name: string; since: string; evidence: st
   { name: "NAVigator", since: "2026-12-07", evidence: "Confirmed in writing by NAVigator's founder on 2026-12-07; its public repo calls keldrin's /v1/assets/{token}/check, /v1/events and /v1/overview, tagged x-keldrin-client: navigator (https://github.com/DeepFriedDog/NAVigator#readme)" },
   { name: "Sotano", since: "2026-12-10", evidence: "Confirmed in writing by Sotano to keldrin's founder (relayed 2026-12-10); its live coin pages show keldrin stock facts (US market hours, NAV freshness, token identity, next dividend) with a visible \"Source: keldrin\" link, every field matched keldrin on 2026-12-10 (e.g. https://sotano.xyz/coin/0xb8ce0c99c702ce328f556972a8ecba8f3d7b2222)" },
 ];
-import { PAYOUT } from "../pipeline/payments.ts";
+import { DIRECT_PAY_TO, DIRECT_ROUTER, PAYOUT } from "../pipeline/payments.ts";
 import { usageSummary } from "./usage.ts";
 
 /** keldrin's own wallets: the payout wallet plus any founder/test wallets listed in KELDRIN_INTERNAL_WALLETS
  *  (comma-separated). Payments from these are internal tests, never external revenue (strategy v2). */
 export function internalWallets(env = process.env.KELDRIN_INTERNAL_WALLETS ?? ""): Set<string> {
-  return new Set([PAYOUT.toLowerCase(), ...env.split(",").map((w) => w.trim().toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w))]);
+  return new Set([PAYOUT.toLowerCase(), DIRECT_PAY_TO.toLowerCase(), ...env.split(",").map((w) => w.trim().toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w))]);
 }
 
 export async function stats(db: PGlite): Promise<Out> {
@@ -41,10 +41,13 @@ export async function stats(db: PGlite): Promise<Out> {
     const scan = (await db.query<{ to_block: string | null; at: string | null }>(`SELECT max(to_block)::text AS to_block, to_char(max(scanned_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at FROM x402_payment_scans WHERE chain_id = $1`, [CHAIN_ID])).rows[0];
     if (!scan?.to_block) payments_unavailable_reason = "not counted yet: the research robot has not completed its first payment scan";
     else {
-      const rows = (await db.query<{ tx_hash: string; payer: string }>("SELECT tx_hash, payer FROM x402_payments WHERE chain_id = $1 ORDER BY block_number", [CHAIN_ID])).rows;
+      const rows = (await db.query<{ tx_hash: string; payer: string; amount_raw: string; router: string }>("SELECT tx_hash, payer, amount_raw::text AS amount_raw, router FROM x402_payments WHERE chain_id = $1 ORDER BY block_number", [CHAIN_ID])).rows;
       const wallets = new Set(rows.map((r) => r.payer.toLowerCase()));
       const internal = internalWallets();
-      payments = { payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
+      const ext = rows.filter((r) => !internal.has(r.payer.toLowerCase()));
+      const usdc = (rs: typeof rows) => { const raw = rs.reduce((a, r) => a + BigInt(r.amount_raw), 0n); return `${raw / 1_000_000n}.${(raw % 1_000_000n).toString().padStart(6, "0")}`; }; // 6-decimal USDC
+      const rail = (rs: typeof rows) => ({ bankr: rs.filter((r) => r.router !== DIRECT_ROUTER).length, direct: rs.filter((r) => r.router === DIRECT_ROUTER).length });
+      payments = { external_revenue_usdc: usdc(ext), internal_test_usdc: usdc(rows.filter((r) => internal.has(r.payer.toLowerCase()))), by_rail: { all: rail(rows), external: rail(ext) }, payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
     }
   } catch {
     payments_unavailable_reason = "payment records unavailable right now";
@@ -74,7 +77,7 @@ export async function stats(db: PGlite): Promise<Out> {
         ...(payments_unavailable_reason ? { x402_payments_unavailable_reason: payments_unavailable_reason } : {}),
         confirmed_external_integrations: CONFIRMED_INTEGRATIONS,
       },
-      meta: { note: "Counts read from keldrin's database at request time (cached up to about 20 min); x402 payments are counted onchain from USDC transfers by keldrin's research robot once a day and stored (to_block and counted_at say how far). `external_paying_wallets` excludes keldrin's own wallets (the payout wallet and listed founder/test wallets); payments from those are internal tests (`internal_test_payments`), not revenue. `dex_pools_verified.count` is the pools served (latest CONFIRMED review); `discovered` is every pool found." },
+      meta: { note: "Counts read from keldrin's database at request time (cached up to about 20 min); x402 payments are counted onchain from USDC transfers by keldrin's research robot once a day and stored (to_block and counted_at say how far). `external_paying_wallets` excludes keldrin's own wallets (the Bankr payout wallet, the direct x402 payout wallet and listed founder/test wallets); `external_revenue_usdc` is the gross USDC paid by everyone else (before Bankr's or Coinbase's fees); `by_rail` splits Bankr-routed from direct payments (direct = EIP-3009 USDC transfers of exactly $0.05 or $0.001 into keldrin's direct x402 payout address; the facilitator is not identified onchain); payments from those are internal tests (`internal_test_payments`), not revenue. `dex_pools_verified.count` is the pools served (latest CONFIRMED review); `discovered` is every pool found." },
     },
   };
 }
