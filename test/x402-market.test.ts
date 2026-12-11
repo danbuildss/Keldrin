@@ -98,7 +98,7 @@ test("x402: without CDP keys every paid route is 503 and nothing is asked or cha
       const r = await fetch(base + "/x402/check?token=NVDAc");
       assert.equal(r.status, 503);
       assert.equal(((await r.json()) as any).error.code, "X402_NOT_CONFIGURED");
-      assert.equal((await fetch(base + "/x402/check")).status, 400, "a missing token is a 400 before anything else");
+      assert.equal((await fetch(base + "/x402/check")).status, 503, "switched off: 503 even without a token");
     });
   } finally {
     if (prev[0] !== undefined) process.env.CDP_API_KEY_ID = prev[0];
@@ -132,6 +132,14 @@ test("x402: no payment -> 402 with resource, Base USDC requirement to the founde
       assert.deepEqual(pr.extensions["builder-code"]?.info, { a: "bc_51yh7k8a" }, "keldrin's Base builder code is declared as the app code");
       const body = (await r.json()) as any;
       assert.equal(body.resource.url, pr.resource.url, "the body repeats the header for clients that read the body");
+      // discovery calls the bare URL: every route, token or not, answers 402 with its terms
+      for (const p of Object.keys(X402_ROUTES)) assert.equal((await fetch(base + p)).status, 402, `${p} without token or payment -> 402`);
+      // a payment with a missing or malformed token is refused before verification: 400, nothing verified or settled
+      const before = fac.calls.verify;
+      const bad = await fetch(base + "/x402/check", { headers: { "payment-signature": "e30=" } });
+      assert.equal(bad.status, 400);
+      assert.equal(((await fetch(base + "/x402/dex?token=../x", { headers: { "payment-signature": "e30=" } })).status), 400);
+      assert.equal(fac.calls.verify, before, "no verification for a bad token");
       const snap = decode((await fetch(base + "/x402/snapshot")).headers.get("payment-required"));
       assert.equal(snap.accepts[0].amount, "50000", "$0.05 unchanged");
       assert.equal(fac.calls.verify + fac.calls.settle, 0);

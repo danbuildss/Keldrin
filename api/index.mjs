@@ -70773,8 +70773,9 @@ function writeOut(res, status, headers, body) {
 }
 async function handlePaid(db2, req, res, p, url3) {
   const fp = freePath(p, url3);
-  if ("error" in fp) return send(res, 400, err3("BAD_REQUEST", fp.error, "GET /v1/assets lists every tracked token"), void 0, "no-store");
-  if (!x402Configured()) return send(res, 503, err3("X402_NOT_CONFIGURED", "keldrin's direct x402 routes are not switched on yet; nothing was charged", `the same answer is free at ${fp.path.split("?")[0]} (snapshot and report: 3 free a day), or pay through the Bankr links in /llms.txt`), void 0, "no-store");
+  const badToken = () => send(res, 400, err3("BAD_REQUEST", "error" in fp ? fp.error : "bad request", "GET /v1/assets lists every tracked token; nothing was charged"), void 0, "no-store");
+  if ("error" in fp && req.headers["payment-signature"]) return badToken();
+  if (!x402Configured()) return send(res, 503, err3("X402_NOT_CONFIGURED", "keldrin's direct x402 routes are not switched on yet; nothing was charged", `the same answer is free at ${("error" in fp ? X402_ROUTES[p].free : fp.path).split("?")[0]} (snapshot and report: 3 free a day), or pay through the Bankr links in /llms.txt`), void 0, "no-store");
   const unavailable = () => send(res, 503, err3("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), void 0, "no-store");
   let http3;
   try {
@@ -70807,6 +70808,7 @@ async function handlePaid(db2, req, res, p, url3) {
     if (!Object.keys(hdrs).some((k) => k.toLowerCase() === "content-type")) hdrs["content-type"] = r.isHtml ? "text/html; charset=utf-8" : "application/json";
     return writeOut(res, r.status, hdrs, body);
   }
+  if ("error" in fp) return badToken();
   let answer;
   try {
     answer = await paidAnswer(db2, req, p, url3, fp.path);
