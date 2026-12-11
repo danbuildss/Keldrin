@@ -283,3 +283,5 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
   the retry wording after a lost settlement, token trimming, and tying each transfer to its authorization.
 - Full suite: 344 tests, 337 pass, 0 fail, 7 skipped. `npm audit --omit=dev`: 0 vulnerabilities.
 - Not proven yet: a real CDP settlement and the live validator (both need the founder's key and the merge).
+
+- 2026-12-11, proven onchain: tx 0xc46f3c4a2dab9df3dbf824ddf10d9b997a5979f820a098bf187c709a8abe566b (Base block 69069479, status success). USDC transferWithAuthorization of 0.001 USDC from the Bankr wallet 0xb98f…fa91 to the direct payout 0x0AC6…9726, sent by the facilitator. The calldata carries the ERC-8021 suffix {a: "bc_51yh7k8a", w: "cdp_facil1"}: keldrin's builder code plus Coinbase's facilitator code.
