@@ -78,3 +78,9 @@
 ## 2026-12-11 — MCP Registry republish prep (0.7.4)
 - Live registry latest (0.7.3) still shows the old description; server.json was edited after that publish. A republish needs a new version, and "one version everywhere" (drift test) ties it to the CLI, so everything moves to 0.7.4 (no code change besides the number).
 - Order after merge: run "Publish CLI to npm" (0.7.4) first, because skill.md now pins keldrin@0.7.4, then "Publish to MCP Registry" (0.7.4).
+
+## 2026-12-12 — Directory listings day
+- Claude directory review: the portal flagged every tool for a missing `annotations.title` even though the top-level `title` was set; both are now sent. Anthropic's checklist also asks for reasonably sized answers: list_stock_pairs was ~160 KB, now top 25 rows by default.
+- x402scan reads OpenAPI first and treats any route without `security: []` as paid; /.well-known/x402 is its fallback and Agent402's first read.
+- Agent402 lists free OpenAPI routes too (as unpaid); its router buys only from sellers with outside settlement history, so our own test payments don't count (by design).
+- The portal took the connector URL without our ?client tag, so directory users aren't counted separately.
