@@ -64279,7 +64279,7 @@ var keldrin_v1_default = {
     "/mcp": {
       post: {
         summary: "Remote MCP server (Streamable HTTP, stateless JSON; no SSE)",
-        description: "One JSON-RPC 2.0 message per POST (max 64 KB): initialize, ping, tools/list, tools/call. Read-only tools: list_assets, get_corporate_actions, get_nav_history, get_market_context, get_dex_price, get_market_session. Tool results carry a plain lead sentence, the JSON, and structuredContent; API errors come back as isError with the same codes as the REST API. Add with: claude mcp add --transport http keldrin https://keldrin.vercel.app/mcp",
+        description: "One JSON-RPC 2.0 message per POST (max 64 KB): initialize, ping, tools/list, tools/call. 13 read-only tools: check_asset, list_assets, get_corporate_actions, get_nav_history, get_risk, get_earnings, get_adoption, list_stock_pairs, get_market_context, get_dex_price, get_snapshot, get_report, get_market_session. Tool results carry a plain lead sentence, the JSON, and structuredContent; API errors come back as isError with the same codes as the REST API. Add with: claude mcp add --transport http keldrin https://keldrin.vercel.app/mcp",
         requestBody: {
           required: true,
           content: {
@@ -65134,8 +65134,8 @@ var keldrin_v1_default = {
     },
     "/v1/assets/{contract}/adoption": {
       get: {
-        summary: "Onchain adoption of the stock on launch platforms (Clanker v5, Bankr)",
-        description: "Tokens launched on a launch platform (Clanker v5, and Bankr launches on Doppler) with this stock as their pair (quote) token, and the trading in those pools: launches, pools traded, swaps and stock-side volume (net of the platform tax, the tax itself, and gross) for 24h, 7d and all time, with the last trade. Served only for pools whose independent review is CONFIRMED and blocks inside the contiguous run of CONFIRMED recount windows (meta.platforms[].verified_through_block). value_at_nav (NAV stocks only) is an estimate at the latest official NAV close. These pools price the community token in the stock: they are never a price for the stock (see /dex). For Bankr only gross stock volume is served (net and fee are null: the fee is not emitted as a stock amount).",
+        summary: "Onchain adoption of the stock on launch platforms (Clanker v5, Bankr, BaseStonk, Feel.cash and Sento)",
+        description: "Tokens launched on a launch platform (Clanker v5, Bankr, BaseStonk, Feel.cash and Sento) with this stock as their pair (quote) token, and the trading in those pools: launches, pools traded, swaps and stock-side volume (net of the platform tax, the tax itself, and gross) for 24h, 7d and all time, with the last trade. Served only for pools whose independent review is CONFIRMED and blocks inside the contiguous run of CONFIRMED recount windows (meta.platforms[].verified_through_block). value_at_nav (NAV stocks only) is an estimate at the latest official NAV close. These pools price the community token in the stock: they are never a price for the stock (see /dex). For Bankr only gross stock volume is served (net and fee are null: the fee is not emitted as a stock amount).",
         parameters: [
           {
             name: "contract",
