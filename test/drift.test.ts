@@ -95,3 +95,9 @@ test("x402 crawlers can tell free routes from paid ones (x402scan): free routes 
   assert.equal(openapi.info.contact?.email, "dan@usekeldrin.co");
   assert.ok(read("public/favicon.ico").length > 0);
 });
+
+test("the OpenAPI /mcp description names exactly the MCP server's tools (directories such as Agent402 show it)", async () => {
+  const { TOOLS } = await import("../src/api/mcp.ts");
+  const d = openapi.paths["/mcp"].post.description as string;
+  assert.ok(d.includes(`${TOOLS.length} read-only tools: ${TOOLS.map((t) => t.name).join(", ")}.`), d);
+});
