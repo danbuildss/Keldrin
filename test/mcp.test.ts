@@ -138,3 +138,11 @@ test("the reproducible MCP demo passes end to end against a local server", async
     await db.close();
   }
 });
+
+test("every tool carries its name in annotations.title too, and is marked read-only (Claude connector directory)", () => {
+  for (const t of TOOLS) {
+    assert.ok(t.title, t.name);
+    assert.equal((t.annotations as any).title, t.title, t.name);
+    assert.equal((t.annotations as any).readOnlyHint, true, t.name);
+  }
+});
