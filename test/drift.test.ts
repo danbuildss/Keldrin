@@ -81,3 +81,16 @@ test("docs: the 60-second start and runnable examples for REST (curl, JS, Python
   for (const need of ["rest-curl-first", "rest-js", "rest-python", "mcp-curl", "cli-context"]) assert.ok(ids.includes(need), need);
   assert.match(read("public/index.html"), /href="\/docs#start60"/);
 });
+
+test("x402 crawlers can tell free routes from paid ones (x402scan): free routes declare security [], paid ones don't; contact and favicon exist", () => {
+  const paid = (p: string) => p.startsWith("/x402/") || p === "/api/snapshot" || p === "/api/report";
+  for (const [p, ops] of Object.entries(openapi.paths as Record<string, Record<string, { security?: unknown[] }>>)) {
+    for (const [m, op] of Object.entries(ops)) {
+      if (!["get", "post", "put", "delete", "patch", "head", "options"].includes(m)) continue;
+      if (paid(p)) assert.equal(op.security, undefined, `${m.toUpperCase()} ${p} is paid`);
+      else assert.deepEqual(op.security, [], `${m.toUpperCase()} ${p} is free: needs "security": []`);
+    }
+  }
+  assert.equal(openapi.info.contact?.url, "https://usekeldrin.co/contact");
+  assert.ok(read("public/favicon.ico").length > 0);
+});

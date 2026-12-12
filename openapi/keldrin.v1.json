@@ -3,6 +3,10 @@
   "info": {
     "title": "Keldrin API",
     "version": "0.7.4",
+    "contact": {
+      "name": "keldrin",
+      "url": "https://usekeldrin.co/contact"
+    },
     "description": "Verified corporate-action records for Coinbase tokenized stocks (B20) on Base. Read-only, informational; not an oracle or investment advice. Only independently CONFIRMED records are served. WAD values are exact integer strings scaled by 1e18. Read-only. Rate limited per client; successful reads are cached up to 60 s at the CDN.",
     "x-guidance": "Free one-stock routes under /v1. One-call snapshot (/v1/snapshot) and report (/v1/report?token=) give 3 free complete answers per client per day, then 402 FREE_TRIES_USED with the paid links. Paid: GET /api/snapshot and /api/report (forward to Bankr x402 Cloud): x402 v2, scheme exact, network eip155:8453, USDC, amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Sign once, never re-sign automatically; only a 2xx is charged. Agent guide: https://keldrin.vercel.app/skill.md"
   },
@@ -44,7 +48,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/assets": {
@@ -78,7 +83,8 @@
             }
           }
         },
-        "description": "Each token carries coverage_level (full = verified identity + independently CONFIRMED Chainlink NAV feed (DEX price only where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read) and a capabilities object (identity, corporate_actions, nav_history, risk, market_context, dex_price). meta.coverage_levels counts tokens per level. Each token carries supply_state (issued: totalSupply > 0; registered_not_issued: listed by Coinbase, no tokens issued yet; unknown) and missing_explained (plain-English reasons for each false capability); meta.supply_states counts them."
+        "description": "Each token carries coverage_level (full = verified identity + independently CONFIRMED Chainlink NAV feed (DEX price only where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read) and a capabilities object (identity, corporate_actions, nav_history, risk, market_context, dex_price). meta.coverage_levels counts tokens per level. Each token carries supply_state (issued: totalSupply > 0; registered_not_issued: listed by Coinbase, no tokens issued yet; unknown) and missing_explained (plain-English reasons for each false capability); meta.supply_states counts them.",
+        "security": []
       }
     },
     "/v1/assets/{contract}": {
@@ -146,7 +152,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/actions": {
@@ -254,7 +261,8 @@
             }
           }
         },
-        "description": "Changed 2026-12-09: symbol= now uses the shared ticker lookup (case-insensitive, NVDA → NVDAc, identity-verified tokens only), so a symbol of an unverified token returns 404 UNKNOWN_SYMBOL, and contract= with a symbol= naming a different token returns 400 CONFLICTING_TOKEN."
+        "description": "Changed 2026-12-09: symbol= now uses the shared ticker lookup (case-insensitive, NVDA → NVDAc, identity-verified tokens only), so a symbol of an unverified token returns 404 UNKNOWN_SYMBOL, and contract= with a symbol= naming a different token returns 400 CONFLICTING_TOKEN.",
+        "security": []
       }
     },
     "/v1/actions/{record_id}": {
@@ -337,7 +345,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/llms.txt": {
@@ -354,7 +363,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/openapi.json": {
@@ -371,7 +381,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/calendar": {
@@ -453,7 +464,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/events": {
@@ -557,7 +569,8 @@
             }
           }
         },
-        "description": "Every event carries status_description, its status in plain English."
+        "description": "Every event carries status_description, its status in plain English.",
+        "security": []
       }
     },
     "/v1/changes": {
@@ -659,7 +672,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/assets/{contract}/nav/history": {
@@ -865,7 +879,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/market/session": {
@@ -975,7 +990,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/assets/{contract}/market-context": {
@@ -1035,7 +1051,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/assets/{contract}/corporate-actions": {
@@ -1085,7 +1102,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/assets/{contract}/dex": {
@@ -1135,7 +1153,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/mcp": {
@@ -1165,7 +1184,8 @@
           "413": {
             "description": "Body over 64 KB"
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/snapshot": {
@@ -1229,7 +1249,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/report": {
@@ -1382,7 +1403,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/analytics": {
@@ -1499,7 +1521,8 @@
           "503": {
             "description": "Every source unavailable"
           }
-        }
+        },
+        "security": []
       }
     },
     "/roadmap.json": {
@@ -1537,7 +1560,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/snapshot": {
@@ -1861,7 +1885,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/skill.md": {
@@ -1872,7 +1897,8 @@
           "200": {
             "description": "Markdown"
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/assets/{contract}/risk": {
@@ -1939,7 +1965,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/assets/{contract}/earnings": {
@@ -1982,7 +2009,8 @@
           "404": {
             "description": "Unknown asset"
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/assets/{contract}/adoption": {
@@ -2025,7 +2053,8 @@
           "404": {
             "description": "Unknown asset"
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/pairs": {
@@ -2098,7 +2127,8 @@
           "400": {
             "description": "Bad address"
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/pairs/overview": {
@@ -2144,7 +2174,8 @@
           "400": {
             "description": "Unknown platform or sort"
           }
-        }
+        },
+        "security": []
       }
     },
     "/v1/adoption/leaderboard": {
@@ -2191,7 +2222,8 @@
             "description": "Unknown platform or sort"
           }
         },
-        "operationId": "adoptionLeaderboard"
+        "operationId": "adoptionLeaderboard",
+        "security": []
       }
     },
     "/v1/assets/{contract}/check": {
@@ -2235,7 +2267,8 @@
           "404": {
             "description": "Unknown asset"
           }
-        }
+        },
+        "security": []
       }
     },
     "/x402/snapshot": {
