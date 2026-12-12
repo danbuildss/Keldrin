@@ -222,3 +222,17 @@ test("x402: Coinbase credentials never appear in a response, a header or the pub
   });
   resetX402Server();
 });
+
+test("/.well-known/x402 lists exactly keldrin's direct paid routes on this origin (x402scan / Agent402 discovery format)", async () => {
+  await withServer(async (base) => {
+    const r = await fetch(base + "/.well-known/x402");
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-type") ?? "", /application\/json/);
+    const b = await r.json();
+    assert.equal(b.version, 1);
+    assert.deepEqual(b.resources, Object.keys(X402_ROUTES).map((p) => "https://usekeldrin.co" + p));
+    assert.equal(b.resources.length, 7);
+    for (const u of b.resources) assert.ok(u.startsWith("https://usekeldrin.co/x402/"), u);
+    assert.ok(!b.resources.some((u: string) => u.includes("/api/")), "Bankr-hosted routes are not ours to list");
+  });
+});

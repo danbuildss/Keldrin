@@ -70099,6 +70099,7 @@ var ROUTES = {
   }
 };
 var X402_ROUTES = Object.fromEntries(Object.entries(ROUTES).map(([p, r]) => [p, { ...r, description: listing(r) }]));
+var X402_WELL_KNOWN = { version: 1, resources: Object.keys(X402_ROUTES).map((p) => X402_ORIGIN + p) };
 var isX402Path = (p) => Object.prototype.hasOwnProperty.call(X402_ROUTES, p);
 function freePath(p, url3) {
   const r = X402_ROUTES[p];
@@ -70429,6 +70430,7 @@ async function handleRoute(db2, req, res) {
     }
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
+    if (p === "/.well-known/x402") return send(res, 200, X402_WELL_KNOWN);
     if (isStockEvent) {
       const raw = await readBody(req, 1024);
       let b = {};
