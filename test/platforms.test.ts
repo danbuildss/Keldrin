@@ -386,3 +386,31 @@ test("pairs/overview fan-out: at most 2 platform queries at once per request, re
   assert.deepEqual(out, [50, 10, 40, 20, 30]);
   assert.equal(peak, 2, "never more than 2: the reader pool has 3 connections");
 });
+
+test("MCP list_stock_pairs keeps answers a reasonable size: top 25 rows by default, limit honoured, totals over every row", async () => {
+  const { db } = await indexedAndReviewed();
+  const { serve } = await import("../src/api/server.ts");
+  const { TOOLS } = await import("../src/api/mcp.ts");
+  const srv = await serve(db, 0);
+  try {
+    const schema = TOOLS.find((t) => t.name === "list_stock_pairs")!.inputSchema as any;
+    assert.equal(schema.properties.limit.default, 25);
+    const base = "http://127.0.0.1:" + (srv.address() as any).port;
+    const call = async (args: Record<string, unknown>) => (await (await fetch(base + "/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_stock_pairs", arguments: args } }) })).json()).result;
+    const full = (await pairsOverview(db, new URLSearchParams())).body as any;
+    assert.ok(full.data.length >= 1);
+    const def = await call({});
+    assert.equal(def.isError, false);
+    assert.equal(def.structuredContent.meta.rows_total, full.data.length);
+    assert.equal(def.structuredContent.data.length, Math.min(25, full.data.length));
+    assert.deepEqual(def.structuredContent.meta.totals, full.meta.totals, "totals still cover every row");
+    const one = await call({ limit: 1 });
+    assert.equal(one.structuredContent.data.length, 1);
+    assert.equal(one.structuredContent.meta.rows_shown, 1);
+    assert.deepEqual(one.structuredContent.data[0], full.data[0], "the top row by swaps");
+    assert.equal(one.content[0].text, def.content[0].text, "the lead sentence describes the whole table, not the slice");
+  } finally {
+    srv.close();
+    await db.close();
+  }
+});
