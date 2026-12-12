@@ -25,7 +25,7 @@ import { coverageMap, MISSING_REASONS, UNKNOWN_COVERAGE } from "./coverage.ts";
 import { stockCardData, stockCardPng } from "./stockCard.ts";
 import { renderEdition, editionCardPng, hookTitles } from "./research.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
-import { adapter, freePath, isX402Path, x402Configured, x402Server, X402_ROUTES } from "./x402.ts";
+import { adapter, freePath, isX402Path, x402Configured, x402Server, X402_ROUTES, X402_WELL_KNOWN } from "./x402.ts";
 
 // Read-only API. Serves ONLY records whose latest review CONFIRMED the exact payload hash
 // (view `confirmed_records`). Phase 1: localhost only; deployment needs founder approval.
@@ -284,6 +284,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
 
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
+    if (p === "/.well-known/x402") return send(res, 200, X402_WELL_KNOWN as unknown as Json);
 
     // Stock ID: Genesis Edition (founder-approved campaign): JSON, card PNG, share page, counters, campaign stats
     if (isStockEvent) {

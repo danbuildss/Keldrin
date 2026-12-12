@@ -68,6 +68,13 @@ const ROUTES: Record<string, Omit<Route, "description">> = {
 /** Paid route -> name, price, listing description and the free route it mirrors. */
 export const X402_ROUTES: Record<string, Route> = Object.fromEntries(Object.entries(ROUTES).map(([p, r]) => [p, { ...r, description: listing(r) }]));
 
+/**
+ * GET /.well-known/x402: the x402 discovery fan-out file (x402scan "compatibility" format: version + resources;
+ * also read by Agent402). Lists only keldrin's own direct paid routes on this origin, generated from X402_ROUTES.
+ * The Bankr-hosted /api/snapshot and /api/report are left out: their 402 is Bankr's and crawlers skip it.
+ */
+export const X402_WELL_KNOWN = { version: 1, resources: Object.keys(X402_ROUTES).map((p) => X402_ORIGIN + p) };
+
 export const isX402Path = (p: string) => Object.prototype.hasOwnProperty.call(X402_ROUTES, p);
 
 /** The free path a paid request mirrors, or an error when the token parameter is missing or malformed. */
