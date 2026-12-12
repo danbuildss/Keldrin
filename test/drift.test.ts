@@ -92,5 +92,6 @@ test("x402 crawlers can tell free routes from paid ones (x402scan): free routes 
     }
   }
   assert.equal(openapi.info.contact?.url, "https://usekeldrin.co/contact");
+  assert.equal(openapi.info.contact?.email, "dan@usekeldrin.co");
   assert.ok(read("public/favicon.ico").length > 0);
 });
