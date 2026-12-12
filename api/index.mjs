@@ -63121,6 +63121,10 @@ var keldrin_v1_default = {
   info: {
     title: "Keldrin API",
     version: "0.7.4",
+    contact: {
+      name: "keldrin",
+      url: "https://usekeldrin.co/contact"
+    },
     description: "Verified corporate-action records for Coinbase tokenized stocks (B20) on Base. Read-only, informational; not an oracle or investment advice. Only independently CONFIRMED records are served. WAD values are exact integer strings scaled by 1e18. Read-only. Rate limited per client; successful reads are cached up to 60 s at the CDN.",
     "x-guidance": "Free one-stock routes under /v1. One-call snapshot (/v1/snapshot) and report (/v1/report?token=) give 3 free complete answers per client per day, then 402 FREE_TRIES_USED with the paid links. Paid: GET /api/snapshot and /api/report (forward to Bankr x402 Cloud): x402 v2, scheme exact, network eip155:8453, USDC, amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Sign once, never re-sign automatically; only a 2xx is charged. Agent guide: https://keldrin.vercel.app/skill.md"
   },
@@ -63162,7 +63166,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/assets": {
@@ -63196,7 +63201,8 @@ var keldrin_v1_default = {
             }
           }
         },
-        description: "Each token carries coverage_level (full = verified identity + independently CONFIRMED Chainlink NAV feed (DEX price only where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read) and a capabilities object (identity, corporate_actions, nav_history, risk, market_context, dex_price). meta.coverage_levels counts tokens per level. Each token carries supply_state (issued: totalSupply > 0; registered_not_issued: listed by Coinbase, no tokens issued yet; unknown) and missing_explained (plain-English reasons for each false capability); meta.supply_states counts them."
+        description: "Each token carries coverage_level (full = verified identity + independently CONFIRMED Chainlink NAV feed (DEX price only where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read) and a capabilities object (identity, corporate_actions, nav_history, risk, market_context, dex_price). meta.coverage_levels counts tokens per level. Each token carries supply_state (issued: totalSupply > 0; registered_not_issued: listed by Coinbase, no tokens issued yet; unknown) and missing_explained (plain-English reasons for each false capability); meta.supply_states counts them.",
+        security: []
       }
     },
     "/v1/assets/{contract}": {
@@ -63264,7 +63270,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/actions": {
@@ -63372,7 +63379,8 @@ var keldrin_v1_default = {
             }
           }
         },
-        description: "Changed 2026-12-09: symbol= now uses the shared ticker lookup (case-insensitive, NVDA \u2192 NVDAc, identity-verified tokens only), so a symbol of an unverified token returns 404 UNKNOWN_SYMBOL, and contract= with a symbol= naming a different token returns 400 CONFLICTING_TOKEN."
+        description: "Changed 2026-12-09: symbol= now uses the shared ticker lookup (case-insensitive, NVDA \u2192 NVDAc, identity-verified tokens only), so a symbol of an unverified token returns 404 UNKNOWN_SYMBOL, and contract= with a symbol= naming a different token returns 400 CONFLICTING_TOKEN.",
+        security: []
       }
     },
     "/v1/actions/{record_id}": {
@@ -63455,7 +63463,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/llms.txt": {
@@ -63472,7 +63481,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/openapi.json": {
@@ -63489,7 +63499,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/calendar": {
@@ -63571,7 +63582,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/events": {
@@ -63675,7 +63687,8 @@ var keldrin_v1_default = {
             }
           }
         },
-        description: "Every event carries status_description, its status in plain English."
+        description: "Every event carries status_description, its status in plain English.",
+        security: []
       }
     },
     "/v1/changes": {
@@ -63777,7 +63790,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/assets/{contract}/nav/history": {
@@ -63983,7 +63997,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/market/session": {
@@ -64093,7 +64108,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/assets/{contract}/market-context": {
@@ -64153,7 +64169,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/assets/{contract}/corporate-actions": {
@@ -64203,7 +64220,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/assets/{contract}/dex": {
@@ -64253,7 +64271,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/mcp": {
@@ -64283,7 +64302,8 @@ var keldrin_v1_default = {
           "413": {
             description: "Body over 64 KB"
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/snapshot": {
@@ -64347,7 +64367,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/report": {
@@ -64500,7 +64521,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/analytics": {
@@ -64617,7 +64639,8 @@ var keldrin_v1_default = {
           "503": {
             description: "Every source unavailable"
           }
-        }
+        },
+        security: []
       }
     },
     "/roadmap.json": {
@@ -64655,7 +64678,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/api/snapshot": {
@@ -64979,7 +65003,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/skill.md": {
@@ -64990,7 +65015,8 @@ var keldrin_v1_default = {
           "200": {
             description: "Markdown"
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/assets/{contract}/risk": {
@@ -65057,7 +65083,8 @@ var keldrin_v1_default = {
               }
             }
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/assets/{contract}/earnings": {
@@ -65100,7 +65127,8 @@ var keldrin_v1_default = {
           "404": {
             description: "Unknown asset"
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/assets/{contract}/adoption": {
@@ -65143,7 +65171,8 @@ var keldrin_v1_default = {
           "404": {
             description: "Unknown asset"
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/pairs": {
@@ -65216,7 +65245,8 @@ var keldrin_v1_default = {
           "400": {
             description: "Bad address"
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/pairs/overview": {
@@ -65262,7 +65292,8 @@ var keldrin_v1_default = {
           "400": {
             description: "Unknown platform or sort"
           }
-        }
+        },
+        security: []
       }
     },
     "/v1/adoption/leaderboard": {
@@ -65309,7 +65340,8 @@ var keldrin_v1_default = {
             description: "Unknown platform or sort"
           }
         },
-        operationId: "adoptionLeaderboard"
+        operationId: "adoptionLeaderboard",
+        security: []
       }
     },
     "/v1/assets/{contract}/check": {
@@ -65353,7 +65385,8 @@ var keldrin_v1_default = {
           "404": {
             description: "Unknown asset"
           }
-        }
+        },
+        security: []
       }
     },
     "/x402/snapshot": {
