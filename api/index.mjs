@@ -67174,12 +67174,13 @@ function extendedSecondsBetween(fromSec, toSec) {
   return total;
 }
 var EXTENDED_MAX_GAP_CAP_S = 16 * 3600;
-var EXTENDED_STALENESS_METHOD = "v1: count only seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) between the last round and now. threshold = max(2 \xD7 the feed's p99 gap between official rounds inside one window, the longest such gap observed but at most 16 h, 30 min); at least 50 gaps since 1 Nov 2026 are needed, else unknown. fresh (inside a window) / expected_quiet (outside every window) while within the threshold; unexpectedly_stale once it exceeds it. Measured from keldrin's stored rounds; the windows are an observation, not a published Chainlink schedule.";
+var EXTENDED_MIN_THRESHOLD_S = 4.5 * 3600;
+var EXTENDED_STALENESS_METHOD = "v1.1: count only seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) between the last round and now. threshold = max(2 \xD7 the feed's p99 gap between official rounds inside one window, the longest such gap observed but at most 16 h, 4.5 h: the 16:00-20:00 ET after-close quiet spell plus 30 min); at least 50 gaps since 1 Nov 2026 are needed, else unknown. fresh (inside a window) / expected_quiet (outside every window) while within the threshold; unexpectedly_stale once it exceeds it. Measured from keldrin's stored rounds; the windows are an observation, not a published Chainlink schedule.";
 function classifyExtendedStaleness(nowSec, updatedSec, p99GapS, maxGapS = null) {
   if (isTradingDay(nyParts(nowSec).date) === null) return { state: "calendar_not_covered", threshold_s: null, window_seconds_since_round: null };
   if (p99GapS === void 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "extended_rhythm_not_measured_yet" };
   if (p99GapS === null || p99GapS <= 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "too_few_extended_rounds" };
-  const threshold = Math.max(2 * p99GapS, Math.min(maxGapS ?? 0, EXTENDED_MAX_GAP_CAP_S), 1800);
+  const threshold = Math.max(2 * p99GapS, Math.min(maxGapS ?? 0, EXTENDED_MAX_GAP_CAP_S), EXTENDED_MIN_THRESHOLD_S);
   const elapsed = extendedSecondsBetween(updatedSec, nowSec);
   if (elapsed === null) return { state: "calendar_not_covered", threshold_s: threshold, window_seconds_since_round: null };
   if (elapsed > threshold) return { state: "unexpectedly_stale", threshold_s: threshold, window_seconds_since_round: elapsed };

@@ -55,3 +55,12 @@ test("extended staleness: unknown until measured, quiet outside windows, flagged
   // the weekend adds nothing: Friday 19:00 ET round, Saturday noon
   assert.equal(classifyExtendedStaleness(T("2026-12-05T17:00:00Z"), T("2026-12-05T00:00:00Z"), 1800, 7200).state, "expected_quiet");
 });
+
+test("extended staleness: a feed quiet from Friday's close to the end of the window is not flagged (ANTc, 12 Dec 2026)", () => {
+  // last round Fri 11 Dec 16:00:51 ET; Saturday the window seconds stay at 14,349 (to 20:00 ET). Short history: p99 4,653 s, max 10,447 s
+  const r = classifyExtendedStaleness(T("2026-12-13T12:20:00Z"), T("2026-12-11T21:00:51Z"), 4653, 10447);
+  assert.equal(r.threshold_s, 4.5 * 3600);
+  assert.equal(r.state, "expected_quiet");
+  // a feed silent since Friday midday is still flagged
+  assert.equal(classifyExtendedStaleness(T("2026-12-13T12:20:00Z"), T("2026-12-11T17:00:00Z"), 4653, 10447).state, "unexpectedly_stale");
+});
