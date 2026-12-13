@@ -89,3 +89,9 @@
 - Built POST /v1/stockid/campaign-check (signed partner task; rule first_stock_v1; fails closed; answers recorded with evidence; out of the usage log). Migrations 031 + supabase/037, privacy row drafted.
 - Found: Base blocks are now ~0.2 s (6.5 days ≈ 2.8M blocks), so block-count freshness rules are wrong; the check uses time. The public Base RPC refuses eth_getLogs ranges, so production needs CAMPAIGN_RPC_URL.
 - Dry run on real Base (read-only) matched expectations. Supabase management token in this session has expired (401), so production DB reads went through the public API.
+
+## 2026-12-13 (later) — Campaign check on; Bankr review
+- Supabase SQL editor does not keep `SET LOCAL search_path` across statements as expected: hand-run SQL must name `keldrin.` on every object. Tested SQL locally before handing it over.
+- Partner campaigns send their own campaign code, so keldrin's campaign row must use the partner's code; the test button sends "test" and uses the newest draft.
+- keldrin's campaign window is set slightly wider than the partner's, since the partner only calls inside its own window (avoids time-zone cut-offs).
+- Bankr reviewer asked for merchant/route allowlisting and authorization-based payment resolution (AuthorizationUsed topic0 0x98de5035…10a5). The CLI failed here only because this session's BASE_RPC_URL needs proxy auth; with it unset, verify-nav/verify-dex 0.7.4 pass on mainnet.base.org.
