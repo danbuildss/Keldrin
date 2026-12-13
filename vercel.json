@@ -67,5 +67,12 @@
       "destination": "/api/index?__path=/:path*"
     }
   ],
-  "cleanUrls": true
+  "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/methodology",
+      "destination": "/verification#gaps",
+      "permanent": false
+    }
+  ]
 }

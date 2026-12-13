@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin cards · share live tokenized-stock data</title>
+<meta name="description" content="Download share cards for tokenized stocks on Base, drawn only from keldrin's live data: DEX price vs official NAV, dividends and splits due this week, and a verified single-stock snapshot. Facts, not advice.">
+<meta property="og:title" content="keldrin cards · share live tokenized-stock data">
+<meta property="og:description" content="Download share cards for tokenized stocks on Base, drawn only from keldrin's live data: DEX price vs official NAV, dividends and splits due this week, and a verified single-stock snapshot. Facts, not advice.">
+<link rel="canonical" href="https://usekeldrin.co/cards">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/cards">
+<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: Know a tokenized stock is real before you act on it. Agents and apps trade tokenized stocks on Base; keldrin checks every fact first, with proof.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap">
+<section class="rv"><span class="label">Cards</span><h1>Share live data, with the source on it.</h1>
+<p class="lead">Each card is drawn from keldrin's live data when you click, in a fixed design: no text can be added, the flags stay on and every card names its source and time. Download it, post it, and paste the source line under it. <a href="/verification#gaps">How the numbers and flags work →</a></p></section>
+<section style="padding-top:0">
+  <div class="panel">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      <div role="tablist" aria-label="Card" style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn" data-card="gap" role="tab">NAV vs DEX gap</button>
+        <button class="btn" data-card="week" role="tab">Week ahead</button>
+        <button class="btn" data-card="stock" role="tab">One stock</button>
+      </div>
+      <select id="stock" aria-label="Stock" hidden></select>
+      <button class="btn" id="refresh">Refresh data</button>
+      <button class="btn primary" id="dl" disabled>Download PNG</button>
+      <button class="btn" id="copy" disabled>Copy source</button>
+    </div>
+    <div style="margin-top:16px;border:1px solid var(--line);background:#fff"><canvas id="cv" width="1600" height="900" style="display:block;width:100%;height:auto" role="img" aria-label="keldrin card preview"></canvas></div>
+    <p class="note" id="msg" style="margin-top:10px">loading live data…</p>
+    <p class="note mono" id="src" style="margin-top:6px;word-break:break-word"></p>
+  </div>
+</section>
+<section style="padding-top:0"><p class="note">The same numbers live: <a href="/gaps">usekeldrin.co/gaps</a>. Raw data: <a href="/v1/overview">/v1/overview</a> and <a href="/v1/events?within_days=7">/v1/events</a>. keldrin is a record, not advice: a gap between a DEX price and the official NAV is a fact, not a trade idea.</p></section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, getJson, nav } from "/site.js";
+import { W, H, drawGap, drawWeek, drawStock, sourceReply, parseQuery } from "/cards.js";
+nav("Cards");
+const cv = $("#cv"), ctx = cv.getContext("2d");
+let ov = null, ev = null, state = { card: null, stock: null };
+const symbols = () => (ov?.data?.stocks ?? []).map((s) => s.symbol);
+function asOf() { return state.card === "week" ? ev?.meta?.as_of : ov?.meta?.as_of; }
+function draw() {
+  document.querySelectorAll("[data-card]").forEach((b) => { b.classList.toggle("primary", b.dataset.card === state.card); b.setAttribute("aria-selected", String(b.dataset.card === state.card)); });
+  $("#stock").hidden = state.card !== "stock";
+  const ready = state.card === "week" ? !!ev : !!ov;
+  $("#dl").disabled = $("#copy").disabled = !ready;
+  if (!ready) { ctx.clearRect(0, 0, W, H); $("#src").textContent = ""; return; }
+  ctx.clearRect(0, 0, W, H);
+  if (state.card === "gap") drawGap(ctx, ov); else if (state.card === "week") drawWeek(ctx, ev); else drawStock(ctx, ov, state.stock);
+  $("#src").textContent = sourceReply(state.card, asOf(), state.card === "stock" ? state.stock : null);
+  const q = new URLSearchParams({ card: state.card, ...(state.card === "stock" && state.stock ? { stock: state.stock } : {}) });
+  history.replaceState(null, "", "/cards?" + q);
+}
+async function load() {
+  $("#msg").textContent = "loading live data…";
+  ov = ev = null; ctx.clearRect(0, 0, W, H); $("#src").textContent = ""; draw();
+  let a = { ok: false, status: "network error" }, b = a;
+  try { [a, b] = await Promise.all([getJson("/v1/overview"), getJson("/v1/events?within_days=7")]); } catch {}
+  ov = a.ok ? a.body : null; ev = b.ok ? b.body : null;
+  const sym = symbols();
+  $("#stock").innerHTML = sym.map((s) => `<option>${esc(s)}</option>`).join("");
+  const q = parseQuery(location.search, sym);
+  state = { card: state.card ?? q.card, stock: state.stock && sym.includes(state.stock) ? state.stock : q.stock };
+  if (state.stock) $("#stock").value = state.stock;
+  $("#msg").textContent = !ov && !ev ? `Live data unavailable right now (${a.status} / ${b.status}). Nothing is drawn rather than old numbers.` : !ov || !ev ? "Part of the live data is unavailable right now; that card is not drawn." : "Drawn from keldrin's latest data; the time is on the card. Refresh before you post.";
+  await document.fonts.ready;
+  try { await Promise.all([document.fonts.load("700 40px Inter"), document.fonts.load("500 20px 'JetBrains Mono'")]); } catch {}
+  draw();
+}
+document.querySelectorAll("[data-card]").forEach((b) => b.addEventListener("click", () => { state.card = b.dataset.card; draw(); }));
+$("#stock").addEventListener("change", (e) => { state.stock = e.target.value; draw(); });
+$("#refresh").addEventListener("click", load);
+$("#dl").addEventListener("click", () => {
+  const a = document.createElement("a");
+  const day = (asOf() ?? "").slice(0, 10) || "live";
+  a.download = `keldrin-${state.card}${state.card === "stock" ? "-" + state.stock : ""}-${day}.png`;
+  a.href = cv.toDataURL("image/png"); a.click();
+});
+$("#copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("#src").textContent); $("#copy").textContent = "Copied"; } catch { $("#copy").textContent = "Select the line below"; }
+  setTimeout(() => ($("#copy").textContent = "Copy source"), 1600);
+});
+load();
+</script>
+</body>
+</html>
