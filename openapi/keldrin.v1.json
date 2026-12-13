@@ -1020,7 +1020,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Market context staleness.extended (added 2026-12, phase 3) is a second check beside staleness.state, which is unchanged: seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) against threshold = max(2 × the feed's p99 gap inside one window, the longest such gap observed, 30 min): fresh | expected_quiet | unexpectedly_stale | unknown (reason extended_rhythm_not_measured_yet or too_few_extended_rounds) | calendar_not_covered. These feeds are quiet for hours on their own (up to ~14 h inside a window for the slowest), so only silence longer than any normal quiet spell is flagged."
+            "description": "Market context staleness.extended (added 2026-12, phase 3) is a second check beside staleness.state, which is unchanged: seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) against threshold = max(2 × the feed's p99 gap inside one window, the longest such gap observed but at most 16 h, 4.5 h for the 16:00-20:00 ET after-close quiet spell): fresh | expected_quiet | unexpectedly_stale | unknown (reason extended_rhythm_not_measured_yet or too_few_extended_rounds) | calendar_not_covered. These feeds are quiet for hours on their own (up to ~14 h inside a window for the slowest), so only silence longer than any normal quiet spell is flagged."
           },
           "400": {
             "description": "Bad address",
