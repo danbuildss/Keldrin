@@ -84,3 +84,8 @@
 - x402scan reads OpenAPI first and treats any route without `security: []` as paid; /.well-known/x402 is its fallback and Agent402's first read.
 - Agent402 lists free OpenAPI routes too (as unpaid); its router buys only from sellers with outside settlement history, so our own test payments don't count (by design).
 - The portal took the connector URL without our ?client tag, so directory users aren't counted separately.
+
+## 2026-12-13 — Stock ID partner campaign check
+- Built POST /v1/stockid/campaign-check (signed partner task; rule first_stock_v1; fails closed; answers recorded with evidence; out of the usage log). Migrations 031 + supabase/037, privacy row drafted.
+- Found: Base blocks are now ~0.2 s (6.5 days ≈ 2.8M blocks), so block-count freshness rules are wrong; the check uses time. The public Base RPC refuses eth_getLogs ranges, so production needs CAMPAIGN_RPC_URL.
+- Dry run on real Base (read-only) matched expectations. Supabase management token in this session has expired (401), so production DB reads went through the public API.

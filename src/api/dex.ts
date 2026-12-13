@@ -46,8 +46,11 @@ const firstWord = (hex: string) => BigInt("0x" + hex.slice(2, 66));
 type Call = { target: string; fn: string; args?: readonly unknown[]; raw?: boolean };
 export type Rpc = (method: string, params: unknown[]) => Promise<any>;
 export const publicRpc: Rpc = (method, params) => retryOnce(() => rpcOnce(method, params));
-const rpcOnce: Rpc = async (method, params) => {
-  const r = await fetch(DEX_RPC_URL, { method: "POST", signal: AbortSignal.timeout(6000), headers: { "content-type": "application/json", "user-agent": "Keldrin-API/0.6" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+/** An RPC client for another endpoint (same timeout and single retry as publicRpc). */
+export const rpcAt = (url: string): Rpc => (method, params) => retryOnce(() => rpcOnceAt(url, method, params));
+const rpcOnce: Rpc = (method, params) => rpcOnceAt(DEX_RPC_URL, method, params);
+const rpcOnceAt = async (url: string, method: string, params: unknown[]) => {
+  const r = await fetch(url, { method: "POST", signal: AbortSignal.timeout(6000), headers: { "content-type": "application/json", "user-agent": "Keldrin-API/0.6" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
   const j = (await r.json()) as { result?: unknown; error?: { message: string } };
   if (j.error || j.result === undefined) throw new Error("rpc_unavailable");
   return j.result;
