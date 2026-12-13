@@ -63,6 +63,19 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offs
 <div class="cat"><h3>Launch platforms and earnings</h3><dl><dt>Source</dt><dd>Platform factories and launch receipts; SEC 8-K item 2.02 filings</dd><dt>Check</dt><dd>Launches and pools re-derived per platform by its own checker; earnings filing headers re-read</dd><dt>How often</dt><dd>Every daily run</dd><dt>Data provider</dt><dd>Base public RPC; sec.gov</dd></dl></div>
 </section>
 
+<section class="sec" id="gaps" aria-labelledby="hgs"><h2 id="hgs">How the gap and flags work</h2>
+<p class="note" style="max-width:760px;line-height:1.7">This is the method behind <a href="/gaps">/gaps</a> and the share cards at <a href="/cards">/cards</a>. Both read <a href="/v1/overview">/v1/overview</a> and show its time.</p>
+<ul class="note" style="margin:10px 0 0 18px;line-height:1.8;max-width:760px">
+<li><b>Gap vs NAV</b>: (main DEX price ÷ official NAV − 1) × 100. The official NAV is the last value published by the token's Chainlink feed. It already includes dividends and splits, and it is not a live equity price.</li>
+<li><b>Main DEX price</b>: the deepest verified pool for the token, read at a stated block.</li>
+<li><b>NAV stale</b>: the time since the last NAV round, counted in regular-session trading seconds, is longer than the feed's own rhythm allows (twice its 99th-percentile gap, at least 30 minutes). The gap is then withheld. The same happens when the NAV is unavailable or its freshness cannot be judged.</li>
+<li><b>Thin market</b>: it would take less than $1,000 to move the main pool's price 2%. A gap on a thin pool says little.</li>
+<li><b>Outside regular hours</b>: the US regular session is not open (pre-market, after-hours, overnight, weekends, holidays). The NAV may still update in extended hours or be held at its last value while the DEX keeps trading, so the gap may reflect the session, not necessarily mispricing.</li>
+<li><b>No DEX price</b>: no usable verified pool price right now; the API states the reason. Nothing is estimated.</li>
+</ul>
+<p class="note" style="margin-top:10px;max-width:760px">Every card names its source endpoint and the time of the data, and keeps these flags on. A gap is a fact, not a trade idea or advice.</p>
+</section>
+
 <section class="sec" aria-labelledby="h3s"><h2 id="h3s">Latest results</h2>
 <div class="panel"><p class="note" id="asof">loading…</p><div id="live" class="res"><p class="skeleton">loading live results…</p></div></div></section>
 

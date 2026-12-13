@@ -59,7 +59,7 @@ test("feedback: validated, stored with a hashed client (no IP), honeypot ignored
 });
 
 test("product pages: no hard-coded financial figures; every number comes from the API at load time", () => {
-  for (const f of ["explorer", "playground", "transparency", "adoption", "docs", "contact"]) {
+  for (const f of ["explorer", "playground", "transparency", "adoption", "docs", "contact", "cards", "gaps"]) {
     const page = readFileSync(new URL(`../public/${f}.html`, import.meta.url), "utf8");
     const body = page.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/\$0\.05 USDC/g, "PRICE");
     assert.doesNotMatch(body, /\$\s?\d/, `${f}: a dollar figure is hard-coded`);

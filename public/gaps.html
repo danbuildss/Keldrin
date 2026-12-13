@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin gaps · DEX price vs official NAV, live</title>
+<meta name="description" content="Every tokenized stock on Base with a verified Chainlink NAV feed: official NAV, main DEX price, the gap between them, 2% depth and flags, read live. Facts, not advice.">
+<meta property="og:title" content="keldrin gaps · DEX price vs official NAV, live">
+<meta property="og:description" content="Every tokenized stock on Base with a verified Chainlink NAV feed: official NAV, main DEX price, the gap between them, 2% depth and flags, read live. Facts, not advice.">
+<link rel="canonical" href="https://usekeldrin.co/gaps">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/gaps">
+<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: Know a tokenized stock is real before you act on it. Agents and apps trade tokenized stocks on Base; keldrin checks every fact first, with proof.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap">
+<section class="rv"><span class="label">Gaps</span><h1>DEX price vs official NAV.</h1>
+<p class="lead">Every tokenized stock on Base with a verified Chainlink NAV feed, from keldrin's latest data (the time is shown above the table). The gap is withheld when the NAV is stale or its freshness is unknown; outside regular US market hours it may reflect the session, not necessarily mispricing. <a href="/verification#gaps">How the numbers and flags work →</a></p>
+<p style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn primary" href="/cards?card=gap">Make a share card</a><button class="btn" id="refresh">Refresh</button></p></section>
+<section style="padding-top:0">
+  <p class="note" id="asof"></p>
+  <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Stock</th><th style="text-align:right">Official NAV</th><th style="text-align:right">Main DEX price</th><th style="text-align:right">Gap vs NAV</th><th style="text-align:right">2% depth</th><th>Flags</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="note">loading live data…</td></tr></tbody></table></div>
+  <p class="note" style="margin-top:12px">Official NAV: the last Chainlink total-return reference per token, not a live equity price. Main DEX price: the deepest verified pool at the latest block. 2% depth: about how much it takes to move that pool's price up 2%; below the floor in the <a href="/verification#gaps">method</a> is flagged as a thin market. Source: <a href="/v1/overview">/v1/overview</a>. Facts, not advice.</p>
+</section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, getJson, nav, badge } from "/site.js";
+import { gapRows, sessionLabel, asOfLabel, OFF_HOURS } from "/cards.js";
+nav("Gaps");
+async function load() {
+  $("#rows").innerHTML = `<tr><td colspan="6" class="note">loading live data…</td></tr>`; $("#asof").textContent = "";
+  let r = { ok: false, status: "network error" };
+  try { r = await getJson("/v1/overview"); } catch {}
+  if (!r.ok) { $("#rows").innerHTML = `<tr><td colspan="6" class="note">Live data unavailable right now (HTTP ${esc(r.status)}). Nothing is shown rather than old numbers.</td></tr>`; $("#asof").textContent = ""; return; }
+  const rows = gapRows(r.body);
+  $("#asof").innerHTML = `${esc(sessionLabel(r.body.data?.market))} · data as of ${esc(asOfLabel(r.body.meta?.as_of))} from <a href="/v1/overview">/v1/overview</a>`;
+  $("#rows").innerHTML = rows.map((x) => `<tr><td><span style="display:inline-flex;align-items:center;gap:8px">${badge(x.symbol, 24)}<b>${esc(x.symbol)}</b></span></td><td style="text-align:right">${esc(x.nav)}</td><td style="text-align:right">${esc(x.dex)}</td><td style="text-align:right;font-weight:600;color:${x.gap === "withheld" ? "var(--warn)" : "var(--blue)"}">${esc(x.gap)}</td><td style="text-align:right">${esc(x.depth)}</td><td>${x.flags.map((f) => `<span class="pill ${f === OFF_HOURS ? "blue" : "warn"}">${esc(f)}</span>`).join(" ") || "—"}</td></tr>`).join("");
+}
+$("#refresh").addEventListener("click", load);
+load();
+</script>
+</body>
+</html>
