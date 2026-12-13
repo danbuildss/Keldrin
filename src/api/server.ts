@@ -8,10 +8,11 @@ import { navHistory } from "./nav.ts";
 import { marketContext } from "./marketContext.ts";
 import { assetCorporateActions } from "./assetActions.ts";
 import { marketNow } from "../lib/marketSession.ts";
-import { liveDex } from "./dex.ts";
+import { liveDex, rpcAt } from "./dex.ts";
 import { handleMcp } from "./mcp.ts";
 import { assetCheck } from "./assetCheck.ts";
 import { campaignPng, cardPng, stockId } from "./stockid.ts";
+import { campaignCheck, signedByPartner } from "./campaignCheck.ts";
 import { stockIdEvent } from "./usage.ts";
 import { clientKind, clientName, logRequest, routeTemplate, usageSummary } from "./usage.ts";
 import { badAddress, isMcpGuess, lookupTicker, mcpWrongPath } from "./helpErrors.ts";
@@ -64,6 +65,7 @@ const withMeta = (body: Json) => ({ ...body, meta: { as_of: new Date().toISOStri
 const err = (code: string, message: string, hint?: string) => ({ error: { code, message, ...(hint ? { hint } : {}) } });
 
 const OPENAPI = OPENAPI_DOC as unknown as Json;
+const CAMPAIGN_CHECK_PATH = "/v1/stockid/campaign-check";
 
 export const LLMS_TXT = `# keldrin
 > Know a tokenized stock is real before you act on it. The verified record for tokenized stocks on Base (chain 8453); today it covers those issued by Coinbase (B20): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
@@ -153,11 +155,28 @@ export async function readBody(req: IncomingMessage, max: number): Promise<strin
   return Buffer.concat(chunks).toString("utf8");
 }
 
+/** The exact bytes the client sent (a signature covers them): the stream first, before anything parses it; only if
+ *  a platform already consumed the stream, the pre-parsed body (which then verifies only for compact JSON). */
+export async function readRawBody(req: IncomingMessage, max: number): Promise<string | null> {
+  let size = 0;
+  const chunks: Buffer[] = [];
+  try {
+    if (!(req as { readableEnded?: boolean }).readableEnded) for await (const c of req) {
+      size += (c as Buffer).length;
+      if (size > max) return null;
+      chunks.push(c as Buffer);
+    }
+  } catch { /* stream unavailable: fall back below */ }
+  return size > 0 ? Buffer.concat(chunks).toString("utf8") : readBody(req, max);
+}
+
 /** Every request: answer it, then append one row to the private request log before the response is finished
  *  (strategy v2 Phase 3; src/api/usage.ts). Logging is bounded to 250 ms and can never change an answer. */
 export async function handle(db: PGlite, req: IncomingMessage, res: ServerResponse) {
   const started = Date.now();
   if (req.method === "OPTIONS") return handleRoute(db, req, res);
+  // partner campaign checks are recorded in their own table (stockid_campaign_checks), never in the public usage log
+  if ((new URL(req.url ?? "/", "http://localhost").pathname.replace(/\/+$/, "")) === CAMPAIGN_CHECK_PATH) return handleRoute(db, req, res);
   const end = res.end.bind(res) as (...a: unknown[]) => ServerResponse;
   let logged = false;
   (res as unknown as { end: (...a: unknown[]) => ServerResponse }).end = (...args: unknown[]) => {
@@ -215,6 +234,21 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
+    // Stock ID campaign check (src/api/campaignCheck.ts): a partner's API task, signed with a shared key. It has its
+    // own per-IP budget (one partner server sends every participant's check), counted only for signed calls.
+    if (p === CAMPAIGN_CHECK_PATH) {
+      if (req.method !== "POST") return send(res, 405, err("METHOD_NOT_ALLOWED", "partner campaign check", "POST, signed by the partner"), undefined, "no-store");
+      const key = process.env.STOCKID_CAMPAIGN_KEY ?? "";
+      const rpcUrl = process.env.CAMPAIGN_RPC_URL ?? ""; // needs wide eth_getLogs ranges, which the public Base RPC refuses
+      if (key.length < 24 || !rpcUrl) return send(res, 503, err("NOT_CONFIGURED", "campaign checks are not switched on"), undefined, "no-store");
+      const raw = await readRawBody(req, 16 * 1024);
+      if (raw === null) return send(res, 413, err("TOO_LARGE", "request body over 16 KB"), undefined, "no-store");
+      if (!signedByPartner(req.headers, raw, key)) return send(res, 401, err("UNSIGNED", "missing or invalid partner signature"), undefined, "no-store");
+      const wait = rateLimited("campaign:" + (fwd || req.socket?.remoteAddress || "unknown"));
+      if (wait !== null) { res.setHeader("retry-after", String(wait)); return send(res, 429, err("RATE_LIMITED", "too many campaign checks", `retry after ${wait} s`), undefined, "no-store"); }
+      const out = await campaignCheck(db as never, rpcAt(rpcUrl), raw);
+      return send(res, out.status, out.body as Json, undefined, "no-store");
+    }
     const retry = paidInner.has(req) ? null : rateLimited(fwd || req.socket?.remoteAddress || "unknown"); // a paid call's inner read was already counted
     if (retry !== null) {
       res.setHeader("retry-after", String(retry));

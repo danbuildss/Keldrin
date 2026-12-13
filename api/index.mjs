@@ -64,7 +64,7 @@ var init_errors = __esm({
       constructor(shortMessage, args = {}) {
         const details = args.cause instanceof _BaseError ? args.cause.details : args.cause?.message ? args.cause.message : args.details;
         const docsPath3 = args.cause instanceof _BaseError ? args.cause.docsPath || args.docsPath : args.docsPath;
-        const message2 = [
+        const message3 = [
           shortMessage || "An error occurred.",
           "",
           ...args.metaMessages ? [...args.metaMessages, ""] : [],
@@ -72,7 +72,7 @@ var init_errors = __esm({
           ...details ? [`Details: ${details}`] : [],
           `Version: abitype@${version}`
         ].join("\n");
-        super(message2);
+        super(message3);
         Object.defineProperty(this, "details", {
           enumerable: true,
           configurable: true,
@@ -944,7 +944,7 @@ var init_base = __esm({
           return args.docsPath;
         })();
         const docsUrl = errorConfig.getDocsUrl?.({ ...args, docsPath: docsPath3 });
-        const message2 = [
+        const message3 = [
           shortMessage || "An error occurred.",
           "",
           ...args.metaMessages ? [...args.metaMessages, ""] : [],
@@ -952,7 +952,7 @@ var init_base = __esm({
           ...details ? [`Details: ${details}`] : [],
           ...errorConfig.version ? [`Version: ${errorConfig.version}`] : []
         ].join("\n");
-        super(message2, args.cause ? { cause: args.cause } : void 0);
+        super(message3, args.cause ? { cause: args.cause } : void 0);
         Object.defineProperty(this, "details", {
           enumerable: true,
           configurable: true,
@@ -1186,14 +1186,14 @@ function pad(hexOrBytes, { dir, size: size2 = 32 } = {}) {
 function padHex(hex_, { dir, size: size2 = 32 } = {}) {
   if (size2 === null)
     return hex_;
-  const hex3 = hex_.startsWith("0x") ? hex_.slice(2) : hex_.replace("0x", "");
-  if (hex3.length > size2 * 2)
+  const hex4 = hex_.startsWith("0x") ? hex_.slice(2) : hex_.replace("0x", "");
+  if (hex4.length > size2 * 2)
     throw new SizeExceedsPaddingSizeError({
-      size: Math.ceil(hex3.length / 2),
+      size: Math.ceil(hex4.length / 2),
       targetSize: size2,
       type: "hex"
     });
-  return `0x${hex3[dir === "right" ? "padEnd" : "padStart"](size2 * 2, "0")}`;
+  return `0x${hex4[dir === "right" ? "padEnd" : "padStart"](size2 * 2, "0")}`;
 }
 function padBytes(bytes, { dir, size: size2 = 32 } = {}) {
   if (size2 === null)
@@ -1289,29 +1289,29 @@ function assertSize(hexOrBytes, { size: size2 }) {
       maxSize: size2
     });
 }
-function hexToBigInt(hex3, opts = {}) {
+function hexToBigInt(hex4, opts = {}) {
   const { signed } = opts;
   if (opts.size)
-    assertSize(hex3, { size: opts.size });
-  const value = BigInt(hex3);
+    assertSize(hex4, { size: opts.size });
+  const value = BigInt(hex4);
   if (!signed)
     return value;
-  const size2 = Math.ceil((hex3.length - 2) / 2);
+  const size2 = Math.ceil((hex4.length - 2) / 2);
   const max = (1n << BigInt(size2) * 8n - 1n) - 1n;
   if (value <= max)
     return value;
-  if (typeof hex3 === "string" && hex3.startsWith("0x"))
+  if (typeof hex4 === "string" && hex4.startsWith("0x"))
     return BigInt.asIntN(size2 * 8, value);
   return value - BigInt(`0x${"f".padStart(size2 * 2, "f")}`) - 1n;
 }
-function hexToNumber(hex3, opts = {}) {
+function hexToNumber(hex4, opts = {}) {
   const { signed, size: size2 } = opts;
-  if (!signed && !size2 && typeof hex3 === "string" && hex3.startsWith("0x")) {
-    const number5 = Number(hex3);
+  if (!signed && !size2 && typeof hex4 === "string" && hex4.startsWith("0x")) {
+    const number5 = Number(hex4);
     if (Number.isSafeInteger(number5))
       return number5;
   }
-  const value = hexToBigInt(hex3, opts);
+  const value = hexToBigInt(hex4, opts);
   const number4 = Number(value);
   if (!Number.isSafeInteger(number4))
     throw new IntegerOutOfRangeError({
@@ -1342,12 +1342,12 @@ function toHex(value, opts = {}) {
   return bytesToHex(value, opts);
 }
 function boolToHex(value, opts = {}) {
-  const hex3 = `0x${Number(value)}`;
+  const hex4 = `0x${Number(value)}`;
   if (typeof opts.size === "number") {
-    assertSize(hex3, { size: opts.size });
-    return pad(hex3, { size: opts.size });
+    assertSize(hex4, { size: opts.size });
+    return pad(hex4, { size: opts.size });
   }
-  return hex3;
+  return hex4;
 }
 function bytesToHex(value, opts = {}) {
   let string4 = "";
@@ -1357,21 +1357,21 @@ function bytesToHex(value, opts = {}) {
     for (let i = 0; i < value.length; i++) {
       string4 += hexes[value[i]];
     }
-  const hex3 = `0x${string4}`;
+  const hex4 = `0x${string4}`;
   if (typeof opts.size === "number") {
-    assertSize(hex3, { size: opts.size });
-    return pad(hex3, { dir: "right", size: opts.size });
+    assertSize(hex4, { size: opts.size });
+    return pad(hex4, { dir: "right", size: opts.size });
   }
-  return hex3;
+  return hex4;
 }
 function numberToHex(value_, opts = {}) {
   const { signed, size: size2 } = opts;
   if (!signed && (typeof value_ === "bigint" ? value_ >= 0n : Number.isSafeInteger(value_) && value_ >= 0)) {
-    const hex4 = value_.toString(16);
+    const hex5 = value_.toString(16);
     if (!size2)
-      return `0x${hex4}`;
-    if (Number.isSafeInteger(size2) && size2 > 0 && hex4.length <= size2 * 2)
-      return `0x${hex4.padStart(size2 * 2, "0")}`;
+      return `0x${hex5}`;
+    if (Number.isSafeInteger(size2) && size2 > 0 && hex5.length <= size2 * 2)
+      return `0x${hex5.padStart(size2 * 2, "0")}`;
   }
   const value = BigInt(value_);
   let maxValue;
@@ -1394,10 +1394,10 @@ function numberToHex(value_, opts = {}) {
       value: `${value_}${suffix}`
     });
   }
-  const hex3 = `0x${(signed && value < 0 ? (1n << BigInt(size2 * 8)) + BigInt(value) : value).toString(16)}`;
+  const hex4 = `0x${(signed && value < 0 ? (1n << BigInt(size2 * 8)) + BigInt(value) : value).toString(16)}`;
   if (size2)
-    return pad(hex3, { size: size2 });
-  return hex3;
+    return pad(hex4, { size: size2 });
+  return hex4;
 }
 function stringToHex(value_, opts = {}) {
   return bytesToHex(stringToBytes(value_), opts);
@@ -1438,22 +1438,22 @@ function boolToBytes(value, opts = {}) {
   }
   return bytes;
 }
-function decodeHex(hex3, size2) {
-  const odd = hex3.length & 1;
-  const length = hex3.length - 1 >> 1;
+function decodeHex(hex4, size2) {
+  const odd = hex4.length & 1;
+  const length = hex4.length - 1 >> 1;
   const bytes = new Uint8Array(size2 || length);
   let i = 0;
   let j = 2;
   if (odd) {
-    const code = hex3.charCodeAt(j++);
+    const code = hex4.charCodeAt(j++);
     const nibble = code < 128 ? nibbles[code] : -1;
     if (nibble < 0)
       return void 0;
     bytes[i++] = nibble;
   }
   for (; i < length; i++) {
-    const a = hex3.charCodeAt(j++);
-    const b = hex3.charCodeAt(j++);
+    const a = hex4.charCodeAt(j++);
+    const b = hex4.charCodeAt(j++);
     const high = a < 128 ? nibbles[a] : -1;
     const low = b < 128 ? nibbles[b] : -1;
     if ((high | low) < 0)
@@ -1471,20 +1471,20 @@ function charCodeToBase16(char) {
     return char - (charCodeMap.a - 10);
   return void 0;
 }
-function hexToBytes(hex3, opts = {}) {
+function hexToBytes(hex4, opts = {}) {
   const size2 = opts.size;
-  if (typeof hex3 === "string" && hex3.length >= 2 && (!size2 || Number.isSafeInteger(size2) && size2 > 0)) {
+  if (typeof hex4 === "string" && hex4.length >= 2 && (!size2 || Number.isSafeInteger(size2) && size2 > 0)) {
     if (size2)
-      assertSize(hex3, { size: size2 });
-    const bytes2 = decodeHex(hex3, size2);
+      assertSize(hex4, { size: size2 });
+    const bytes2 = decodeHex(hex4, size2);
     if (bytes2)
       return bytes2;
   }
-  let hexString = hex3.slice(2);
+  let hexString = hex4.slice(2);
   if (hexString.length % 2)
     hexString = `0${hexString}`;
   if (opts.size) {
-    assertSize(hex3, { size: opts.size });
+    assertSize(hex4, { size: opts.size });
     hexString = hexString.padEnd(opts.size * 2, "0");
   }
   const length = hexString.length / 2;
@@ -1500,8 +1500,8 @@ function hexToBytes(hex3, opts = {}) {
   return bytes;
 }
 function numberToBytes(value, opts) {
-  const hex3 = numberToHex(value, opts);
-  return hexToBytes(hex3);
+  const hex4 = numberToHex(value, opts);
+  return hexToBytes(hex4);
 }
 function stringToBytes(value, opts = {}) {
   const bytes = (() => {
@@ -2223,8 +2223,8 @@ function encode(compiled, value) {
       });
     if (typeof value !== "bigint" && !(typeof value === "number" && Number.isSafeInteger(value)))
       return numberToHex(value, { size: 32, signed }).slice(2);
-    const hex3 = (value < 0 ? (1n << 256n) + BigInt(value) : value).toString(16);
-    return zeros.slice(hex3.length) + hex3;
+    const hex4 = (value < 0 ? (1n << 256n) + BigInt(value) : value).toString(16);
+    return zeros.slice(hex4.length) + hex4;
   }
   if (kind === "string") {
     const data = stringToHex(value).slice(2);
@@ -2302,15 +2302,15 @@ function encodeParts(compiled, parts) {
   return head + tail;
 }
 function word(value) {
-  const hex3 = value.toString(16);
-  return zeros.slice(hex3.length) + hex3;
+  const hex4 = value.toString(16);
+  return zeros.slice(hex4.length) + hex4;
 }
 function encodeBytes(value, { param }) {
   const [, paramSize] = param.type.split("bytes");
-  const hex3 = value.length % 2 ? `0x0${value.slice(2)}` : value;
-  const bytesSize = size(hex3);
+  const hex4 = value.length % 2 ? `0x0${value.slice(2)}` : value;
+  const bytesSize = size(hex4);
   if (!paramSize) {
-    let value_ = hex3;
+    let value_ = hex4;
     if (bytesSize % 32 !== 0)
       value_ = padHex(value_, {
         dir: "right",
@@ -2329,7 +2329,7 @@ function encodeBytes(value, { param }) {
       expectedSize: Number.parseInt(paramSize, 10),
       value
     });
-  return { dynamic: false, encoded: padHex(hex3, { dir: "right" }) };
+  return { dynamic: false, encoded: padHex(hex4, { dir: "right" }) };
 }
 function getArrayComponents(type) {
   const matches = type.match(/^(.*)\[(\d+)?\]$/);
@@ -2407,8 +2407,8 @@ function sliceBytes(value_, start, end, { strict } = {}) {
 }
 function sliceHex(value_, start, end, { strict } = {}) {
   assertStartOffset(value_, start);
-  const hex3 = value_.startsWith("0x") ? value_.slice(2) : value_.replace("0x", "");
-  const value = `0x${hex3.slice((start ?? 0) * 2, (end ?? value_.length) * 2)}`;
+  const hex4 = value_.startsWith("0x") ? value_.slice(2) : value_.replace("0x", "");
+  const value = `0x${hex4.slice((start ?? 0) * 2, (end ?? value_.length) * 2)}`;
   if (strict)
     assertEndOffset(value, start, end);
   return value;
@@ -2888,8 +2888,8 @@ function bytesToNumber(bytes, opts = {}) {
       return value;
     }
   }
-  const hex3 = bytesToHex(bytes);
-  return hexToNumber(hex3, opts);
+  const hex4 = bytesToHex(bytes);
+  return hexToNumber(hex4, opts);
 }
 var init_fromBytes = __esm({
   "node_modules/viem/_esm/utils/encoding/fromBytes.js"() {
@@ -5443,8 +5443,8 @@ var require_messages = __commonJS({
       length: 4
     };
     var DatabaseError2 = class extends Error {
-      constructor(message2, length, name) {
-        super(message2);
+      constructor(message3, length, name) {
+        super(message3);
         this.length = length;
         this.name = name;
       }
@@ -5559,9 +5559,9 @@ var require_messages = __commonJS({
     };
     exports.DataRowMessage = DataRowMessage;
     var NoticeMessage = class {
-      constructor(length, message2) {
+      constructor(length, message3) {
         this.length = length;
-        this.message = message2;
+        this.message = message3;
         this.name = "notice";
       }
     };
@@ -5852,8 +5852,8 @@ var require_serializer = __commonJS({
         /* code.copyFromChunk */
       );
     };
-    var copyFail = (message2) => {
-      return cstringMessage(102, message2);
+    var copyFail = (message3) => {
+      return cstringMessage(102, message3);
     };
     var codeOnlyBuffer = (code) => Buffer.from([code, 0, 0, 0, 4]);
     var flushBuffer = codeOnlyBuffer(
@@ -5988,8 +5988,8 @@ var require_parser = __commonJS({
           const length = this.buffer.readUInt32BE(offset + CODE_LENGTH);
           const fullMessageLength = CODE_LENGTH + length;
           if (fullMessageLength + offset <= bufferFullLength) {
-            const message2 = this.handlePacket(offset + HEADER_LENGTH, code, length, this.buffer);
-            callback(message2);
+            const message3 = this.handlePacket(offset + HEADER_LENGTH, code, length, this.buffer);
+            callback(message3);
             offset += fullMessageLength;
           } else {
             break;
@@ -6034,80 +6034,80 @@ var require_parser = __commonJS({
       handlePacket(offset, code, length, bytes) {
         const { reader } = this;
         reader.setBuffer(offset, bytes);
-        let message2;
+        let message3;
         switch (code) {
           case 50:
-            message2 = messages_1.bindComplete;
+            message3 = messages_1.bindComplete;
             break;
           case 49:
-            message2 = messages_1.parseComplete;
+            message3 = messages_1.parseComplete;
             break;
           case 51:
-            message2 = messages_1.closeComplete;
+            message3 = messages_1.closeComplete;
             break;
           case 110:
-            message2 = messages_1.noData;
+            message3 = messages_1.noData;
             break;
           case 115:
-            message2 = messages_1.portalSuspended;
+            message3 = messages_1.portalSuspended;
             break;
           case 99:
-            message2 = messages_1.copyDone;
+            message3 = messages_1.copyDone;
             break;
           case 87:
-            message2 = messages_1.replicationStart;
+            message3 = messages_1.replicationStart;
             break;
           case 73:
-            message2 = messages_1.emptyQuery;
+            message3 = messages_1.emptyQuery;
             break;
           case 68:
-            message2 = parseDataRowMessage(reader);
+            message3 = parseDataRowMessage(reader);
             break;
           case 67:
-            message2 = parseCommandCompleteMessage(reader);
+            message3 = parseCommandCompleteMessage(reader);
             break;
           case 90:
-            message2 = parseReadyForQueryMessage(reader);
+            message3 = parseReadyForQueryMessage(reader);
             break;
           case 65:
-            message2 = parseNotificationMessage(reader);
+            message3 = parseNotificationMessage(reader);
             break;
           case 82:
-            message2 = parseAuthenticationResponse(reader, length);
+            message3 = parseAuthenticationResponse(reader, length);
             break;
           case 83:
-            message2 = parseParameterStatusMessage(reader);
+            message3 = parseParameterStatusMessage(reader);
             break;
           case 75:
-            message2 = parseBackendKeyData(reader);
+            message3 = parseBackendKeyData(reader);
             break;
           case 69:
-            message2 = parseErrorMessage(reader, "error");
+            message3 = parseErrorMessage(reader, "error");
             break;
           case 78:
-            message2 = parseErrorMessage(reader, "notice");
+            message3 = parseErrorMessage(reader, "notice");
             break;
           case 84:
-            message2 = parseRowDescriptionMessage(reader);
+            message3 = parseRowDescriptionMessage(reader);
             break;
           case 116:
-            message2 = parseParameterDescriptionMessage(reader);
+            message3 = parseParameterDescriptionMessage(reader);
             break;
           case 71:
-            message2 = parseCopyInMessage(reader);
+            message3 = parseCopyInMessage(reader);
             break;
           case 72:
-            message2 = parseCopyOutMessage(reader);
+            message3 = parseCopyOutMessage(reader);
             break;
           case 100:
-            message2 = parseCopyData(reader, length);
+            message3 = parseCopyData(reader, length);
             break;
           default:
             return new messages_1.DatabaseError("received invalid response: " + code.toString(16), length, "error");
         }
         reader.setBuffer(0, emptyBuffer);
-        message2.length = length;
-        return message2;
+        message3.length = length;
+        return message3;
       }
     };
     exports.Parser = Parser;
@@ -6128,11 +6128,11 @@ var require_parser = __commonJS({
     var parseCopyMessage = (reader, messageName) => {
       const isBinary = reader.byte() !== 0;
       const columnCount = reader.int16();
-      const message2 = new messages_1.CopyResponse(LATEINIT_LENGTH, messageName, isBinary, columnCount);
+      const message3 = new messages_1.CopyResponse(LATEINIT_LENGTH, messageName, isBinary, columnCount);
       for (let i = 0; i < columnCount; i++) {
-        message2.columnTypes[i] = reader.int16();
+        message3.columnTypes[i] = reader.int16();
       }
-      return message2;
+      return message3;
     };
     var parseNotificationMessage = (reader) => {
       const processId = reader.int32();
@@ -6142,11 +6142,11 @@ var require_parser = __commonJS({
     };
     var parseRowDescriptionMessage = (reader) => {
       const fieldCount = reader.int16();
-      const message2 = new messages_1.RowDescriptionMessage(LATEINIT_LENGTH, fieldCount);
+      const message3 = new messages_1.RowDescriptionMessage(LATEINIT_LENGTH, fieldCount);
       for (let i = 0; i < fieldCount; i++) {
-        message2.fields[i] = parseField(reader);
+        message3.fields[i] = parseField(reader);
       }
-      return message2;
+      return message3;
     };
     var parseField = (reader) => {
       const name = reader.cstring();
@@ -6160,11 +6160,11 @@ var require_parser = __commonJS({
     };
     var parseParameterDescriptionMessage = (reader) => {
       const parameterCount = reader.int16();
-      const message2 = new messages_1.ParameterDescriptionMessage(LATEINIT_LENGTH, parameterCount);
+      const message3 = new messages_1.ParameterDescriptionMessage(LATEINIT_LENGTH, parameterCount);
       for (let i = 0; i < parameterCount; i++) {
-        message2.dataTypeIDs[i] = reader.uint32();
+        message3.dataTypeIDs[i] = reader.uint32();
       }
-      return message2;
+      return message3;
     };
     var parseDataRowMessage = (reader) => {
       const fieldCount = reader.int16();
@@ -6187,7 +6187,7 @@ var require_parser = __commonJS({
     };
     var parseAuthenticationResponse = (reader, length) => {
       const code = reader.int32();
-      const message2 = {
+      const message3 = {
         name: "authenticationOk",
         length
       };
@@ -6195,42 +6195,42 @@ var require_parser = __commonJS({
         case 0:
           break;
         case 3:
-          if (message2.length === 8) {
-            message2.name = "authenticationCleartextPassword";
+          if (message3.length === 8) {
+            message3.name = "authenticationCleartextPassword";
           }
           break;
         case 5:
-          if (message2.length === 12) {
-            message2.name = "authenticationMD5Password";
+          if (message3.length === 12) {
+            message3.name = "authenticationMD5Password";
             const salt2 = reader.bytes(4);
             return new messages_1.AuthenticationMD5Password(LATEINIT_LENGTH, salt2);
           }
           break;
         case 10:
           {
-            message2.name = "authenticationSASL";
-            message2.mechanisms = [];
+            message3.name = "authenticationSASL";
+            message3.mechanisms = [];
             let mechanism;
             do {
               mechanism = reader.cstring();
               if (mechanism) {
-                message2.mechanisms.push(mechanism);
+                message3.mechanisms.push(mechanism);
               }
             } while (mechanism);
           }
           break;
         case 11:
-          message2.name = "authenticationSASLContinue";
-          message2.data = reader.string(length - 8);
+          message3.name = "authenticationSASLContinue";
+          message3.data = reader.string(length - 8);
           break;
         case 12:
-          message2.name = "authenticationSASLFinal";
-          message2.data = reader.string(length - 8);
+          message3.name = "authenticationSASLFinal";
+          message3.data = reader.string(length - 8);
           break;
         default:
           throw new Error("Unknown authenticationOk message type " + code);
       }
-      return message2;
+      return message3;
     };
     var parseErrorMessage = (reader, name) => {
       const fields = {};
@@ -6240,24 +6240,24 @@ var require_parser = __commonJS({
         fieldType = reader.string(1);
       }
       const messageValue = fields.M;
-      const message2 = name === "notice" ? new messages_1.NoticeMessage(LATEINIT_LENGTH, messageValue) : new messages_1.DatabaseError(messageValue, LATEINIT_LENGTH, name);
-      message2.severity = fields.S;
-      message2.code = fields.C;
-      message2.detail = fields.D;
-      message2.hint = fields.H;
-      message2.position = fields.P;
-      message2.internalPosition = fields.p;
-      message2.internalQuery = fields.q;
-      message2.where = fields.W;
-      message2.schema = fields.s;
-      message2.table = fields.t;
-      message2.column = fields.c;
-      message2.dataType = fields.d;
-      message2.constraint = fields.n;
-      message2.file = fields.F;
-      message2.line = fields.L;
-      message2.routine = fields.R;
-      return message2;
+      const message3 = name === "notice" ? new messages_1.NoticeMessage(LATEINIT_LENGTH, messageValue) : new messages_1.DatabaseError(messageValue, LATEINIT_LENGTH, name);
+      message3.severity = fields.S;
+      message3.code = fields.C;
+      message3.detail = fields.D;
+      message3.hint = fields.H;
+      message3.position = fields.P;
+      message3.internalPosition = fields.p;
+      message3.internalQuery = fields.q;
+      message3.where = fields.W;
+      message3.schema = fields.s;
+      message3.table = fields.t;
+      message3.column = fields.c;
+      message3.dataType = fields.d;
+      message3.constraint = fields.n;
+      message3.file = fields.F;
+      message3.line = fields.L;
+      message3.routine = fields.R;
+      return message3;
     };
   }
 });
@@ -10453,12 +10453,12 @@ var require_errors = __commonJS({
       }
       return [E.schemaPath, schPath];
     }
-    function extraErrorProps(cxt, { params, message: message2 }, keyValues) {
+    function extraErrorProps(cxt, { params, message: message3 }, keyValues) {
       const { keyword, data, schemaValue, it } = cxt;
       const { opts, propertyName, topSchemaRef, schemaPath } = it;
       keyValues.push([E.keyword, keyword], [E.params, typeof params == "function" ? params(cxt) : params || (0, codegen_1._)`{}`]);
       if (opts.messages) {
-        keyValues.push([E.message, typeof message2 == "function" ? message2(cxt) : message2]);
+        keyValues.push([E.message, typeof message3 == "function" ? message3(cxt) : message3]);
       }
       if (opts.verbose) {
         keyValues.push([E.schema, schemaValue], [E.parentSchema, (0, codegen_1._)`${topSchemaRef}${schemaPath}`], [names_1.default.data, data]);
@@ -12472,9 +12472,9 @@ var require_utils3 = __commonJS({
       let output2 = "";
       for (let i = 0; i < input2.length; i++) {
         if (input2[i] === "%" && i + 2 < input2.length) {
-          const hex3 = input2.slice(i + 1, i + 3);
-          if (isHexPair(hex3)) {
-            const normalizedHex = hex3.toUpperCase();
+          const hex4 = input2.slice(i + 1, i + 3);
+          if (isHexPair(hex4)) {
+            const normalizedHex = hex4.toUpperCase();
             const decoded = String.fromCharCode(parseInt(normalizedHex, 16));
             if (decodeUnreserved && isUnreserved(decoded)) {
               output2 += decoded;
@@ -12494,9 +12494,9 @@ var require_utils3 = __commonJS({
       for (let i = 0; i < input2.length; i++) {
         const ch = input2[i];
         if (ch === "%" && i + 2 < input2.length) {
-          const hex3 = input2.slice(i + 1, i + 3);
-          if (isHexPair(hex3)) {
-            const normalizedHex = hex3.toUpperCase();
+          const hex4 = input2.slice(i + 1, i + 3);
+          if (isHexPair(hex4)) {
+            const normalizedHex = hex4.toUpperCase();
             const decoded = String.fromCharCode(parseInt(normalizedHex, 16));
             if (decoded !== "." && isUnreserved(decoded)) {
               output2 += decoded;
@@ -12536,9 +12536,9 @@ var require_utils3 = __commonJS({
       for (let i = 0; i < input2.length; i++) {
         const ch = input2[i];
         if (ch === "%" && i + 2 < input2.length) {
-          const hex3 = input2.slice(i + 1, i + 3);
-          if (isHexPair(hex3)) {
-            output2 += "%" + hex3.toUpperCase();
+          const hex4 = input2.slice(i + 1, i + 3);
+          if (isHexPair(hex4)) {
+            output2 += "%" + hex4.toUpperCase();
             i += 2;
             continue;
           }
@@ -12574,9 +12574,9 @@ var require_utils3 = __commonJS({
       for (let i = 0; i < input2.length; i++) {
         const ch = input2[i];
         if (ch === "%" && i + 2 < input2.length) {
-          const hex3 = input2.slice(i + 1, i + 3);
-          if (isHexPair(hex3)) {
-            output2 += "%" + hex3.toUpperCase();
+          const hex4 = input2.slice(i + 1, i + 3);
+          if (isHexPair(hex4)) {
+            output2 += "%" + hex4.toUpperCase();
             i += 2;
             continue;
           }
@@ -12621,9 +12621,9 @@ var require_utils3 = __commonJS({
       for (let i = 0; i < input2.length; i++) {
         const ch = input2[i];
         if (ch === "%" && i + 2 < input2.length) {
-          const hex3 = input2.slice(i + 1, i + 3);
-          if (isHexPair(hex3)) {
-            const normalizedHex = hex3.toUpperCase();
+          const hex4 = input2.slice(i + 1, i + 3);
+          if (isHexPair(hex4)) {
+            const normalizedHex = hex4.toUpperCase();
             const decoded = String.fromCharCode(parseInt(normalizedHex, 16));
             if (isUnreserved(decoded)) {
               output2 += decoded;
@@ -12661,9 +12661,9 @@ var require_utils3 = __commonJS({
       let output2 = "";
       for (let i = 0; i < input2.length; i++) {
         if (input2[i] === "%" && i + 2 < input2.length) {
-          const hex3 = input2.slice(i + 1, i + 3);
-          if (isHexPair(hex3)) {
-            output2 += "%" + hex3.toUpperCase();
+          const hex4 = input2.slice(i + 1, i + 3);
+          if (isHexPair(hex4)) {
+            output2 += "%" + hex4.toUpperCase();
             i += 2;
             continue;
           }
@@ -13644,11 +13644,11 @@ var require_core = __commonJS({
         }
         const valid = this.validate($schema, schema);
         if (!valid && throwOrLogError) {
-          const message2 = "schema is invalid: " + this.errorsText();
+          const message3 = "schema is invalid: " + this.errorsText();
           if (this.opts.validateSchema === "log")
-            this.logger.error(message2);
+            this.logger.error(message3);
           else
-            throw new Error(message2);
+            throw new Error(message3);
         }
         return valid;
       }
@@ -17094,8 +17094,8 @@ function prefixIssues(path, issues) {
     return iss;
   });
 }
-function unwrapMessage(message2) {
-  return typeof message2 === "string" ? message2 : message2?.message;
+function unwrapMessage(message3) {
+  return typeof message3 === "string" ? message3 : message3?.message;
 }
 function sizeCaps(defChecks) {
   const caps = [];
@@ -17125,7 +17125,7 @@ function finalizeIssue(iss, ctx, config2) {
       iss.schema = iss.inst;
   }
   const schemaError = iss.schema !== iss.inst ? iss.schema?._zod.def?.error : void 0;
-  const message2 = iss.message ? iss.message : unwrapMessage(iss.inst?._zod.def?.error?.(iss)) ?? unwrapMessage(schemaError?.(iss)) ?? unwrapMessage(ctx?.error?.(iss)) ?? unwrapMessage(config2.customError?.(iss)) ?? unwrapMessage(config2.localeError?.(iss)) ?? "Invalid input";
+  const message3 = iss.message ? iss.message : unwrapMessage(iss.inst?._zod.def?.error?.(iss)) ?? unwrapMessage(schemaError?.(iss)) ?? unwrapMessage(ctx?.error?.(iss)) ?? unwrapMessage(config2.customError?.(iss)) ?? unwrapMessage(config2.localeError?.(iss)) ?? "Invalid input";
   const full = {};
   for (const k of Object.keys(iss)) {
     if (k === "inst" || k === "schema" || k === "continue" || k === "input" || k === "__proto__")
@@ -17133,7 +17133,7 @@ function finalizeIssue(iss, ctx, config2) {
     full[k] = iss[k];
   }
   full.path ?? (full.path = []);
-  full.message = message2;
+  full.message = message3;
   if (ctx?.reportInput) {
     full.input = iss.input;
   }
@@ -17229,8 +17229,8 @@ function base64urlToUint8Array(base64url3) {
 function uint8ArrayToBase64url(bytes) {
   return uint8ArrayToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 }
-function hexToUint8Array(hex3) {
-  const cleanHex = hex3.replace(/^0x/, "");
+function hexToUint8Array(hex4) {
+  const cleanHex = hex4.replace(/^0x/, "");
   if (cleanHex.length % 2 !== 0) {
     throw new Error("Invalid hex string length");
   }
@@ -17981,7 +17981,7 @@ __export(regexes_exports, {
   emoji: () => emoji,
   extendedDuration: () => extendedDuration,
   guid: () => guid,
-  hex: () => hex,
+  hex: () => hex2,
   hostname: () => hostname,
   html5Email: () => html5Email,
   httpProtocol: () => httpProtocol,
@@ -18056,7 +18056,7 @@ function fixedBase64(bodyLength, padding) {
 function fixedBase64url(length) {
   return new RegExp(`^[A-Za-z0-9_-]{${length}}$`);
 }
-var cuid, cuid2, ulid, xid, ksuid, nanoid, duration, extendedDuration, guid, uuid, uuid4, uuid6, uuid7, email, html5Email, rfc5322Email, unicodeEmail, idnEmail, browserEmail, _emoji, ipv4, ipv6, mac, cidrv4, cidrv6, base64, base64url, hostname, domain, httpProtocol, e164, creditCard, currencyCode, iban, dateSource, date, anyString, string, bigint, integer, number, boolean, _null, _undefined, lowercase, uppercase, hex, md5_hex, md5_base64, md5_base64url, sha1_hex, sha1_base64, sha1_base64url, sha256_hex, sha256_base64, sha256_base64url, sha384_hex, sha384_base64, sha384_base64url, sha512_hex, sha512_base64, sha512_base64url;
+var cuid, cuid2, ulid, xid, ksuid, nanoid, duration, extendedDuration, guid, uuid, uuid4, uuid6, uuid7, email, html5Email, rfc5322Email, unicodeEmail, idnEmail, browserEmail, _emoji, ipv4, ipv6, mac, cidrv4, cidrv6, base64, base64url, hostname, domain, httpProtocol, e164, creditCard, currencyCode, iban, dateSource, date, anyString, string, bigint, integer, number, boolean, _null, _undefined, lowercase, uppercase, hex2, md5_hex, md5_base64, md5_base64url, sha1_hex, sha1_base64, sha1_base64url, sha256_hex, sha256_base64, sha256_base64url, sha384_hex, sha384_base64, sha384_base64url, sha512_hex, sha512_base64, sha512_base64url;
 var init_regexes = __esm({
   "node_modules/zod/v4/core/regexes.js"() {
     init_util();
@@ -18116,7 +18116,7 @@ var init_regexes = __esm({
     _undefined = /^undefined$/i;
     lowercase = /^[^A-Z]*$/;
     uppercase = /^[^a-z]*$/;
-    hex = /^[0-9a-fA-F]*$/;
+    hex2 = /^[0-9a-fA-F]*$/;
     md5_hex = /^[0-9a-fA-F]{32}$/;
     md5_base64 = /* @__PURE__ */ fixedBase64(22, "==");
     md5_base64url = /* @__PURE__ */ fixedBase64url(22);
@@ -31050,8 +31050,8 @@ var init_compile = __esm({
     INVALID = /* @__PURE__ */ Symbol.for("zod.compile.invalid");
     FALLBACK_FLAG = /* @__PURE__ */ Symbol.for("zod.compile.fallback");
     ZodCompileAsyncError = class extends Error {
-      constructor(message2 = "z.compile does not support async refinements, transforms, or checks") {
-        super(message2);
+      constructor(message3 = "z.compile does not support async refinements, transforms, or checks") {
+        super(message3);
         this.name = "ZodCompileAsyncError";
       }
     };
@@ -32203,12 +32203,12 @@ function initializeContext(params) {
     external: params?.external ?? void 0
   };
 }
-function handleUnrepresentable(schema, ctx, json2, params, message2) {
-  const result = typeof ctx.unrepresentable === "function" ? ctx.unrepresentable({ zodSchema: schema, path: params.path, message: message2 }) : ctx.unrepresentable;
+function handleUnrepresentable(schema, ctx, json2, params, message3) {
+  const result = typeof ctx.unrepresentable === "function" ? ctx.unrepresentable({ zodSchema: schema, path: params.path, message: message3 }) : ctx.unrepresentable;
   if (result === "any")
     return false;
   if (result === void 0 || result === "throw")
-    throw new Error(message2);
+    throw new Error(message3);
   Object.assign(json2, result);
   return true;
 }
@@ -34121,7 +34121,7 @@ __export(schemas_exports2, {
   function: () => _function,
   guid: () => guid2,
   hash: () => hash2,
-  hex: () => hex2,
+  hex: () => hex3,
   hostname: () => hostname2,
   httpUrl: () => httpUrl,
   iban: () => iban2,
@@ -34288,8 +34288,8 @@ function stringFormat(format, fnOrRegex, _params = {}) {
 function hostname2(_params) {
   return _stringFormat(ZodCustomStringFormat, "hostname", hostname, _params);
 }
-function hex2(_params) {
-  return _stringFormat(ZodCustomStringFormat, "hex", hex, _params);
+function hex3(_params) {
+  return _stringFormat(ZodCustomStringFormat, "hex", hex2, _params);
 }
 function currencyCode2(_params) {
   return _stringFormat(ZodCustomStringFormat, "currency_code", currencyCode, _params);
@@ -36863,7 +36863,7 @@ __export(external_exports, {
   gte: () => _gte,
   guid: () => guid2,
   hash: () => hash2,
-  hex: () => hex2,
+  hex: () => hex3,
   hostname: () => hostname2,
   httpUrl: () => httpUrl,
   iban: () => iban2,
@@ -37128,8 +37128,8 @@ var init_chunk_MA7F3CLI = __esm({
        */
       constructor(statusCode, response) {
         const reason = response.invalidReason || "unknown reason";
-        const message2 = response.invalidMessage;
-        super(message2 ? `${reason}: ${message2}` : reason);
+        const message3 = response.invalidMessage;
+        super(message3 ? `${reason}: ${message3}` : reason);
         this.name = "VerifyError";
         this.statusCode = statusCode;
         this.invalidReason = response.invalidReason;
@@ -37146,8 +37146,8 @@ var init_chunk_MA7F3CLI = __esm({
        */
       constructor(statusCode, response) {
         const reason = response.errorReason || "unknown reason";
-        const message2 = response.errorMessage;
-        super(message2 ? `${reason}: ${message2}` : reason);
+        const message3 = response.errorMessage;
+        super(message3 ? `${reason}: ${message3}` : reason);
         this.name = "SettleError";
         this.statusCode = statusCode;
         this.errorReason = response.errorReason;
@@ -37163,8 +37163,8 @@ var init_chunk_MA7F3CLI = __esm({
        *
        * @param message - The boundary error message
        */
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "FacilitatorResponseError";
       }
     };
@@ -38244,8 +38244,8 @@ var init_chunk_PVRH2E6N = __esm({
        * @param reason - Machine-readable failure reason surfaced as `errorReason`
        * @param message - Optional human-readable detail surfaced as `errorMessage`
        */
-      constructor(reason, message2) {
-        super(message2 || reason);
+      constructor(reason, message3) {
+        super(message3 || reason);
         this.name = AFTER_SETTLE_ABORT_NAME;
         this.reason = reason;
       }
@@ -39676,9 +39676,9 @@ var init_chunk_PVRH2E6N = __esm({
        * @param errors - The validation errors that caused this exception.
        */
       constructor(errors) {
-        const message2 = `x402 Route Configuration Errors:
+        const message3 = `x402 Route Configuration Errors:
 ${errors.map((e2) => `  - ${e2.message}`).join("\n")}`;
-        super(message2);
+        super(message3);
         this.name = "RouteConfigurationError";
         this.errors = errors;
       }
@@ -41842,10 +41842,10 @@ function encodeBuilderCodeSuffix(data) {
   suffixBytes.set(markerBytes, offset);
   return `0x${bytesToHex2(suffixBytes)}`;
 }
-function hexToBytes2(hex3) {
-  const bytes = new Uint8Array(hex3.length / 2);
-  for (let i = 0; i < hex3.length; i += 2) {
-    bytes[i / 2] = parseInt(hex3.substring(i, i + 2), 16);
+function hexToBytes2(hex4) {
+  const bytes = new Uint8Array(hex4.length / 2);
+  for (let i = 0; i < hex4.length; i += 2) {
+    bytes[i / 2] = parseInt(hex4.substring(i, i + 2), 16);
   }
   return bytes;
 }
@@ -41853,20 +41853,20 @@ function bytesToHex2(bytes) {
   return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 function parseBuilderCodeSuffixFromCalldata(calldata) {
-  const hex3 = calldata.startsWith("0x") ? calldata.slice(2) : calldata;
-  const markerPos = hex3.lastIndexOf(ERC_8021_MARKER.toLowerCase());
+  const hex4 = calldata.startsWith("0x") ? calldata.slice(2) : calldata;
+  const markerPos = hex4.lastIndexOf(ERC_8021_MARKER.toLowerCase());
   if (markerPos < 6) {
     return void 0;
   }
-  if (parseInt(hex3.slice(markerPos - 2, markerPos), 16) !== SCHEMA_2_ID) {
+  if (parseInt(hex4.slice(markerPos - 2, markerPos), 16) !== SCHEMA_2_ID) {
     return void 0;
   }
-  const cborLength = parseInt(hex3.slice(markerPos - 6, markerPos - 2), 16);
+  const cborLength = parseInt(hex4.slice(markerPos - 6, markerPos - 2), 16);
   const suffixStart = markerPos - 6 - cborLength * 2;
-  if (suffixStart < 0 || suffixStart + (cborLength + 19) * 2 !== hex3.length) {
+  if (suffixStart < 0 || suffixStart + (cborLength + 19) * 2 !== hex4.length) {
     return void 0;
   }
-  const bytes = hexToBytes2(hex3.slice(suffixStart, markerPos - 6));
+  const bytes = hexToBytes2(hex4.slice(suffixStart, markerPos - 6));
   let o = 0;
   if (bytes[o] >> 5 !== 5) {
     return void 0;
@@ -42344,7 +42344,7 @@ function merge2(...objs) {
 function isSpecCompliantForm(thing) {
   return !!(thing && isFunction(thing.append) && thing[toStringTag] === "FormData" && thing[iterator]);
 }
-var toString, getPrototypeOf, iterator, toStringTag, hasOwnProperty, isUnsafeObjectKey, isPrototypeBoundary, isSafeAndFullyMutable, hasOwnInPrototypeChain, getSafeProp, toSafeFlatObject, kindOf, kindOfTest, typeOfTest, isArray, isUndefined, isArrayBuffer, isString, isFunction, isNumber, isObject2, isBoolean, isPlainObject3, isEmptyObject, isDate, isFile, isReactNativeBlob, isReactNative, isBlob, isFileList, isSet, isStream, G, FormDataCtor, isFormData, isURLSearchParams, isReadableStream, isRequest, isResponse, isHeaders, trim2, _global, isContextDefined, extend2, stripBOM, inherits, toFlatObject, endsWith, toArray, isTypedArray, forEachEntry, matchAll, isHTMLForm, toCamelCase, propertyIsEnumerable, isRegExp, reduceDescriptors, freezeMethods, toObjectSet, noop, toFiniteNumber, toJSONObject, isAsyncFn, isThenable, _setImmediate, asap, isIterable, isSafeIterable, utils_default;
+var toString, getPrototypeOf, iterator, toStringTag, hasOwnProperty, isUnsafeObjectKey, isPrototypeBoundary, isSafeAndFullyMutable, hasOwnInPrototypeChain, getSafeProp, toSafeFlatObject, kindOf2, kindOfTest, typeOfTest, isArray, isUndefined, isArrayBuffer, isString, isFunction, isNumber, isObject2, isBoolean, isPlainObject3, isEmptyObject, isDate, isFile, isReactNativeBlob, isReactNative, isBlob, isFileList, isSet, isStream, G, FormDataCtor, isFormData, isURLSearchParams, isReadableStream, isRequest, isResponse, isHeaders, trim2, _global, isContextDefined, extend2, stripBOM, inherits, toFlatObject, endsWith, toArray, isTypedArray, forEachEntry, matchAll, isHTMLForm, toCamelCase, propertyIsEnumerable, isRegExp, reduceDescriptors, freezeMethods, toObjectSet, noop, toFiniteNumber, toJSONObject, isAsyncFn, isThenable, _setImmediate, asap, isIterable, isSafeIterable, utils_default;
 var init_utils3 = __esm({
   "node_modules/axios/lib/utils.js"() {
     "use strict";
@@ -42429,13 +42429,13 @@ var init_utils3 = __esm({
       }
       return result;
     };
-    kindOf = /* @__PURE__ */ ((cache4) => (thing) => {
+    kindOf2 = /* @__PURE__ */ ((cache4) => (thing) => {
       const str = toString.call(thing);
       return cache4[str] || (cache4[str] = str.slice(8, -1).toLowerCase());
     })(/* @__PURE__ */ Object.create(null));
     kindOfTest = (type) => {
       type = type.toLowerCase();
-      return (thing) => kindOf(thing) === type;
+      return (thing) => kindOf2(thing) === type;
     };
     typeOfTest = (type) => (thing) => typeof thing === type;
     ({ isArray } = Array);
@@ -42490,7 +42490,7 @@ var init_utils3 = __esm({
       const proto = getPrototypeOf(thing);
       if (!proto || proto === Object.prototype) return false;
       if (!isFunction(thing.append)) return false;
-      const kind = kindOf(thing);
+      const kind = kindOf2(thing);
       return kind === "formdata" || // detect form-data instance
       kind === "object" && isFunction(thing.toString) && thing.toString() === "[object FormData]";
     };
@@ -42785,7 +42785,7 @@ var init_utils3 = __esm({
       stripBOM,
       inherits,
       toFlatObject,
-      kindOf,
+      kindOf: kindOf2,
       kindOfTest,
       endsWith,
       toArray,
@@ -43322,14 +43322,14 @@ function stringifySafely(value) {
   }
 }
 function aggregateErrorMessage(error62) {
-  const message2 = error62.errors.map((entry) => {
+  const message3 = error62.errors.map((entry) => {
     try {
       return entry && entry.message ? stringifySafely(entry.message) : stringifySafely(entry);
     } catch (err4) {
       return "";
     }
   }).filter(Boolean).join("; ");
-  return message2 || error62.name || "AggregateError";
+  return message3 || error62.name || "AggregateError";
 }
 function getCauseStackIndex(error62, stack) {
   const causeStack = utils_default.hasOwnProp(error62, $causeStack) && error62[$causeStack];
@@ -43362,11 +43362,11 @@ var init_AxiosError = __esm({
     $causeStack = /* @__PURE__ */ Symbol("causeStack");
     AxiosError = class _AxiosError extends Error {
       static from(error62, code, config2, request, response, customProps) {
-        let message2 = error62.message;
-        if (!message2 && utils_default.isArray(error62.errors) && error62.errors.length) {
-          message2 = aggregateErrorMessage(error62);
+        let message3 = error62.message;
+        if (!message3 && utils_default.isArray(error62.errors) && error62.errors.length) {
+          message3 = aggregateErrorMessage(error62);
         }
-        const axiosError = new _AxiosError(message2, code || error62.code, config2, request, response);
+        const axiosError = new _AxiosError(message3, code || error62.code, config2, request, response);
         Object.defineProperty(axiosError, "cause", {
           __proto__: null,
           value: error62,
@@ -43393,13 +43393,13 @@ var init_AxiosError = __esm({
        *
        * @returns {Error} The created error.
        */
-      constructor(message2, code, config2, request, response) {
-        super(message2);
+      constructor(message3, code, config2, request, response) {
+        super(message3);
         Object.defineProperty(this, "message", {
           // Null-proto descriptor so a polluted Object.prototype.get cannot turn
           // this data descriptor into an accessor descriptor on the way in.
           __proto__: null,
-          value: message2,
+          value: message3,
           enumerable: true,
           writable: true,
           configurable: true
@@ -43540,8 +43540,8 @@ var require_delayed_stream = __commonJS({
         return;
       }
       this._maxDataSizeExceeded = true;
-      var message2 = "DelayedStream#maxDataSize of " + this.maxDataSize + " bytes exceeded.";
-      this.emit("error", new Error(message2));
+      var message3 = "DelayedStream#maxDataSize of " + this.maxDataSize + " bytes exceeded.";
+      this.emit("error", new Error(message3));
     };
   }
 });
@@ -43692,8 +43692,8 @@ var require_combined_stream = __commonJS({
       if (this.dataSize <= this.maxDataSize) {
         return;
       }
-      var message2 = "DelayedStream#maxDataSize of " + this.maxDataSize + " bytes exceeded.";
-      this._emitError(new Error(message2));
+      var message3 = "DelayedStream#maxDataSize of " + this.maxDataSize + " bytes exceeded.";
+      this._emitError(new Error(message3));
     };
     CombinedStream.prototype._updateDataSize = function() {
       this.dataSize = 0;
@@ -54559,8 +54559,8 @@ var init_CanceledError = __esm({
        *
        * @returns {CanceledError} The created error.
        */
-      constructor(message2, config2, request) {
-        super(message2 == null ? "canceled" : message2, AxiosError_default.ERR_CANCELED, config2, request);
+      constructor(message3, config2, request) {
+        super(message3 == null ? "canceled" : message3, AxiosError_default.ERR_CANCELED, config2, request);
         this.name = "CanceledError";
         this.__CANCEL__ = true;
       }
@@ -56357,14 +56357,14 @@ var require_follow_redirects = __commonJS({
       }
       return lastValue === null || typeof lastValue === "undefined" ? void 0 : String(lastValue).trim();
     }
-    function createErrorType(code, message2, baseClass) {
+    function createErrorType(code, message3, baseClass) {
       function CustomError(properties) {
         if (isFunction3(Error.captureStackTrace)) {
           Error.captureStackTrace(this, this.constructor);
         }
         Object.assign(this, properties || {});
         this.code = code;
-        this.message = this.cause ? message2 + ": " + this.cause.message : message2;
+        this.message = this.cause ? message3 + ": " + this.cause.message : message3;
       }
       CustomError.prototype = new (baseClass || Error)();
       Object.defineProperties(CustomError.prototype, {
@@ -56454,7 +56454,7 @@ function fromDataURI(uri, asBlob, options) {
       mime = "text/plain" + params;
     }
     const buffer = encoding === "base64" ? Buffer.from(
-      body.replace(/%([\da-f]{2})/gi, (_, hex3) => String.fromCharCode(parseInt(hex3, 16))),
+      body.replace(/%([\da-f]{2})/gi, (_, hex4) => String.fromCharCode(parseInt(hex4, 16))),
       "base64"
     ) : Buffer.from(decodeURIComponent(body), encoding);
     if (asBlob) {
@@ -57083,10 +57083,10 @@ var init_shouldBypassProxy = __esm({
       if (typeof host !== "string" || host.indexOf(":") === -1) return host;
       const dotted = host.match(IPV4_MAPPED_DOTTED_RE);
       if (dotted) return dotted[1];
-      const hex3 = host.match(IPV4_MAPPED_HEX_RE);
-      if (hex3) {
-        const high = parseInt(hex3[1], 16);
-        const low = parseInt(hex3[2], 16);
+      const hex4 = host.match(IPV4_MAPPED_HEX_RE);
+      if (hex4) {
+        const high = parseInt(hex4[1], 16);
+        const low = parseInt(hex4[2], 16);
         return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
       }
       return host;
@@ -59094,7 +59094,7 @@ var init_resolveConfig = __esm({
     init_buildURL();
     encodeUTF8 = (str) => encodeURIComponent(str).replace(
       /%([0-9A-F]{2})/gi,
-      (_, hex3) => String.fromCharCode(parseInt(hex3, 16))
+      (_, hex4) => String.fromCharCode(parseInt(hex4, 16))
     );
     readCookie = (name) => cookies_default.read(name);
     resolveConfig_default = resolveConfig;
@@ -59590,8 +59590,8 @@ var init_formDataToBlob = __esm({
       return length;
     };
     FormDataError = class extends TypeError {
-      constructor(message2, reason) {
-        super(message2);
+      constructor(message3, reason) {
+        super(message3);
         this.name = "FormDataError";
         this.reason = reason;
       }
@@ -59668,7 +59668,7 @@ var init_fetch = __esm({
     ({ isFunction: isFunction2 } = utils_default);
     encodeUTF82 = (str) => encodeURIComponent(str).replace(
       /%([0-9A-F]{2})/gi,
-      (_, hex3) => String.fromCharCode(parseInt(hex3, 16))
+      (_, hex4) => String.fromCharCode(parseInt(hex4, 16))
     );
     decodeURIComponentSafe2 = (value) => {
       if (!utils_default.isString(value)) {
@@ -60407,9 +60407,9 @@ var init_validator = __esm({
       };
     });
     deprecatedWarnings = {};
-    validators.transitional = function transitional(validator, version5, message2) {
+    validators.transitional = function transitional(validator, version5, message3) {
       function formatMessage(opt, desc) {
-        return "[Axios v" + VERSION + "] Transitional option '" + opt + "'" + desc + (message2 ? ". " + message2 : "");
+        return "[Axios v" + VERSION + "] Transitional option '" + opt + "'" + desc + (message3 ? ". " + message3 : "");
       }
       return (value, opt, opts) => {
         if (validator === false) {
@@ -60753,11 +60753,11 @@ var init_CancelToken = __esm({
           };
           return promise2;
         };
-        executor(function cancel(message2, config2, request) {
+        executor(function cancel(message3, config2, request) {
           if (token.reason) {
             return;
           }
-          token.reason = new CanceledError_default(message2, config2, request);
+          token.reason = new CanceledError_default(message3, config2, request);
           resolvePromise(token.reason);
         });
       }
@@ -61104,8 +61104,8 @@ var init_errors4 = __esm({
     JOSEError = class extends Error {
       static code = "ERR_JOSE_GENERIC";
       code = "ERR_JOSE_GENERIC";
-      constructor(message2, options) {
-        super(message2, options), this.name = this.constructor.name, Error.captureStackTrace?.(this, this.constructor);
+      constructor(message3, options) {
+        super(message3, options), this.name = this.constructor.name, Error.captureStackTrace?.(this, this.constructor);
       }
     };
     JOSENotSupported = class extends JOSEError {
@@ -61254,7 +61254,7 @@ async function prepareKey(entry, key, usage) {
   }
   return normalized ??= keyObject.export({ format: "jwk" }), normalized.alg = alg, cached2[alg] = await jwkToKey(entry, normalized);
 }
-function message(msg, actual, ...types2) {
+function message2(msg, actual, ...types2) {
   if (types2.length > 2) {
     const last = types2.pop();
     msg += `one of type ${types2.join(", ")}, or ${last}.`;
@@ -61263,7 +61263,7 @@ function message(msg, actual, ...types2) {
 }
 function invalidKeyType(alg, actual, secret) {
   const types2 = ["CryptoKey", "KeyObject", "JSON Web Key"];
-  return secret && types2.push("Uint8Array"), new TypeError(message(`Key for the ${alg} algorithm must be `, actual, ...types2));
+  return secret && types2.push("Uint8Array"), new TypeError(message2(`Key for the ${alg} algorithm must be `, actual, ...types2));
 }
 function checkUsage(key, usage) {
   if (usage && !key.usages.includes(usage))
@@ -61917,8 +61917,8 @@ var init_errors5 = __esm({
        *
        * @param message - The user input validation error message.
        */
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "UserInputValidationError";
         if (Error.captureStackTrace) {
           Error.captureStackTrace(this, _UserInputValidationError);
@@ -61957,8 +61957,8 @@ var init_errors6 = __esm({
        *
        * @param message - The message to display.
        */
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = this.constructor.name;
         if (Error.captureStackTrace) {
           Error.captureStackTrace(this, this.constructor);
@@ -61971,8 +61971,8 @@ var init_errors6 = __esm({
        *
        * @param message - The message to display.
        */
-      constructor(message2) {
-        super("Invalid Wallet Secret format: " + message2);
+      constructor(message3) {
+        super("Invalid Wallet Secret format: " + message3);
       }
     };
     UndefinedWalletSecretError = class extends BaseError3 {
@@ -61981,8 +61981,8 @@ var init_errors6 = __esm({
        *
        * @param message - The message to display.
        */
-      constructor(message2) {
-        super("Undefined Wallet Secret: " + message2);
+      constructor(message3) {
+        super("Undefined Wallet Secret: " + message3);
       }
     };
   }
@@ -63083,7 +63083,7 @@ var init_server2 = __esm({
 });
 
 // src/api/server.ts
-import { timingSafeEqual } from "node:crypto";
+import { timingSafeEqual as timingSafeEqual2 } from "node:crypto";
 
 // src/config.ts
 var CHAIN_ID = 8453;
@@ -66897,7 +66897,7 @@ function dailyCloses(rows, from, to, nowSec = Math.floor(Date.now() / 1e3), inde
   }
   return { closes, missing_trading_days, not_covered_days, not_yet_indexed_days, before_coverage_days };
 }
-var e = (status, code, message2, hint) => ({ status, body: { error: { code, message: message2, ...hint ? { hint } : {} } } });
+var e = (status, code, message3, hint) => ({ status, body: { error: { code, message: message3, ...hint ? { hint } : {} } } });
 var DAY = /^\d{4}-\d{2}-\d{2}$/;
 var validDay = (d) => DAY.test(d) && !Number.isNaN(Date.parse(d + "T00:00:00Z")) && (/* @__PURE__ */ new Date(d + "T00:00:00Z")).toISOString().slice(0, 10) === d;
 var iso = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
@@ -67240,10 +67240,12 @@ var ABI = parseAbi([
   "function getPool(address,address,uint24) view returns (address)",
   "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)"
 ]);
-var firstWord = (hex3) => BigInt("0x" + hex3.slice(2, 66));
+var firstWord = (hex4) => BigInt("0x" + hex4.slice(2, 66));
 var publicRpc = (method, params) => retryOnce(() => rpcOnce(method, params));
-var rpcOnce = async (method, params) => {
-  const r = await fetch(DEX_RPC_URL, { method: "POST", signal: AbortSignal.timeout(6e3), headers: { "content-type": "application/json", "user-agent": "Keldrin-API/0.6" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+var rpcAt = (url3) => (method, params) => retryOnce(() => rpcOnceAt(url3, method, params));
+var rpcOnce = (method, params) => rpcOnceAt(DEX_RPC_URL, method, params);
+var rpcOnceAt = async (url3, method, params) => {
+  const r = await fetch(url3, { method: "POST", signal: AbortSignal.timeout(6e3), headers: { "content-type": "application/json", "user-agent": "Keldrin-API/0.6" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
   const j = await r.json();
   if (j.error || j.result === void 0) throw new Error("rpc_unavailable");
   return j.result;
@@ -67445,7 +67447,7 @@ var PUBLIC_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.base.org";
 var cache2 = /* @__PURE__ */ new Map();
 var CACHE_MS2 = 3e4;
 var NAV_REVIEW_MAX_AGE_S = 72 * 3600;
-var word2 = (hex3, i) => BigInt("0x" + hex3.slice(2 + i * 64, 2 + (i + 1) * 64));
+var word2 = (hex4, i) => BigInt("0x" + hex4.slice(2 + i * 64, 2 + (i + 1) * 64));
 var liveLatestRound = async (feed) => {
   const hit = cache2.get(feed);
   if (hit && Date.now() - hit.at < CACHE_MS2) return hit.value;
@@ -68844,7 +68846,8 @@ var STOCKID_EVENT_SQL = "SELECT stockid_event($1, $2, $3) AS n";
 var TRIAL_REFUND_SQL = "SELECT trial_refund($1, $2::date) AS n";
 var FEEDBACK_SQL = "SELECT feedback_submit($1, $2, $3, $4) AS result";
 var CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS result";
-var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL]);
+var CAMPAIGN_LOG_SQL = "SELECT stockid_campaign_log($1, $2, $3, $4, $5, $6::jsonb) AS n";
+var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL]);
 function openPg(connectionString) {
   if (!connectionString) throw new Error("DATABASE_URL is not set");
   const ssl = tls();
@@ -68893,7 +68896,7 @@ var PAID = {
 var ADDR = /^0x[0-9a-fA-F]{40}$/;
 var TRANSIENT = /* @__PURE__ */ new Set(["rpc_unavailable", "rpc_result_invalid"]);
 var UNVERIFIED = /* @__PURE__ */ new Set(["feed_not_verified", "phase_not_reviewed", "aggregator_decimals_differ_from_proxy", "feed_review_stale"]);
-var err = (status, code, message2, hint) => ({ status, body: { error: { code, message: message2, ...hint ? { hint } : {} } } });
+var err = (status, code, message3, hint) => ({ status, body: { error: { code, message: message3, ...hint ? { hint } : {} } } });
 var incomplete = (why) => err(503, "INCOMPLETE", `could not build a complete answer right now (${why}); this did not use a free try`, "retry in a minute");
 var dayOf = (now) => now.toISOString().slice(0, 10);
 function salt() {
@@ -69178,7 +69181,7 @@ async function handleMcp(db2, raw, client = "mcp") {
   const msg = raw;
   const isRequest2 = msg.id !== void 0 && msg.id !== null;
   const reply = (result) => ({ status: 200, body: { jsonrpc: "2.0", id: msg.id, result } });
-  const error62 = (code, message2) => ({ status: 200, body: { jsonrpc: "2.0", id: msg.id ?? null, error: { code, message: message2 } } });
+  const error62 = (code, message3) => ({ status: 200, body: { jsonrpc: "2.0", id: msg.id ?? null, error: { code, message: message3 } } });
   try {
     switch (msg.method) {
       case "initialize": {
@@ -69461,8 +69464,187 @@ async function campaignPng() {
   return new Resvg3(campaignSvg(), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
 }
 
+// src/api/campaignCheck.ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+var RULE_VERSION = "first_stock_v1";
+var TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+var ADDR4 = /^0x[0-9a-f]{40}$/;
+var ID = /^[A-Za-z0-9_-]{1,64}$/;
+var INDEX_MAX_AGE_S = 2 * 86400;
+var ENTRY_POINTS = /* @__PURE__ */ new Set(["0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789", "0x0000000071727de22e5e9d8baf0edac6f37da032", "0x4337084d9e255ff0702461cf8895ce9e3b5ff108"]);
+var NONCE_KEYS = [0n, 8453n];
+var GET_NONCE = "0x35567e1a";
+var REPLAY_WINDOW_S = 300;
+function signedByPartner(headers, raw, key, nowS = Math.floor(Date.now() / 1e3)) {
+  if (!key || key.length < 24) return false;
+  const h = (n2) => {
+    const v = headers[n2];
+    return Array.isArray(v) ? v[0] : v;
+  };
+  const apiKey = h("x-api-key"), ts = h("x-giftedstock-timestamp"), sig2 = h("x-giftedstock-signature");
+  if (!apiKey || !ts || !sig2 || !/^\d{9,11}$/.test(ts) || !/^[0-9a-f]{64}$/i.test(sig2)) return false;
+  if (Math.abs(nowS - Number(ts)) > REPLAY_WINDOW_S) return false;
+  const a = Buffer.from(apiKey), b = Buffer.from(key);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
+  const want = Buffer.from(createHmac("sha256", key).update(`${ts}.${raw}`).digest("hex"), "hex");
+  const got = Buffer.from(sig2, "hex");
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+function message(r, c) {
+  switch (r) {
+    case "eligible":
+      return "";
+    case "holds_now":
+      return "This wallet already holds a tokenized stock. This campaign is for first-time holders.";
+    case "held_before":
+      return "This wallet has held a tokenized stock before. This campaign is for first-time holders.";
+    case "not_active_before":
+      return `This wallet was not active on Base before ${c?.active_label ?? "the start date"}. The campaign is for existing Base wallets.`;
+    case "too_few_tx":
+      return `This wallet needs at least ${c?.min_tx ?? 0} past transactions on Base.`;
+    case "contract":
+      return "This address is an app contract. Use a personal wallet.";
+    case "closed":
+      return "This campaign is not open right now.";
+    case "wrong_chain":
+      return "This campaign runs on Base only.";
+    case "unknown":
+      return "";
+  }
+}
+var hex = (n2) => "0x" + n2.toString(16);
+var addrWord5 = (a) => "0x" + a.slice(2).padStart(64, "0");
+async function nonceOf(rpc, a, block) {
+  return BigInt(await rpc("eth_getTransactionCount", [a, block]));
+}
+async function codeAt(rpc, a, block) {
+  const c = String(await rpc("eth_getCode", [a, block]));
+  return c !== "0x" && c !== "";
+}
+async function kindOf(rpc, a, block) {
+  const code = String(await rpc("eth_getCode", [a, block])).toLowerCase();
+  if (code === "0x" || code === "") return { kind: "eoa" };
+  if (code.startsWith("0xef0100")) return { kind: "eip7702" };
+  try {
+    const r = String(await rpc("eth_call", [{ to: a, data: ENTRY_POINT_SELECTOR }, block])).toLowerCase();
+    const ep = /^0x0{24}[0-9a-f]{40}$/.test(r) ? "0x" + r.slice(26) : "";
+    if (ENTRY_POINTS.has(ep)) return { kind: "erc4337", entryPoint: ep };
+  } catch {
+  }
+  return { kind: "contract" };
+}
+async function entryPointCount(rpc, ep, a, block) {
+  let n2 = 0n;
+  for (const key of NONCE_KEYS) {
+    const r = String(await rpc("eth_call", [{ to: ep, data: GET_NONCE + addrWord5(a).slice(2) + key.toString(16).padStart(64, "0") }, block]));
+    if (!/^0x[0-9a-fA-F]{64}$/.test(r)) throw new Error("EntryPoint nonce unreadable");
+    n2 += BigInt(r) & 0xffffffffffffffffn;
+  }
+  return n2;
+}
+async function receivedSince(rpc, tokens, a, from, to) {
+  const scan = async (x, z2) => {
+    try {
+      const logs = await rpc("eth_getLogs", [{ address: tokens, topics: [TRANSFER, null, addrWord5(a)], fromBlock: hex(x), toBlock: hex(z2) }]);
+      return Array.isArray(logs) && logs.some((l) => l.data !== "0x" && BigInt(l.data) > 0n);
+    } catch (e2) {
+      if (z2 - x < 25000n) throw e2;
+      const m = (x + z2) / 2n;
+      return await scan(x, m) || await scan(m + 1n, z2);
+    }
+  };
+  const parts = [];
+  for (let x = from; x <= to; x += 200000n) parts.push([x, x + 199999n > to ? to : x + 199999n]);
+  return (await Promise.all(parts.map(([x, z2]) => scan(x, z2)))).some(Boolean);
+}
+async function evaluate(db2, rpc, c, wallet) {
+  const a = wallet.toLowerCase();
+  const head = BigInt(await rpc("eth_blockNumber", []));
+  const ev = { rule_version: RULE_VERSION, head_block: head.toString(), active_block: c.active_block, min_tx: c.min_tx };
+  const tokens = (await db2.query("SELECT lower(contract_address) c FROM assets WHERE COALESCE((identity->>'total_supply_raw')::numeric, 0) > 0")).rows.map((r) => r.c);
+  if (!tokens.length) throw new Error("no issued tokens in the registry");
+  ev.tokens_checked = tokens.length;
+  const k = await kindOf(rpc, a, hex(head));
+  ev.kind = k.kind;
+  if (k.kind === "contract") return { result: "contract", evidence: ev };
+  const bals = await multicall(rpc, tokens.map((t) => ({ target: t, fn: "balanceOf", args: [a] })), head);
+  if (bals.some((b) => b === null)) throw new Error("a balance could not be read");
+  if (bals.some((b) => BigInt(b) > 0n)) return { result: "holds_now", evidence: ev };
+  const run = (await db2.query("SELECT to_block::text, extract(epoch FROM to_time)::bigint::int index_s FROM holder_index_runs ORDER BY to_block DESC LIMIT 1")).rows[0];
+  if (!run) throw new Error("holder index missing");
+  const idx = BigInt(run.to_block);
+  ev.index_block = idx.toString();
+  const headTime = Number(BigInt((await rpc("eth_getBlockByNumber", [hex(head), false])).timestamp));
+  if (headTime - Number(run.index_s) > INDEX_MAX_AGE_S) throw new Error("holder index older than 2 days");
+  const seen = (await db2.query("SELECT 1 FROM holder_index WHERE address = $1", [a])).rows.length > 0;
+  if (seen) return { result: "held_before", evidence: ev };
+  if (idx < head && await receivedSince(rpc, tokens, a, idx + 1n, head)) return { result: "held_before", evidence: { ...ev, received_after_index: true } };
+  const cut = hex(BigInt(c.active_block));
+  const [nonceThen, codeThen] = await Promise.all([nonceOf(rpc, a, cut), codeAt(rpc, a, cut)]);
+  ev.active_then = { nonce: nonceThen.toString(), smart_wallet_deployed: codeThen };
+  if (nonceThen === 0n && !codeThen) return { result: "not_active_before", evidence: ev };
+  const count = k.kind === "erc4337" ? await entryPointCount(rpc, k.entryPoint, a, hex(head)) : await nonceOf(rpc, a, hex(head));
+  ev.tx_count = count.toString();
+  if (count < BigInt(c.min_tx)) return { result: "too_few_tx", evidence: ev };
+  return { result: "eligible", evidence: ev };
+}
+async function campaignCheck(db2, rpc, raw, opts = {}) {
+  let b;
+  try {
+    b = JSON.parse(raw);
+  } catch {
+    return { status: 422, body: { error: "send the partner task JSON" } };
+  }
+  const wallet = typeof b.accounts?.wallet === "string" ? b.accounts.wallet.toLowerCase() : "";
+  const code = typeof b.campaignId === "string" ? b.campaignId : "";
+  const reqId = typeof b.requestId === "string" ? b.requestId : "";
+  if (!ADDR4.test(wallet) || !ID.test(code) || !ID.test(reqId)) return { status: 422, body: { error: "missing or malformed wallet, campaignId or requestId" } };
+  const isTest = code === "test";
+  const c = (await db2.query(
+    `SELECT code, provider, partner_slug, title, rule_version, active_block::text, active_label, min_tx, starts_at::text, ends_at::text, status FROM stockid_campaigns
+      WHERE ${isTest ? "status IN ('draft', 'live')" : "code = $1"} ORDER BY created_at DESC LIMIT 1`,
+    isTest ? [] : [code]
+  )).rows[0];
+  if (!c) return { status: 503, body: { error: "unknown campaign" } };
+  const log = async (result, evidence) => {
+    const args = [isTest ? "test" : c.code, reqId, wallet, result, isTest, JSON.stringify(evidence)];
+    let t2;
+    try {
+      await Promise.race([db2.writeOne ? db2.writeOne(CAMPAIGN_LOG_SQL, args) : db2.query(CAMPAIGN_LOG_SQL, args), new Promise((_, rej) => t2 = setTimeout(() => rej(new Error("log timeout")), 1500))]);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(t2);
+    }
+  };
+  const reply = async (result, evidence) => {
+    const logged = await log(result, evidence);
+    if (result === "eligible") return logged ? { status: 200, body: { ok: true } } : { status: 503, body: { error: "could not record the answer; try again" } };
+    if (result === "unknown") return { status: 503, body: { error: "could not check this wallet right now" } };
+    return { status: 400, body: { message: message(result, c) } };
+  };
+  if (c.rule_version !== RULE_VERSION) return { status: 503, body: { error: "unsupported rule version" } };
+  if (!(Number(b.chainId) === 8453 && String(b.blockchain).toLowerCase() === "base")) return reply("wrong_chain", { rule_version: RULE_VERSION, chain: String(b.chainId) });
+  const now = (opts.now ?? /* @__PURE__ */ new Date()).getTime();
+  const open2 = c.status === "live" && now >= Date.parse(c.starts_at) && now < Date.parse(c.ends_at);
+  if (!isTest && !open2) return reply("closed", { rule_version: RULE_VERSION, status: c.status });
+  let t;
+  try {
+    const out = await Promise.race([
+      evaluate(db2, rpc, c, wallet),
+      new Promise((_, rej) => t = setTimeout(() => rej(new Error("timeout")), opts.timeoutMs ?? 6500))
+    ]);
+    return reply(out.result, out.evidence);
+  } catch (e2) {
+    return reply("unknown", { rule_version: RULE_VERSION, reason: String(e2.message).slice(0, 120) });
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 // src/api/usage.ts
-var ADDR4 = /0x[0-9a-fA-F]{40}/g;
+var ADDR5 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
 var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/usage", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]);
 var KNOWN_RE = [
@@ -69472,7 +69654,7 @@ var KNOWN_RE = [
   /^\/research\/(latest|index|\{date\})\.(json|md|png)$/
 ];
 function routeTemplate(path, status) {
-  const t = path.replace(ADDR4, "{contract}").replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg) => seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`).replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}").replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png) => `/stocks/{symbol}${png ?? ""}`).replace(/^\/research\/preview\/[^/]+$/, "/research/preview/{token}").replace(/^\/research\/\d{4}-\d{2}-\d{2}/, "/research/{date}");
+  const t = path.replace(ADDR5, "{contract}").replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg) => seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`).replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}").replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png) => `/stocks/{symbol}${png ?? ""}`).replace(/^\/research\/preview\/[^/]+$/, "/research/preview/{token}").replace(/^\/research\/\d{4}-\d{2}-\d{2}/, "/research/{date}");
   if (KNOWN.has(t) || KNOWN_RE.some((r) => r.test(t))) return t;
   return status >= 400 ? notFoundKind(path) : "(other)";
 }
@@ -69524,19 +69706,19 @@ async function stockIdEvent(db2, kind, label, client) {
 
 // src/api/feedback.ts
 var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-var err2 = (status, code, message2) => ({ status, body: { error: { code, message: message2 } } });
+var err2 = (status, code, message3) => ({ status, body: { error: { code, message: message3 } } });
 async function submitFeedback(db2, raw, client) {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return err2(400, "BAD_REQUEST", "send a JSON object");
   const b = raw;
   if (typeof b.website === "string" && b.website.trim()) return { status: 200, body: { data: { received: true } } };
   const email3 = typeof b.email === "string" ? b.email.trim() : "";
   const x = typeof b.x === "string" ? b.x.trim().replace(/^@/, "") : "";
-  const message2 = typeof b.message === "string" ? b.message.trim() : "";
+  const message3 = typeof b.message === "string" ? b.message.trim() : "";
   if (!EMAIL.test(email3) || email3.length > 200) return err2(400, "BAD_EMAIL", "Please enter a valid email.");
   if (x && !/^[A-Za-z0-9_]{1,15}$/.test(x)) return err2(400, "BAD_X_HANDLE", "An X handle is up to 15 letters, numbers or underscores.");
-  if (message2.length > 1e3) return err2(400, "TOO_LONG", "Please keep the message under 1,000 characters.");
+  if (message3.length > 1e3) return err2(400, "TOO_LONG", "Please keep the message under 1,000 characters.");
   try {
-    const args = [email3, x, message2, clientHash(client)];
+    const args = [email3, x, message3, clientHash(client)];
     const r = db2.writeOne ? await db2.writeOne(FEEDBACK_SQL, args) : await db2.query(FEEDBACK_SQL, args);
     const result = r.rows[0]?.result;
     if (result === "rate_limited") return err2(429, "RATE_LIMITED", "Thanks, we already have your messages for today.");
@@ -69553,15 +69735,15 @@ async function submitContact(db2, raw, client) {
   const b = raw;
   if (typeof b.website_hp === "string" && b.website_hp.trim()) return { status: 200, body: { data: { received: true } } };
   const str = (k) => typeof b[k] === "string" ? b[k].trim() : "";
-  const kind = str("kind"), name = str("name"), email3 = str("email"), company = str("company"), link = str("link"), message2 = str("message");
+  const kind = str("kind"), name = str("name"), email3 = str("email"), company = str("company"), link = str("link"), message3 = str("message");
   if (!CONTACT_KINDS.includes(kind)) return err2(400, "BAD_KIND", "Please choose what your enquiry is about.");
   if (!name || name.length > 120) return err2(400, "BAD_NAME", "Please enter your name (up to 120 characters).");
   if (!EMAIL.test(email3) || email3.length > 200) return err2(400, "BAD_EMAIL", "Please enter a valid email.");
   if (company.length > 120) return err2(400, "TOO_LONG", "Please keep the company or project name under 120 characters.");
   if (link.length > 200) return err2(400, "TOO_LONG", "Please keep the website or X handle under 200 characters.");
-  if (!message2 || message2.length > 3e3) return err2(400, "BAD_MESSAGE", "Please write a message (up to 3,000 characters).");
+  if (!message3 || message3.length > 3e3) return err2(400, "BAD_MESSAGE", "Please write a message (up to 3,000 characters).");
   try {
-    const args = [kind, name, email3, company, link, message2, clientHash(client)];
+    const args = [kind, name, email3, company, link, message3, clientHash(client)];
     const r = db2.writeOne ? await db2.writeOne(CONTACT_SQL, args) : await db2.query(CONTACT_SQL, args);
     const result = r.rows[0]?.result;
     if (result === "rate_limited") return err2(429, "RATE_LIMITED", "Thanks, we already have your messages for today.");
@@ -69811,7 +69993,7 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
 }
 
 // src/api/stockCard.ts
-var ADDR5 = /^0x[0-9a-fA-F]{40}$/;
+var ADDR6 = /^0x[0-9a-fA-F]{40}$/;
 var MON2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 var day = (iso3) => {
   const d = new Date(iso3);
@@ -69820,9 +70002,9 @@ var day = (iso3) => {
 var esc2 = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 var COVERAGE_COLOURS = { full: "#0000FF", market: "#6B5CF5", identity: "#6E6E7E", unverified: "#B04A4A", unknown: "#6E6E7E" };
 async function resolveAsset(db2, token) {
-  const q = ADDR5.test(token) ? "SELECT contract_address, symbol, name FROM assets WHERE lower(contract_address) = lower($1)" : "SELECT contract_address, symbol, name FROM assets WHERE symbol = $1";
+  const q = ADDR6.test(token) ? "SELECT contract_address, symbol, name FROM assets WHERE lower(contract_address) = lower($1)" : "SELECT contract_address, symbol, name FROM assets WHERE symbol = $1";
   let rows = (await db2.query(q, [token])).rows;
-  if (rows.length === 0 && !ADDR5.test(token)) rows = (await db2.query("SELECT contract_address, symbol, name FROM assets WHERE lower(symbol) = lower($1)", [token])).rows;
+  if (rows.length === 0 && !ADDR6.test(token)) rows = (await db2.query("SELECT contract_address, symbol, name FROM assets WHERE lower(symbol) = lower($1)", [token])).rows;
   return rows.length === 1 ? rows[0] : null;
 }
 async function stockCardData(db2, token, now = /* @__PURE__ */ new Date(), check3 = assetCheck) {
@@ -70193,7 +70375,7 @@ function adapter2(req, path, url3) {
 }
 
 // src/api/server.ts
-var ADDR6 = /^0x[0-9a-fA-F]{40}$/;
+var ADDR7 = /^0x[0-9a-fA-F]{40}$/;
 var escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function send(res, status, body, type = "application/json", cacheOverride) {
   const cache4 = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
@@ -70221,8 +70403,9 @@ function rateLimited(client, now = Date.now()) {
 }
 var ok = (data, extra = {}) => ({ data, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, served: "independently_confirmed_records_only", ...extra } });
 var withMeta = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...body.meta ?? {} } });
-var err3 = (code, message2, hint) => ({ error: { code, message: message2, ...hint ? { hint } : {} } });
+var err3 = (code, message3, hint) => ({ error: { code, message: message3, ...hint ? { hint } : {} } });
 var OPENAPI = keldrin_v1_default;
+var CAMPAIGN_CHECK_PATH = "/v1/stockid/campaign-check";
 var LLMS_TXT = `# keldrin
 > Know a tokenized stock is real before you act on it. The verified record for tokenized stocks on Base (chain 8453); today it covers those issued by Coinbase (B20): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
 Corporate-action records are derived from chain state and independently re-verified; values are exact integers (WAD = 1e18). NAV and DEX values are read onchain at request time from independently checked feeds and pools.
@@ -70308,9 +70491,23 @@ async function readBody(req, max) {
   }
   return Buffer.concat(chunks).toString("utf8");
 }
+async function readRawBody(req, max) {
+  let size2 = 0;
+  const chunks = [];
+  try {
+    if (!req.readableEnded) for await (const c of req) {
+      size2 += c.length;
+      if (size2 > max) return null;
+      chunks.push(c);
+    }
+  } catch {
+  }
+  return size2 > 0 ? Buffer.concat(chunks).toString("utf8") : readBody(req, max);
+}
 async function handle(db2, req, res) {
   const started = Date.now();
   if (req.method === "OPTIONS") return handleRoute(db2, req, res);
+  if (new URL(req.url ?? "/", "http://localhost").pathname.replace(/\/+$/, "") === CAMPAIGN_CHECK_PATH) return handleRoute(db2, req, res);
   const end = res.end.bind(res);
   let logged = false;
   res.end = (...args) => {
@@ -70339,7 +70536,7 @@ async function handleRoute(db2, req, res) {
     const url3 = new URL(req.url ?? "/", "http://localhost");
     const p = url3.pathname.replace(/\/+$/, "") || "/";
     const toContract = async (v, decoded = false) => {
-      if (ADDR6.test(v)) return v;
+      if (ADDR7.test(v)) return v;
       const t = await lookupTicker(db2, v, decoded);
       if (!t || t === "ambiguous") return null;
       res.setHeader("x-keldrin-resolved-symbol", t.symbol);
@@ -70369,6 +70566,22 @@ async function handleRoute(db2, req, res) {
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
+    if (p === CAMPAIGN_CHECK_PATH) {
+      if (req.method !== "POST") return send(res, 405, err3("METHOD_NOT_ALLOWED", "partner campaign check", "POST, signed by the partner"), void 0, "no-store");
+      const key = process.env.STOCKID_CAMPAIGN_KEY ?? "";
+      const rpcUrl = process.env.CAMPAIGN_RPC_URL ?? "";
+      if (key.length < 24 || !rpcUrl) return send(res, 503, err3("NOT_CONFIGURED", "campaign checks are not switched on"), void 0, "no-store");
+      const raw = await readRawBody(req, 16 * 1024);
+      if (raw === null) return send(res, 413, err3("TOO_LARGE", "request body over 16 KB"), void 0, "no-store");
+      if (!signedByPartner(req.headers, raw, key)) return send(res, 401, err3("UNSIGNED", "missing or invalid partner signature"), void 0, "no-store");
+      const wait = rateLimited("campaign:" + (fwd || req.socket?.remoteAddress || "unknown"));
+      if (wait !== null) {
+        res.setHeader("retry-after", String(wait));
+        return send(res, 429, err3("RATE_LIMITED", "too many campaign checks", `retry after ${wait} s`), void 0, "no-store");
+      }
+      const out = await campaignCheck(db2, rpcAt(rpcUrl), raw);
+      return send(res, out.status, out.body, void 0, "no-store");
+    }
     const retry = paidInner.has(req) ? null : rateLimited(fwd || req.socket?.remoteAddress || "unknown");
     if (retry !== null) {
       res.setHeader("retry-after", String(retry));
@@ -70542,7 +70755,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/v1/internal/usage") {
       const want = process.env.KELDRIN_ADMIN_TOKEN ?? "";
       const got = String(req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "");
-      if (want.length < 24 || got.length !== want.length || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (want.length < 24 || got.length !== want.length || !timingSafeEqual2(Buffer.from(got), Buffer.from(want))) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const days = Math.min(90, Math.max(1, Number(url3.searchParams.get("days")) || 7));
       const u = await usageSummary(db2, days, true);
       return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } : err3("UNAVAILABLE", "usage log unavailable"), void 0, "no-store");
