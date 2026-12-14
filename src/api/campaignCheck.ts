@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import { multicall, type Rpc } from "./dex.ts";
 import { ENTRY_POINT_SELECTOR } from "../pipeline/walletKind.ts";
-import { CAMPAIGN_LOG_SQL } from "../db/pg.ts";
+import { CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL } from "../db/pg.ts";
 
 // Stock ID campaign check (founder approved the build 2026-12-13). A partner campaign's API task (GiftedStock's
 // "Partner API task", Zealy's format) asks keldrin whether one wallet may enter a "first stock" campaign:
@@ -23,10 +23,15 @@ import { CAMPAIGN_LOG_SQL } from "../db/pg.ts";
 //   5. it has at least min_tx transactions now: the account nonce for an EOA or EIP-7702 account; for an ERC-4337
 //      account, the canonical EntryPoint's own nonce for it (keys 0 and 8453, Coinbase Smart Wallet's cross-chain key).
 //      Counts come only from the chain or a canonical EntryPoint, never from the wallet's own code.
+// Rules, first_stock_v2 (founder chose "either one", 2026-12-14): rules 1, 4 and 5 must hold, and then EITHER the
+// wallet's Stock ID was revealed on usekeldrin.co/stockid while this campaign was open (stockid_campaign_reveals),
+// OR rules 2 and 3 hold (never held a tokenized stock). A holder is told to reveal its Stock ID and verify again.
 // keldrin moves no money, holds no tokens and signs nothing: it answers yes/no from public chain data and records the
 // answer with its evidence so results can later be counted from onchain receipts.
 
 export const RULE_VERSION = "first_stock_v1";
+export const RULE_VERSION_V2 = "first_stock_v2";
+export const RULES = new Set([RULE_VERSION, RULE_VERSION_V2]);
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const ADDR = /^0x[0-9a-f]{40}$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -57,7 +62,9 @@ export function signedByPartner(headers: Record<string, string | string[] | unde
 }
 
 /** The participant-facing line for each answer (one line, plain text, under 200 characters). */
-export function message(r: Result, c?: Pick<Campaign, "active_label" | "min_tx"> | null): string {
+export const REVEAL_HINT = "This wallet has held a tokenized stock. Reveal its Stock ID at usekeldrin.co/stockid, then verify again.";
+export function message(r: Result, c?: Pick<Campaign, "active_label" | "min_tx"> & { rule_version?: string } | null): string {
+  if (c?.rule_version === RULE_VERSION_V2 && (r === "holds_now" || r === "held_before")) return REVEAL_HINT;
   switch (r) {
     case "eligible": return "";
     case "holds_now": return "This wallet already holds a tokenized stock. This campaign is for first-time holders.";
@@ -124,11 +131,13 @@ async function receivedSince(rpc: Rpc, tokens: string[], a: string, from: bigint
   return (await Promise.all(parts.map(([x, z]) => scan(x, z)))).some(Boolean);
 }
 
-/** Apply first_stock_v1 to one wallet. Throws when a fact cannot be established (the caller answers 503). */
+/** Apply the campaign's rule (first_stock_v1 or first_stock_v2) to one wallet. Throws when a fact cannot be
+ *  established (the caller answers 503). */
 export async function evaluate(db: Db, rpc: Rpc, c: Campaign, wallet: string): Promise<{ result: Result; evidence: Record<string, unknown> }> {
   const a = wallet.toLowerCase();
+  const v2 = c.rule_version === RULE_VERSION_V2;
   const head = BigInt(await rpc("eth_blockNumber", []));
-  const ev: Record<string, unknown> = { rule_version: RULE_VERSION, head_block: head.toString(), active_block: c.active_block, min_tx: c.min_tx };
+  const ev: Record<string, unknown> = { rule_version: c.rule_version, head_block: head.toString(), active_block: c.active_block, min_tx: c.min_tx };
   const tokens = (await db.query<{ c: string }>("SELECT lower(contract_address) c FROM assets WHERE COALESCE((identity->>'total_supply_raw')::numeric, 0) > 0")).rows.map((r) => r.c);
   if (!tokens.length) throw new Error("no issued tokens in the registry");
   ev.tokens_checked = tokens.length;
@@ -137,29 +146,47 @@ export async function evaluate(db: Db, rpc: Rpc, c: Campaign, wallet: string): P
   ev.kind = k.kind;
   if (k.kind === "contract") return { result: "contract", evidence: ev };
 
-  const bals = await multicall(rpc, tokens.map((t) => ({ target: t, fn: "balanceOf", args: [a] })), head);
-  if (bals.some((b) => b === null)) throw new Error("a balance could not be read");
-  if (bals.some((b) => BigInt(b!) > 0n)) return { result: "holds_now", evidence: ev };
+  // rules 4 and 5 (anti-bot): an established Base wallet with real history
+  const activity = async (): Promise<Result | null> => {
+    const cut = hex(BigInt(c.active_block));
+    const [nonceThen, codeThen] = await Promise.all([nonceOf(rpc, a, cut), codeAt(rpc, a, cut)]);
+    ev.active_then = { nonce: nonceThen.toString(), smart_wallet_deployed: codeThen };
+    if (nonceThen === 0n && !codeThen) return "not_active_before";
+    const count = k.kind === "erc4337" ? await entryPointCount(rpc, k.entryPoint!, a, hex(head)) : await nonceOf(rpc, a, hex(head));
+    ev.tx_count = count.toString();
+    return count < BigInt(c.min_tx) ? "too_few_tx" : null;
+  };
+  // rules 2 and 3: never held an issued tokenized stock
+  const firstStock = async (): Promise<Result | null> => {
+    const bals = await multicall(rpc, tokens.map((t) => ({ target: t, fn: "balanceOf", args: [a] })), head);
+    if (bals.some((b) => b === null)) throw new Error("a balance could not be read");
+    if (bals.some((b) => BigInt(b!) > 0n)) return "holds_now";
+    const run = (await db.query<{ to_block: string; index_s: number }>("SELECT to_block::text, extract(epoch FROM to_time)::bigint::int index_s FROM holder_index_runs ORDER BY to_block DESC LIMIT 1")).rows[0];
+    if (!run) throw new Error("holder index missing");
+    const idx = BigInt(run.to_block);
+    ev.index_block = idx.toString();
+    const headTime = Number(BigInt((await rpc("eth_getBlockByNumber", [hex(head), false])).timestamp));
+    if (headTime - Number(run.index_s) > INDEX_MAX_AGE_S) throw new Error("holder index older than 2 days");
+    const seen = (await db.query("SELECT 1 FROM holder_index WHERE address = $1", [a])).rows.length > 0;
+    if (seen) return "held_before";
+    if (idx < head && (await receivedSince(rpc, tokens, a, idx + 1n, head))) { ev.received_after_index = true; return "held_before"; }
+    return null;
+  };
 
-  const run = (await db.query<{ to_block: string; index_s: number }>("SELECT to_block::text, extract(epoch FROM to_time)::bigint::int index_s FROM holder_index_runs ORDER BY to_block DESC LIMIT 1")).rows[0];
-  if (!run) throw new Error("holder index missing");
-  const idx = BigInt(run.to_block);
-  ev.index_block = idx.toString();
-  const headTime = Number(BigInt((await rpc("eth_getBlockByNumber", [hex(head), false])).timestamp));
-  if (headTime - Number(run.index_s) > INDEX_MAX_AGE_S) throw new Error("holder index older than 2 days");
-  const seen = (await db.query("SELECT 1 FROM holder_index WHERE address = $1", [a])).rows.length > 0;
-  if (seen) return { result: "held_before", evidence: ev };
-  if (idx < head && (await receivedSince(rpc, tokens, a, idx + 1n, head))) return { result: "held_before", evidence: { ...ev, received_after_index: true } };
-
-  const cut = hex(BigInt(c.active_block));
-  const [nonceThen, codeThen] = await Promise.all([nonceOf(rpc, a, cut), codeAt(rpc, a, cut)]);
-  ev.active_then = { nonce: nonceThen.toString(), smart_wallet_deployed: codeThen };
-  if (nonceThen === 0n && !codeThen) return { result: "not_active_before", evidence: ev };
-
-  const count = k.kind === "erc4337" ? await entryPointCount(rpc, k.entryPoint!, a, hex(head)) : await nonceOf(rpc, a, hex(head));
-  ev.tx_count = count.toString();
-  if (count < BigInt(c.min_tx)) return { result: "too_few_tx", evidence: ev };
-  return { result: "eligible", evidence: ev };
+  if (!v2) {
+    const f = await firstStock();
+    if (f) return { result: f, evidence: ev };
+    const act = await activity();
+    return { result: act ?? "eligible", evidence: ev };
+  }
+  const act = await activity();
+  if (act) return { result: act, evidence: ev };
+  const revealed = (await db.query<{ r: boolean }>("SELECT stockid_campaign_revealed($1, $2) AS r", [c.code, a])).rows[0]?.r === true;
+  ev.stockid_revealed = revealed;
+  if (revealed) return { result: "eligible", evidence: { ...ev, eligible_by: "stockid_revealed" } };
+  const f = await firstStock();
+  if (f) return { result: f, evidence: ev };
+  return { result: "eligible", evidence: { ...ev, eligible_by: "first_stock" } };
 }
 
 type Body = { userId?: unknown; accounts?: { wallet?: unknown }; campaignId?: unknown; questId?: unknown; requestId?: unknown; blockchain?: unknown; chainId?: unknown };
@@ -195,11 +222,11 @@ export async function campaignCheck(db: Db, rpc: Rpc, raw: string, opts: { now?:
     return { status: 400, body: { message: message(result, c) } };
   };
 
-  if (c.rule_version !== RULE_VERSION) return { status: 503, body: { error: "unsupported rule version" } };
-  if (!(Number(b.chainId) === 8453 && String(b.blockchain).toLowerCase() === "base")) return reply("wrong_chain", { rule_version: RULE_VERSION, chain: String(b.chainId) });
+  if (!RULES.has(c.rule_version)) return { status: 503, body: { error: "unsupported rule version" } };
+  if (!(Number(b.chainId) === 8453 && String(b.blockchain).toLowerCase() === "base")) return reply("wrong_chain", { rule_version: c.rule_version, chain: String(b.chainId) });
   const now = (opts.now ?? new Date()).getTime();
   const open = c.status === "live" && now >= Date.parse(c.starts_at) && now < Date.parse(c.ends_at);
-  if (!isTest && !open) return reply("closed", { rule_version: RULE_VERSION, status: c.status });
+  if (!isTest && !open) return reply("closed", { rule_version: c.rule_version, status: c.status });
 
   let t: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -209,6 +236,17 @@ export async function campaignCheck(db: Db, rpc: Rpc, raw: string, opts: { now?:
     ]);
     return reply(out.result, out.evidence);
   } catch (e) {
-    return reply("unknown", { rule_version: RULE_VERSION, reason: String((e as Error).message).slice(0, 120) });
+    return reply("unknown", { rule_version: c.rule_version, reason: String((e as Error).message).slice(0, 120) });
   } finally { clearTimeout(t); }
+}
+
+/** The Stock ID page reports a successful reveal. Stored only while a live first_stock_v2 campaign is open (the
+ *  database function decides); otherwise nothing is kept. Bounded and never throws: it must not slow the page. */
+export async function recordReveal(db: Db, address: string): Promise<void> {
+  const a = address.toLowerCase();
+  if (!ADDR.test(a)) return;
+  let t: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([db.writeOne ? db.writeOne(CAMPAIGN_REVEAL_SQL, [a]) : db.query(CAMPAIGN_REVEAL_SQL, [a]), new Promise((r) => (t = setTimeout(r, 1_500)))]);
+  } catch { /* a missed reveal only means the wallet is checked under the first-stock rule */ } finally { clearTimeout(t); }
 }

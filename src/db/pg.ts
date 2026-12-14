@@ -32,7 +32,8 @@ export const FEEDBACK_SQL = "SELECT feedback_submit($1, $2, $3, $4) AS result";
 export const CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS result";
 /** Stock ID campaign check: one answer with its evidence (security definer; the reader cannot read answers back). */
 export const CAMPAIGN_LOG_SQL = "SELECT stockid_campaign_log($1, $2, $3, $4, $5, $6::jsonb) AS n";
-const WRITE_ALLOWED = new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL]);
+export const CAMPAIGN_REVEAL_SQL = "SELECT stockid_campaign_reveal($1) AS n";
+const WRITE_ALLOWED = new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL]);
 
 export function openPg(connectionString: string): ReadDb {
   if (!connectionString) throw new Error("DATABASE_URL is not set");

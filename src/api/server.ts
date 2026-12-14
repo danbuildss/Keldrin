@@ -12,7 +12,7 @@ import { liveDex, rpcAt } from "./dex.ts";
 import { handleMcp } from "./mcp.ts";
 import { assetCheck } from "./assetCheck.ts";
 import { campaignPng, cardPng, stockId } from "./stockid.ts";
-import { campaignCheck, signedByPartner } from "./campaignCheck.ts";
+import { campaignCheck, recordReveal, signedByPartner } from "./campaignCheck.ts";
 import { stockIdEvent } from "./usage.ts";
 import { clientKind, clientName, logRequest, routeTemplate, usageSummary } from "./usage.ts";
 import { badAddress, isMcpGuess, lookupTicker, mcpWrongPath } from "./helpErrors.ts";
@@ -50,7 +50,7 @@ let lastOverview: { at: number; body: Json } | null = null;
 /** Per-client fixed-window rate limit (per instance; the CDN cache absorbs most repeat reads). */
 const RATE = { limit: Number(process.env.RATE_LIMIT_PER_MIN ?? 120), windowMs: 60_000 };
 const hits = new Map<string, { n: number; reset: number }>();
-export function rateLimited(client: string, now = Date.now()): number | null {
+export function rateLimited(client: string, now = Date.now(), limit = RATE.limit): number | null {
   const h = hits.get(client);
   if (!h || now >= h.reset) {
     hits.set(client, { n: 1, reset: now + RATE.windowMs });
@@ -58,7 +58,7 @@ export function rateLimited(client: string, now = Date.now()): number | null {
     return null;
   }
   h.n++;
-  return h.n > RATE.limit ? Math.ceil((h.reset - now) / 1000) : null;
+  return h.n > limit ? Math.ceil((h.reset - now) / 1000) : null;
 }
 const ok = (data: unknown, extra: Json = {}) => ({ data, meta: { as_of: new Date().toISOString(), schema_version: SCHEMA_VERSION, served: "independently_confirmed_records_only", ...extra } });
 const withMeta = (body: Json) => ({ ...body, meta: { as_of: new Date().toISOString(), schema_version: SCHEMA_VERSION, ...((body.meta as Json) ?? {}) } });
@@ -66,6 +66,7 @@ const err = (code: string, message: string, hint?: string) => ({ error: { code, 
 
 const OPENAPI = OPENAPI_DOC as unknown as Json;
 const CAMPAIGN_CHECK_PATH = "/v1/stockid/campaign-check";
+const REVEAL_PATH = "/v1/stockid/reveal";
 
 export const LLMS_TXT = `# keldrin
 > Know a tokenized stock is real before you act on it. The verified record for tokenized stocks on Base (chain 8453); today it covers those issued by Coinbase (B20): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
@@ -176,7 +177,7 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
   const started = Date.now();
   if (req.method === "OPTIONS") return handleRoute(db, req, res);
   // partner campaign checks are recorded in their own table (stockid_campaign_checks), never in the public usage log
-  if ((new URL(req.url ?? "/", "http://localhost").pathname.replace(/\/+$/, "")) === CAMPAIGN_CHECK_PATH) return handleRoute(db, req, res);
+  { const pp = new URL(req.url ?? "/", "http://localhost").pathname.replace(/\/+$/, ""); if (pp === CAMPAIGN_CHECK_PATH || pp === REVEAL_PATH) return handleRoute(db, req, res); }
   const end = res.end.bind(res) as (...a: unknown[]) => ServerResponse;
   let logged = false;
   (res as unknown as { end: (...a: unknown[]) => ServerResponse }).end = (...args: unknown[]) => {
@@ -233,6 +234,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     const isMcp = p === "/mcp" && req.method === "POST";
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
+    const isReveal = p === REVEAL_PATH && req.method === "POST";
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     // Stock ID campaign check (src/api/campaignCheck.ts): a partner's API task, signed with a shared key. It has its
     // own per-IP budget (one partner server sends every participant's check), counted only for signed calls.
@@ -256,7 +258,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), undefined, "no-store");
     // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db, req, res, p, url);
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
@@ -321,6 +323,19 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (p === "/.well-known/x402") return send(res, 200, X402_WELL_KNOWN as unknown as Json);
 
     // Stock ID: Genesis Edition (founder-approved campaign): JSON, card PNG, share page, counters, campaign stats
+    // a partner campaign with rule first_stock_v2 lets a wallet in if its Stock ID was revealed while the campaign was
+    // open: the page reports the reveal here. Stored only while such a campaign is open; never in the usage log.
+    if (p === REVEAL_PATH && !isReveal) return send(res, 405, err("METHOD_NOT_ALLOWED", "Stock ID reveal report", "POST { address }"), undefined, "no-store");
+    if (isReveal) {
+      const raw = await readBody(req, 512);
+      let b: { address?: unknown } = {};
+      try { b = JSON.parse(raw ?? "{}"); } catch { /* ignore */ }
+      const a = typeof b.address === "string" ? b.address.toLowerCase() : "";
+      if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err("BAD_ADDRESS", "address must be a Base address"), undefined, "no-store");
+      // at most 10 stored reveals a minute per client, so a flood cannot tie up the database; the page never notices
+      if (rateLimited("reveal:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), 10) === null) await recordReveal(db as never, a);
+      return send(res, 200, { data: { ok: true } }, undefined, "no-store");
+    }
     if (isStockEvent) {
       const raw = await readBody(req, 1024);
       let b: { kind?: unknown; label?: unknown } = {};

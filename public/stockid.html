@@ -202,7 +202,7 @@ footer nav a{text-decoration:none;color:var(--dim)}footer nav a:hover{color:#fff
   <div style="overflow-x:auto"><table><thead><tr><th>Figure</th><th>Source</th><th>What it counts</th></tr></thead><tbody id="nums">
     <tr><td><b>100,000+</b></td><td>Base, 28 Nov 2026</td><td>Addresses holding tokenized stocks on Base, as reported. Method not published by keldrin; may include other issuers' tokenized stocks and app contracts.</td></tr>
   </tbody></table></div>
-  <p class="note">keldrin's scope: the issued Coinbase tokenized stocks on Base only; every Transfer since block 49,874,556 (12 Aug 2026). Wallets include ordinary wallets, EIP-7702 accounts, ERC-4337 smart wallets (such as Coinbase Smart Wallet) and Safe multisigs; app contracts are excluded. Stocks held inside the Coinbase app (not in a Base wallet) are not visible onchain. An address is not a person. Full rules: <a href="/v1/stockid/stats">live counts (JSON)</a> · <a href="/legal#privacy">privacy</a>.</p>
+  <p class="note">keldrin's scope: the issued Coinbase tokenized stocks on Base only; every Transfer since block 49,874,556 (12 Aug 2026). Wallets include ordinary wallets, EIP-7702 accounts, ERC-4337 smart wallets (such as Coinbase Smart Wallet) and Safe multisigs; app contracts are excluded. Stocks held inside the Coinbase app (not in a Base wallet) are not visible onchain. An address is not a person. While a partner campaign that counts Stock ID reveals is open, every address revealed here (by anyone, including by opening a shared card link) is recorded with the time for that campaign (see privacy); otherwise it is not stored. Full rules: <a href="/v1/stockid/stats">live counts (JSON)</a> · <a href="/legal#privacy">privacy</a>.</p>
   </details>
 </div></section>
 <section class="portal">
@@ -391,6 +391,8 @@ async function reveal(address) {
     const j = await r.json();
     if (!r.ok) throw new Error(j.error?.message || "unavailable");
     d = j.data;
+    // during a partner campaign that counts Stock ID reveals, keldrin records this address (see privacy); otherwise nothing is kept
+    try { fetch("/v1/stockid/reveal", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ address: d.address }) }); } catch {}
   } catch (e) {
     ev("failed");
     $("#steps").innerHTML = `<li class="on"><span>×</span><span>Couldn't reveal this Stock ID right now: ${esc(e.message)}. Try again in a minute.</span></li>`;

@@ -10187,11 +10187,11 @@ var require_util = __commonJS({
       return false;
     }
     exports.schemaHasRules = schemaHasRules;
-    function schemaHasRulesButRef(schema, RULES) {
+    function schemaHasRulesButRef(schema, RULES2) {
       if (typeof schema == "boolean")
         return !schema;
       for (const key in schema)
-        if (key !== "$ref" && RULES.all[key])
+        if (key !== "$ref" && RULES2.all[key])
           return true;
       return false;
     }
@@ -11585,17 +11585,17 @@ var require_validate = __commonJS({
     }
     function schemaKeywords(it, types2, typeErrors, errsCount) {
       const { gen: gen2, schema, data, allErrors, opts, self: self2 } = it;
-      const { RULES } = self2;
-      if (schema.$ref && (opts.ignoreKeywordsWithRef || !(0, util_1.schemaHasRulesButRef)(schema, RULES))) {
-        gen2.block(() => keywordCode(it, "$ref", RULES.all.$ref.definition));
+      const { RULES: RULES2 } = self2;
+      if (schema.$ref && (opts.ignoreKeywordsWithRef || !(0, util_1.schemaHasRulesButRef)(schema, RULES2))) {
+        gen2.block(() => keywordCode(it, "$ref", RULES2.all.$ref.definition));
         return;
       }
       if (!opts.jtd)
         checkStrictTypes(it, types2);
       gen2.block(() => {
-        for (const group of RULES.rules)
+        for (const group of RULES2.rules)
           groupKeywords(group);
-        groupKeywords(RULES.post);
+        groupKeywords(RULES2.post);
       });
       function groupKeywords(group) {
         if (!(0, applicability_1.shouldUseGroup)(schema, group))
@@ -13750,10 +13750,10 @@ var require_core = __commonJS({
       }
       // Remove keyword
       removeKeyword(keyword) {
-        const { RULES } = this;
-        delete RULES.keywords[keyword];
-        delete RULES.all[keyword];
-        for (const group of RULES.rules) {
+        const { RULES: RULES2 } = this;
+        delete RULES2.keywords[keyword];
+        delete RULES2.all[keyword];
+        for (const group of RULES2.rules) {
           const i = group.rules.findIndex((rule) => rule.keyword === keyword);
           if (i >= 0)
             group.rules.splice(i, 1);
@@ -13921,9 +13921,9 @@ var require_core = __commonJS({
     }
     var KEYWORD_NAME = /^[a-z_$][a-z0-9_$:-]*$/i;
     function checkKeyword(keyword, def) {
-      const { RULES } = this;
+      const { RULES: RULES2 } = this;
       (0, util_1.eachItem)(keyword, (kwd) => {
-        if (RULES.keywords[kwd])
+        if (RULES2.keywords[kwd])
           throw new Error(`Keyword ${kwd} is already defined`);
         if (!KEYWORD_NAME.test(kwd))
           throw new Error(`Keyword ${kwd} has invalid name`);
@@ -13939,13 +13939,13 @@ var require_core = __commonJS({
       const post = definition === null || definition === void 0 ? void 0 : definition.post;
       if (dataType && post)
         throw new Error('keyword with "post" flag cannot have "type"');
-      const { RULES } = this;
-      let ruleGroup = post ? RULES.post : RULES.rules.find(({ type: t }) => t === dataType);
+      const { RULES: RULES2 } = this;
+      let ruleGroup = post ? RULES2.post : RULES2.rules.find(({ type: t }) => t === dataType);
       if (!ruleGroup) {
         ruleGroup = { type: dataType, rules: [] };
-        RULES.rules.push(ruleGroup);
+        RULES2.rules.push(ruleGroup);
       }
-      RULES.keywords[keyword] = true;
+      RULES2.keywords[keyword] = true;
       if (!definition)
         return;
       const rule = {
@@ -13960,7 +13960,7 @@ var require_core = __commonJS({
         addBeforeRule.call(this, ruleGroup, rule, definition.before);
       else
         ruleGroup.rules.push(rule);
-      RULES.all[keyword] = rule;
+      RULES2.all[keyword] = rule;
       (_a3 = definition.implements) === null || _a3 === void 0 ? void 0 : _a3.forEach((kwd) => this.addKeyword(kwd));
     }
     function addBeforeRule(ruleGroup, rule, before) {
@@ -68848,7 +68848,8 @@ var TRIAL_REFUND_SQL = "SELECT trial_refund($1, $2::date) AS n";
 var FEEDBACK_SQL = "SELECT feedback_submit($1, $2, $3, $4) AS result";
 var CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS result";
 var CAMPAIGN_LOG_SQL = "SELECT stockid_campaign_log($1, $2, $3, $4, $5, $6::jsonb) AS n";
-var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL]);
+var CAMPAIGN_REVEAL_SQL = "SELECT stockid_campaign_reveal($1) AS n";
+var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL]);
 function openPg(connectionString) {
   if (!connectionString) throw new Error("DATABASE_URL is not set");
   const ssl = tls();
@@ -69468,6 +69469,8 @@ async function campaignPng() {
 // src/api/campaignCheck.ts
 import { createHmac, timingSafeEqual } from "node:crypto";
 var RULE_VERSION = "first_stock_v1";
+var RULE_VERSION_V2 = "first_stock_v2";
+var RULES = /* @__PURE__ */ new Set([RULE_VERSION, RULE_VERSION_V2]);
 var TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 var ADDR4 = /^0x[0-9a-f]{40}$/;
 var ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -69491,7 +69494,9 @@ function signedByPartner(headers, raw, key, nowS = Math.floor(Date.now() / 1e3))
   const got = Buffer.from(sig2, "hex");
   return want.length === got.length && timingSafeEqual(want, got);
 }
+var REVEAL_HINT = "This wallet has held a tokenized stock. Reveal its Stock ID at usekeldrin.co/stockid, then verify again.";
 function message(r, c) {
+  if (c?.rule_version === RULE_VERSION_V2 && (r === "holds_now" || r === "held_before")) return REVEAL_HINT;
   switch (r) {
     case "eligible":
       return "";
@@ -69560,34 +69565,56 @@ async function receivedSince(rpc, tokens, a, from, to) {
 }
 async function evaluate(db2, rpc, c, wallet) {
   const a = wallet.toLowerCase();
+  const v2 = c.rule_version === RULE_VERSION_V2;
   const head = BigInt(await rpc("eth_blockNumber", []));
-  const ev = { rule_version: RULE_VERSION, head_block: head.toString(), active_block: c.active_block, min_tx: c.min_tx };
+  const ev = { rule_version: c.rule_version, head_block: head.toString(), active_block: c.active_block, min_tx: c.min_tx };
   const tokens = (await db2.query("SELECT lower(contract_address) c FROM assets WHERE COALESCE((identity->>'total_supply_raw')::numeric, 0) > 0")).rows.map((r) => r.c);
   if (!tokens.length) throw new Error("no issued tokens in the registry");
   ev.tokens_checked = tokens.length;
   const k = await kindOf(rpc, a, hex(head));
   ev.kind = k.kind;
   if (k.kind === "contract") return { result: "contract", evidence: ev };
-  const bals = await multicall(rpc, tokens.map((t) => ({ target: t, fn: "balanceOf", args: [a] })), head);
-  if (bals.some((b) => b === null)) throw new Error("a balance could not be read");
-  if (bals.some((b) => BigInt(b) > 0n)) return { result: "holds_now", evidence: ev };
-  const run = (await db2.query("SELECT to_block::text, extract(epoch FROM to_time)::bigint::int index_s FROM holder_index_runs ORDER BY to_block DESC LIMIT 1")).rows[0];
-  if (!run) throw new Error("holder index missing");
-  const idx = BigInt(run.to_block);
-  ev.index_block = idx.toString();
-  const headTime = Number(BigInt((await rpc("eth_getBlockByNumber", [hex(head), false])).timestamp));
-  if (headTime - Number(run.index_s) > INDEX_MAX_AGE_S) throw new Error("holder index older than 2 days");
-  const seen = (await db2.query("SELECT 1 FROM holder_index WHERE address = $1", [a])).rows.length > 0;
-  if (seen) return { result: "held_before", evidence: ev };
-  if (idx < head && await receivedSince(rpc, tokens, a, idx + 1n, head)) return { result: "held_before", evidence: { ...ev, received_after_index: true } };
-  const cut = hex(BigInt(c.active_block));
-  const [nonceThen, codeThen] = await Promise.all([nonceOf(rpc, a, cut), codeAt(rpc, a, cut)]);
-  ev.active_then = { nonce: nonceThen.toString(), smart_wallet_deployed: codeThen };
-  if (nonceThen === 0n && !codeThen) return { result: "not_active_before", evidence: ev };
-  const count = k.kind === "erc4337" ? await entryPointCount(rpc, k.entryPoint, a, hex(head)) : await nonceOf(rpc, a, hex(head));
-  ev.tx_count = count.toString();
-  if (count < BigInt(c.min_tx)) return { result: "too_few_tx", evidence: ev };
-  return { result: "eligible", evidence: ev };
+  const activity = async () => {
+    const cut = hex(BigInt(c.active_block));
+    const [nonceThen, codeThen] = await Promise.all([nonceOf(rpc, a, cut), codeAt(rpc, a, cut)]);
+    ev.active_then = { nonce: nonceThen.toString(), smart_wallet_deployed: codeThen };
+    if (nonceThen === 0n && !codeThen) return "not_active_before";
+    const count = k.kind === "erc4337" ? await entryPointCount(rpc, k.entryPoint, a, hex(head)) : await nonceOf(rpc, a, hex(head));
+    ev.tx_count = count.toString();
+    return count < BigInt(c.min_tx) ? "too_few_tx" : null;
+  };
+  const firstStock = async () => {
+    const bals = await multicall(rpc, tokens.map((t) => ({ target: t, fn: "balanceOf", args: [a] })), head);
+    if (bals.some((b) => b === null)) throw new Error("a balance could not be read");
+    if (bals.some((b) => BigInt(b) > 0n)) return "holds_now";
+    const run = (await db2.query("SELECT to_block::text, extract(epoch FROM to_time)::bigint::int index_s FROM holder_index_runs ORDER BY to_block DESC LIMIT 1")).rows[0];
+    if (!run) throw new Error("holder index missing");
+    const idx = BigInt(run.to_block);
+    ev.index_block = idx.toString();
+    const headTime = Number(BigInt((await rpc("eth_getBlockByNumber", [hex(head), false])).timestamp));
+    if (headTime - Number(run.index_s) > INDEX_MAX_AGE_S) throw new Error("holder index older than 2 days");
+    const seen = (await db2.query("SELECT 1 FROM holder_index WHERE address = $1", [a])).rows.length > 0;
+    if (seen) return "held_before";
+    if (idx < head && await receivedSince(rpc, tokens, a, idx + 1n, head)) {
+      ev.received_after_index = true;
+      return "held_before";
+    }
+    return null;
+  };
+  if (!v2) {
+    const f2 = await firstStock();
+    if (f2) return { result: f2, evidence: ev };
+    const act2 = await activity();
+    return { result: act2 ?? "eligible", evidence: ev };
+  }
+  const act = await activity();
+  if (act) return { result: act, evidence: ev };
+  const revealed = (await db2.query("SELECT stockid_campaign_revealed($1, $2) AS r", [c.code, a])).rows[0]?.r === true;
+  ev.stockid_revealed = revealed;
+  if (revealed) return { result: "eligible", evidence: { ...ev, eligible_by: "stockid_revealed" } };
+  const f = await firstStock();
+  if (f) return { result: f, evidence: ev };
+  return { result: "eligible", evidence: { ...ev, eligible_by: "first_stock" } };
 }
 async function campaignCheck(db2, rpc, raw, opts = {}) {
   let b;
@@ -69625,11 +69652,11 @@ async function campaignCheck(db2, rpc, raw, opts = {}) {
     if (result === "unknown") return { status: 503, body: { error: "could not check this wallet right now" } };
     return { status: 400, body: { message: message(result, c) } };
   };
-  if (c.rule_version !== RULE_VERSION) return { status: 503, body: { error: "unsupported rule version" } };
-  if (!(Number(b.chainId) === 8453 && String(b.blockchain).toLowerCase() === "base")) return reply("wrong_chain", { rule_version: RULE_VERSION, chain: String(b.chainId) });
+  if (!RULES.has(c.rule_version)) return { status: 503, body: { error: "unsupported rule version" } };
+  if (!(Number(b.chainId) === 8453 && String(b.blockchain).toLowerCase() === "base")) return reply("wrong_chain", { rule_version: c.rule_version, chain: String(b.chainId) });
   const now = (opts.now ?? /* @__PURE__ */ new Date()).getTime();
   const open2 = c.status === "live" && now >= Date.parse(c.starts_at) && now < Date.parse(c.ends_at);
-  if (!isTest && !open2) return reply("closed", { rule_version: RULE_VERSION, status: c.status });
+  if (!isTest && !open2) return reply("closed", { rule_version: c.rule_version, status: c.status });
   let t;
   try {
     const out = await Promise.race([
@@ -69638,7 +69665,18 @@ async function campaignCheck(db2, rpc, raw, opts = {}) {
     ]);
     return reply(out.result, out.evidence);
   } catch (e2) {
-    return reply("unknown", { rule_version: RULE_VERSION, reason: String(e2.message).slice(0, 120) });
+    return reply("unknown", { rule_version: c.rule_version, reason: String(e2.message).slice(0, 120) });
+  } finally {
+    clearTimeout(t);
+  }
+}
+async function recordReveal(db2, address) {
+  const a = address.toLowerCase();
+  if (!ADDR4.test(a)) return;
+  let t;
+  try {
+    await Promise.race([db2.writeOne ? db2.writeOne(CAMPAIGN_REVEAL_SQL, [a]) : db2.query(CAMPAIGN_REVEAL_SQL, [a]), new Promise((r) => t = setTimeout(r, 1500))]);
+  } catch {
   } finally {
     clearTimeout(t);
   }
@@ -70390,7 +70428,7 @@ function send(res, status, body, type = "application/json", cacheOverride) {
 var lastOverview = null;
 var RATE = { limit: Number(process.env.RATE_LIMIT_PER_MIN ?? 120), windowMs: 6e4 };
 var hits = /* @__PURE__ */ new Map();
-function rateLimited(client, now = Date.now()) {
+function rateLimited(client, now = Date.now(), limit = RATE.limit) {
   const h = hits.get(client);
   if (!h || now >= h.reset) {
     hits.set(client, { n: 1, reset: now + RATE.windowMs });
@@ -70400,13 +70438,14 @@ function rateLimited(client, now = Date.now()) {
     return null;
   }
   h.n++;
-  return h.n > RATE.limit ? Math.ceil((h.reset - now) / 1e3) : null;
+  return h.n > limit ? Math.ceil((h.reset - now) / 1e3) : null;
 }
 var ok = (data, extra = {}) => ({ data, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, served: "independently_confirmed_records_only", ...extra } });
 var withMeta = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...body.meta ?? {} } });
 var err3 = (code, message3, hint) => ({ error: { code, message: message3, ...hint ? { hint } : {} } });
 var OPENAPI = keldrin_v1_default;
 var CAMPAIGN_CHECK_PATH = "/v1/stockid/campaign-check";
+var REVEAL_PATH = "/v1/stockid/reveal";
 var LLMS_TXT = `# keldrin
 > Know a tokenized stock is real before you act on it. The verified record for tokenized stocks on Base (chain 8453); today it covers those issued by Coinbase (B20): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
 Corporate-action records are derived from chain state and independently re-verified; values are exact integers (WAD = 1e18). NAV and DEX values are read onchain at request time from independently checked feeds and pools.
@@ -70508,7 +70547,10 @@ async function readRawBody(req, max) {
 async function handle(db2, req, res) {
   const started = Date.now();
   if (req.method === "OPTIONS") return handleRoute(db2, req, res);
-  if (new URL(req.url ?? "/", "http://localhost").pathname.replace(/\/+$/, "") === CAMPAIGN_CHECK_PATH) return handleRoute(db2, req, res);
+  {
+    const pp = new URL(req.url ?? "/", "http://localhost").pathname.replace(/\/+$/, "");
+    if (pp === CAMPAIGN_CHECK_PATH || pp === REVEAL_PATH) return handleRoute(db2, req, res);
+  }
   const end = res.end.bind(res);
   let logged = false;
   res.end = (...args) => {
@@ -70566,6 +70608,7 @@ async function handleRoute(db2, req, res) {
     const isMcp = p === "/mcp" && req.method === "POST";
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
+    const isReveal = p === REVEAL_PATH && req.method === "POST";
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     if (p === CAMPAIGN_CHECK_PATH) {
       if (req.method !== "POST") return send(res, 405, err3("METHOD_NOT_ALLOWED", "partner campaign check", "POST, signed by the partner"), void 0, "no-store");
@@ -70589,7 +70632,7 @@ async function handleRoute(db2, req, res) {
       return send(res, 429, err3("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), void 0, "no-store");
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db2, req, res, p, url3);
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
@@ -70645,6 +70688,19 @@ async function handleRoute(db2, req, res) {
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
     if (p === "/.well-known/x402") return send(res, 200, X402_WELL_KNOWN);
+    if (p === REVEAL_PATH && !isReveal) return send(res, 405, err3("METHOD_NOT_ALLOWED", "Stock ID reveal report", "POST { address }"), void 0, "no-store");
+    if (isReveal) {
+      const raw = await readBody(req, 512);
+      let b = {};
+      try {
+        b = JSON.parse(raw ?? "{}");
+      } catch {
+      }
+      const a = typeof b.address === "string" ? b.address.toLowerCase() : "";
+      if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err3("BAD_ADDRESS", "address must be a Base address"), void 0, "no-store");
+      if (rateLimited("reveal:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), 10) === null) await recordReveal(db2, a);
+      return send(res, 200, { data: { ok: true } }, void 0, "no-store");
+    }
     if (isStockEvent) {
       const raw = await readBody(req, 1024);
       let b = {};
