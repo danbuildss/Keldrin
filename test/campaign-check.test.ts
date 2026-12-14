@@ -1,4 +1,4 @@
-// Stock ID campaign check (first_stock_v1): a partner campaign's API task asks whether a wallet may enter a "first
+// Stock ID campaign check (first_stock_v1, and first_stock_v2 = never held OR Stock ID revealed): a partner campaign's API task asks whether a wallet may enter a "first
 // stock" campaign. keldrin answers only from chain data + its holder index, fails closed on anything unknown, records
 // every answer with evidence, and keeps these calls out of the public usage log.
 import { test } from "node:test";
@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { encodeFunctionResult, parseAbi } from "viem";
 import { openDb, upsertAsset } from "../src/db/db.ts";
-import { campaignCheck, signedByPartner, message, RULE_VERSION } from "../src/api/campaignCheck.ts";
+import { campaignCheck, signedByPartner, message, recordReveal, RULE_VERSION, RULE_VERSION_V2, REVEAL_HINT } from "../src/api/campaignCheck.ts";
 // @ts-ignore bundled handler
 import { createHandler } from "../api/index.mjs";
 
@@ -50,13 +50,13 @@ function fakeRpc(c: Chain) {
   };
 }
 
-async function seeded(opts: { status?: string } = {}) {
+async function seeded(opts: { status?: string; rule?: string } = {}) {
   const db = await openDb();
   for (const [i, t] of T.entries()) await upsertAsset(db, { chain_id: 8453, contract_address: t, symbol_registry: i ? "NVDAc" : "GOOGLc", symbol_onchain: i ? "NVDAc" : "GOOGLc", name: "x", decimals_registry: 8, decimals_onchain: 8, isin_registry: null, isin_onchain: null, is_b20: true, multiplier_wad: "1000000000000000000", registry_multiplier_double: 1, first_mint_date: null, observed_block: "1", checks: [], identity_state: "verified", total_supply_raw: "100" } as never);
   await db.query("INSERT INTO holder_index (address, first_block, first_time, first_token, is_contract, stocks_now, indexed_block) VALUES ($1, 60000000, '2026-10-01T00:00:00Z', $2, false, 0, $3)", [W(3), T[1], INDEX.toString()]);
   await db.query("INSERT INTO holder_index_runs (from_block, to_block, to_time, transfers, addresses, wallets_ever, wallets_now, contracts) VALUES (49874556, $1, '2026-12-12T00:00:00Z', 1, 1, 1, 0, 0)", [INDEX.toString()]);
   await db.query(`INSERT INTO stockid_campaigns (code, provider, partner_slug, title, rule_version, active_block, active_label, min_tx, starts_at, ends_at, status)
-    VALUES ('xmas26', 'giftedstock', 'keldrin', 'My First Stock', $1, $2, '1 Nov 2026', 10, '2026-12-25T00:00:00Z', '2026-12-27T00:00:00Z', $3)`, [RULE_VERSION, CUT.toString(), opts.status ?? "live"]);
+    VALUES ('xmas26', 'giftedstock', 'keldrin', 'My First Stock', $1, $2, '1 Nov 2026', 10, '2026-12-25T00:00:00Z', '2026-12-27T00:00:00Z', $3)`, [opts.rule ?? RULE_VERSION, CUT.toString(), opts.status ?? "live"]);
   return db;
 }
 const body = (wallet: string, extra: Record<string, unknown> = {}) => JSON.stringify({ userId: wallet, communityId: "keldrin", subdomain: "keldrin", questId: "412", requestId: "r-" + Math.random().toString(36).slice(2), accounts: { wallet }, blockchain: "base", chainId: 8453, campaignId: "xmas26", ...extra });
@@ -215,4 +215,104 @@ test("campaign check route: off without a key, 401 unsigned, signed calls answer
     if (prevRpc === undefined) delete process.env.CAMPAIGN_RPC_URL; else process.env.CAMPAIGN_RPC_URL = prevRpc;
     srv.close(); await db.close();
   }
+});
+
+// ---- first_stock_v2: never held OR Stock ID revealed while the campaign was open (founder, 2026-12-14) ----
+const reveal = async (db: any, a: string, at: string) => {
+  await db.query("SET TIME ZONE 'UTC'");
+  // the function stamps now(); tests set the stored time directly to place the reveal inside or outside the window
+  await db.query("INSERT INTO stockid_campaign_reveals (campaign, address, first_at) VALUES ('xmas26', $1, $2)", [a, at]);
+};
+
+test("v2: a holder whose Stock ID was revealed during the campaign is eligible; without a reveal it is told to reveal", async () => {
+  const db = await seeded({ rule: RULE_VERSION_V2 });
+  try {
+    const holder: Chain = { ...ACTIVE, balances: [0n, 7n] };
+    const before = await run(db, holder, W(1));
+    assert.equal(before.status, 400);
+    assert.equal((before.body as any).message, REVEAL_HINT);
+    assert.ok(REVEAL_HINT.length <= 200);
+    const past = await run(db, ACTIVE, W(3));
+    assert.equal((past.body as any).message, REVEAL_HINT);
+    await reveal(db, W(1), "2026-12-25T06:00:00Z");
+    const after = await run(db, holder, W(1));
+    assert.equal(after.status, 200);
+    const row: any = (await db.query("SELECT result, evidence FROM stockid_campaign_checks ORDER BY id DESC LIMIT 1")).rows[0];
+    assert.equal(row.result, "eligible");
+    assert.equal(row.evidence.eligible_by, "stockid_revealed");
+    assert.equal(row.evidence.rule_version, RULE_VERSION_V2);
+  } finally { await db.close(); }
+});
+
+test("v2: a never-held wallet is still eligible without a reveal; the anti-bot rules apply to revealed wallets too", async () => {
+  const db = await seeded({ rule: RULE_VERSION_V2 });
+  try {
+    const r = await run(db, ACTIVE, W(1));
+    assert.equal(r.status, 200);
+    const row: any = (await db.query("SELECT evidence FROM stockid_campaign_checks ORDER BY id DESC LIMIT 1")).rows[0];
+    assert.equal(row.evidence.eligible_by, "first_stock");
+    await reveal(db, W(2), "2026-12-25T06:00:00Z");
+    for (const [chain, want] of [[{ nonceThen: 0n, nonceNow: 40n }, "not_active_before"], [{ nonceThen: 2n, nonceNow: 5n }, "too_few_tx"], [{ ...ACTIVE, codeNow: "app" }, "contract"]] as [Chain, string][]) {
+      const x = await run(db, chain, W(2));
+      assert.equal(x.status, 400, want);
+      assert.equal((x.body as any).message, message(want as never, { active_label: "1 Nov 2026", min_tx: 10 }));
+    }
+  } finally { await db.close(); }
+});
+
+test("v2: a reveal before the campaign opened does not count; a v1 campaign ignores reveals", async () => {
+  const db = await seeded({ rule: RULE_VERSION_V2 });
+  try {
+    await reveal(db, W(1), "2026-12-20T00:00:00Z");
+    const r = await run(db, { ...ACTIVE, balances: [1n, 0n] }, W(1));
+    assert.equal(r.status, 400);
+  } finally { await db.close(); }
+  const db1 = await seeded();
+  try {
+    await reveal(db1, W(1), "2026-12-25T06:00:00Z");
+    const r = await run(db1, { ...ACTIVE, balances: [1n, 0n] }, W(1));
+    assert.equal(r.status, 400);
+    assert.equal((r.body as any).message, message("holds_now"));
+  } finally { await db1.close(); }
+});
+
+test("reveal recorder: stores only while a live v2 campaign is open, once per address, never otherwise", async () => {
+  const db = await seeded({ rule: RULE_VERSION_V2 });
+  try {
+    const count = async () => Number((await db.query<{ n: number }>("SELECT count(*)::int n FROM stockid_campaign_reveals")).rows[0].n);
+    // the seeded campaign runs 25-27 Dec 2026, so "now" (test time) is outside it: nothing is stored
+    await recordReveal(db as never, W(5));
+    assert.equal(await count(), 0);
+    await db.query("UPDATE stockid_campaigns SET starts_at = now() - interval '1 hour', ends_at = now() + interval '1 hour'");
+    await recordReveal(db as never, W(5).toUpperCase().replace("0X", "0x"));
+    await recordReveal(db as never, W(5));
+    await recordReveal(db as never, "not-an-address");
+    assert.equal(await count(), 1);
+    await db.query("UPDATE stockid_campaigns SET status = 'draft'");
+    await recordReveal(db as never, W(6));
+    assert.equal(await count(), 1, "a draft campaign stores nothing");
+    await db.query("UPDATE stockid_campaigns SET status = 'live', rule_version = $1", [RULE_VERSION]);
+    await recordReveal(db as never, W(6));
+    assert.equal(await count(), 1, "a v1 campaign stores nothing");
+  } finally { await db.close(); }
+});
+
+test("reveal route: 400 for a bad address, 200 otherwise, never in the public usage log", async () => {
+  const db = await seeded({ rule: RULE_VERSION_V2 });
+  await db.query("UPDATE stockid_campaigns SET starts_at = now() - interval '1 hour', ends_at = now() + interval '1 hour'");
+  const handler = createHandler(db);
+  const srv = createServer((req, res) => void handler(req, res));
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  try {
+    const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    const post = (b: unknown) => fetch(base + "/v1/stockid/reveal", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) });
+    assert.equal((await post({ address: "nope" })).status, 400);
+    assert.equal((await post({ address: W(7) })).status, 200);
+    assert.equal((await fetch(base + "/v1/stockid/reveal")).status, 405);
+    await new Promise((r) => setTimeout(r, 300));
+    const stored = (await db.query<{ address: string }>("SELECT address FROM stockid_campaign_reveals")).rows.map((r) => r.address);
+    assert.deepEqual(stored, [W(7)]);
+    const logged = (await db.query<{ n: number }>("SELECT count(*)::int n FROM api_requests WHERE route LIKE '%reveal%'")).rows[0].n;
+    assert.equal(logged, 0, "kept out of the public usage log");
+  } finally { srv.close(); await db.close(); }
 });
