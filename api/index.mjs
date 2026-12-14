@@ -70428,7 +70428,7 @@ function send(res, status, body, type = "application/json", cacheOverride) {
 var lastOverview = null;
 var RATE = { limit: Number(process.env.RATE_LIMIT_PER_MIN ?? 120), windowMs: 6e4 };
 var hits = /* @__PURE__ */ new Map();
-function rateLimited(client, now = Date.now()) {
+function rateLimited(client, now = Date.now(), limit = RATE.limit) {
   const h = hits.get(client);
   if (!h || now >= h.reset) {
     hits.set(client, { n: 1, reset: now + RATE.windowMs });
@@ -70438,7 +70438,7 @@ function rateLimited(client, now = Date.now()) {
     return null;
   }
   h.n++;
-  return h.n > RATE.limit ? Math.ceil((h.reset - now) / 1e3) : null;
+  return h.n > limit ? Math.ceil((h.reset - now) / 1e3) : null;
 }
 var ok = (data, extra = {}) => ({ data, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, served: "independently_confirmed_records_only", ...extra } });
 var withMeta = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...body.meta ?? {} } });
@@ -70698,7 +70698,7 @@ async function handleRoute(db2, req, res) {
       }
       const a = typeof b.address === "string" ? b.address.toLowerCase() : "";
       if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err3("BAD_ADDRESS", "address must be a Base address"), void 0, "no-store");
-      await recordReveal(db2, a);
+      if (rateLimited("reveal:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), 10) === null) await recordReveal(db2, a);
       return send(res, 200, { data: { ok: true } }, void 0, "no-store");
     }
     if (isStockEvent) {

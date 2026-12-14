@@ -50,7 +50,7 @@ let lastOverview: { at: number; body: Json } | null = null;
 /** Per-client fixed-window rate limit (per instance; the CDN cache absorbs most repeat reads). */
 const RATE = { limit: Number(process.env.RATE_LIMIT_PER_MIN ?? 120), windowMs: 60_000 };
 const hits = new Map<string, { n: number; reset: number }>();
-export function rateLimited(client: string, now = Date.now()): number | null {
+export function rateLimited(client: string, now = Date.now(), limit = RATE.limit): number | null {
   const h = hits.get(client);
   if (!h || now >= h.reset) {
     hits.set(client, { n: 1, reset: now + RATE.windowMs });
@@ -58,7 +58,7 @@ export function rateLimited(client: string, now = Date.now()): number | null {
     return null;
   }
   h.n++;
-  return h.n > RATE.limit ? Math.ceil((h.reset - now) / 1000) : null;
+  return h.n > limit ? Math.ceil((h.reset - now) / 1000) : null;
 }
 const ok = (data: unknown, extra: Json = {}) => ({ data, meta: { as_of: new Date().toISOString(), schema_version: SCHEMA_VERSION, served: "independently_confirmed_records_only", ...extra } });
 const withMeta = (body: Json) => ({ ...body, meta: { as_of: new Date().toISOString(), schema_version: SCHEMA_VERSION, ...((body.meta as Json) ?? {}) } });
@@ -332,7 +332,8 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       try { b = JSON.parse(raw ?? "{}"); } catch { /* ignore */ }
       const a = typeof b.address === "string" ? b.address.toLowerCase() : "";
       if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err("BAD_ADDRESS", "address must be a Base address"), undefined, "no-store");
-      await recordReveal(db as never, a);
+      // at most 10 stored reveals a minute per client, so a flood cannot tie up the database; the page never notices
+      if (rateLimited("reveal:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), 10) === null) await recordReveal(db as never, a);
       return send(res, 200, { data: { ok: true } }, undefined, "no-store");
     }
     if (isStockEvent) {

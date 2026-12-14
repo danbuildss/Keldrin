@@ -221,7 +221,7 @@ test("campaign check route: off without a key, 401 unsigned, signed calls answer
 const reveal = async (db: any, a: string, at: string) => {
   await db.query("SET TIME ZONE 'UTC'");
   // the function stamps now(); tests set the stored time directly to place the reveal inside or outside the window
-  await db.query("INSERT INTO stockid_campaign_reveals (campaign, address, first_at) VALUES ('xmas26', $1, $2)", [a, at]);
+  await db.query("INSERT INTO stockid_campaign_reveals (campaign, address, first_at, last_at) VALUES ('xmas26', $1, $2, $2)", [a, at]);
 };
 
 test("v2: a holder whose Stock ID was revealed during the campaign is eligible; without a reveal it is told to reveal", async () => {
@@ -257,6 +257,14 @@ test("v2: a never-held wallet is still eligible without a reveal; the anti-bot r
       assert.equal(x.status, 400, want);
       assert.equal((x.body as any).message, message(want as never, { active_label: "1 Nov 2026", min_tx: 10 }));
     }
+  } finally { await db.close(); }
+});
+
+test("v2: a reveal again after a campaign was re-dated counts (latest time is kept)", async () => {
+  const db = await seeded({ rule: RULE_VERSION_V2 });
+  try {
+    await db.query("INSERT INTO stockid_campaign_reveals (campaign, address, first_at, last_at) VALUES ('xmas26', $1, '2026-12-20T00:00:00Z', '2026-12-25T08:00:00Z')", [W(1)]);
+    assert.equal((await run(db, { ...ACTIVE, balances: [1n, 0n] }, W(1))).status, 200);
   } finally { await db.close(); }
 });
 
