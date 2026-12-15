@@ -21,6 +21,8 @@ test("selectors equal the canonical signatures", () => {
   assert.equal(DEX_SEL.getPoolAeroV2, toFunctionSelector("getPool(address,address,bool)"));
   assert.equal(DEX_SEL.getPoolCl, toFunctionSelector("getPool(address,address,int24)"));
   assert.equal(DEX_SEL.getSlot0V4, toFunctionSelector("getSlot0(bytes32)"));
+  assert.equal(DEX_SEL.factory, toFunctionSelector("factory()"));
+  assert.equal(DEX_SEL.getPoolSwapHook, toFunctionSelector("getPoolSwapHook(address)"));
 });
 
 test("v4 pool id: keccak256(abi.encode(PoolKey)) matches a real pool id read from Base", () => {
@@ -90,6 +92,7 @@ const MC = parseAbi([
   "function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])",
   "function slot0() view returns (uint160, int24, uint16, uint16, uint16, uint8, bool)",
   "function liquidity() view returns (uint128)",
+  "function fee() view returns (uint24)",
   "function decimals() view returns (uint8)",
   "function getPool(address,address,uint24) view returns (address)",
   "function getSlot0(bytes32) view returns (uint160, int24, uint24, uint24)",
@@ -97,7 +100,7 @@ const MC = parseAbi([
   "function balanceOf(address) view returns (uint256)",
   "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)",
 ]);
-function fakeDexRpc(prices: { stockSqrt: bigint; stockL: bigint; stockBal?: bigint }) {
+function fakeDexRpc(prices: { stockSqrt: bigint; stockL: bigint; stockBal?: bigint; clFee?: number | null }) {
   const ETH_USD_POOL = "0xd0b53D9277642d899DF5C87A3966A349A798F224";
   const ethSqrt = BigInt(Math.floor(Math.sqrt(3000e6 / 1e18) * 2 ** 96)); // ≈ 3000 USDC per WETH (WETH token0)
   return async (method: string, params: any[]) => {
@@ -111,7 +114,10 @@ function fakeDexRpc(prices: { stockSqrt: bigint; stockL: bigint; stockBal?: bigi
       if (d.functionName === "decimals") ret = encodeFunctionResult({ abi: MC, functionName: "decimals", result: 18 });
       else if (d.functionName === "getPool") ret = encodeFunctionResult({ abi: MC, functionName: "getPool", result: ETH_USD_POOL });
       else if (d.functionName === "slot0") ret = encodeFunctionResult({ abi: MC, functionName: "slot0", result: [c.target.toLowerCase() === ETH_USD_POOL.toLowerCase() ? ethSqrt : prices.stockSqrt, 0, 0, 0, 0, 0, true] });
-      else if (d.functionName === "liquidity") ret = encodeFunctionResult({ abi: MC, functionName: "liquidity", result: prices.stockL });
+      else if (d.functionName === "fee") {
+        if (prices.clFee === null) return { success: false, returnData: "0x" };
+        ret = encodeFunctionResult({ abi: MC, functionName: "fee", result: prices.clFee ?? 500 });
+      } else if (d.functionName === "liquidity") ret = encodeFunctionResult({ abi: MC, functionName: "liquidity", result: prices.stockL });
       else if (d.functionName === "latestRoundData") ret = encodeFunctionResult({ abi: MC, functionName: "latestRoundData", result: [(2n << 64n) | 9n, 15000000000n, 1n, 1764266100n, (2n << 64n) | 9n] });
       else if (d.functionName === "balanceOf") ret = encodeFunctionResult({ abi: MC, functionName: "balanceOf", result: prices.stockBal ?? 10n ** 30n });
       else if (d.functionName === "getSlot0") ret = encodeFunctionResult({ abi: MC, functionName: "getSlot0", result: [0n, 0, 0, 0] });
@@ -277,4 +283,95 @@ test("batchRead: all tokens' pools and NAV rounds in one multicall give the same
   } finally {
     await db.close();
   }
+});
+
+// ---- Aero's newer Slipstream factory (0x9CB2…, added 2026-12-15) ----
+test("discovery asks both Aero Slipstream factories, each with its own tick spacings", async () => {
+  const { BASE, CL_FACTORIES, CL2_TICK_SPACINGS } = await import("../src/pipeline/dexPools.ts");
+  assert.deepEqual(CL_FACTORIES.map((f) => f.factory), [BASE.AERO_CL_FACTORY, BASE.AERO_CL2_FACTORY]);
+  assert.equal(BASE.AERO_CL2_FACTORY.toLowerCase(), "0x9cb220581b91b0c83223012fe69688b92ad07a76");
+  assert.ok(CL2_TICK_SPACINGS.includes(10), "the live stock/USDC pools use tick spacing 10");
+});
+
+function fakeClRpc(o: { named?: string | null; factoryReturns?: string; hook?: string | null } = {}) {
+  const POOL = "0x2222222222222222222222222222222222222222";
+  const calls: { to: string; data: string }[] = [];
+  return {
+    POOL,
+    calls,
+    async rpc(_m: string, params: any[]) {
+      const { to, data } = params[0] as { to: string; data: string };
+      calls.push({ to: to.toLowerCase(), data });
+      const w = (a: string) => "0x" + a.slice(2).toLowerCase().padStart(64, "0");
+      if (data === DEX_SEL.factory) {
+        if (o.named === null) throw new Error("execution reverted");
+        return w(o.named ?? "0x9CB220581b91b0C83223012FE69688b92aD07a76");
+      }
+      if (data.startsWith(DEX_SEL.getPoolCl)) return w(o.factoryReturns ?? POOL);
+      if (data.startsWith(DEX_SEL.getPoolSwapHook)) {
+        if (o.hook === null) throw new Error("execution reverted");
+        return w(o.hook ?? "0xC0ed888AfE87ed1AcF01D9f19bB850159e3ce434");
+      }
+      if (data === DEX_SEL.token0) return w(USDC);
+      if (data === DEX_SEL.token1) return w(NV);
+      throw new Error("unexpected");
+    },
+  };
+}
+const cl = (pool: string) => ({ venue: "aerodrome_cl", pool_ref: pool, currency0: USDC, currency1: NV, quote: "USDC", fee: null, tick_spacing: 10, hooks: null, stable: null });
+
+test("pool verifier, Aero CL: a pool of the newer factory is re-derived from that factory → CONFIRMED", async () => {
+  const f = fakeClRpc();
+  const r = await verifyDexPools(NV, [cl(f.POOL)], f, HOSTS);
+  assert.equal(r.verdict, "CONFIRMED", JSON.stringify(r.claims));
+  const asked = f.calls.find((c) => c.data.startsWith(DEX_SEL.getPoolCl));
+  assert.equal(asked?.to, "0x9cb220581b91b0c83223012fe69688b92ad07a76");
+});
+test("pool verifier, Aero CL: a pool of the older factory still checks against the older factory", async () => {
+  const f = fakeClRpc({ named: "0x5e7BB104d84c7CB9B682AaC2F3d509f5F406809A" });
+  assert.equal((await verifyDexPools(NV, [cl(f.POOL)], f, HOSTS)).verdict, "CONFIRMED");
+  assert.equal(f.calls.find((c) => c.data.startsWith(DEX_SEL.getPoolCl))?.to, "0x5e7bb104d84c7cb9b682aac2f3d509f5f406809a");
+});
+test("pool verifier, Aero CL: a pool naming any other factory → REJECTED; unreadable factory() → UNSURE; factory disowns it → REJECTED", async () => {
+  const other = fakeClRpc({ named: "0x3333333333333333333333333333333333333333" });
+  assert.equal((await verifyDexPools(NV, [cl(other.POOL)], other, HOSTS)).verdict, "REJECTED");
+  assert.equal(other.calls.some((c) => c.data.startsWith(DEX_SEL.getPoolCl)), false, "never trusts the pool's own factory");
+  const mute = fakeClRpc({ named: null });
+  assert.equal((await verifyDexPools(NV, [cl(mute.POOL)], mute, HOSTS)).verdict, "UNSURE");
+  const disown = fakeClRpc({ factoryReturns: "0x4444444444444444444444444444444444444444" });
+  assert.equal((await verifyDexPools(NV, [cl(disown.POOL)], disown, HOSTS)).verdict, "REJECTED");
+});
+
+test("live DEX, Aero CL: the pool's live fee() is read and the 1% rule applies to it (no fee is stored)", async () => {
+  const db = await seeded();
+  const CLP = "0x2222222222222222222222222222222222222222";
+  try {
+    await db.query("INSERT INTO dex_pools (chain_id, token_address, venue, pool_ref, currency0, currency1, quote, fee, tick_spacing, hooks, stable, source, discovered_block) VALUES (8453,$1,'aerodrome_cl',$2,$3,$1,'USDC',NULL,200,NULL,NULL,'test',1)", [NV, CLP, USDC]);
+    await db.query("INSERT INTO dex_reviews (review_id, chain_id, token_address, verdict, pools_checked, detail, checked_at) VALUES ('r9',8453,$1,'CONFIRMED',1,$2,now() + interval '5 seconds')", [NV, JSON.stringify({ covered: [`aerodrome_cl:${CLP}`] })]);
+    const read = async (clFee: number | null) => (await liveDex(db, NV, fakeDexRpc({ stockSqrt: sqrt150, stockL: 10n ** 21n, clFee }))).body.data;
+    const hi: any = await read(20000);
+    assert.equal(hi.main, null);
+    assert.equal(hi.pools[0].status, "high_fee");
+    assert.equal(hi.pools[0].fee, 20000);
+    const lo: any = await read(500);
+    assert.equal(lo.main?.pool, CLP);
+    assert.equal(lo.main?.fee, 500);
+    const mute: any = await read(null);
+    assert.equal(mute.main, null, "an unreadable fee never yields a main price");
+    assert.equal(mute.pools[0].status, "unreadable");
+  } finally {
+    await db.close();
+  }
+});
+
+test("pool verifier, Aero CL (newer factory): only no hook or Aero's published fee hook; unreadable hook → UNSURE; old pool vs new factory → REJECTED", async () => {
+  const none = fakeClRpc({ hook: "0x0000000000000000000000000000000000000000" });
+  assert.equal((await verifyDexPools(NV, [cl(none.POOL)], none, HOSTS)).verdict, "CONFIRMED");
+  const other = fakeClRpc({ hook: "0x5555555555555555555555555555555555555555" });
+  assert.equal((await verifyDexPools(NV, [cl(other.POOL)], other, HOSTS)).verdict, "REJECTED");
+  const mute = fakeClRpc({ hook: null });
+  assert.equal((await verifyDexPools(NV, [cl(mute.POOL)], mute, HOSTS)).verdict, "UNSURE");
+  // a pool naming the older factory that the older factory does not know
+  const stray = fakeClRpc({ named: "0x5e7BB104d84c7CB9B682AaC2F3d509f5F406809A", factoryReturns: "0x6666666666666666666666666666666666666666" });
+  assert.equal((await verifyDexPools(NV, [cl(stray.POOL)], stray, HOSTS)).verdict, "REJECTED");
 });

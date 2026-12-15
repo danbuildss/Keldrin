@@ -16,6 +16,8 @@ export const DEX_SEL = {
   getPoolCl: "0x28af8d0b", // getPool(address,address,int24)
   token0: "0x0dfe1681",
   token1: "0xd21220a7",
+  factory: "0xc45a0155", // factory()
+  getPoolSwapHook: "0xd8f75299", // CLFactory.getPoolSwapHook(address), newer Aero Slipstream factory only
   getSlot0V4: "0xc815641c", // StateView.getSlot0(bytes32)
 } as const;
 const CANON = {
@@ -25,6 +27,10 @@ const CANON = {
   uniswap_v3: "0x33128a8fc17869897dce68ed026d694621f6fdfd",
   aerodrome_v2: "0x420dd381b31aef6683db6b902084cb0ffece40da",
   aerodrome_cl: "0x5e7bb104d84c7cb9b682aac2f3d509f5f406809a",
+  // Aero's newer Slipstream factory (dromos-labs/metadex-slipstream-public deployment-addresses/cl-base.json)
+  aerodrome_cl2: "0x9cb220581b91b0c83223012fe69688b92ad07a76",
+  // its published swap hook (same file, "dynamicSwapFeeHook"): sets the pool's fee; does not move the price
+  aerodrome_cl2_hook: "0xc0ed888afe87ed1acf01d9f19bb850159e3ce434",
   stateView: "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71",
 } as const;
 
@@ -81,7 +87,33 @@ export async function verifyDexPools(token: string, pools: StoredPool[], tx: Tra
       if (init) covered.push(`${p.venue}:${p.pool_ref}`);
       continue;
     }
-    const factory = CANON[p.venue as "uniswap_v3" | "aerodrome_v2" | "aerodrome_cl"];
+    let factory: string | undefined = CANON[p.venue as "uniswap_v3" | "aerodrome_v2" | "aerodrome_cl"];
+    if (p.venue === "aerodrome_cl") {
+      // two Aero Slipstream factories: the pool names its own factory, which must be one of the two pinned here;
+      // the factory is then asked for this pair's pool, as for every other venue
+      const named = asAddr(await call(p.pool_ref, DEX_SEL.factory));
+      if (named === null) {
+        add(`${p.venue} ${p.pool_ref}`, "UNSURE", "factory() unreadable");
+        continue;
+      }
+      if (named !== CANON.aerodrome_cl && named !== CANON.aerodrome_cl2) {
+        add(`${p.venue} ${p.pool_ref} factory`, "REJECTED", `pool names factory ${named}, not a pinned Aero Slipstream factory`);
+        continue;
+      }
+      if (named === CANON.aerodrome_cl2) {
+        // the newer factory lets each pool have a swap hook (fees only); accept none or Aero's published fee hook
+        const hook = asAddr(await call(CANON.aerodrome_cl2, DEX_SEL.getPoolSwapHook + addrWord(p.pool_ref.toLowerCase())));
+        if (hook === null) {
+          add(`${p.venue} ${p.pool_ref} swap hook`, "UNSURE", "getPoolSwapHook unreadable");
+          continue;
+        }
+        if (hook !== CANON.ETH && hook !== CANON.aerodrome_cl2_hook) {
+          add(`${p.venue} ${p.pool_ref} swap hook`, "REJECTED", `swap hook ${hook} is not Aero's published fee hook`);
+          continue;
+        }
+      }
+      factory = named;
+    }
     if (!factory) {
       add(`${p.pool_ref} venue`, "REJECTED", `unknown venue ${p.venue}`);
       continue;

@@ -18,11 +18,22 @@ export const BASE = {
   UNI_V3_FACTORY: "0x33128a8fC17869897dcE68Ed026d694621f6FDfD",
   AERO_V2_FACTORY: "0x420DD381b31aEf6683db6B902084cB0FFECe40Da",
   AERO_CL_FACTORY: "0x5e7BB104d84c7CB9B682AaC2F3d509f5F406809A",
+  // Aero's newer Slipstream CL factory (Dromos Labs, dromos-labs/metadex-slipstream-public deployment-addresses/
+  // cl-base.json "clFactory"; voter 0x3824…4078 = Aero's LeafVoter in velodrome-finance/indexer). Where the
+  // tokenized-stock USDC liquidity sits (research 2026-12-15, founder-approved "I approve all").
+  AERO_CL2_FACTORY: "0x9CB220581b91b0C83223012FE69688b92aD07a76",
   V4_POOL_MANAGER: "0x498581fF718922c3f8e6A244956aF099B2652b2b",
   V4_STATE_VIEW: "0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71",
 } as const;
 export const V3_FEES = [100, 500, 3000, 10000];
 export const CL_TICK_SPACINGS = [1, 10, 50, 100, 200, 2000];
+/** The newer factory's enabled tick spacings, from its constructor arguments in the same deployment file. */
+export const CL2_TICK_SPACINGS = [1, 10, 50, 100, 150, 200, 250];
+/** Both Aero Slipstream factories; their pools are stored as venue "aerodrome_cl" with the factory in `source`. */
+export const CL_FACTORIES: { factory: string; spacings: number[] }[] = [
+  { factory: BASE.AERO_CL_FACTORY, spacings: CL_TICK_SPACINGS },
+  { factory: BASE.AERO_CL2_FACTORY, spacings: CL2_TICK_SPACINGS },
+];
 // A lower bound below the v4 PoolManager's launch on Base (Jan 2025, ~block 25.9M); the stock tokens are newer, so no
 // earlier block can hold their pools. The scan is filtered by currency topics and read in chunks.
 export const V4_FROM_BLOCK = 25_000_000n;
@@ -105,7 +116,8 @@ export async function discoverPoolsMany(tokens: string[], head: BlockRef): Promi
     for (const q of quotes) {
       for (const fee of V3_FEES) calls.push({ address: BASE.UNI_V3_FACTORY, abi: ABI_V3, fn: "getPool", args: [t, q.addr, fee], meta: { venue: "uniswap_v3", quote: q.sym, fee, tick_spacing: null, hooks: null, stable: null, factory: BASE.UNI_V3_FACTORY, arg: `fee=${fee}`, q: q.addr, t } });
       for (const stable of [false, true]) calls.push({ address: BASE.AERO_V2_FACTORY, abi: ABI_AERO_V2, fn: "getPool", args: [t, q.addr, stable], meta: { venue: "aerodrome_v2", quote: q.sym, fee: null, tick_spacing: null, hooks: null, stable, factory: BASE.AERO_V2_FACTORY, arg: `stable=${stable}`, q: q.addr, t } });
-      for (const ts of CL_TICK_SPACINGS) calls.push({ address: BASE.AERO_CL_FACTORY, abi: ABI_CL, fn: "getPool", args: [t, q.addr, ts], meta: { venue: "aerodrome_cl", quote: q.sym, fee: null, tick_spacing: ts, hooks: null, stable: null, factory: BASE.AERO_CL_FACTORY, arg: `tickSpacing=${ts}`, q: q.addr, t } });
+      for (const { factory, spacings } of CL_FACTORIES)
+        for (const ts of spacings) calls.push({ address: factory, abi: ABI_CL, fn: "getPool", args: [t, q.addr, ts], meta: { venue: "aerodrome_cl", quote: q.sym, fee: null, tick_spacing: ts, hooks: null, stable: null, factory, arg: `tickSpacing=${ts}`, q: q.addr, t } });
     }
   }
   const res = await readManyAbi(calls, head.number);
