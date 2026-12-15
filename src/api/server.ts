@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { inbox } from "./inbox.ts";
+import { listNotes, readNote } from "./privateNotes.ts";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { PGlite } from "@electric-sql/pglite";
 import { CHAIN_ID, SCHEMA_VERSION } from "../config.ts";
@@ -466,6 +467,12 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (p === "/v1/internal/inbox") {
       if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
       const out = await inbox(db);
+      return send(res, out.status, out.body as Json, undefined, "no-store");
+    }
+    // Founder's private notes on /admin (2026-12-15): read live from the private notes repository; admin key only
+    if (p === "/v1/internal/notes" || p === "/v1/internal/notes/file") {
+      if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
+      const out = p === "/v1/internal/notes" ? await listNotes() : await readNote(url.searchParams.get("path") ?? "");
       return send(res, out.status, out.body as Json, undefined, "no-store");
     }
     if (p === "/v1/stats") {
