@@ -121,6 +121,7 @@ node mcp-demo.mjs</code></pre>
 <section id="not"><span class="label">Boundaries</span><h2>What your agent gets, and what it doesn't</h2>
 <ul>
 <li>Facts with provenance: every value names its source and passed an independent second check. "unknown" is a valid answer.</li>
+<li>Never a "safe to trade" verdict, and an agent pays only with its user's consent.</li>
 <li>Read-only: no trading, no wallet access, no custody. keldrin is not an adviser, an exchange or an execution-critical price oracle.</li>
 <li>The NAV is the last official Chainlink value, not a live equity price; outside market hours it is held, and keldrin says so.</li>
 </ul>

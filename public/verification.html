@@ -52,7 +52,7 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offs
 <div class="step"><span class="k">1 · SOURCE</span><h3>Primary sources only</h3><p>Token contracts on Base, the issuer's registry and records, Chainlink NAV feeds, SEC filings, canonical DEX factories.</p></div>
 <div class="step"><span class="k">2 · INDEPENDENT CHECK</span><h3>A second, separate checker</h3><p>Re-fetches every source. One REJECTED rejects the record; one UNSURE keeps it unpublished.</p></div>
 <div class="step"><span class="k">3 · RECHECK</span><h3>Checked again, on a schedule</h3><p>Daily, weekly, and service checks every 6 hours.</p></div>
-<div class="step"><span class="k">4 · SERVE</span><h3>Only confirmed, with proof</h3><p>A record is served only if its latest review confirmed that exact payload (by hash).</p></div>
+<div class="step"><span class="k">4 · SERVE</span><h3>Only confirmed, with proof</h3><p>A record is served only if its latest review confirmed that exact payload (by hash). Asset Check answers pass, review or unknown, never "safe".</p></div>
 </div></section>
 
 <section class="sec" aria-labelledby="h2s"><h2 id="h2s">What is checked</h2>
@@ -81,7 +81,7 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offs
 <section class="sec" aria-labelledby="h4s"><h2 id="h4s">Wrong data is rejected: tested</h2>
 <div class="panel"><p class="note" style="margin:0 0 8px">Wrong or missing evidence is fed into the real checkers before every change. None of it may pass:</p>
 <ul class="note" style="margin:0 0 0 18px;line-height:1.8">
-<li>Wrong multiplier, block, contract or symbol → REJECTED</li>
+<li>Wrong multiplier, contract or symbol → REJECTED (a wrong block: REJECTED on the live chain, UNSURE offline)</li>
 <li>A pool the canonical factory does not know → REJECTED</li>
 <li>Data provider or issuer API down → UNSURE</li>
 <li>A checker on the same provider as the robot → UNSURE (not independent)</li>

@@ -92,7 +92,7 @@ function seriesChart(days) {
 }
 async function load() {
   $("#refresh").disabled = true;
-  const [a, sid] = await Promise.all([getJson("/v1/analytics"), getJson("/v1/stockid/stats")]);
+  const [a, sid, stats] = await Promise.all([getJson("/v1/analytics"), getJson("/v1/stockid/stats"), getJson("/v1/stats")]);
   $("#refresh").disabled = false;
   if (!a.ok) {
     $("#asof").textContent = "";
@@ -152,6 +152,9 @@ async function load() {
     card({ label: "Page views", value: n(st.page_views), def: "Stock ID page views counted by the campaign counter.", source: src("/v1/stockid/stats"), updated: upd, verify: "/stockid/stats." }),
   ], sid.ok ? seriesChart(sid.body?.data?.series?.days) : ""));
   if (inv.some((i) => i.pass === false)) out.unshift(`<section style="padding-top:0"><p class="note" style="color:var(--bad)">Consistency check failed: ${inv.filter((i) => i.pass === false).map((i) => esc(i.rule)).join("; ")}. The numbers below are shown as stored.</p></section>`);
+  // every x402 payment transaction, as the privacy page promises (moved here from the former /transparency page)
+  const px = stats?.ok ? stats.body?.data?.x402_payments ?? stats.body?.x402_payments : null;
+  if (px && Array.isArray(px.transactions)) out.push(`<section style="padding-top:0" id="payments"><div class="panel"><span class="label">x402 payment transactions (counted onchain)</span><p class="note" style="margin-top:8px">${px.transactions.length ? px.transactions.map((t) => `<a class="mono" href="${basescan("tx", esc(t))}" target="_blank" rel="noopener">${esc(short(t))} ↗</a>`).join(" · ") : "None yet."}<br>Payments by keldrin's own wallets are tests, not adoption. Counted up to block ${esc(px.to_block ?? "unknown")}. Source: <a href="/v1/stats">/v1/stats</a>.</p></div></section>`);
   $("#out").innerHTML = out.join("");
 }
 $("#refresh").onclick = load;

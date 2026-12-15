@@ -61,7 +61,7 @@
 <p class="note" style="margin-top:10px" id="s-note">Counts are read live from <a href="/health">/health</a> and the MCP server when this page loads.</p></section>
 
 <section id="ticker"><span class="label">New</span><h2>Call any product by ticker.</h2>
-<p><code>NVDA</code>, <code>nvdac</code> or <code>NVDAc</code> work anywhere a contract does. A ticker is accepted only when it names exactly one verified token.</p>
+<p><code>NVDA</code>, <code>nvdac</code> or <code>NVDAc</code> work anywhere a contract does. A ticker is accepted only when it names exactly one verified token; an unknown or ambiguous ticker is refused, never guessed.</p>
 <pre data-copy><code>curl BASE/v1/assets/NVDA/check
 curl "BASE/v1/events?symbol=NVDA"</code></pre></section>
 
