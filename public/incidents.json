@@ -1,0 +1,57 @@
+{
+  "updated": "2026-12-15",
+  "source": "https://github.com/danbuildss/Keldrin/tree/main/docs/incidents",
+  "rule": "started = first failed status run; ended = first fully passing status run after it (UTC, from the public GitHub Actions run list)",
+  "incidents": [
+    {
+      "id": "2026-12-12-nav-staleness-check-antc",
+      "started": "2026-12-12T05:00:06Z",
+      "ended": "2026-12-13T13:36:44Z",
+      "title": "Status check called a normal after-close quiet spell a stale NAV",
+      "what_failed": "The check \"no NAV feed unexpectedly stale\" flagged ANTc during extended hours in 8 runs in a row.",
+      "users_saw": "Nothing wrong was served; the check was too strict.",
+      "fix": "The normal quiet spell after the close is no longer called stale.",
+      "fix_url": "https://github.com/danbuildss/Keldrin/pull/122"
+    },
+    {
+      "id": "2026-12-09-nav-staleness-check-msftc",
+      "started": "2026-12-09T11:00:07Z",
+      "ended": "2026-12-09T23:00:08Z",
+      "title": "Status check flagged MSFTc's NAV as stale in one run",
+      "what_failed": "The check \"no NAV feed unexpectedly stale\" flagged MSFTc during extended hours in one run. The next run failed for a different reason (a dropped connection, below); the one after passed.",
+      "users_saw": "Nothing wrong is known to have been served.",
+      "fix": "No fix of its own; cause unknown. It cleared on its own and may be the same after-close quiet spell fixed later, but that is not proven.",
+      "fix_url": null
+    },
+    {
+      "id": "2026-12-04-robot-outage",
+      "started": "2026-12-04T23:00:08Z",
+      "ended": "2026-12-07T11:00:07Z",
+      "title": "Research robot skipped discovery and /health read the wrong run, for about 2.5 days",
+      "what_failed": "API freshness and \"robot runs ok\" failed in 10 status runs in a row: /health read the calendar job's completion marker instead of the robot's discovery run, and the robot itself skipped discovery.",
+      "users_saw": "Discovery was not refreshed for about 2.5 days, so identity data could show as stale or unknown; answers kept their own as-of times.",
+      "fix": "The robot no longer depends on a full git history, and /health reads the robot's discovery run.",
+      "fix_url": "https://github.com/danbuildss/Keldrin/pull/92"
+    },
+    {
+      "id": "2026-12-docs-examples-dropped-connections",
+      "started": "2026-12-04T11:00:07Z",
+      "ended": "2026-12-10T09:49:31Z",
+      "title": "Documented examples lost the connection on GitHub's servers (single runs)",
+      "what_failed": "In single runs on 4, 9 and 10 Dec, code examples run from GitHub's servers lost the connection within a second while every site check passed.",
+      "users_saw": "Nothing visible to users is known.",
+      "fix": "A dropped connection is retried once; a wrong answer still fails.",
+      "fix_url": "https://github.com/danbuildss/Keldrin/pull/105"
+    },
+    {
+      "id": "2026-12-02-cli-internal-error",
+      "started": "2026-12-02T11:00:07Z",
+      "ended": "2026-12-02T17:00:07Z",
+      "title": "One documented example got an internal error from the API",
+      "what_failed": "The documented CLI example \"cli-context\" got keldrin's INTERNAL error after about 10 seconds in one run; the next run passed.",
+      "users_saw": "Unknown: a caller making the same request at that moment may have got the same error.",
+      "fix": "No fix; cause unknown.",
+      "fix_url": null
+    }
+  ]
+}

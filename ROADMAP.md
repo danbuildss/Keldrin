@@ -83,7 +83,7 @@ The goal that decides everything else is **5 developer integrations and 1 paying
 | 5.1 | Brand clearance for "keldrin" (pending since 2026-11-26), then a custom domain | F |
 | 5.2 | Company entity, bank account and payout wallet ownership | F |
 | 5.3 | Data rights per source: Chainlink feeds per issuer, Coinbase terms, SEC user agent (D2) | F, C researches |
-| 5.4 | Reliability: status history page, uptime alerts, an incident note template | C (T049) |
+| 5.4 | Reliability: status history page, uptime alerts, an incident note template | C (T049; built 2026-12-15, awaiting merge) |
 | 5.5 | Cost model: Vercel, Supabase, Alchemy and GitHub Actions, per 1,000 users | C |
 | 5.6 | YC or accelerator readiness: the pitch from POSITIONING.md, plus usage evidence from Phase 3 | F |
 

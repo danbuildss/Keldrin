@@ -64644,6 +64644,120 @@ var keldrin_v1_default = {
         security: []
       }
     },
+    "/v1/status/history": {
+      get: {
+        summary: "keldrin's own status-check history, last 30 days (T049)",
+        description: "Every completely stored run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms, data-integrity checks), newest first, from keldrin.status_checks as stored: time, whether every check passed and, for a failed run, each failed check with its detail, plus a link to the public GitHub Actions log. state is all_passed, failing, no_recent_run (last stored run older than 8 hours) or not_yet_measured. gaps lists stretches longer than 8 hours with no stored run; partial_runs counts runs that were not completely stored (not counted). A run fails if any check fails, including data checks, so this is stricter than classic uptime. Cached up to about 5 min.",
+        security: [],
+        responses: {
+          "200": {
+            description: "Status history",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "object",
+                      properties: {
+                        state: {
+                          type: "string",
+                          enum: [
+                            "all_passed",
+                            "failing",
+                            "no_recent_run",
+                            "not_yet_measured"
+                          ]
+                        },
+                        last_run: {
+                          type: "object"
+                        },
+                        last_run_age_hours: {
+                          type: "number"
+                        },
+                        summary: {
+                          type: "object"
+                        },
+                        runs: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              run_id: {
+                                type: "string"
+                              },
+                              checked_at: {
+                                type: "string",
+                                format: "date-time"
+                              },
+                              all_passed: {
+                                type: "boolean"
+                              },
+                              checks: {
+                                type: "integer"
+                              },
+                              failed: {
+                                type: "array",
+                                items: {
+                                  type: "object",
+                                  properties: {
+                                    name: {
+                                      type: "string"
+                                    },
+                                    detail: {
+                                      type: "string"
+                                    }
+                                  }
+                                }
+                              },
+                              log_url: {
+                                type: [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        gaps: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              from: {
+                                type: "string"
+                              },
+                              to: {
+                                type: [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              hours: {
+                                type: "number"
+                              }
+                            }
+                          }
+                        },
+                        partial_runs: {
+                          type: "integer"
+                        },
+                        as_of: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            description: "Status storage unavailable"
+          }
+        }
+      }
+    },
     "/roadmap.json": {
       get: {
         summary: "Public roadmap and changelog (static file)",
@@ -69271,8 +69385,8 @@ var ADDR3 = /^0x[0-9a-fA-F]{40}$/;
 var BURN = /* @__PURE__ */ new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
 var short = (a) => a.slice(0, 6) + "\u2026" + a.slice(-4);
 var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var fmtDate = (iso3) => {
-  const t = new Date(iso3);
+var fmtDate = (iso4) => {
+  const t = new Date(iso4);
   return `${t.getUTCDate()} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}`;
 };
 async function stockId(db2, address, rpc = publicRpc) {
@@ -70031,11 +70145,94 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
   };
 }
 
+// src/api/statusHistory.ts
+var HISTORY_WINDOW_DAYS = 30;
+var EXPECTED_EVERY_HOURS = 6;
+var NO_RUN_HOURS = 8;
+var REPO_RUNS = "https://github.com/danbuildss/Keldrin/actions/runs/";
+var METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
+var iso3 = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+var hours = (a, b) => Number(((Date.parse(b) - Date.parse(a)) / 36e5).toFixed(1));
+function groupRuns(rows) {
+  const by = /* @__PURE__ */ new Map();
+  for (const r of rows) by.set(r.run_id, [...by.get(r.run_id) ?? [], r]);
+  const runs = [];
+  let partial2 = 0;
+  for (const [run_id, rs] of by) {
+    const end = rs.filter((r) => r.name === RUN_STORED);
+    const results = rs.filter((r) => r.name !== RUN_STORED);
+    if (end.length !== 1 || Number(end[0].value) !== results.length) {
+      partial2++;
+      continue;
+    }
+    const gh = /^gh-(\d{1,20})-\d{1,4}$/.exec(run_id);
+    runs.push({
+      run_id,
+      checked_at: rs.map((r) => r.t).sort()[0],
+      all_passed: results.every((r) => r.ok),
+      checks: results.length,
+      failed: results.filter((r) => !r.ok).map((r) => ({ name: r.name, detail: r.detail })),
+      log_url: gh ? REPO_RUNS + gh[1] : null
+    });
+  }
+  runs.sort((a, b) => a.checked_at < b.checked_at ? 1 : a.checked_at > b.checked_at ? -1 : 0);
+  return { runs, partial: partial2 };
+}
+function findGaps(runs, nowIso) {
+  const gaps = [];
+  if (runs.length && hours(runs[0].checked_at, nowIso) > NO_RUN_HOURS) gaps.push({ from: runs[0].checked_at, to: null, hours: hours(runs[0].checked_at, nowIso) });
+  for (let i = 0; i + 1 < runs.length; i++) {
+    const h = hours(runs[i + 1].checked_at, runs[i].checked_at);
+    if (h > NO_RUN_HOURS) gaps.push({ from: runs[i + 1].checked_at, to: runs[i].checked_at, hours: h });
+  }
+  return gaps;
+}
+async function statusHistory(db2, now = /* @__PURE__ */ new Date()) {
+  const nowIso = iso3(now);
+  const base = { window_days: HISTORY_WINDOW_DAYS, expected_every_hours: EXPECTED_EVERY_HOURS, no_run_after_hours: NO_RUN_HOURS, method: METHOD, as_of: nowIso };
+  let rows;
+  try {
+    rows = (await db2.query(
+      // newest first, so a row limit can only ever drop the oldest runs; whole runs only: a run whose first row falls
+      // before the window edge is left out entirely instead of being counted as partly stored
+      `SELECT run_id, name, ok, detail, value::text AS value, to_char(checked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS t
+         FROM status_checks WHERE kind = 'status' AND run_id IN (
+           SELECT run_id FROM status_checks WHERE kind = 'status' GROUP BY run_id
+           HAVING min(checked_at) > $1::timestamptz - make_interval(days => $2))
+        ORDER BY checked_at DESC, id DESC LIMIT 10000`,
+      [nowIso, HISTORY_WINDOW_DAYS]
+    )).rows;
+  } catch {
+    return { status: 503, body: { error: { code: "UNAVAILABLE", message: "status history is unavailable right now; see /health" } } };
+  }
+  const { runs, partial: partial2 } = groupRuns(rows);
+  if (!runs.length) return { status: 200, body: { data: { state: "not_yet_measured", reason: "no completely stored status-check run in the window", runs: [], gaps: [], partial_runs: partial2, summary: { runs: 0, runs_all_passed: 0, percent_all_passed: null }, ...base } } };
+  const last = runs[0];
+  const age = hours(last.checked_at, nowIso);
+  const passed = runs.filter((r) => r.all_passed).length;
+  const state = age > NO_RUN_HOURS ? "no_recent_run" : last.all_passed ? "all_passed" : "failing";
+  return {
+    status: 200,
+    body: {
+      data: {
+        state,
+        last_run: last,
+        last_run_age_hours: age,
+        summary: { runs: runs.length, runs_all_passed: passed, percent_all_passed: Number((passed / runs.length * 100).toFixed(2)), first_run: runs[runs.length - 1].checked_at, last_run: last.checked_at },
+        runs,
+        gaps: findGaps(runs, nowIso),
+        partial_runs: partial2,
+        ...base
+      }
+    }
+  };
+}
+
 // src/api/stockCard.ts
 var ADDR6 = /^0x[0-9a-fA-F]{40}$/;
 var MON2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var day = (iso3) => {
-  const d = new Date(iso3);
+var day = (iso4) => {
+  const d = new Date(iso4);
   return `${d.getUTCDate()} ${MON2[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
 var esc2 = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -70111,8 +70308,8 @@ var stockCardPng = (c) => svgToPng(stockCardSvg(c));
 
 // src/api/research.ts
 var MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var day2 = (iso3) => {
-  const d = new Date(iso3);
+var day2 = (iso4) => {
+  const d = new Date(iso4);
   return `${d.getUTCDate()} ${MON3[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
 var n = (v) => typeof v === "number" && isFinite(v) ? v.toLocaleString("en-US") : "\u2014";
@@ -70473,6 +70670,8 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /docs \u2014 human-readable developer documentation (HTML)
 - GET /agents \u2014 agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 13 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
 - GET /contact \u2014 contact and partnership form (HTML)
+- GET /v1/status/history \u2014 the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, failing, no_recent_run)
+- GET /status \u2014 the status history as a page (HTML; data from /v1/status/history)
 - GET /analytics \u2014 every public metric with its definition, source, last update and how to verify it (HTML; data from /v1/analytics)
 - GET /roadmap \u2014 what keldrin shipped (each with proof), is building, plans next and is exploring; plans are not promises (HTML; data from /roadmap.json)
 - GET /start.md \u2014 5-minute developer quick start (feeds, coverage, cURL)
@@ -70664,7 +70863,7 @@ async function handleRoute(db2, req, res) {
       return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");
     }
     if (p === "/mcp") return send(res, 405, err3("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const cp = await contractParam();
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
@@ -70820,6 +71019,10 @@ async function handleRoute(db2, req, res) {
     if (p === "/v1/stats") {
       const out = await stats(db2);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, out.status !== 200 ? "no-store" : out.body.data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
+    }
+    if (p === "/v1/status/history") {
+      const out = await statusHistory(db2);
+      return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=300, stale-while-revalidate=600" : "no-store");
     }
     if (p === "/v1/analytics") {
       const getOverview = async () => {
