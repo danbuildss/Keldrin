@@ -12,17 +12,17 @@
 <body>
 <main class="wrap u" style="padding:40px 16px">
 <span class="label">Private</span><h1 style="font-size:32px">keldrin usage</h1>
-<p class="note">Founder only. Needs the admin key (Vercel env KELDRIN_ADMIN_TOKEN); it is kept in this browser only. Counts are requests that reached the server (CDN-cached answers are not counted); "clients" are hashed network addresses, not people.</p>
+<p class="note">Founder only. Needs the admin key (Vercel env KELDRIN_ADMIN_TOKEN); it is kept only until this browser tab is closed. Counts are requests that reached the server (CDN-cached answers are not counted); "clients" are hashed network addresses, not people.</p>
 <form id="f" style="margin-top:12px"><input id="key" type="password" placeholder="admin key" autocomplete="off"> <select id="days"><option>7</option><option>30</option><option>90</option></select> <button class="btn primary" type="submit">Show</button></form>
 <div id="out" style="margin-top:20px"></div>
 </main>
 <script type="module">
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const out = document.getElementById("out"), key = document.getElementById("key");
-try { key.value = localStorage.getItem("keldrin_admin") || ""; } catch {}
+try { key.value = sessionStorage.getItem("keldrin_admin") || ""; } catch {}
 const table = (rows, cols) => rows.length ? `<table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((c) => `<td>${esc(r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table>` : `<p class="note">none yet</p>`;
 async function show() {
-  try { localStorage.setItem("keldrin_admin", key.value); } catch {}
+  try { sessionStorage.setItem("keldrin_admin", key.value); } catch {}
   out.textContent = "Loading…";
   const r = await fetch(`/v1/internal/usage?days=${document.getElementById("days").value}`, { headers: { authorization: "Bearer " + key.value, "x-keldrin-internal": "1" } });
   if (!r.ok) { out.textContent = r.status === 401 ? "Wrong or missing key." : "Unavailable right now (" + r.status + ")."; return; }

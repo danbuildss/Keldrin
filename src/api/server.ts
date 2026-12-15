@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { inbox } from "./inbox.ts";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { PGlite } from "@electric-sql/pglite";
 import { CHAIN_ID, SCHEMA_VERSION } from "../config.ts";
@@ -38,6 +39,14 @@ const ADDR = /^0x[0-9a-fA-F]{40}$/;
 // Successful reads may be cached at the CDN briefly (data changes at most once per research run);
 // errors are never cached.
 const escHtml = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+/** The founder's admin key (Vercel env KELDRIN_ADMIN_TOKEN, at least 24 characters) as a Bearer token, compared in
+ *  constant time. Guards the private /v1/internal/* routes. */
+function adminOk(req: IncomingMessage): boolean {
+  const want = process.env.KELDRIN_ADMIN_TOKEN ?? "";
+  const got = String(req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "");
+  return want.length >= 24 && got.length === want.length && timingSafeEqual(Buffer.from(got), Buffer.from(want));
+}
+
 function send(res: ServerResponse, status: number, body: Json | string, type = "application/json", cacheOverride?: string) {
   const cache = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
   if (status >= 400) { res.removeHeader("x-keldrin-resolved-symbol"); res.removeHeader("x-keldrin-resolved-contract"); }
@@ -448,12 +457,16 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     // Private usage summary for the founder (strategy v2 Phase 3): needs KELDRIN_ADMIN_TOKEN (Vercel env), never cached
     if (p === "/v1/internal/usage") {
-      const want = process.env.KELDRIN_ADMIN_TOKEN ?? "";
-      const got = String(req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "");
-      if (want.length < 24 || got.length !== want.length || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
+      if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
       const days = Math.min(90, Math.max(1, Number(url.searchParams.get("days")) || 7));
       const u = await usageSummary(db as never, days, true);
       return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: new Date().toISOString() } } : err("UNAVAILABLE", "usage log unavailable"), undefined, "no-store");
+    }
+    // Founder inbox (2026-12-15, founder: "build"): drafts waiting for approval and private totals; admin key only, show-only
+    if (p === "/v1/internal/inbox") {
+      if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
+      const out = await inbox(db);
+      return send(res, out.status, out.body as Json, undefined, "no-store");
     }
     if (p === "/v1/stats") {
       const out = await stats(db);
