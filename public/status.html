@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin status · every check, every 6 hours</title>
+<meta name="description" content="keldrin's own status checks for the last 30 days, as stored: every run, which checks failed and why, gaps with no run, and the incident log. Read live.">
+<meta property="og:title" content="keldrin status · every check, every 6 hours">
+<meta property="og:description" content="keldrin's own status checks for the last 30 days, as stored: every run, which checks failed and why, gaps with no run, and the incident log. Read live.">
+<link rel="canonical" href="https://usekeldrin.co/status">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/status">
+<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: Know a tokenized stock is real before you act on it. Agents and apps trade tokenized stocks on Base; keldrin checks every fact first, with proof.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+.strip{display:flex;flex-wrap:wrap;gap:3px;margin-top:12px}
+.strip a{width:14px;height:22px;display:block;background:var(--good)}
+.strip a.fail{background:var(--bad)}
+.strip span.gap{width:14px;height:22px;display:block;background:repeating-linear-gradient(45deg,var(--line),var(--line) 3px,transparent 3px,transparent 6px)}
+.state{font-size:28px;font-weight:700;margin:6px 0 0}
+.key{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--mute)}
+.key i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap">
+<section class="rv"><span class="label">Status</span><h1>Every check, every 6 hours.</h1>
+<p class="lead">keldrin checks itself every 6 hours: the website, API freshness, MCP, the agent guide, a live chain read, payment terms and the data itself. Below is every run of the last 30 days exactly as stored, including the failures. <a href="/verification">How every fact is checked →</a></p>
+<p style="margin-top:14px"><button class="btn" id="refresh">Refresh</button></p></section>
+<section style="padding-top:0">
+  <p class="note" id="asof"></p>
+  <p class="state" id="state">loading…</p>
+  <p class="note" id="stateNote"></p>
+  <div class="strip" id="strip" aria-label="Status-check runs, oldest first"></div>
+  <div class="key"><span><i style="background:var(--good)"></i>all checks passed</span><span><i style="background:var(--bad)"></i>a check failed</span><span><i style="background:repeating-linear-gradient(45deg,var(--line),var(--line) 3px,transparent 3px,transparent 6px)"></i>no run for more than 8 hours</span></div>
+  <p class="note" id="summary" style="margin-top:12px"></p>
+</section>
+<section>
+  <h2>Failed runs</h2>
+  <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Run (UTC)</th><th>Failed check</th><th>Detail</th><th>Log</th></tr></thead><tbody id="fails"><tr><td colspan="4" class="note">loading…</td></tr></tbody></table></div>
+  <p class="note" style="margin-top:12px" id="gaps"></p>
+</section>
+<section>
+  <h2>Incidents</h2>
+  <p class="note">Each incident with its cause and fix. The full write-ups and the template are in <a href="https://github.com/danbuildss/Keldrin/tree/main/docs/incidents">docs/incidents</a>; machine-readable at <a href="/incidents.json">/incidents.json</a>.</p>
+  <div id="incidents" style="margin-top:10px"><p class="note">loading…</p></div>
+</section>
+<section>
+  <p class="note">Source: <a href="/v1/status/history">/v1/status/history</a> (keldrin.status_checks; only completely stored runs count). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. Each run links to its public GitHub Actions log, so you can check it yourself. Current single-request status: <a href="/health">/health</a>.</p>
+</section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, getJson, nav, ago } from "/site.js";
+nav("Status");
+const STATE = { all_passed: ["All checks passed", "var(--good)"], failing: ["A check is failing", "var(--bad)"], no_recent_run: ["No recent check", "var(--warn)"], not_yet_measured: ["Not yet measured", "var(--mute)"] };
+const utc = (iso) => (iso ? iso.replace("T", " ").replace(/:\d\dZ$/, "") : "");
+const safeUrl = (u) => (typeof u === "string" && /^https:\/\/github\.com\/danbuildss\/Keldrin\//.test(u) ? u : null);
+async function load() {
+  for (const id of ["#asof", "#stateNote", "#summary", "#gaps"]) $(id).textContent = "";
+  $("#state").textContent = "loading…"; $("#state").style.color = ""; $("#strip").innerHTML = "";
+  $("#fails").innerHTML = `<tr><td colspan="4" class="note">loading…</td></tr>`;
+  let r = { ok: false, status: "network error" };
+  try { r = await getJson("/v1/status/history"); } catch {}
+  if (!r.ok) {
+    $("#state").textContent = "Status history unavailable";
+    $("#stateNote").textContent = `HTTP ${r.status}. Nothing is shown rather than old results.`;
+    $("#fails").innerHTML = `<tr><td colspan="4" class="note">unavailable</td></tr>`;
+    return;
+  }
+  const d = r.body.data;
+  const [label, color] = STATE[d.state] ?? [d.state, "var(--mute)"];
+  $("#state").textContent = label; $("#state").style.color = color;
+  $("#asof").textContent = `read ${utc(d.as_of)} UTC`;
+  if (d.last_run) $("#stateNote").innerHTML = `Last run ${esc(utc(d.last_run.checked_at))} UTC (${esc(ago(d.last_run.checked_at))}), ${esc(d.last_run.checks)} checks${d.last_run.failed.length ? `, failed: ${d.last_run.failed.map((f) => esc(f.name)).join(", ")}` : ", all passed"}.`;
+  else $("#stateNote").textContent = d.reason ?? "";
+  const runs = [...(d.runs ?? [])].reverse();
+  const gapAfter = new Set((d.gaps ?? []).filter((g) => g.to).map((g) => g.from));
+  $("#strip").innerHTML = runs.map((x) => `<a href="${esc(safeUrl(x.log_url) ?? "#")}" class="${x.all_passed ? "" : "fail"}" title="${esc(utc(x.checked_at))} UTC · ${x.all_passed ? "all passed" : esc(x.failed.map((f) => f.name).join(", "))}" target="_blank" rel="noopener"></a>${gapAfter.has(x.checked_at) ? `<span class="gap" title="no run for more than 8 hours"></span>` : ""}`).join("");
+  const s = d.summary;
+  if (s?.runs) $("#summary").textContent = `${s.runs_all_passed} of ${s.runs} runs passed every check (${s.percent_all_passed}%) between ${utc(s.first_run)} and ${utc(s.last_run)} UTC.${d.partial_runs ? ` ${d.partial_runs} run(s) were only partly stored and are not counted.` : ""}`;
+  // back-to-back runs that failed in exactly the same way are one row: newest and oldest run, how many runs
+  const groups = [];
+  for (const x of d.runs ?? []) {
+    if (x.all_passed) { groups.push(null); continue; }
+    const sig = JSON.stringify(x.failed);
+    const g = groups[groups.length - 1];
+    if (g && g.sig === sig) { g.oldest = x; g.n++; } else groups.push({ sig, newest: x, oldest: x, n: 1 });
+  }
+  const failed = groups.filter(Boolean);
+  const when = (g) => g.n === 1 ? esc(utc(g.newest.checked_at)) : `${esc(utc(g.oldest.checked_at))} → ${esc(utc(g.newest.checked_at))}<br><span class="note">${esc(g.n)} runs in a row</span>`;
+  const logs = (g) => [g.newest, g.oldest].filter((x, k) => (k === 0 || g.n > 1) && safeUrl(x.log_url)).map((x, k) => `<a href="${esc(safeUrl(x.log_url))}" target="_blank" rel="noopener">${g.n > 1 ? (k ? "first" : "last") : "log"}</a>`).join(" ");
+  $("#fails").innerHTML = failed.length ? failed.flatMap((g) => g.newest.failed.map((f, i) => `<tr><td>${i ? "" : when(g)}</td><td>${esc(f.name)}</td><td class="note">${esc(f.detail)}</td><td>${i ? "" : logs(g)}</td></tr>`)).join("") : `<tr><td colspan="4" class="note">No failed run in the last 30 days.</td></tr>`;
+  const gaps = d.gaps ?? [];
+  $("#gaps").textContent = gaps.length ? `Stretches with no run for more than 8 hours: ${gaps.map((g) => `${utc(g.from)} → ${g.to ? utc(g.to) : "now"} UTC (${g.hours} h)`).join("; ")}.` : "No stretch longer than 8 hours without a run in the window.";
+}
+async function incidents() {
+  let r = { ok: false };
+  try { r = await getJson("/incidents.json"); } catch {}
+  const list = r.ok ? r.body.incidents ?? [] : null;
+  $("#incidents").innerHTML = !list ? `<p class="note">Incident log unavailable right now.</p>` : !list.length ? `<p class="note">No incidents recorded.</p>` : list.map((i) => `<div class="panel" style="margin-top:10px"><p class="note">${esc(utc(i.started))} → ${esc(utc(i.ended))} UTC</p><h3 style="margin:4px 0">${esc(i.title)}</h3><p><b>What failed:</b> ${esc(i.what_failed)}</p><p><b>Users saw:</b> ${esc(i.users_saw)}</p><p><b>Fix:</b> ${esc(i.fix)}${safeUrl(i.fix_url) ? ` <a href="${esc(safeUrl(i.fix_url))}" target="_blank" rel="noopener">pull request</a>` : ""}</p></div>`).join("");
+}
+$("#refresh").addEventListener("click", load);
+load(); incidents();
+</script>
+</body>
+</html>

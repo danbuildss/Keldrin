@@ -65,7 +65,7 @@ Phase 2 (2026-11-27): DONE — gate passed (BACKEND_PROOF.md). P2-01 SEC calenda
 | T047 | P1 | Publish CLI 0.7.0 | DONE (founder; 0.7.0, then 0.7.1 on 2026-11-28) |
 | T056 | P1 | Publish CLI 0.7.1 + MCP Registry 0.7.1 + Bankr descriptions | DONE (CLI 0.7.1 published, Bankr descriptions updated, MCP Registry 0.7.1 active, 2026-11-28) | npm/ |
 | T048 | P0 | Public Explorer + API Playground + Transparency (/v1/stats, /v1/overview) | BUILT 2026-11-28 (approved); awaiting merge + outside test | docs/PUBLIC_PRODUCT_EXPERIENCE.md |
-| T049 | P1 (proposed) | Status history (status_checks) + Status page; verified events feed | PROPOSED | docs/PUBLIC_PRODUCT_EXPERIENCE.md |
+| T049 | P1 | Status history (status_checks) + Status page + incident log + watchdog; verified events feed | BUILT 2026-12-15 (founder: "I approve all"): /v1/status/history, /status, docs/incidents (log + template), watchdog.yml; awaiting merge. Verified events feed not built | docs/PUBLIC_PRODUCT_EXPERIENCE.md |
 | T050 | P1 | Vercel Web Analytics (same-origin script) | DONE (founder enabled Vercel Analytics 2026-11-28); PR #22 closed 2026-11-28 | public/index.html |
 | T051 | P1 | BankrBot/skills PR | OPEN at BankrBot/skills#879 (founder opened 2026-11-28; awaiting Bankr review) |
 | T052 | P1 | README in Breakra's style | DONE (old workspace note moved to docs/WORKSPACE.md) |

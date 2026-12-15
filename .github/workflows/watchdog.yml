@@ -1,0 +1,22 @@
+name: keldrin watchdog
+# T049 (founder-approved 2026-12-15). The status check and the research robot are both started by cron-job.org; if
+# that stopped, nothing would run and nothing would fail. This job runs on GitHub's own schedule instead and fails,
+# which emails the owner, when the last stored status run is older than 13 h or the robot's last run older than
+# 30 h (scripts/watchdog.mjs). Read-only, public endpoints, no secrets, no dependencies installed.
+# GitHub's schedule can be late or skipped; two runs a day keep one miss from hiding an outage for long.
+on:
+  schedule:
+    - cron: '41 2,14 * * *' # 02:41 and 14:41 UTC, away from the status runs (:00) and the research run
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - run: node scripts/watchdog.mjs

@@ -1526,6 +1526,120 @@
         "security": []
       }
     },
+    "/v1/status/history": {
+      "get": {
+        "summary": "keldrin's own status-check history, last 30 days (T049)",
+        "description": "Every completely stored run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms, data-integrity checks), newest first, from keldrin.status_checks as stored: time, whether every check passed and, for a failed run, each failed check with its detail, plus a link to the public GitHub Actions log. state is all_passed, failing, no_recent_run (last stored run older than 8 hours) or not_yet_measured. gaps lists stretches longer than 8 hours with no stored run; partial_runs counts runs that were not completely stored (not counted). A run fails if any check fails, including data checks, so this is stricter than classic uptime. Cached up to about 5 min.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Status history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "all_passed",
+                            "failing",
+                            "no_recent_run",
+                            "not_yet_measured"
+                          ]
+                        },
+                        "last_run": {
+                          "type": "object"
+                        },
+                        "last_run_age_hours": {
+                          "type": "number"
+                        },
+                        "summary": {
+                          "type": "object"
+                        },
+                        "runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "run_id": {
+                                "type": "string"
+                              },
+                              "checked_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "all_passed": {
+                                "type": "boolean"
+                              },
+                              "checks": {
+                                "type": "integer"
+                              },
+                              "failed": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "detail": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "log_url": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "gaps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "hours": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        },
+                        "partial_runs": {
+                          "type": "integer"
+                        },
+                        "as_of": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Status storage unavailable"
+          }
+        }
+      }
+    },
     "/roadmap.json": {
       "get": {
         "summary": "Public roadmap and changelog (static file)",

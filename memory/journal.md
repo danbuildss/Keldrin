@@ -95,3 +95,5 @@
 - Partner campaigns send their own campaign code, so keldrin's campaign row must use the partner's code; the test button sends "test" and uses the newest draft.
 - keldrin's campaign window is set slightly wider than the partner's, since the partner only calls inside its own window (avoids time-zone cut-offs).
 - Bankr reviewer asked for merchant/route allowlisting and authorization-based payment resolution (AuthorizationUsed topic0 0x98de5035…10a5). The CLI failed here only because this session's BASE_RPC_URL needs proxy auth; with it unset, verify-nav/verify-dex 0.7.4 pass on mainnet.base.org.
+
+2026-12-15 — Reliability and DEX coverage (Claude). Founder approved the three-step plan ("I approve all"). Step 1 research: most identity-only issued stocks have no onchain trades at all; 8 trade on an unidentified Slipstream-style factory, not added. Step 3 built: /v1/status/history, /status, incident log + template, watchdog. Independent review corrected incident facts and a query order bug. Awaiting merge. Lesson: check each incident against its own log; a failing docs example is not always a network drop.
