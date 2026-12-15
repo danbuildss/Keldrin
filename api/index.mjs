@@ -2256,10 +2256,10 @@ function encodeArrayValue(compiled, value) {
     let head = "";
     let offset = value.length * 32;
     for (let i = 0; i < value.length; i++) {
-      const part = encode(child, value[i]);
+      const part2 = encode(child, value[i]);
       head += word(offset);
-      data += part;
-      offset += Math.ceil(part.length / 2);
+      data += part2;
+      offset += Math.ceil(part2.length / 2);
     }
     data = head + data;
   } else
@@ -2291,13 +2291,13 @@ function encodeParts(compiled, parts) {
   let head = "";
   let tail = "";
   for (let i = 0; i < parts.length; i++) {
-    const part = parts[i];
+    const part2 = parts[i];
     if (compiled[i].dynamic) {
       head += word(offset);
-      tail += part;
-      offset += Math.ceil(part.length / 2);
+      tail += part2;
+      offset += Math.ceil(part2.length / 2);
     } else
-      head += part;
+      head += part2;
   }
   return head + tail;
 }
@@ -3220,6 +3220,594 @@ var init_esm = __esm({
     init_exports();
     init_decodeFunctionResult();
     init_encodeFunctionData();
+  }
+});
+
+// node_modules/@resvg/resvg-wasm/index.mjs
+var resvg_wasm_exports = {};
+__export(resvg_wasm_exports, {
+  Resvg: () => Resvg2,
+  initWasm: () => initWasm
+});
+function addHeapObject(obj) {
+  if (heap_next === heap.length)
+    heap.push(heap.length + 1);
+  const idx = heap_next;
+  heap_next = heap[idx];
+  heap[idx] = obj;
+  return idx;
+}
+function getObject(idx) {
+  return heap[idx];
+}
+function dropObject(idx) {
+  if (idx < 132)
+    return;
+  heap[idx] = heap_next;
+  heap_next = idx;
+}
+function takeObject(idx) {
+  const ret2 = getObject(idx);
+  dropObject(idx);
+  return ret2;
+}
+function getUint8Memory0() {
+  if (cachedUint8Memory0 === null || cachedUint8Memory0.byteLength === 0) {
+    cachedUint8Memory0 = new Uint8Array(wasm.memory.buffer);
+  }
+  return cachedUint8Memory0;
+}
+function passStringToWasm0(arg, malloc, realloc) {
+  if (realloc === void 0) {
+    const buf = cachedTextEncoder.encode(arg);
+    const ptr2 = malloc(buf.length, 1) >>> 0;
+    getUint8Memory0().subarray(ptr2, ptr2 + buf.length).set(buf);
+    WASM_VECTOR_LEN = buf.length;
+    return ptr2;
+  }
+  let len = arg.length;
+  let ptr = malloc(len, 1) >>> 0;
+  const mem = getUint8Memory0();
+  let offset = 0;
+  for (; offset < len; offset++) {
+    const code = arg.charCodeAt(offset);
+    if (code > 127)
+      break;
+    mem[ptr + offset] = code;
+  }
+  if (offset !== len) {
+    if (offset !== 0) {
+      arg = arg.slice(offset);
+    }
+    ptr = realloc(ptr, len, len = offset + arg.length * 3, 1) >>> 0;
+    const view = getUint8Memory0().subarray(ptr + offset, ptr + len);
+    const ret2 = encodeString(arg, view);
+    offset += ret2.written;
+    ptr = realloc(ptr, len, offset, 1) >>> 0;
+  }
+  WASM_VECTOR_LEN = offset;
+  return ptr;
+}
+function isLikeNone(x) {
+  return x === void 0 || x === null;
+}
+function getInt32Memory0() {
+  if (cachedInt32Memory0 === null || cachedInt32Memory0.byteLength === 0) {
+    cachedInt32Memory0 = new Int32Array(wasm.memory.buffer);
+  }
+  return cachedInt32Memory0;
+}
+function getStringFromWasm0(ptr, len) {
+  ptr = ptr >>> 0;
+  return cachedTextDecoder.decode(getUint8Memory0().subarray(ptr, ptr + len));
+}
+function _assertClass(instance, klass) {
+  if (!(instance instanceof klass)) {
+    throw new Error(`expected instance of ${klass.name}`);
+  }
+  return instance.ptr;
+}
+function handleError(f, args) {
+  try {
+    return f.apply(this, args);
+  } catch (e2) {
+    wasm.__wbindgen_exn_store(addHeapObject(e2));
+  }
+}
+async function __wbg_load(module, imports) {
+  if (typeof Response === "function" && module instanceof Response) {
+    if (typeof WebAssembly.instantiateStreaming === "function") {
+      try {
+        return await WebAssembly.instantiateStreaming(module, imports);
+      } catch (e2) {
+        if (module.headers.get("Content-Type") != "application/wasm") {
+          console.warn("`WebAssembly.instantiateStreaming` failed because your server does not serve wasm with `application/wasm` MIME type. Falling back to `WebAssembly.instantiate` which is slower. Original error:\n", e2);
+        } else {
+          throw e2;
+        }
+      }
+    }
+    const bytes = await module.arrayBuffer();
+    return await WebAssembly.instantiate(bytes, imports);
+  } else {
+    const instance = await WebAssembly.instantiate(module, imports);
+    if (instance instanceof WebAssembly.Instance) {
+      return { instance, module };
+    } else {
+      return instance;
+    }
+  }
+}
+function __wbg_get_imports() {
+  const imports = {};
+  imports.wbg = {};
+  imports.wbg.__wbg_new_28c511d9baebfa89 = function(arg0, arg1) {
+    const ret2 = new Error(getStringFromWasm0(arg0, arg1));
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbindgen_memory = function() {
+    const ret2 = wasm.memory;
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbg_buffer_12d079cc21e14bdb = function(arg0) {
+    const ret2 = getObject(arg0).buffer;
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbg_newwithbyteoffsetandlength_aa4a17c33a06e5cb = function(arg0, arg1, arg2) {
+    const ret2 = new Uint8Array(getObject(arg0), arg1 >>> 0, arg2 >>> 0);
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbindgen_object_drop_ref = function(arg0) {
+    takeObject(arg0);
+  };
+  imports.wbg.__wbg_new_63b92bc8671ed464 = function(arg0) {
+    const ret2 = new Uint8Array(getObject(arg0));
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbg_values_839f3396d5aac002 = function(arg0) {
+    const ret2 = getObject(arg0).values();
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbg_next_196c84450b364254 = function() {
+    return handleError(function(arg0) {
+      const ret2 = getObject(arg0).next();
+      return addHeapObject(ret2);
+    }, arguments);
+  };
+  imports.wbg.__wbg_done_298b57d23c0fc80c = function(arg0) {
+    const ret2 = getObject(arg0).done;
+    return ret2;
+  };
+  imports.wbg.__wbg_value_d93c65011f51a456 = function(arg0) {
+    const ret2 = getObject(arg0).value;
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbg_instanceof_Uint8Array_2b3bbecd033d19f6 = function(arg0) {
+    let result;
+    try {
+      result = getObject(arg0) instanceof Uint8Array;
+    } catch (_) {
+      result = false;
+    }
+    const ret2 = result;
+    return ret2;
+  };
+  imports.wbg.__wbindgen_string_get = function(arg0, arg1) {
+    const obj = getObject(arg1);
+    const ret2 = typeof obj === "string" ? obj : void 0;
+    var ptr1 = isLikeNone(ret2) ? 0 : passStringToWasm0(ret2, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    getInt32Memory0()[arg0 / 4 + 1] = len1;
+    getInt32Memory0()[arg0 / 4 + 0] = ptr1;
+  };
+  imports.wbg.__wbg_new_16b304a2cfa7ff4a = function() {
+    const ret2 = new Array();
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbindgen_string_new = function(arg0, arg1) {
+    const ret2 = getStringFromWasm0(arg0, arg1);
+    return addHeapObject(ret2);
+  };
+  imports.wbg.__wbg_push_a5b05aedc7234f9f = function(arg0, arg1) {
+    const ret2 = getObject(arg0).push(getObject(arg1));
+    return ret2;
+  };
+  imports.wbg.__wbg_length_c20a40f15020d68a = function(arg0) {
+    const ret2 = getObject(arg0).length;
+    return ret2;
+  };
+  imports.wbg.__wbg_set_a47bac70306a19a7 = function(arg0, arg1, arg2) {
+    getObject(arg0).set(getObject(arg1), arg2 >>> 0);
+  };
+  imports.wbg.__wbindgen_throw = function(arg0, arg1) {
+    throw new Error(getStringFromWasm0(arg0, arg1));
+  };
+  return imports;
+}
+function __wbg_init_memory(imports, maybe_memory) {
+}
+function __wbg_finalize_init(instance, module) {
+  wasm = instance.exports;
+  __wbg_init.__wbindgen_wasm_module = module;
+  cachedInt32Memory0 = null;
+  cachedUint8Memory0 = null;
+  return wasm;
+}
+async function __wbg_init(input2) {
+  if (wasm !== void 0)
+    return wasm;
+  if (typeof input2 === "undefined") {
+    input2 = new URL("index_bg.wasm", void 0);
+  }
+  const imports = __wbg_get_imports();
+  if (typeof input2 === "string" || typeof Request === "function" && input2 instanceof Request || typeof URL === "function" && input2 instanceof URL) {
+    input2 = fetch(input2);
+  }
+  __wbg_init_memory(imports);
+  const { instance, module } = await __wbg_load(await input2, imports);
+  return __wbg_finalize_init(instance, module);
+}
+function isCustomFontsOptions(value) {
+  return Object.prototype.hasOwnProperty.call(value, "fontBuffers");
+}
+var wasm, heap, heap_next, WASM_VECTOR_LEN, cachedUint8Memory0, cachedTextEncoder, encodeString, cachedInt32Memory0, cachedTextDecoder, BBoxFinalization, BBox, RenderedImageFinalization, RenderedImage, ResvgFinalization, Resvg, dist_default, initialized, initWasm, Resvg2;
+var init_resvg_wasm = __esm({
+  "node_modules/@resvg/resvg-wasm/index.mjs"() {
+    heap = new Array(128).fill(void 0);
+    heap.push(void 0, null, true, false);
+    heap_next = heap.length;
+    WASM_VECTOR_LEN = 0;
+    cachedUint8Memory0 = null;
+    cachedTextEncoder = typeof TextEncoder !== "undefined" ? new TextEncoder("utf-8") : { encode: () => {
+      throw Error("TextEncoder not available");
+    } };
+    encodeString = typeof cachedTextEncoder.encodeInto === "function" ? function(arg, view) {
+      return cachedTextEncoder.encodeInto(arg, view);
+    } : function(arg, view) {
+      const buf = cachedTextEncoder.encode(arg);
+      view.set(buf);
+      return {
+        read: arg.length,
+        written: buf.length
+      };
+    };
+    cachedInt32Memory0 = null;
+    cachedTextDecoder = typeof TextDecoder !== "undefined" ? new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }) : { decode: () => {
+      throw Error("TextDecoder not available");
+    } };
+    if (typeof TextDecoder !== "undefined") {
+      cachedTextDecoder.decode();
+    }
+    BBoxFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+    }, unregister: () => {
+    } } : new FinalizationRegistry((ptr) => wasm.__wbg_bbox_free(ptr >>> 0));
+    BBox = class _BBox {
+      static __wrap(ptr) {
+        ptr = ptr >>> 0;
+        const obj = Object.create(_BBox.prototype);
+        obj.__wbg_ptr = ptr;
+        BBoxFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+      }
+      __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        BBoxFinalization.unregister(this);
+        return ptr;
+      }
+      free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_bbox_free(ptr);
+      }
+      /**
+      * @returns {number}
+      */
+      get x() {
+        const ret2 = wasm.__wbg_get_bbox_x(this.__wbg_ptr);
+        return ret2;
+      }
+      /**
+      * @param {number} arg0
+      */
+      set x(arg0) {
+        wasm.__wbg_set_bbox_x(this.__wbg_ptr, arg0);
+      }
+      /**
+      * @returns {number}
+      */
+      get y() {
+        const ret2 = wasm.__wbg_get_bbox_y(this.__wbg_ptr);
+        return ret2;
+      }
+      /**
+      * @param {number} arg0
+      */
+      set y(arg0) {
+        wasm.__wbg_set_bbox_y(this.__wbg_ptr, arg0);
+      }
+      /**
+      * @returns {number}
+      */
+      get width() {
+        const ret2 = wasm.__wbg_get_bbox_width(this.__wbg_ptr);
+        return ret2;
+      }
+      /**
+      * @param {number} arg0
+      */
+      set width(arg0) {
+        wasm.__wbg_set_bbox_width(this.__wbg_ptr, arg0);
+      }
+      /**
+      * @returns {number}
+      */
+      get height() {
+        const ret2 = wasm.__wbg_get_bbox_height(this.__wbg_ptr);
+        return ret2;
+      }
+      /**
+      * @param {number} arg0
+      */
+      set height(arg0) {
+        wasm.__wbg_set_bbox_height(this.__wbg_ptr, arg0);
+      }
+    };
+    RenderedImageFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+    }, unregister: () => {
+    } } : new FinalizationRegistry((ptr) => wasm.__wbg_renderedimage_free(ptr >>> 0));
+    RenderedImage = class _RenderedImage {
+      static __wrap(ptr) {
+        ptr = ptr >>> 0;
+        const obj = Object.create(_RenderedImage.prototype);
+        obj.__wbg_ptr = ptr;
+        RenderedImageFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+      }
+      __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        RenderedImageFinalization.unregister(this);
+        return ptr;
+      }
+      free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_renderedimage_free(ptr);
+      }
+      /**
+      * Get the PNG width
+      * @returns {number}
+      */
+      get width() {
+        const ret2 = wasm.renderedimage_width(this.__wbg_ptr);
+        return ret2 >>> 0;
+      }
+      /**
+      * Get the PNG height
+      * @returns {number}
+      */
+      get height() {
+        const ret2 = wasm.renderedimage_height(this.__wbg_ptr);
+        return ret2 >>> 0;
+      }
+      /**
+      * Write the image data to Uint8Array
+      * @returns {Uint8Array}
+      */
+      asPng() {
+        try {
+          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+          wasm.renderedimage_asPng(retptr, this.__wbg_ptr);
+          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r1 = getInt32Memory0()[retptr / 4 + 1];
+          var r2 = getInt32Memory0()[retptr / 4 + 2];
+          if (r2) {
+            throw takeObject(r1);
+          }
+          return takeObject(r0);
+        } finally {
+          wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+      }
+      /**
+      * Get the RGBA pixels of the image
+      * @returns {Uint8Array}
+      */
+      get pixels() {
+        const ret2 = wasm.renderedimage_pixels(this.__wbg_ptr);
+        return takeObject(ret2);
+      }
+    };
+    ResvgFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+    }, unregister: () => {
+    } } : new FinalizationRegistry((ptr) => wasm.__wbg_resvg_free(ptr >>> 0));
+    Resvg = class {
+      __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ResvgFinalization.unregister(this);
+        return ptr;
+      }
+      free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_resvg_free(ptr);
+      }
+      /**
+      * @param {Uint8Array | string} svg
+      * @param {string | undefined} [options]
+      * @param {Array<any> | undefined} [custom_font_buffers]
+      */
+      constructor(svg, options, custom_font_buffers) {
+        try {
+          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+          var ptr0 = isLikeNone(options) ? 0 : passStringToWasm0(options, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+          var len0 = WASM_VECTOR_LEN;
+          wasm.resvg_new(retptr, addHeapObject(svg), ptr0, len0, isLikeNone(custom_font_buffers) ? 0 : addHeapObject(custom_font_buffers));
+          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r1 = getInt32Memory0()[retptr / 4 + 1];
+          var r2 = getInt32Memory0()[retptr / 4 + 2];
+          if (r2) {
+            throw takeObject(r1);
+          }
+          this.__wbg_ptr = r0 >>> 0;
+          return this;
+        } finally {
+          wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+      }
+      /**
+      * Get the SVG width
+      * @returns {number}
+      */
+      get width() {
+        const ret2 = wasm.resvg_width(this.__wbg_ptr);
+        return ret2;
+      }
+      /**
+      * Get the SVG height
+      * @returns {number}
+      */
+      get height() {
+        const ret2 = wasm.resvg_height(this.__wbg_ptr);
+        return ret2;
+      }
+      /**
+      * Renders an SVG in Wasm
+      * @returns {RenderedImage}
+      */
+      render() {
+        try {
+          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+          wasm.resvg_render(retptr, this.__wbg_ptr);
+          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r1 = getInt32Memory0()[retptr / 4 + 1];
+          var r2 = getInt32Memory0()[retptr / 4 + 2];
+          if (r2) {
+            throw takeObject(r1);
+          }
+          return RenderedImage.__wrap(r0);
+        } finally {
+          wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+      }
+      /**
+      * Output usvg-simplified SVG string
+      * @returns {string}
+      */
+      toString() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+          wasm.resvg_toString(retptr, this.__wbg_ptr);
+          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r1 = getInt32Memory0()[retptr / 4 + 1];
+          deferred1_0 = r0;
+          deferred1_1 = r1;
+          return getStringFromWasm0(r0, r1);
+        } finally {
+          wasm.__wbindgen_add_to_stack_pointer(16);
+          wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+      }
+      /**
+      * Calculate a maximum bounding box of all visible elements in this SVG.
+      *
+      * Note: path bounding box are approx values.
+      * @returns {BBox | undefined}
+      */
+      innerBBox() {
+        const ret2 = wasm.resvg_innerBBox(this.__wbg_ptr);
+        return ret2 === 0 ? void 0 : BBox.__wrap(ret2);
+      }
+      /**
+      * Calculate a maximum bounding box of all visible elements in this SVG.
+      * This will first apply transform.
+      * Similar to `SVGGraphicsElement.getBBox()` DOM API.
+      * @returns {BBox | undefined}
+      */
+      getBBox() {
+        const ret2 = wasm.resvg_getBBox(this.__wbg_ptr);
+        return ret2 === 0 ? void 0 : BBox.__wrap(ret2);
+      }
+      /**
+      * Use a given `BBox` to crop the svg. Currently this method simply changes
+      * the viewbox/size of the svg and do not move the elements for simplicity
+      * @param {BBox} bbox
+      */
+      cropByBBox(bbox) {
+        _assertClass(bbox, BBox);
+        wasm.resvg_cropByBBox(this.__wbg_ptr, bbox.__wbg_ptr);
+      }
+      /**
+      * @returns {Array<any>}
+      */
+      imagesToResolve() {
+        try {
+          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+          wasm.resvg_imagesToResolve(retptr, this.__wbg_ptr);
+          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r1 = getInt32Memory0()[retptr / 4 + 1];
+          var r2 = getInt32Memory0()[retptr / 4 + 2];
+          if (r2) {
+            throw takeObject(r1);
+          }
+          return takeObject(r0);
+        } finally {
+          wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+      }
+      /**
+      * @param {string} href
+      * @param {Uint8Array} buffer
+      */
+      resolveImage(href, buffer) {
+        try {
+          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+          const ptr0 = passStringToWasm0(href, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+          const len0 = WASM_VECTOR_LEN;
+          wasm.resvg_resolveImage(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(buffer));
+          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r1 = getInt32Memory0()[retptr / 4 + 1];
+          if (r1) {
+            throw takeObject(r0);
+          }
+        } finally {
+          wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+      }
+    };
+    dist_default = __wbg_init;
+    initialized = false;
+    initWasm = async (module_or_path) => {
+      if (initialized) {
+        throw new Error("Already initialized. The `initWasm()` function can be used only once.");
+      }
+      await dist_default(await module_or_path);
+      initialized = true;
+    };
+    Resvg2 = class extends Resvg {
+      /**
+       * @param {Uint8Array | string} svg
+       * @param {ResvgRenderOptions | undefined} options
+       */
+      constructor(svg, options) {
+        if (!initialized)
+          throw new Error("Wasm has not been initialized. Call `initWasm()` function.");
+        const font = options?.font;
+        if (!!font && isCustomFontsOptions(font)) {
+          const serializableOptions = {
+            ...options,
+            font: {
+              ...font,
+              fontBuffers: void 0
+            }
+          };
+          super(svg, JSON.stringify(serializableOptions), font.fontBuffers);
+        } else {
+          super(svg, JSON.stringify(options));
+        }
+      }
+    };
   }
 });
 
@@ -8534,594 +9122,6 @@ var require_lib2 = __commonJS({
   }
 });
 
-// node_modules/@resvg/resvg-wasm/index.mjs
-var resvg_wasm_exports = {};
-__export(resvg_wasm_exports, {
-  Resvg: () => Resvg2,
-  initWasm: () => initWasm
-});
-function addHeapObject(obj) {
-  if (heap_next === heap.length)
-    heap.push(heap.length + 1);
-  const idx = heap_next;
-  heap_next = heap[idx];
-  heap[idx] = obj;
-  return idx;
-}
-function getObject(idx) {
-  return heap[idx];
-}
-function dropObject(idx) {
-  if (idx < 132)
-    return;
-  heap[idx] = heap_next;
-  heap_next = idx;
-}
-function takeObject(idx) {
-  const ret2 = getObject(idx);
-  dropObject(idx);
-  return ret2;
-}
-function getUint8Memory0() {
-  if (cachedUint8Memory0 === null || cachedUint8Memory0.byteLength === 0) {
-    cachedUint8Memory0 = new Uint8Array(wasm.memory.buffer);
-  }
-  return cachedUint8Memory0;
-}
-function passStringToWasm0(arg, malloc, realloc) {
-  if (realloc === void 0) {
-    const buf = cachedTextEncoder.encode(arg);
-    const ptr2 = malloc(buf.length, 1) >>> 0;
-    getUint8Memory0().subarray(ptr2, ptr2 + buf.length).set(buf);
-    WASM_VECTOR_LEN = buf.length;
-    return ptr2;
-  }
-  let len = arg.length;
-  let ptr = malloc(len, 1) >>> 0;
-  const mem = getUint8Memory0();
-  let offset = 0;
-  for (; offset < len; offset++) {
-    const code = arg.charCodeAt(offset);
-    if (code > 127)
-      break;
-    mem[ptr + offset] = code;
-  }
-  if (offset !== len) {
-    if (offset !== 0) {
-      arg = arg.slice(offset);
-    }
-    ptr = realloc(ptr, len, len = offset + arg.length * 3, 1) >>> 0;
-    const view = getUint8Memory0().subarray(ptr + offset, ptr + len);
-    const ret2 = encodeString(arg, view);
-    offset += ret2.written;
-    ptr = realloc(ptr, len, offset, 1) >>> 0;
-  }
-  WASM_VECTOR_LEN = offset;
-  return ptr;
-}
-function isLikeNone(x) {
-  return x === void 0 || x === null;
-}
-function getInt32Memory0() {
-  if (cachedInt32Memory0 === null || cachedInt32Memory0.byteLength === 0) {
-    cachedInt32Memory0 = new Int32Array(wasm.memory.buffer);
-  }
-  return cachedInt32Memory0;
-}
-function getStringFromWasm0(ptr, len) {
-  ptr = ptr >>> 0;
-  return cachedTextDecoder.decode(getUint8Memory0().subarray(ptr, ptr + len));
-}
-function _assertClass(instance, klass) {
-  if (!(instance instanceof klass)) {
-    throw new Error(`expected instance of ${klass.name}`);
-  }
-  return instance.ptr;
-}
-function handleError(f, args) {
-  try {
-    return f.apply(this, args);
-  } catch (e2) {
-    wasm.__wbindgen_exn_store(addHeapObject(e2));
-  }
-}
-async function __wbg_load(module, imports) {
-  if (typeof Response === "function" && module instanceof Response) {
-    if (typeof WebAssembly.instantiateStreaming === "function") {
-      try {
-        return await WebAssembly.instantiateStreaming(module, imports);
-      } catch (e2) {
-        if (module.headers.get("Content-Type") != "application/wasm") {
-          console.warn("`WebAssembly.instantiateStreaming` failed because your server does not serve wasm with `application/wasm` MIME type. Falling back to `WebAssembly.instantiate` which is slower. Original error:\n", e2);
-        } else {
-          throw e2;
-        }
-      }
-    }
-    const bytes = await module.arrayBuffer();
-    return await WebAssembly.instantiate(bytes, imports);
-  } else {
-    const instance = await WebAssembly.instantiate(module, imports);
-    if (instance instanceof WebAssembly.Instance) {
-      return { instance, module };
-    } else {
-      return instance;
-    }
-  }
-}
-function __wbg_get_imports() {
-  const imports = {};
-  imports.wbg = {};
-  imports.wbg.__wbg_new_28c511d9baebfa89 = function(arg0, arg1) {
-    const ret2 = new Error(getStringFromWasm0(arg0, arg1));
-    return addHeapObject(ret2);
-  };
-  imports.wbg.__wbindgen_memory = function() {
-    const ret2 = wasm.memory;
-    return addHeapObject(ret2);
-  };
-  imports.wbg.__wbg_buffer_12d079cc21e14bdb = function(arg0) {
-    const ret2 = getObject(arg0).buffer;
-    return addHeapObject(ret2);
-  };
-  imports.wbg.__wbg_newwithbyteoffsetandlength_aa4a17c33a06e5cb = function(arg0, arg1, arg2) {
-    const ret2 = new Uint8Array(getObject(arg0), arg1 >>> 0, arg2 >>> 0);
-    return addHeapObject(ret2);
-  };
-  imports.wbg.__wbindgen_object_drop_ref = function(arg0) {
-    takeObject(arg0);
-  };
-  imports.wbg.__wbg_new_63b92bc8671ed464 = function(arg0) {
-    const ret2 = new Uint8Array(getObject(arg0));
-    return addHeapObject(ret2);
-  };
-  imports.wbg.__wbg_values_839f3396d5aac002 = function(arg0) {
-    const ret2 = getObject(arg0).values();
-    return addHeapObject(ret2);
-  };
-  imports.wbg.__wbg_next_196c84450b364254 = function() {
-    return handleError(function(arg0) {
-      const ret2 = getObject(arg0).next();
-      return addHeapObject(ret2);
-    }, arguments);
-  };
-  imports.wbg.__wbg_done_298b57d23c0fc80c = function(arg0) {
-    const ret2 = getObject(arg0).done;
-    return ret2;
-  };
-  imports.wbg.__wbg_value_d93c65011f51a456 = function(arg0) {
-    const ret2 = getObject(arg0).value;
-    return addHeapObject(ret2);
-  };
-  imports.wbg.__wbg_instanceof_Uint8Array_2b3bbecd033d19f6 = function(arg0) {
-    let result;
-    try {
-      result = getObject(arg0) instanceof Uint8Array;
-    } catch (_) {
-      result = false;
-    }
-    const ret2 = result;
-    return ret2;
-  };
-  imports.wbg.__wbindgen_string_get = function(arg0, arg1) {
-    const obj = getObject(arg1);
-    const ret2 = typeof obj === "string" ? obj : void 0;
-    var ptr1 = isLikeNone(ret2) ? 0 : passStringToWasm0(ret2, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len1 = WASM_VECTOR_LEN;
-    getInt32Memory0()[arg0 / 4 + 1] = len1;
-    getInt32Memory0()[arg0 / 4 + 0] = ptr1;
-  };
-  imports.wbg.__wbg_new_16b304a2cfa7ff4a = function() {
-    const ret2 = new Array();
-    return addHeapObject(ret2);
-  };
-  imports.wbg.__wbindgen_string_new = function(arg0, arg1) {
-    const ret2 = getStringFromWasm0(arg0, arg1);
-    return addHeapObject(ret2);
-  };
-  imports.wbg.__wbg_push_a5b05aedc7234f9f = function(arg0, arg1) {
-    const ret2 = getObject(arg0).push(getObject(arg1));
-    return ret2;
-  };
-  imports.wbg.__wbg_length_c20a40f15020d68a = function(arg0) {
-    const ret2 = getObject(arg0).length;
-    return ret2;
-  };
-  imports.wbg.__wbg_set_a47bac70306a19a7 = function(arg0, arg1, arg2) {
-    getObject(arg0).set(getObject(arg1), arg2 >>> 0);
-  };
-  imports.wbg.__wbindgen_throw = function(arg0, arg1) {
-    throw new Error(getStringFromWasm0(arg0, arg1));
-  };
-  return imports;
-}
-function __wbg_init_memory(imports, maybe_memory) {
-}
-function __wbg_finalize_init(instance, module) {
-  wasm = instance.exports;
-  __wbg_init.__wbindgen_wasm_module = module;
-  cachedInt32Memory0 = null;
-  cachedUint8Memory0 = null;
-  return wasm;
-}
-async function __wbg_init(input2) {
-  if (wasm !== void 0)
-    return wasm;
-  if (typeof input2 === "undefined") {
-    input2 = new URL("index_bg.wasm", void 0);
-  }
-  const imports = __wbg_get_imports();
-  if (typeof input2 === "string" || typeof Request === "function" && input2 instanceof Request || typeof URL === "function" && input2 instanceof URL) {
-    input2 = fetch(input2);
-  }
-  __wbg_init_memory(imports);
-  const { instance, module } = await __wbg_load(await input2, imports);
-  return __wbg_finalize_init(instance, module);
-}
-function isCustomFontsOptions(value) {
-  return Object.prototype.hasOwnProperty.call(value, "fontBuffers");
-}
-var wasm, heap, heap_next, WASM_VECTOR_LEN, cachedUint8Memory0, cachedTextEncoder, encodeString, cachedInt32Memory0, cachedTextDecoder, BBoxFinalization, BBox, RenderedImageFinalization, RenderedImage, ResvgFinalization, Resvg, dist_default, initialized, initWasm, Resvg2;
-var init_resvg_wasm = __esm({
-  "node_modules/@resvg/resvg-wasm/index.mjs"() {
-    heap = new Array(128).fill(void 0);
-    heap.push(void 0, null, true, false);
-    heap_next = heap.length;
-    WASM_VECTOR_LEN = 0;
-    cachedUint8Memory0 = null;
-    cachedTextEncoder = typeof TextEncoder !== "undefined" ? new TextEncoder("utf-8") : { encode: () => {
-      throw Error("TextEncoder not available");
-    } };
-    encodeString = typeof cachedTextEncoder.encodeInto === "function" ? function(arg, view) {
-      return cachedTextEncoder.encodeInto(arg, view);
-    } : function(arg, view) {
-      const buf = cachedTextEncoder.encode(arg);
-      view.set(buf);
-      return {
-        read: arg.length,
-        written: buf.length
-      };
-    };
-    cachedInt32Memory0 = null;
-    cachedTextDecoder = typeof TextDecoder !== "undefined" ? new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }) : { decode: () => {
-      throw Error("TextDecoder not available");
-    } };
-    if (typeof TextDecoder !== "undefined") {
-      cachedTextDecoder.decode();
-    }
-    BBoxFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
-    }, unregister: () => {
-    } } : new FinalizationRegistry((ptr) => wasm.__wbg_bbox_free(ptr >>> 0));
-    BBox = class _BBox {
-      static __wrap(ptr) {
-        ptr = ptr >>> 0;
-        const obj = Object.create(_BBox.prototype);
-        obj.__wbg_ptr = ptr;
-        BBoxFinalization.register(obj, obj.__wbg_ptr, obj);
-        return obj;
-      }
-      __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        BBoxFinalization.unregister(this);
-        return ptr;
-      }
-      free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_bbox_free(ptr);
-      }
-      /**
-      * @returns {number}
-      */
-      get x() {
-        const ret2 = wasm.__wbg_get_bbox_x(this.__wbg_ptr);
-        return ret2;
-      }
-      /**
-      * @param {number} arg0
-      */
-      set x(arg0) {
-        wasm.__wbg_set_bbox_x(this.__wbg_ptr, arg0);
-      }
-      /**
-      * @returns {number}
-      */
-      get y() {
-        const ret2 = wasm.__wbg_get_bbox_y(this.__wbg_ptr);
-        return ret2;
-      }
-      /**
-      * @param {number} arg0
-      */
-      set y(arg0) {
-        wasm.__wbg_set_bbox_y(this.__wbg_ptr, arg0);
-      }
-      /**
-      * @returns {number}
-      */
-      get width() {
-        const ret2 = wasm.__wbg_get_bbox_width(this.__wbg_ptr);
-        return ret2;
-      }
-      /**
-      * @param {number} arg0
-      */
-      set width(arg0) {
-        wasm.__wbg_set_bbox_width(this.__wbg_ptr, arg0);
-      }
-      /**
-      * @returns {number}
-      */
-      get height() {
-        const ret2 = wasm.__wbg_get_bbox_height(this.__wbg_ptr);
-        return ret2;
-      }
-      /**
-      * @param {number} arg0
-      */
-      set height(arg0) {
-        wasm.__wbg_set_bbox_height(this.__wbg_ptr, arg0);
-      }
-    };
-    RenderedImageFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
-    }, unregister: () => {
-    } } : new FinalizationRegistry((ptr) => wasm.__wbg_renderedimage_free(ptr >>> 0));
-    RenderedImage = class _RenderedImage {
-      static __wrap(ptr) {
-        ptr = ptr >>> 0;
-        const obj = Object.create(_RenderedImage.prototype);
-        obj.__wbg_ptr = ptr;
-        RenderedImageFinalization.register(obj, obj.__wbg_ptr, obj);
-        return obj;
-      }
-      __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        RenderedImageFinalization.unregister(this);
-        return ptr;
-      }
-      free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_renderedimage_free(ptr);
-      }
-      /**
-      * Get the PNG width
-      * @returns {number}
-      */
-      get width() {
-        const ret2 = wasm.renderedimage_width(this.__wbg_ptr);
-        return ret2 >>> 0;
-      }
-      /**
-      * Get the PNG height
-      * @returns {number}
-      */
-      get height() {
-        const ret2 = wasm.renderedimage_height(this.__wbg_ptr);
-        return ret2 >>> 0;
-      }
-      /**
-      * Write the image data to Uint8Array
-      * @returns {Uint8Array}
-      */
-      asPng() {
-        try {
-          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-          wasm.renderedimage_asPng(retptr, this.__wbg_ptr);
-          var r0 = getInt32Memory0()[retptr / 4 + 0];
-          var r1 = getInt32Memory0()[retptr / 4 + 1];
-          var r2 = getInt32Memory0()[retptr / 4 + 2];
-          if (r2) {
-            throw takeObject(r1);
-          }
-          return takeObject(r0);
-        } finally {
-          wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-      }
-      /**
-      * Get the RGBA pixels of the image
-      * @returns {Uint8Array}
-      */
-      get pixels() {
-        const ret2 = wasm.renderedimage_pixels(this.__wbg_ptr);
-        return takeObject(ret2);
-      }
-    };
-    ResvgFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
-    }, unregister: () => {
-    } } : new FinalizationRegistry((ptr) => wasm.__wbg_resvg_free(ptr >>> 0));
-    Resvg = class {
-      __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        ResvgFinalization.unregister(this);
-        return ptr;
-      }
-      free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_resvg_free(ptr);
-      }
-      /**
-      * @param {Uint8Array | string} svg
-      * @param {string | undefined} [options]
-      * @param {Array<any> | undefined} [custom_font_buffers]
-      */
-      constructor(svg, options, custom_font_buffers) {
-        try {
-          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-          var ptr0 = isLikeNone(options) ? 0 : passStringToWasm0(options, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-          var len0 = WASM_VECTOR_LEN;
-          wasm.resvg_new(retptr, addHeapObject(svg), ptr0, len0, isLikeNone(custom_font_buffers) ? 0 : addHeapObject(custom_font_buffers));
-          var r0 = getInt32Memory0()[retptr / 4 + 0];
-          var r1 = getInt32Memory0()[retptr / 4 + 1];
-          var r2 = getInt32Memory0()[retptr / 4 + 2];
-          if (r2) {
-            throw takeObject(r1);
-          }
-          this.__wbg_ptr = r0 >>> 0;
-          return this;
-        } finally {
-          wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-      }
-      /**
-      * Get the SVG width
-      * @returns {number}
-      */
-      get width() {
-        const ret2 = wasm.resvg_width(this.__wbg_ptr);
-        return ret2;
-      }
-      /**
-      * Get the SVG height
-      * @returns {number}
-      */
-      get height() {
-        const ret2 = wasm.resvg_height(this.__wbg_ptr);
-        return ret2;
-      }
-      /**
-      * Renders an SVG in Wasm
-      * @returns {RenderedImage}
-      */
-      render() {
-        try {
-          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-          wasm.resvg_render(retptr, this.__wbg_ptr);
-          var r0 = getInt32Memory0()[retptr / 4 + 0];
-          var r1 = getInt32Memory0()[retptr / 4 + 1];
-          var r2 = getInt32Memory0()[retptr / 4 + 2];
-          if (r2) {
-            throw takeObject(r1);
-          }
-          return RenderedImage.__wrap(r0);
-        } finally {
-          wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-      }
-      /**
-      * Output usvg-simplified SVG string
-      * @returns {string}
-      */
-      toString() {
-        let deferred1_0;
-        let deferred1_1;
-        try {
-          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-          wasm.resvg_toString(retptr, this.__wbg_ptr);
-          var r0 = getInt32Memory0()[retptr / 4 + 0];
-          var r1 = getInt32Memory0()[retptr / 4 + 1];
-          deferred1_0 = r0;
-          deferred1_1 = r1;
-          return getStringFromWasm0(r0, r1);
-        } finally {
-          wasm.__wbindgen_add_to_stack_pointer(16);
-          wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
-        }
-      }
-      /**
-      * Calculate a maximum bounding box of all visible elements in this SVG.
-      *
-      * Note: path bounding box are approx values.
-      * @returns {BBox | undefined}
-      */
-      innerBBox() {
-        const ret2 = wasm.resvg_innerBBox(this.__wbg_ptr);
-        return ret2 === 0 ? void 0 : BBox.__wrap(ret2);
-      }
-      /**
-      * Calculate a maximum bounding box of all visible elements in this SVG.
-      * This will first apply transform.
-      * Similar to `SVGGraphicsElement.getBBox()` DOM API.
-      * @returns {BBox | undefined}
-      */
-      getBBox() {
-        const ret2 = wasm.resvg_getBBox(this.__wbg_ptr);
-        return ret2 === 0 ? void 0 : BBox.__wrap(ret2);
-      }
-      /**
-      * Use a given `BBox` to crop the svg. Currently this method simply changes
-      * the viewbox/size of the svg and do not move the elements for simplicity
-      * @param {BBox} bbox
-      */
-      cropByBBox(bbox) {
-        _assertClass(bbox, BBox);
-        wasm.resvg_cropByBBox(this.__wbg_ptr, bbox.__wbg_ptr);
-      }
-      /**
-      * @returns {Array<any>}
-      */
-      imagesToResolve() {
-        try {
-          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-          wasm.resvg_imagesToResolve(retptr, this.__wbg_ptr);
-          var r0 = getInt32Memory0()[retptr / 4 + 0];
-          var r1 = getInt32Memory0()[retptr / 4 + 1];
-          var r2 = getInt32Memory0()[retptr / 4 + 2];
-          if (r2) {
-            throw takeObject(r1);
-          }
-          return takeObject(r0);
-        } finally {
-          wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-      }
-      /**
-      * @param {string} href
-      * @param {Uint8Array} buffer
-      */
-      resolveImage(href, buffer) {
-        try {
-          const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-          const ptr0 = passStringToWasm0(href, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-          const len0 = WASM_VECTOR_LEN;
-          wasm.resvg_resolveImage(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(buffer));
-          var r0 = getInt32Memory0()[retptr / 4 + 0];
-          var r1 = getInt32Memory0()[retptr / 4 + 1];
-          if (r1) {
-            throw takeObject(r0);
-          }
-        } finally {
-          wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-      }
-    };
-    dist_default = __wbg_init;
-    initialized = false;
-    initWasm = async (module_or_path) => {
-      if (initialized) {
-        throw new Error("Already initialized. The `initWasm()` function can be used only once.");
-      }
-      await dist_default(await module_or_path);
-      initialized = true;
-    };
-    Resvg2 = class extends Resvg {
-      /**
-       * @param {Uint8Array | string} svg
-       * @param {ResvgRenderOptions | undefined} options
-       */
-      constructor(svg, options) {
-        if (!initialized)
-          throw new Error("Wasm has not been initialized. Call `initWasm()` function.");
-        const font = options?.font;
-        if (!!font && isCustomFontsOptions(font)) {
-          const serializableOptions = {
-            ...options,
-            font: {
-              ...font,
-              fontBuffers: void 0
-            }
-          };
-          super(svg, JSON.stringify(serializableOptions), font.fontBuffers);
-        } else {
-          super(svg, JSON.stringify(options));
-        }
-      }
-    };
-  }
-});
-
 // node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
   "node_modules/ajv/dist/compile/codegen/code.js"(exports) {
@@ -10606,8 +10606,8 @@ var require_dataType = __commonJS({
       return types2;
     }
     exports.getSchemaTypes = getSchemaTypes;
-    function getJSONTypes(ts) {
-      const types2 = Array.isArray(ts) ? ts : ts ? [ts] : [];
+    function getJSONTypes(ts2) {
+      const types2 = Array.isArray(ts2) ? ts2 : ts2 ? [ts2] : [];
       if (types2.every(rules_1.isJSONType))
         return types2;
       throw new Error("type must be JSONType or JSONType[]: " + types2.join(","));
@@ -11649,18 +11649,18 @@ var require_validate = __commonJS({
       });
       narrowSchemaTypes(it, types2);
     }
-    function checkMultipleTypes(it, ts) {
-      if (ts.length > 1 && !(ts.length === 2 && ts.includes("null"))) {
+    function checkMultipleTypes(it, ts2) {
+      if (ts2.length > 1 && !(ts2.length === 2 && ts2.includes("null"))) {
         strictTypesError(it, "use allowUnionTypes to allow union type keyword");
       }
     }
-    function checkKeywordTypes(it, ts) {
+    function checkKeywordTypes(it, ts2) {
       const rules = it.self.RULES.all;
       for (const keyword in rules) {
         const rule = rules[keyword];
         if (typeof rule == "object" && (0, applicability_1.shouldUseRule)(it.schema, rule)) {
           const { type } = rule.definition;
-          if (type.length && !type.some((t) => hasApplicableType(ts, t))) {
+          if (type.length && !type.some((t) => hasApplicableType(ts2, t))) {
             strictTypesError(it, `missing type "${type.join(",")}" for keyword "${keyword}"`);
           }
         }
@@ -11669,18 +11669,18 @@ var require_validate = __commonJS({
     function hasApplicableType(schTs, kwdT) {
       return schTs.includes(kwdT) || kwdT === "number" && schTs.includes("integer");
     }
-    function includesType(ts, t) {
-      return ts.includes(t) || t === "integer" && ts.includes("number");
+    function includesType(ts2, t) {
+      return ts2.includes(t) || t === "integer" && ts2.includes("number");
     }
     function narrowSchemaTypes(it, withTypes) {
-      const ts = [];
+      const ts2 = [];
       for (const t of it.dataTypes) {
         if (includesType(withTypes, t))
-          ts.push(t);
+          ts2.push(t);
         else if (withTypes.includes("integer") && t === "number")
-          ts.push("integer");
+          ts2.push("integer");
       }
-      it.dataTypes = ts;
+      it.dataTypes = ts2;
     }
     function strictTypesError(it, msg) {
       const schemaPath = it.schemaEnv.baseId + it.errSchemaPath;
@@ -12147,15 +12147,15 @@ var require_compile = __commonJS({
       var _a3;
       if (((_a3 = parsedRef.fragment) === null || _a3 === void 0 ? void 0 : _a3[0]) !== "/")
         return;
-      for (const part of parsedRef.fragment.slice(1).split("/")) {
+      for (const part2 of parsedRef.fragment.slice(1).split("/")) {
         if (typeof schema === "boolean")
           return;
-        const partSchema = schema[(0, util_1.unescapeFragment)(part)];
+        const partSchema = schema[(0, util_1.unescapeFragment)(part2)];
         if (partSchema === void 0)
           return;
         schema = partSchema;
         const schId = typeof schema === "object" && schema[this.opts.schemaId];
-        if (!PREVENT_SCOPE_CHANGE.has(part) && schId) {
+        if (!PREVENT_SCOPE_CHANGE.has(part2) && schId) {
           baseId = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, schId);
         }
       }
@@ -12295,15 +12295,15 @@ var require_utils3 = __commonJS({
       const parts = left.concat(right);
       let hextetCount = 0;
       for (let i = 0; i < parts.length; i++) {
-        const part = parts[i];
-        if (part === "") return void 0;
-        if (part.indexOf(".") !== -1) {
-          if (i !== parts.length - 1 || compression !== -1 && right.length === 0 || !isIPv4(part)) return void 0;
+        const part2 = parts[i];
+        if (part2 === "") return void 0;
+        if (part2.indexOf(".") !== -1) {
+          if (i !== parts.length - 1 || compression !== -1 && right.length === 0 || !isIPv4(part2)) return void 0;
           hextetCount += 2;
           continue;
         }
-        if (!isHextet(part)) return void 0;
-        parts[i] = parseInt(part, 16).toString(16);
+        if (!isHextet(part2)) return void 0;
+        parts[i] = parseInt(part2, 16).toString(16);
         hextetCount++;
       }
       if (compression === -1) {
@@ -20975,17 +20975,17 @@ var init_schemas = __esm({
     $ZodTemplateLiteral = /* @__PURE__ */ $constructor("$ZodTemplateLiteral", (inst, def) => {
       $ZodType.init(inst, def);
       const regexParts = [];
-      for (const part of def.parts) {
-        if (typeof part === "object" && part !== null) {
-          const source = partPattern(part);
+      for (const part2 of def.parts) {
+        if (typeof part2 === "object" && part2 !== null) {
+          const source = partPattern(part2);
           if (!source) {
-            throw new Error(`Invalid template literal part, no pattern found: ${[...part._zod.traits].shift()}`);
+            throw new Error(`Invalid template literal part, no pattern found: ${[...part2._zod.traits].shift()}`);
           }
           regexParts.push(cleanRegex(source));
-        } else if (part === null || primitiveTypes.has(typeof part)) {
-          regexParts.push(escapeRegex(`${part}`));
+        } else if (part2 === null || primitiveTypes.has(typeof part2)) {
+          regexParts.push(escapeRegex(`${part2}`));
         } else {
-          throw new Error(`Invalid template literal part: ${part}`);
+          throw new Error(`Invalid template literal part: ${part2}`);
         }
       }
       inst._zod.pattern = new RegExp(`^${regexParts.join("")}$`);
@@ -32412,11 +32412,11 @@ function foldObjects(members2) {
         continue;
       const parts = [];
       for (const other of objects) {
-        const part = other.properties?.[key] ?? undeclaredConstraint(other);
-        if (part === null || part === void 0)
+        const part2 = other.properties?.[key] ?? undeclaredConstraint(other);
+        if (part2 === null || part2 === void 0)
           continue;
-        if (!parts.some((seen) => JSON.stringify(seen) === JSON.stringify(part)))
-          parts.push(part);
+        if (!parts.some((seen) => JSON.stringify(seen) === JSON.stringify(part2)))
+          parts.push(part2);
       }
       const merged = parts.length === 1 ? parts[0] : foldObjects(parts) ?? { allOf: parts };
       assignProp(properties, key, merged);
@@ -40926,11 +40926,11 @@ function extractPathParams(routePattern, urlPath, isBracket) {
   const splitRegex = isBracket ? BRACKET_PARAM_REGEX : COLON_PARAM_REGEX;
   const parts = routePattern.split(splitRegex);
   const regexParts = [];
-  parts.forEach((part, i) => {
+  parts.forEach((part2, i) => {
     if (i % 2 === 0) {
-      regexParts.push(part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      regexParts.push(part2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     } else {
-      paramNames.push(part);
+      paramNames.push(part2);
       regexParts.push("([^/]+)");
     }
   });
@@ -41773,11 +41773,11 @@ function encodeCborMajorType(majorType, value) {
   return header;
 }
 function concatBytes(parts) {
-  const result = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  const result = new Uint8Array(parts.reduce((sum, part2) => sum + part2.length, 0));
   let offset = 0;
-  for (const part of parts) {
-    result.set(part, offset);
-    offset += part.length;
+  for (const part2 of parts) {
+    result.set(part2, offset);
+    offset += part2.length;
   }
   return result;
 }
@@ -42983,12 +42983,12 @@ function parseParameters(value) {
   let quoted = false;
   let escaped = false;
   function parseParameter(end) {
-    const part = trimOWS(str.slice(start, end));
-    const equals = part.indexOf("=");
+    const part2 = trimOWS(str.slice(start, end));
+    const equals = part2.indexOf("=");
     if (equals < 1) {
       return;
     }
-    const name = trimOWS(part.slice(0, equals));
+    const name = trimOWS(part2.slice(0, equals));
     if (!parameterNameRE.test(name)) {
       return;
     }
@@ -42996,7 +42996,7 @@ function parseParameters(value) {
     if (normalizedName === "__proto__" || normalizedName === "constructor" || normalizedName === "prototype") {
       return;
     }
-    const parameterValue = trimOWS(part.slice(equals + 1));
+    const parameterValue = trimOWS(part2.slice(equals + 1));
     parameters[normalizedName] = decodeQuotedString(parameterValue);
   }
   for (let i = 0; i < str.length; i++) {
@@ -53307,37 +53307,37 @@ var require_get_intrinsic = __commonJS({
         $spliceApply(parts, $concat([0, 1], alias));
       }
       for (var i = 1, isOwn = true; i < parts.length; i += 1) {
-        var part = parts[i];
-        var first = $strSlice(part, 0, 1);
-        var last = $strSlice(part, -1);
+        var part2 = parts[i];
+        var first = $strSlice(part2, 0, 1);
+        var last = $strSlice(part2, -1);
         if ((first === '"' || first === "'" || first === "`" || (last === '"' || last === "'" || last === "`")) && first !== last) {
           throw new $SyntaxError("property names with quotes must have matching quotes");
         }
-        if (part === "constructor" || !isOwn) {
+        if (part2 === "constructor" || !isOwn) {
           skipFurtherCaching = true;
         }
-        intrinsicBaseName += "." + part;
+        intrinsicBaseName += "." + part2;
         intrinsicRealName = "%" + intrinsicBaseName + "%";
         if (hasOwn(INTRINSICS, intrinsicRealName)) {
           value = INTRINSICS[intrinsicRealName];
         } else if (value != null) {
-          if (!(part in value)) {
+          if (!(part2 in value)) {
             if (!allowMissing) {
               throw new $TypeError("base intrinsic for " + name + " exists, but the property is not available.");
             }
             return void undefined2;
           }
           if ($gOPD && i + 1 >= parts.length) {
-            var desc = $gOPD(value, part);
+            var desc = $gOPD(value, part2);
             isOwn = !!desc;
             if (isOwn && "get" in desc && !("originalValue" in desc.get)) {
               value = desc.get;
             } else {
-              value = value[part];
+              value = value[part2];
             }
           } else {
-            isOwn = hasOwn(value, part);
-            value = value[part];
+            isOwn = hasOwn(value, part2);
+            value = value[part2];
           }
           if (isOwn && !skipFurtherCaching) {
             INTRINSICS[intrinsicRealName] = value;
@@ -56722,9 +56722,9 @@ var init_formDataToStream = __esm({
       const footerBytes = textEncoder.encode("--" + boundary + "--" + CRLF);
       let contentLength = footerBytes.byteLength;
       const parts = Array.from(form.entries()).map(([name, value]) => {
-        const part = new FormDataPart(name, value);
-        contentLength += part.size;
-        return part;
+        const part2 = new FormDataPart(name, value);
+        contentLength += part2.size;
+        return part2;
       });
       contentLength += boundaryBytes.byteLength * parts.length;
       contentLength = utils_default.toFiniteNumber(contentLength);
@@ -56737,9 +56737,9 @@ var init_formDataToStream = __esm({
       headersHandler && headersHandler(computedHeaders);
       return Readable.from(
         (async function* () {
-          for (const part of parts) {
+          for (const part2 of parts) {
             yield boundaryBytes;
-            yield* part.encode();
+            yield* part2.encode();
           }
           yield footerBytes;
         })()
@@ -57094,7 +57094,7 @@ var init_shouldBypassProxy = __esm({
     IPV4_OCTET_RE = /^(?:0|[1-9]\d{0,2})$/;
     ipv4ToBytes = (host) => {
       const parts = host.split(".");
-      return parts.length === 4 && parts.every((part) => IPV4_OCTET_RE.test(part) && Number(part) <= 255) ? parts.map(Number) : null;
+      return parts.length === 4 && parts.every((part2) => IPV4_OCTET_RE.test(part2) && Number(part2) <= 255) ? parts.map(Number) : null;
     };
     IPV6_GROUP_RE = /^[0-9a-f]{1,4}$/i;
     ipv6ToBytes = (host) => {
@@ -57516,7 +57516,7 @@ function isNodeNativeEnvProxySupported(nodeVersion = process.versions && process
   if (!nodeVersion) {
     return false;
   }
-  const [major, minor] = nodeVersion.split(".").map((part) => Number(part));
+  const [major, minor] = nodeVersion.split(".").map((part2) => Number(part2));
   if (!Number.isInteger(major) || !Number.isInteger(minor)) {
     return false;
   }
@@ -59553,8 +59553,8 @@ function formDataToBlob(form, Blob2, limit, limitError, boundary) {
     parts.push({ header, value, isString: isString2 });
   }
   const blobParts = [];
-  for (const part of parts) {
-    blobParts.push(part.header, part.isString ? normalizeLines(part.value) : part.value, CRLF2);
+  for (const part2 of parts) {
+    blobParts.push(part2.header, part2.isString ? normalizeLines(part2.value) : part2.value, CRLF2);
   }
   blobParts.push(footer);
   return new Blob2(blobParts, { type: "multipart/form-data; boundary=" + boundary });
@@ -63085,6 +63085,13 @@ var init_server2 = __esm({
 // src/api/server.ts
 import { timingSafeEqual as timingSafeEqual2 } from "node:crypto";
 
+// src/api/stockid.ts
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+// src/api/dex.ts
+init_esm();
+
 // src/config.ts
 var CHAIN_ID = 8453;
 var RPC_URL = process.env.BASE_RPC_URL || "https://mainnet.base.org";
@@ -63114,6 +63121,1876 @@ var LIMITS = {
   // extra multiplier samples per token to catch A→B→A changes
 };
 var SCHEMA_VERSION = "0.2";
+
+// src/lib/retry.ts
+async function retryOnce(fn, pauseMs = 250) {
+  try {
+    return await fn();
+  } catch {
+    await new Promise((r) => setTimeout(r, pauseMs + Math.floor(Math.random() * pauseMs)));
+    return fn();
+  }
+}
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
+// src/api/dex.ts
+var DEX_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.base.org";
+var MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
+var STATE_VIEW = "0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71";
+var UNI_V3_FACTORY = "0x33128a8fC17869897dcE68Ed026d694621f6FDfD";
+var WETH = "0x4200000000000000000000000000000000000006";
+var USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+var ETH_USD_POOL = "0xd0b53D9277642d899DF5C87A3966A349A798F224";
+var MIN_DEPTH_USD = 100;
+var THIN_DEPTH_USD = 1e3;
+var MAX_FEE_PPM = 1e4;
+var AGREE_PCT = 2;
+var BAND_PCT = 20;
+var MAX_DECIMALS = 36;
+var CACHE_MS = 8e3;
+var SQRT_102_MINUS_1 = Math.sqrt(1.02) - 1;
+var Q96 = 2n ** 96n;
+var ABI = parseAbi([
+  "function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])",
+  "function slot0() view returns (uint160, int24, uint16, uint16, uint16, uint8, bool)",
+  "function liquidity() view returns (uint128)",
+  "function fee() view returns (uint24)",
+  "function getReserves() view returns (uint256, uint256, uint256)",
+  "function decimals() view returns (uint8)",
+  "function balanceOf(address) view returns (uint256)",
+  "function getSlot0(bytes32) view returns (uint160, int24, uint24, uint24)",
+  "function getLiquidity(bytes32) view returns (uint128)",
+  "function getPool(address,address,uint24) view returns (address)",
+  "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)"
+]);
+var firstWord = (hex4) => BigInt("0x" + hex4.slice(2, 66));
+var publicRpc = (method, params) => retryOnce(() => rpcOnce(method, params));
+var rpcAt = (url3) => (method, params) => retryOnce(() => rpcOnceAt(url3, method, params));
+var rpcOnce = (method, params) => rpcOnceAt(DEX_RPC_URL, method, params);
+var rpcOnceAt = async (url3, method, params) => {
+  const r = await fetch(url3, { method: "POST", signal: AbortSignal.timeout(6e3), headers: { "content-type": "application/json", "user-agent": "Keldrin-API/0.6" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const j = await r.json();
+  if (j.error || j.result === void 0) throw new Error("rpc_unavailable");
+  return j.result;
+};
+async function multicall(rpc, calls, block) {
+  const data = encodeFunctionData({ abi: ABI, functionName: "aggregate3", args: [calls.map((c) => ({ target: c.target, allowFailure: true, callData: encodeFunctionData({ abi: ABI, functionName: c.fn, args: c.args ?? [] }) }))] });
+  const raw = await rpc("eth_call", [{ to: MULTICALL3, data }, "0x" + block.toString(16)]);
+  const res = decodeFunctionResult({ abi: ABI, functionName: "aggregate3", data: raw });
+  return res.map((r) => r.success && r.returnData !== "0x" ? r.returnData : null);
+}
+function priceFromSqrt(sqrtP, stockIsToken0, decStock, decQuote) {
+  const S = 10n ** 18n;
+  const sq = sqrtP * sqrtP;
+  const shift = decStock - decQuote;
+  const up = shift >= 0 ? 10n ** BigInt(shift) : 1n;
+  const down = shift < 0 ? 10n ** BigInt(-shift) : 1n;
+  const v = stockIsToken0 ? sq * S * up / (2n ** 192n * down) : 2n ** 192n * S * up / (sq * down);
+  return fmt18(v);
+}
+function fmt18(v) {
+  const s = v.toString().padStart(19, "0");
+  const f = s.slice(-18).replace(/0+$/, "");
+  return s.slice(0, -18) + (f ? "." + f : "");
+}
+function depth2pctConcentrated(L, sqrtP, stockIsToken0, decQuote) {
+  if (L === 0n || sqrtP === 0n) return 0;
+  const raw = stockIsToken0 ? Number(L) * Number(sqrtP) * SQRT_102_MINUS_1 / Number(Q96) : Number(L) * Number(Q96) * SQRT_102_MINUS_1 / Number(sqrtP);
+  return raw / 10 ** decQuote;
+}
+function selectMain(out) {
+  for (const x of out) if (x.status === "ok" && (x.depth_2pct_usd ?? 0) < MIN_DEPTH_USD) x.status = "too_thin";
+  const eligible = out.filter((x) => x.status === "ok");
+  const capped = eligible.filter((x) => x.depth_capped_by_balance);
+  const refPrices = (capped.length ? capped : eligible).map((x) => Number(x.price_usd)).sort((a, b) => a - b);
+  const median = refPrices.length ? refPrices[Math.floor(refPrices.length / 2)] : null;
+  for (const x of eligible) if (median !== null && Math.abs(Number(x.price_usd) / median - 1) * 100 > BAND_PCT) x.status = "outlier";
+  const ok2 = out.filter((x) => x.status === "ok");
+  const corroborated = (x) => ok2.some((y) => y !== x && Math.abs(Number(y.price_usd) / Number(x.price_usd) - 1) * 100 <= AGREE_PCT);
+  const candidates = ok2.filter((x) => x.depth_capped_by_balance || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
+  const m = candidates[0];
+  if (!m) return { main: null, reason: ok2.length ? "uncorroborated_uncapped_pools_only" : "no_pool_with_usable_depth" };
+  return { main: { ...m, corroborated: corroborated(m), single_pool: ok2.length === 1 } };
+}
+var cache = /* @__PURE__ */ new Map();
+async function liveDex(db2, contract, rpc = publicRpc) {
+  const key = contract.toLowerCase();
+  const useCache = rpc === publicRpc;
+  const hit = useCache ? cache.get(key) : void 0;
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  const value = await liveDexUncached(db2, contract, rpc);
+  const d = value.body?.data;
+  if (useCache && value.status === 200 && d?.block) {
+    if (cache.size > 500) cache.clear();
+    cache.set(key, { at: Date.now(), value });
+  }
+  return value;
+}
+async function liveDexUncached(db2, contract, rpc) {
+  const prep = await prepareDex(db2, contract);
+  if ("done" in prep) return prep.done;
+  let block;
+  let raw;
+  try {
+    block = BigInt(await rpc("eth_blockNumber", []));
+    raw = await multicall(rpc, prep.calls, block);
+  } catch {
+    return { status: 200, body: { data: { ...prep.base, main: null, pools: [], unavailable_reason: "rpc_unavailable" } } };
+  }
+  return finishDex(prep, raw, block);
+}
+async function prepareDex(db2, contract) {
+  const asset = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
+  if (!asset) return { done: { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } } };
+  const rev = (await db2.query(
+    "SELECT verdict, detail, checked_at::text AS checked_at FROM dex_reviews WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY checked_at DESC LIMIT 1",
+    [CHAIN_ID, contract]
+  )).rows[0];
+  const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail) : rev?.detail;
+  const base = { token: asset.contract_address, symbol: asset.symbol };
+  if (!rev || rev.verdict !== "CONFIRMED" || !Array.isArray(detail?.covered) || detail.covered.length === 0) return { done: { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: rev ? "pools_not_verified" : "no_verified_pools" } } } };
+  const covered2 = new Set(detail.covered.map((x) => x.toLowerCase()));
+  const pools = (await db2.query(
+    "SELECT venue, pool_ref, currency0, currency1, quote, fee, stable FROM dex_pools WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY venue, pool_ref",
+    [CHAIN_ID, contract]
+  )).rows.filter((p) => covered2.has(`${p.venue}:${p.pool_ref}`.toLowerCase()));
+  const calls = [
+    { target: asset.contract_address, fn: "decimals" },
+    { target: UNI_V3_FACTORY, fn: "getPool", args: [WETH, USDC, 500] },
+    { target: ETH_USD_POOL, fn: "slot0", raw: true }
+  ];
+  const idx = [];
+  for (const p of pools) {
+    idx.push(calls.length);
+    const bal = { target: asset.contract_address, fn: "balanceOf", args: [p.pool_ref] };
+    if (p.venue === "uniswap_v4") calls.push({ target: STATE_VIEW, fn: "getSlot0", args: [p.pool_ref] }, { target: STATE_VIEW, fn: "getLiquidity", args: [p.pool_ref] });
+    else if (p.venue === "aerodrome_v2") calls.push({ target: p.pool_ref, fn: "getReserves" }, bal);
+    else calls.push({ target: p.pool_ref, fn: "slot0", raw: true }, { target: p.pool_ref, fn: "liquidity" }, bal);
+    if (p.venue === "aerodrome_cl") calls.push({ target: p.pool_ref, fn: "fee" });
+  }
+  return { asset, base, pools, calls, idx, checkedAt: rev.checked_at };
+}
+function finishDex(prep, raw, block) {
+  const { asset, base, pools, idx } = prep;
+  const rev = { checked_at: prep.checkedAt };
+  const decRaw = raw[0] ? firstWord(raw[0]) : null;
+  if (decRaw === null) return { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: "rpc_unavailable" } } };
+  if (decRaw > BigInt(MAX_DECIMALS)) return { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: "token_decimals_out_of_range" } } };
+  const dec = Number(decRaw);
+  const refOk = raw[1] !== null && "0x" + raw[1].slice(-40).toLowerCase() === ETH_USD_POOL.toLowerCase() && raw[2] !== null;
+  const ethUsd = refOk ? priceFromSqrt(firstWord(raw[2]), true, 18, 6) : null;
+  const out = pools.map((p0, i) => {
+    let p = p0;
+    const stockIsToken0 = p.currency0.toLowerCase() === asset.contract_address.toLowerCase();
+    const decQuote = p.quote === "USDC" ? 6 : 18;
+    const usdPer = p.quote === "USDC" ? 1 : ethUsd === null ? null : Number(ethUsd);
+    const q = { venue: p.venue, pool: p.pool_ref, quote: p.quote, fee: p.fee, price_quote: null, price_usd: null, depth_2pct_usd: null, depth_capped_by_balance: false, status: "unreadable" };
+    if (p.venue === "aerodrome_cl") {
+      const f = raw[idx[i] + 3];
+      if (f === null || f === void 0) return { ...q, note: "fee() unreadable: the 1% rule cannot be applied" };
+      q.fee = Number(firstWord(f));
+      p = { ...p, fee: q.fee };
+    }
+    if (p.fee !== null && p.fee > MAX_FEE_PPM) return { ...q, status: "high_fee", note: `fee ${(p.fee / 1e4).toFixed(2)}% is above 1%: not a market price` };
+    const a = raw[idx[i]];
+    const b = raw[idx[i] + 1];
+    if (a === null || b === null) return q;
+    if (usdPer === null) return { ...q, status: "no_eth_usd", note: "ETH/USD reference pool unreadable at this block" };
+    let stockBal = null;
+    if (p.venue === "aerodrome_v2") {
+      if (p.stable) return { ...q, status: "unsupported", note: "stable-curve pool: price is not x*y" };
+      const r0 = firstWord(a);
+      const r1 = BigInt("0x" + a.slice(66, 130));
+      const [rs, rq] = stockIsToken0 ? [r0, r1] : [r1, r0];
+      if (rs === 0n || rq === 0n) return { ...q, status: "too_thin" };
+      const v = rq * 10n ** 18n * 10n ** BigInt(dec) / (rs * 10n ** BigInt(decQuote));
+      q.price_quote = fmt18(v);
+      q.depth_2pct_usd = Number(rq) / 10 ** decQuote * SQRT_102_MINUS_1 * usdPer;
+      stockBal = firstWord(b);
+    } else {
+      const sqrtP = firstWord(a);
+      const L = firstWord(b);
+      if (sqrtP === 0n) return { ...q, status: "too_thin" };
+      q.price_quote = priceFromSqrt(sqrtP, stockIsToken0, dec, decQuote);
+      q.depth_2pct_usd = depth2pctConcentrated(L, sqrtP, stockIsToken0, decQuote) * usdPer;
+      const c = raw[idx[i] + 2];
+      if (p.venue !== "uniswap_v4" && c !== null && c !== void 0) stockBal = firstWord(c);
+    }
+    q.price_usd = (Number(q.price_quote) * usdPer).toFixed(8);
+    if (stockBal !== null) {
+      const heldUsd = Number(stockBal) / 10 ** dec * Number(q.price_usd);
+      if (heldUsd < (q.depth_2pct_usd ?? 0)) q.depth_2pct_usd = heldUsd;
+      q.depth_capped_by_balance = true;
+    }
+    q.status = "ok";
+    return q;
+  });
+  const { main, reason } = selectMain(out);
+  out.sort((x, y) => (y.depth_2pct_usd ?? -1) - (x.depth_2pct_usd ?? -1));
+  return {
+    status: 200,
+    body: {
+      data: {
+        ...base,
+        block: block.toString(),
+        main: main ? { ...main, thin_market: (main.depth_2pct_usd ?? 0) < THIN_DEPTH_USD } : null,
+        ...main ? {} : { unavailable_reason: reason },
+        eth_usd: ethUsd,
+        pools: out.slice(0, 10),
+        pools_total: out.length,
+        method: `Read onchain at block ${block} (Base public RPC). Price per token from slot0/getReserves; depth_2pct_usd = estimated quote needed to move the price up 2% (assumes constant active liquidity over the move), capped by the pool's real stock balance where readable (not Uniswap v4, whose pools share one balance). Pools above 1% fee are excluded. Main market = deepest pool with depth >= $${MIN_DEPTH_USD}, within \xB1${BAND_PCT}% of the median of balance-capped pools, and, if its depth is uncapped, corroborated by another pool within \xB1${AGREE_PCT}%. Pools come from canonical factories and plain (no-hook) Uniswap v4 pools, independently re-derived (review ${rev.checked_at}).`
+      }
+    }
+  };
+}
+async function batchRead(db2, tokens, feeds, rpc = publicRpc) {
+  const preps = await Promise.all(tokens.map((c) => prepareDex(db2, c)));
+  const calls = [];
+  const offsets = [];
+  for (const pr of preps) {
+    offsets.push(calls.length);
+    if (!("done" in pr)) calls.push(...pr.calls);
+  }
+  const navAt = calls.length;
+  for (const f of feeds) calls.push({ target: f, fn: "latestRoundData" });
+  const block = BigInt(await rpc("eth_blockNumber", []));
+  const raw = await multicall(rpc, calls, block);
+  const dex = /* @__PURE__ */ new Map();
+  preps.forEach((pr, i) => {
+    const key = tokens[i].toLowerCase();
+    if ("done" in pr) dex.set(key, pr.done);
+    else dex.set(key, finishDex(pr, raw.slice(offsets[i], offsets[i] + pr.calls.length), block));
+  });
+  const rounds = /* @__PURE__ */ new Map();
+  const readAt = (/* @__PURE__ */ new Date()).toISOString();
+  feeds.forEach((f, i) => {
+    const r = raw[navAt + i];
+    if (!r || r.length < 2 + 64 * 5) return;
+    const w = (n2) => BigInt("0x" + r.slice(2 + n2 * 64, 2 + (n2 + 1) * 64));
+    const a = w(1);
+    rounds.set(f.toLowerCase(), { round_id: w(0).toString(), answer_raw: (a >= 1n << 255n ? a - (1n << 256n) : a).toString(), updated_unix: Number(w(3)), read_at: readAt });
+  });
+  return { block, dex, rounds };
+}
+
+// src/pipeline/walletKind.ts
+var ENTRY_POINT_SELECTOR = "0xb0d691fe";
+var SAFE_THRESHOLD_SELECTOR = "0xe75235b8";
+function kindFromCode(code) {
+  if (!code || code === "0x") return "wallet";
+  if (code.toLowerCase().startsWith("0xef0100")) return "wallet";
+  return "check";
+}
+async function walletKind(rpc, address, blockTag = "latest") {
+  const k = kindFromCode(String(await rpc("eth_getCode", [address, blockTag])));
+  if (k !== "check") return k;
+  try {
+    const r = String(await rpc("eth_call", [{ to: address, data: ENTRY_POINT_SELECTOR }, blockTag]));
+    if (/^0x0{24}[0-9a-fA-F]{40}$/.test(r) && !/^0x0+$/.test(r)) return "wallet";
+  } catch {
+  }
+  try {
+    const t = String(await rpc("eth_call", [{ to: address, data: SAFE_THRESHOLD_SELECTOR }, blockTag]));
+    if (/^0x[0-9a-fA-F]{64}$/.test(t) && BigInt(t) >= 1n && BigInt(t) <= 100n) return "wallet";
+  } catch {
+  }
+  return "contract";
+}
+
+// src/api/stockid.ts
+var GENESIS = { launch_block: 49874556, launch_time: "2026-08-12T12:40:59Z", pioneer_days: 7, edition: "Genesis Edition" };
+var DAY = 864e5;
+var COLOURS = {
+  pioneer: "#1400FF",
+  builder: "#0B1E6E",
+  diversified: "#5A2BE6",
+  holder: "#2F45D8",
+  specialist: "#123A9C",
+  former: "#3B3550",
+  explorer: "#24242B",
+  contract: "#33333B",
+  burn: "#2A2A30"
+};
+var LABELS = {
+  burn: { title: "BURN ADDRESS", rule: "A well-known address that tokens are sent to in order to destroy them. Nobody controls it.", line: "Tokens sent here are gone for good. Nobody holds this address." },
+  contract: { title: "CONTRACT", rule: "The address is an app contract (exchange, router, vault or pool), not a wallet. Smart wallets (EIP-7702, ERC-4337 accounts such as Coinbase Smart Wallet, and Safe multisigs) count as wallets.", line: "This address is an app contract, not a personal wallet." },
+  builder: { title: "STOCK BUILDER", rule: "Started at least one stock-paired token launch on Clanker v5 or BaseStonk (verified pools), from this wallet or its own smart wallet. Being named as creator on a launch another wallet started does not count.", line: "Launched tokens paired with tokenized stocks on Base." },
+  pioneer: { title: "EQUITY PIONEER", rule: `First received a tokenized stock within ${GENESIS.pioneer_days} days of the first mint on Base (12 Aug 2026).`, line: "Among the first addresses to hold tokenized stocks on Base." },
+  diversified: { title: "DIVERSIFIED HOLDER", rule: "Holds 5 or more tokenized stocks now.", line: "Holds a portfolio of tokenized stocks on Base." },
+  holder: { title: "EQUITY HOLDER", rule: "Holds 2 to 4 tokenized stocks now.", line: "Part of the programmable equity economy on Base." },
+  specialist: { title: "EQUITY SPECIALIST", rule: "Holds exactly 1 tokenized stock now.", line: "Conviction in one stock, onchain." },
+  former: { title: "FORMER HOLDER", rule: "Received tokenized stocks before but holds none now.", line: "Was here early. The economy is still being built." },
+  explorer: { title: "EARLY EXPLORER", rule: "Has never received a tokenized stock in this address.", line: "No tokenized stocks here yet. The economy is just getting started." }
+};
+var ADDR = /^0x[0-9a-fA-F]{40}$/;
+var BURN = /* @__PURE__ */ new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
+var short = (a) => a.slice(0, 6) + "\u2026" + a.slice(-4);
+var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var fmtDate = (iso4) => {
+  const t = new Date(iso4);
+  return `${t.getUTCDate()} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}`;
+};
+async function stockId(db2, address, rpc = publicRpc) {
+  if (!ADDR.test(address)) return { status: 400, body: { error: { code: "BAD_ADDRESS", message: "paste a Base wallet address (0x followed by 40 hex characters)" } } };
+  const a = address.toLowerCase();
+  const steps = [];
+  const step = async (id, text, fn, result) => {
+    const t = Date.now();
+    const v = await fn();
+    steps.push({ id, text, result: result(v), ms: Date.now() - t });
+    return v;
+  };
+  const registered = (await db2.query("SELECT count(*)::int n FROM assets")).rows[0].n;
+  const toks = (await db2.query(
+    `SELECT a.contract_address c, a.symbol, a.multiplier_wad::text m, COALESCE((a.identity->>'decimals_onchain')::int, 8) dec,
+            (SELECT r.answer::text FROM nav_feeds f JOIN nav_rounds r ON r.feed_address = f.feed_address WHERE lower(f.token_address) = lower(a.contract_address) ORDER BY r.updated_at DESC LIMIT 1) nav,
+            (SELECT f.decimals FROM nav_feeds f WHERE lower(f.token_address) = lower(a.contract_address) LIMIT 1) ndec
+       FROM assets a WHERE COALESCE((a.identity->>'total_supply_raw')::numeric, 0) > 0 OR a.identity->>'total_supply_raw' IS NULL ORDER BY a.symbol`
+  )).rows;
+  const block = BigInt(await rpc("eth_blockNumber", []));
+  const kind = await step("wallet", "Checking the address on Base", async () => walletKind(rpc, a, "0x" + block.toString(16)), (k) => k === "contract" ? "a contract (app, vault or router)" : "a wallet");
+  const isContract = kind === "contract";
+  const bals = await step("holdings", `Reading ${toks.length} tokenized stocks on Base`, async () => multicall(rpc, toks.map((t) => ({ target: t.c, fn: "balanceOf", args: [a] })), block), (r) => {
+    const n2 = r.filter((x) => x && BigInt(x) > 0n).length;
+    return n2 ? `found ${n2}` : "none held";
+  });
+  const held = toks.map((t, i) => ({ ...t, bal: bals[i] ? BigInt(bals[i]) : 0n })).filter((t) => t.bal > 0n);
+  const value = (t) => t.nav && t.ndec !== null ? Number(t.bal) / 10 ** t.dec * (Number(BigInt(t.m) / 10n ** 12n) / 1e6) * (Number(t.nav) / 10 ** t.ndec) : null;
+  const priced = held.filter((t) => value(t) !== null).sort((x, y) => value(y) - value(x));
+  const top = priced[0] ?? [...held].sort((x, y) => y.bal > x.bal ? 1 : -1)[0] ?? null;
+  const idx = await step(
+    "history",
+    "Checking history since 12 Aug 2026",
+    async () => (await db2.query(`SELECT first_block::text, to_char(first_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') first_time, first_token, is_contract FROM holder_index WHERE address = $1`, [a])).rows[0] ?? null,
+    (r) => r ? `first stock received ${fmtDate(r.first_time)}` : "no stock received before the index block"
+  );
+  const meta3 = (await db2.query(`SELECT to_block::text, to_char(to_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') to_time, wallets_ever, wallets_now FROM holder_index_runs ORDER BY to_block DESC LIMIT 1`)).rows[0] ?? null;
+  const rank = await step("rank", `Ranking among ${meta3 ? meta3.wallets_ever.toLocaleString("en-US") : "all"} wallets`, async () => {
+    if (!idx || idx.is_contract || BURN.has(a) || !meta3) return null;
+    const r = (await db2.query("SELECT count(*)::int n FROM holder_index WHERE NOT is_contract AND first_block < $1", [idx.first_block])).rows[0];
+    let pct2 = null;
+    if (held.length) {
+      const d = (await db2.query("SELECT count(*) FILTER (WHERE stocks_now < $1)::int below, count(*)::int total FROM holder_index WHERE NOT is_contract AND stocks_now > 0", [held.length])).rows[0];
+      pct2 = d.total ? Math.floor(d.below / d.total * 100) : null;
+    }
+    return { holder_rank: r.n + 1, of: meta3.wallets_ever, more_stocks_than_pct: pct2 };
+  }, (r) => r ? `Holder #${r.holder_rank.toLocaleString("en-US")}` : isContract ? "contracts are not ranked" : "not ranked (no stock received before the index block)");
+  const lc = await step(
+    "builder",
+    "Checking Clanker, BaseStonk and Sento launches",
+    async () => (await db2.query(
+      "SELECT count(*) FILTER (WHERE EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int started, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int named FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk', 'sento') AND lower(l.creator) = $1 AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'",
+      [a]
+    )).rows[0],
+    (r) => r.started ? `${r.started} stock-paired launch${r.started === 1 ? "" : "es"}` : r.named ? `named as creator on ${r.named} launch${r.named === 1 ? "" : "es"} another wallet started` : "none"
+  );
+  const launches = lc.started;
+  const firstMs = idx ? Date.parse(idx.first_time) : null;
+  const dayJoined = firstMs ? Math.round((Date.parse(new Date(firstMs).toISOString().slice(0, 10)) - Date.parse(GENESIS.launch_time.slice(0, 10))) / DAY) + 1 : null;
+  const contractFinal = idx ? idx.is_contract : isContract;
+  const label = BURN.has(a) ? "burn" : contractFinal ? "contract" : launches > 0 ? "builder" : dayJoined !== null && dayJoined <= GENESIS.pioneer_days ? "pioneer" : held.length >= 5 ? "diversified" : held.length >= 2 ? "holder" : held.length === 1 ? "specialist" : idx ? "former" : "explorer";
+  steps.push({ id: "card", text: "Drawing your Stock ID", result: LABELS[label].title, ms: 0 });
+  return {
+    status: 200,
+    body: {
+      data: {
+        address: a,
+        address_short: short(a),
+        label,
+        title: LABELS[label].title,
+        line: LABELS[label].line,
+        rule: LABELS[label].rule,
+        stocks_held: held.length,
+        held: held.map((t) => t.symbol),
+        top_holding: top?.symbol ?? null,
+        first_held: idx?.first_time ?? null,
+        first_token_symbol: idx ? toks.find((t) => t.c.toLowerCase() === idx.first_token)?.symbol ?? null : null,
+        day_joined: dayJoined,
+        holder_rank: rank?.holder_rank ?? null,
+        ranked_wallets: rank?.of ?? null,
+        more_stocks_than_pct: rank?.more_stocks_than_pct ?? null,
+        clanker_launches: launches,
+        clanker_named_by_others: lc.named,
+        is_contract: contractFinal,
+        registry: { registered, issued_on_base: toks.length },
+        as_of: { holdings_block: block.toString(), index_block: meta3?.to_block ?? null, index_time: meta3?.to_time ?? null },
+        steps
+      },
+      meta: {
+        edition: GENESIS.edition,
+        method: {
+          stocks_held: "balanceOf for every issued Coinbase tokenized stock on Base, one multicall at holdings_block (live).",
+          top_holding: "Largest value at the latest official Chainlink NAV among holdings that have one; otherwise the largest token balance. Amounts are never shown or stored.",
+          first_held: "Earliest block this address received any tokenized stock (value > 0), from every Transfer since the first mint (block 49,874,556).",
+          day_joined: "Calendar day (UTC) of first_held counted from the first tokenized-stock mint on Base: 12 Aug 2026 is day 1.",
+          holder_rank: "1 + the number of wallets that first received a tokenized stock in an earlier block. Wallets: no code, EIP-7702 accounts, ERC-4337 smart accounts (answer entryPoint()) or Safe multisigs (answer getThreshold()); app contracts are excluded. Ties share a rank.",
+          more_stocks_than_pct: "Share of wallets holding at least one tokenized stock at index_block that hold fewer stocks than this address holds now.",
+          clanker_launches: "Verified Clanker v5, BaseStonk and Sento launches (CONFIRMED pools) this address started: it sent the launch transaction, or its own ERC-4337 smart wallet did. Bankr does not record creators.",
+          clanker_named_by_others: "Verified Clanker v5, BaseStonk and Sento launches that name this address as creator but were started by another wallet. Clanker lets a launcher name any wallet, so these are not counted as launches by this address.",
+          labels: Object.fromEntries(Object.entries(LABELS).map(([k, v]) => [k, v.rule]))
+        },
+        context: "Base reported 100,000+ addresses holding tokenized stocks (Base, 28 Nov 2026). An address is not a person.",
+        privacy: "Public chain data only. No amounts shown or stored; the looked-up address is not stored.",
+        not_advice: "Facts from public chain data, not investment advice."
+      }
+    }
+  };
+}
+var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function orbit(seed, dot, empty) {
+  let h = 0;
+  for (const ch of seed) h = h * 31 + ch.charCodeAt(0) >>> 0;
+  const rnd = () => (h = h * 1664525 + 1013904223 >>> 0) / 4294967296;
+  const n2 = 10 + Math.floor(rnd() * 8), base = rnd() * 180, rx = 300 + rnd() * 80, ry = 70 + rnd() * 40;
+  let g = "";
+  for (let i = 0; i < n2; i++) g += `<ellipse cx="0" cy="0" rx="${(rx - i * (rx - 120) / n2).toFixed(1)}" ry="${(ry + i * 6).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity="${(0.35 + 0.6 * i / n2).toFixed(2)}" stroke-width="2" transform="rotate(${(base + i * (160 / n2)).toFixed(1)})"/>`;
+  g += empty ? `<circle r="38" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 8"/>` : `<circle r="${46 + Math.min(dot, 10) * 2}" fill="#fff"/>`;
+  return g;
+}
+function cardSvg(d) {
+  const n2 = (v) => typeof v === "number" ? v.toLocaleString("en-US") : "\u2014";
+  const stats2 = d.label === "explorer" ? [[n2(d.registry?.registered), "Stocks registered"], [n2(d.registry?.issued_on_base), "Issued on Base"], ["0", "Held here"]] : d.label === "contract" || d.label === "burn" ? [[n2(d.stocks_held), "Stocks held"], ["\u2014", "Not ranked"], ["\u2014", d.label === "burn" ? "Burn address" : "Contract"]] : d.label === "builder" ? [[n2(d.clanker_launches), d.clanker_launches === 1 ? "Stock launched" : "Stocks launched"], [d.holder_rank ? "#" + n2(d.holder_rank) : "\u2014", "Holder rank"], [n2(d.stocks_held), "Stocks held"]] : [[d.holder_rank ? "#" + n2(d.holder_rank) : "\u2014", d.holder_rank ? "Holder rank" : "Rank pending"], [d.day_joined ? "Day " + n2(d.day_joined) : "\u2014", "Joined"], [n2(d.stocks_held), "Stocks held"]];
+  const extra = [d.top_holding ? `Top holding ${d.top_holding}` : null, typeof d.more_stocks_than_pct === "number" && d.stocks_held > 0 && d.more_stocks_than_pct >= 50 ? `More stocks than ${d.more_stocks_than_pct}% of holders` : null, d.first_held ? `First held ${fmtDate(d.first_held)}` : null].filter(Boolean).join("  \xB7  ");
+  const line = String(d.line);
+  const words = line.split(" ");
+  const lines = [];
+  let cur = "";
+  for (const w of words) {
+    if ((cur + " " + w).trim().length > 46) {
+      lines.push(cur.trim());
+      cur = w;
+    } else cur += " " + w;
+  }
+  if (cur.trim()) lines.push(cur.trim());
+  const asOf = d.as_of?.index_time ? fmtDate(d.as_of.index_time) : fmtDate((/* @__PURE__ */ new Date()).toISOString());
+  const titleSize = d.title.length > 17 ? 58 : d.title.length > 14 ? 64 : 72;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#000"/>
+<rect x="20" y="20" width="1160" height="590" rx="32" fill="${COLOURS[d.label] ?? "#1400FF"}"/>
+<defs><clipPath id="o"><rect x="700" y="20" width="480" height="590" rx="32"/></clipPath></defs>
+<g clip-path="url(#o)"><g transform="translate(948,300) scale(0.82)">${orbit(d.address, d.stocks_held, d.label === "explorer")}</g></g>
+<text x="72" y="92" font-family="JetBrains Mono" font-size="18" letter-spacing="2" fill="#fff" fill-opacity="0.85">STOCK ID \xB7 GENESIS EDITION</text>
+<text x="72" y="134" font-family="JetBrains Mono" font-size="20" fill="#fff" fill-opacity="0.7">${esc(d.address_short)}</text>
+<text x="70" y="${134 + titleSize + 18}" font-family="Inter" font-weight="700" font-size="${titleSize}" letter-spacing="-2" fill="#fff">${esc(d.title)}</text>
+${lines.slice(0, 3).map((l, i) => `<text x="72" y="${134 + titleSize + 62 + i * 32}" font-family="Inter" font-size="24" fill="#fff" fill-opacity="0.9">${esc(l)}</text>`).join("")}
+${stats2.map(([v, l], i) => {
+    const x = 72 + i * 202;
+    return `<rect x="${x}" y="356" width="190" height="104" rx="14" fill="#fff" fill-opacity="0.1" stroke="#fff" stroke-opacity="0.22"/><text x="${x + 20}" y="388" font-family="JetBrains Mono" font-size="13" letter-spacing="1.5" fill="#fff" fill-opacity="0.75">${esc(l.toUpperCase())}</text><text x="${x + 20}" y="436" font-family="Inter" font-weight="600" font-size="${v.length > 6 ? 30 : 34}" letter-spacing="-0.5" fill="#fff">${esc(v)}</text>`;
+  }).join("")}
+${extra ? `<text x="72" y="500" font-family="Inter" font-size="16" fill="#fff" fill-opacity="0.8">${esc(extra)}</text>` : ""}
+<text x="72" y="566" font-family="Inter" font-weight="600" font-size="26" letter-spacing="-0.8" fill="#fff">keldrin</text>
+<text x="180" y="566" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.6">Base \xB7 as of ${esc(asOf)} \xB7 usekeldrin.co/stockid</text>
+</svg>`;
+}
+var ready = null;
+function assets() {
+  ready ??= (async () => {
+    const dir = join(process.cwd(), "assets", "stockid");
+    const mod = await Promise.resolve().then(() => (init_resvg_wasm(), resvg_wasm_exports));
+    await mod.initWasm(readFileSync(join(dir, "resvg.wasm")));
+    const fonts = ["Inter_400Regular.ttf", "Inter_600SemiBold.ttf", "Inter_700Bold.ttf", "JetBrainsMono_400Regular.ttf"].map((f) => new Uint8Array(readFileSync(join(dir, f))));
+    return { Resvg: mod.Resvg, fonts };
+  })();
+  return ready;
+}
+async function svgToPng(svg) {
+  const { Resvg: Resvg3, fonts } = await assets();
+  return new Resvg3(svg, { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
+}
+async function cardPng(d) {
+  const { Resvg: Resvg3, fonts } = await assets();
+  const r = new Resvg3(cardSvg(d), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } });
+  return r.render().asPng();
+}
+function campaignSvg() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#1400FF"/>
+<g transform="translate(985,315) scale(0.86)">${orbit("stock-id-genesis-edition", 4, false)}</g>
+<text x="72" y="92" font-family="Inter" font-weight="700" font-size="30" letter-spacing="2" fill="#fff">STOCK ID</text>
+<text x="72" y="126" font-family="JetBrains Mono" font-size="18" fill="#fff" fill-opacity="0.8">GENESIS EDITION \xB7 BASE \xB7 2026</text>
+<text x="72" y="300" font-family="Inter" font-weight="700" font-size="84" letter-spacing="-2" fill="#fff">100,000+</text>
+<text x="72" y="356" font-family="Inter" font-size="34" fill="#fff">addresses hold tokenized stocks on Base.</text>
+<text x="72" y="440" font-family="Inter" font-weight="700" font-size="54" letter-spacing="-1" fill="#fff">Are you one of them?</text>
+<text x="72" y="560" font-family="Inter" font-weight="700" font-size="30" fill="#fff">keldrin</text>
+<text x="210" y="560" font-family="Inter" font-size="22" fill="#fff" fill-opacity="0.85">usekeldrin.co/stockid</text>
+<text x="72" y="596" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.6">"100,000+" as reported by Base (28 Nov 2026). Public chain data. Not investment advice.</text>
+</svg>`;
+}
+async function campaignPng() {
+  const { Resvg: Resvg3, fonts } = await assets();
+  return new Resvg3(campaignSvg(), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
+}
+
+// src/api/research.ts
+var MON2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var day = (iso4) => {
+  const d = new Date(iso4);
+  return `${d.getUTCDate()} ${MON2[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
+var n = (v) => typeof v === "number" && isFinite(v) ? v.toLocaleString("en-US") : "\u2014";
+var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function hookTitles(p) {
+  const out = [];
+  const h = p.headline ?? {};
+  const liq = p.liquidity ?? {}, top = liq.top?.[0];
+  const total = Number(liq.total_depth_2pct_usd ?? (liq.top ?? []).reduce((s, x) => s + Number(x.depth_2pct_usd || 0), 0));
+  if (top && total > 0) {
+    const share = Math.round(Number(top.depth_2pct_usd) / total * 100);
+    if (share >= 25) out.push({ score: share, t: `One stock holds ${share}% of all tokenized-stock liquidity on Base` });
+  }
+  const lead = p.adoption?.most_used_stocks_7d?.[0];
+  const trades7 = Object.values(p.adoption?.by_platform ?? {}).reduce((s, v) => s + Number(v.swaps_7d || 0), 0);
+  if (lead && trades7 > 0) {
+    const share = Math.round(Number(lead.swaps_7d) / trades7 * 100);
+    if (share >= 40) out.push({ score: share - 5, t: `${lead.symbol} took ${share}% of this week's stock-paired trades on Base` });
+  }
+  if (h.issued && h.with_official_nav !== void 0) out.push({ score: 30, t: `Only ${n(h.with_official_nav)} of ${n(h.issued)} issued tokenized stocks have an official price feed` });
+  if (h.corporate_actions_upcoming_30d) out.push({ score: 28, t: `${n(h.corporate_actions_upcoming_30d)} dividends land on Base in the next 30 days` });
+  if (h.stock_paired_launches && h.stocks_with_launches) out.push({ score: 26, t: `${n(h.stock_paired_launches)} launches on ${n(h.stocks_with_launches)} stocks: who is building on tokenized equities` });
+  const c = p.change_vs_previous ?? {};
+  if (typeof c.stock_paired_launches === "number" && c.stock_paired_launches > 0) out.push({ score: 35, t: `${n(c.stock_paired_launches)} new stock-paired launches on Base this week` });
+  out.push({ score: 0, t: `State of Tokenized Equities on Base: ${day(p.period?.end ?? p.generated_at)}` });
+  return [...new Set(out.sort((a, b) => b.score - a.score).map((x) => x.t))];
+}
+var CSS = `:root{--blue:#0000FF;--ink:#0B0B0F;--mute:#6B6B73;--line:#E3E6EC;--soft:#F5F5F8;--text:#44444C;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:#fff;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}.wrap{max-width:980px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}nav .wrap{display:flex;justify-content:space-between;align-items:center;height:60px}
+.brand{display:flex;gap:9px;align-items:center;font-weight:700;font-size:19px;letter-spacing:-.02em;text-decoration:none}.links{display:flex;gap:22px;font-size:14px}.links a{text-decoration:none;color:#333}.links a.on{color:var(--blue)}
+@media(max-width:760px){.links a:not(.on):not(.keep){display:none}}
+.label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);display:inline-flex;gap:8px;align-items:center}.label::before{content:"";width:7px;height:7px;background:var(--blue)}
+h1{font-size:clamp(30px,5vw,48px);font-weight:600;letter-spacing:-.04em;line-height:1.05;margin-top:14px}
+.meta{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--mute);margin-top:16px}
+.draft{background:#FFF4D6;border-bottom:1px solid #F0D98A;font-size:14px;padding:12px 0}.draft b{color:#8A5A00}
+.alts{margin-top:10px;font-size:13.5px;color:var(--text)}.alts li{margin-left:18px;margin-top:4px}
+.note-box{margin-top:26px;border-left:3px solid var(--blue);background:var(--soft);padding:16px 18px;border-radius:0 12px 12px 0}
+.note-box b{font-size:12px;font-family:var(--mono);letter-spacing:.08em;color:var(--blue)}.note-box p{margin-top:8px;color:var(--text);line-height:1.6;white-space:pre-line}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:24px}
+.tile{border:1px solid var(--line);border-radius:14px;padding:16px}.tile b{display:block;font-size:28px;font-weight:600;letter-spacing:-.03em;color:var(--blue)}.tile span{font-size:13px;color:var(--mute)}
+h2{font-size:22px;letter-spacing:-.02em;margin-top:44px}.h2sub{color:var(--mute);font-size:14px;margin-top:4px;line-height:1.5}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}th{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);text-align:left;padding:8px;border-bottom:1px solid var(--ink);white-space:nowrap}td{padding:10px 8px;border-bottom:1px solid var(--line)}td a{color:var(--blue)}
+.bar{height:10px;background:var(--blue);border-radius:0 4px 4px 0;min-width:2px}
+.limits{margin-top:44px;background:var(--soft);border-radius:16px;padding:20px;font-size:13.5px;color:var(--text);line-height:1.6}.limits li{margin-left:18px}
+.share{display:flex;gap:8px;margin-top:30px;flex-wrap:wrap}.share a,.share button{font:600 13px Inter,sans-serif;border:1px solid var(--ink);padding:9px 14px;border-radius:10px;text-decoration:none;background:#fff;color:var(--ink);cursor:pointer}
+footer{margin-top:60px;border-top:1px solid var(--line);padding:22px 0 40px;font-size:12.5px;color:var(--mute)}footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}footer a{color:var(--mute)}
+@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}}`;
+var SEC = /^https:\/\/(www\.)?sec\.gov\//;
+function renderEdition(p, o) {
+  const titles = hookTitles(p), title = o.title || titles[0];
+  const h = p.headline ?? {}, url3 = `https://usekeldrin.co/research/${o.edition}`;
+  const plat = Object.entries(p.adoption?.by_platform ?? {});
+  const most = (p.adoption?.most_used_stocks_7d ?? []).slice(0, 8);
+  const liq = p.liquidity ?? {}, ltop = (liq.top ?? []).slice(0, 8), lmax = Math.max(1, ...ltop.map((t) => Number(t.depth_2pct_usd) || 0));
+  const div = p.nav_dex_divergence ?? {};
+  const ca = p.corporate_actions ?? {};
+  const up = (ca.upcoming_30d ?? []).slice().sort((a, b) => String(a.expected_adjustment_date).localeCompare(String(b.expected_adjustment_date)));
+  const applied = ca.applied_in_period ?? ca.applied ?? [];
+  const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const secLink = (u) => typeof u === "string" && SEC.test(u) ? `<a href="${esc2(u)}" target="_blank" rel="noopener">SEC filing</a>` : "\u2014";
+  const desc = `${n(h.issued)} of ${n(h.registered)} registered tokenized stocks issued on Base, ${n(h.with_official_nav)} with an official NAV, ${n(h.stock_paired_launches)} stock-paired launches, ${n(h.corporate_actions_upcoming_30d)} dividends expected in 30 days. Facts with provenance, not advice.`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc2(title)} \xB7 keldrin Research</title>
+<meta name="description" content="${esc2(desc)}">
+${o.draft ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="canonical" href="${url3}"><meta property="og:type" content="article"><meta property="og:url" content="${url3}"><meta property="og:title" content="${esc2(title)}"><meta property="og:description" content="${esc2(desc)}"><meta property="og:image" content="${url3}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${url3}.png">`}
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>${CSS}</style></head><body>
+<nav id="nav"></nav><script type="module">import { nav } from "/site.js"; nav("Research");</script>
+${o.draft ? `<div class="draft"><div class="wrap"><b>DRAFT \xB7 not published.</b> Private preview for review. Nothing here is public until the founder says "publish edition ${esc2(o.edition)}".<div class="alts">Hook title options (the founder may pick or reword one):<ul>${titles.slice(0, 4).map((t) => `<li>${esc2(t)}</li>`).join("")}</ul></div></div></div>` : ""}
+<main class="wrap" style="padding-top:44px">
+  <span class="label">keldrin Research \xB7 Edition ${esc2(o.edition)}</span>
+  <h1>${esc2(title)}</h1>
+  <div class="meta"><span>State of Tokenized Equities on Base</span><span>Period ${esc2(day(p.period?.start))} \u2013 ${esc2(day(p.period?.end))}</span><span>Generated ${esc2(String(p.generated_at ?? "").slice(0, 16).replace("T", " "))} UTC</span><span>Facts with provenance, not advice</span></div>
+  ${o.note ? `<div class="note-box"><b>FOUNDER'S NOTE \xB7 OPINION</b><p>${esc2(o.note)}</p></div>` : ""}
+  <div class="tiles">
+    <div class="tile"><b>${n(h.issued)}</b><span>issued of ${n(h.registered)} registered</span></div>
+    <div class="tile"><b>${n(h.with_official_nav)}</b><span>with an official Chainlink NAV</span></div>
+    <div class="tile"><b>${n(h.stock_paired_launches)}</b><span>stock-paired launches (${esc2(plat.map(([k]) => k).join(" + ") || "launch platforms")})</span></div>
+    <div class="tile"><b>${n(h.corporate_actions_upcoming_30d)}</b><span>dividends expected in 30 days</span></div>
+  </div>
+  <p class="h2sub" style="margin-top:12px">${p.change_vs_previous?.previous_edition ? `Changes are versus the edition of ${esc2(p.change_vs_previous.previous_edition)}.` : "First edition: no comparison yet."}</p>
+
+  <h2>Launch activity</h2><p class="h2sub">Verified stock-paired pools on ${esc2(plat.map(([k]) => k).join(", ").replace(/, ([^,]*)$/, " and $1") || "launch platforms")}.</p>
+  <div class="scroll"><table><thead><tr><th>Platform</th><th>Launches (7d)</th><th>Trades (7d)</th><th>Launches (all)</th><th>Trades (all)</th><th>Stocks</th></tr></thead><tbody>
+  ${plat.map(([k, v]) => `<tr><td><b>${esc2(k)}</b></td><td>${n(v.launches_7d)}</td><td>${n(v.swaps_7d)}</td><td>${n(v.launches_all)}</td><td>${n(v.swaps_all)}</td><td>${n(v.stocks)}</td></tr>`).join("")}</tbody></table></div>
+
+  <h2>Most used stocks this week</h2>
+  <div class="scroll"><table><thead><tr><th>Stock</th><th>Trades (7d)</th><th>Launches (7d)</th><th>Platforms</th></tr></thead><tbody>
+  ${most.map((s) => `<tr><td><b><a href="/explorer?token=${encodeURIComponent(s.symbol)}" style="color:inherit">${esc2(s.symbol)}</a></b></td><td>${n(s.swaps_7d)}</td><td>${n(s.launches_7d)}</td><td>${esc2((s.platforms ?? []).join(", "))}</td></tr>`).join("")}</tbody></table></div>
+
+  <h2>Liquidity</h2><p class="h2sub">Estimated USD depth for a 2% price move in each stock's main verified pool${liq.observed_block ? `, at block ${n(Number(liq.observed_block))}` : ""}. ${n(liq.tokens_priceable)} of ${n(liq.tokens_with_verified_pools)} stocks with verified pools were priceable.</p>
+  <div class="scroll"><table><tbody>${ltop.map((t) => `<tr><td style="width:100px"><b>${esc2(t.symbol)}</b></td><td><div class="bar" style="width:${(Number(t.depth_2pct_usd) || 0) / lmax * 100}%"></div></td><td style="width:100px;text-align:right">$${n(Number(t.depth_2pct_usd))}</td></tr>`).join("")}</tbody></table></div>
+
+  <h2>NAV vs DEX</h2><p class="h2sub">${esc2(div.method ?? "")}</p>
+  ${(div.stocks ?? []).length ? `<div class="scroll"><table><thead><tr><th>Stock</th><th>Official NAV</th><th>DEX price</th><th>Gap</th></tr></thead><tbody>${(div.stocks ?? []).slice().sort((a, b) => Math.abs(b.gap_pct ?? 0) - Math.abs(a.gap_pct ?? 0)).slice(0, 8).map((s) => `<tr><td><b>${esc2(s.symbol)}</b></td><td>$${Number(s.nav).toFixed(2)}</td><td>${s.dex_price_usd ? "$" + Number(s.dex_price_usd).toFixed(2) : "\u2014"}</td><td>${typeof s.gap_pct === "number" ? (s.gap_pct >= 0 ? "+" : "") + s.gap_pct.toFixed(2) + "%" : "withheld"}</td></tr>`).join("")}</tbody></table></div>` : ""}
+
+  <h2>Dividends</h2>
+  ${applied.length ? `<p class="h2sub">Applied this period</p><div class="scroll"><table><tbody>${applied.map((a) => `<tr><td><b>${esc2(a.ticker)}</b></td><td>${esc2(a.event_type ?? "dividend")}${a.per_share ? " $" + esc2(a.per_share) + "/share" : ""}</td><td>${esc2(String(a.adjusted_at ?? "").slice(0, 10))}</td><td>${secLink(a.sec_filing_url)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+  <p class="h2sub" style="margin-top:14px">Expected in the next 30 days (or overdue)</p>
+  <div class="scroll"><table><thead><tr><th>Stock</th><th>Per share</th><th>Expected</th><th>Source</th></tr></thead><tbody>
+  ${up.length ? up.map((a) => `<tr><td><b>${esc2(a.ticker)}</b></td><td>${a.per_share ? "$" + esc2(a.per_share) : "\u2014"}</td><td>${esc2(day(String(a.expected_adjustment_date) + "T00:00:00Z"))}${String(a.expected_adjustment_date) < today ? " \xB7 overdue" : ""}</td><td>${secLink(a.sec_filing_url)}</td></tr>`).join("") : `<tr><td colspan="4">None on keldrin's calendar.</td></tr>`}</tbody></table></div>
+
+  ${o.draft ? "" : `<div class="share"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=${encodeURIComponent(title + "\n\nkeldrin Research, edition " + o.edition + ". Facts with provenance, not advice.")}&url=${encodeURIComponent(url3)}">Share on X</a><button type="button" onclick="navigator.clipboard.writeText('${url3}').then(()=>this.textContent='Copied')">Copy link</button><a href="/research/${esc2(o.edition)}.json">JSON</a><a href="/research/${esc2(o.edition)}.md">Markdown</a></div>`}
+
+  <div class="limits"><b>Verification, sources and limits</b><p style="margin-top:8px">${esc2(p.verification ?? "")}</p><ul style="margin-top:8px">${(p.limitations ?? []).map((l) => `<li>${esc2(l.replace(/\s*\(docs\/research\/[A-Z_]+\.md\)/, ""))}</li>`).join("")}</ul>
+  <p style="margin-top:8px">Sources: ${(p.sources ?? []).map((s) => s.startsWith("https://usekeldrin.co/") ? `<a href="${esc2(s)}">${esc2(s.replace("https://usekeldrin.co", ""))}</a>` : esc2(s)).join(" \xB7 ")}. Methodology: <a href="/docs#verification">/docs#verification</a>. Edition sha256 <span style="font-family:var(--mono)">${esc2(o.sha.slice(0, 16))}</span>.</p></div>
+</main>
+<footer><div class="wrap"><span><a href="/research">All editions</a> \xB7 <a href="/">keldrin</a> \xB7 <a href="/legal#privacy">Privacy</a></span><span>${esc2(p.not_advice ?? "Facts with provenance, not investment advice.")} The only official $KELD address is at <a href="/token">usekeldrin.co/token</a>.</span></div></footer>
+</body></html>`;
+}
+function editionCardSvg(p, edition, title) {
+  const h = p.headline ?? {};
+  const words = title.split(" "), lines = [];
+  let cur = "";
+  for (const w of words) {
+    if ((cur + " " + w).trim().length > 34) {
+      lines.push(cur.trim());
+      cur = w;
+    } else cur += " " + w;
+  }
+  if (cur.trim()) lines.push(cur.trim());
+  const size2 = lines.length > 3 ? 46 : 54;
+  const tiles = [[n(h.issued), "issued stocks"], [n(h.with_official_nav), "with official NAV"], [n(h.stock_paired_launches), "stock-paired launches"], [n(h.corporate_actions_upcoming_30d), "dividends in 30 days"]];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#fff"/><rect width="1200" height="10" fill="#0000FF"/>
+<path transform="translate(64,58) scale(1.2)" fill="#0000FF" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/>
+<text x="110" y="88" font-family="Inter" font-weight="700" font-size="30" letter-spacing="-1" fill="#0B0B0F">keldrin</text>
+<text x="1136" y="86" text-anchor="end" font-family="JetBrains Mono" font-size="17" letter-spacing="2" fill="#6B6B73">RESEARCH \xB7 EDITION ${esc2(edition)}</text>
+${lines.slice(0, 4).map((l, i) => `<text x="64" y="${190 + i * (size2 + 10)}" font-family="Inter" font-weight="600" font-size="${size2}" letter-spacing="-2" fill="#0B0B0F">${esc2(l)}</text>`).join("")}
+${tiles.map(([v, l], i) => `<rect x="${64 + i * 272}" y="436" width="256" height="112" rx="16" fill="#F5F5F8"/><text x="${88 + i * 272}" y="490" font-family="Inter" font-weight="600" font-size="38" letter-spacing="-1" fill="#0000FF">${esc2(v)}</text><text x="${88 + i * 272}" y="524" font-family="Inter" font-size="17" fill="#6B6B73">${esc2(l)}</text>`).join("")}
+<text x="64" y="594" font-family="JetBrains Mono" font-size="16" fill="#6B6B73">State of Tokenized Equities on Base \xB7 usekeldrin.co/research \xB7 facts with provenance, not advice</text>
+</svg>`;
+}
+var editionCardPng = (p, edition, title) => svgToPng(editionCardSvg(p, edition, title));
+
+// src/ops/statusRecord.ts
+var RUN_STORED = "run stored";
+
+// src/api/statusHistory.ts
+var HISTORY_WINDOW_DAYS = 30;
+var EXPECTED_EVERY_HOURS = 6;
+var NO_RUN_HOURS = 8;
+var REPO_RUNS = "https://github.com/danbuildss/Keldrin/actions/runs/";
+var METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
+var iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+var hours = (a, b) => Number(((Date.parse(b) - Date.parse(a)) / 36e5).toFixed(1));
+function groupRuns(rows) {
+  const by = /* @__PURE__ */ new Map();
+  for (const r of rows) by.set(r.run_id, [...by.get(r.run_id) ?? [], r]);
+  const runs = [];
+  let partial2 = 0;
+  for (const [run_id, rs] of by) {
+    const end = rs.filter((r) => r.name === RUN_STORED);
+    const results = rs.filter((r) => r.name !== RUN_STORED);
+    if (end.length !== 1 || Number(end[0].value) !== results.length) {
+      partial2++;
+      continue;
+    }
+    const gh = /^gh-(\d{1,20})-\d{1,4}$/.exec(run_id);
+    runs.push({
+      run_id,
+      checked_at: rs.map((r) => r.t).sort()[0],
+      all_passed: results.every((r) => r.ok),
+      checks: results.length,
+      failed: results.filter((r) => !r.ok).map((r) => ({ name: r.name, detail: r.detail })),
+      log_url: gh ? REPO_RUNS + gh[1] : null
+    });
+  }
+  runs.sort((a, b) => a.checked_at < b.checked_at ? 1 : a.checked_at > b.checked_at ? -1 : 0);
+  return { runs, partial: partial2 };
+}
+function findGaps(runs, nowIso) {
+  const gaps = [];
+  if (runs.length && hours(runs[0].checked_at, nowIso) > NO_RUN_HOURS) gaps.push({ from: runs[0].checked_at, to: null, hours: hours(runs[0].checked_at, nowIso) });
+  for (let i = 0; i + 1 < runs.length; i++) {
+    const h = hours(runs[i + 1].checked_at, runs[i].checked_at);
+    if (h > NO_RUN_HOURS) gaps.push({ from: runs[i + 1].checked_at, to: runs[i].checked_at, hours: h });
+  }
+  return gaps;
+}
+async function statusHistory(db2, now = /* @__PURE__ */ new Date()) {
+  const nowIso = iso(now);
+  const base = { window_days: HISTORY_WINDOW_DAYS, expected_every_hours: EXPECTED_EVERY_HOURS, no_run_after_hours: NO_RUN_HOURS, method: METHOD, as_of: nowIso };
+  let rows;
+  try {
+    rows = (await db2.query(
+      // newest first, so a row limit can only ever drop the oldest runs; whole runs only: a run whose first row falls
+      // before the window edge is left out entirely instead of being counted as partly stored
+      `SELECT run_id, name, ok, detail, value::text AS value, to_char(checked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS t
+         FROM status_checks WHERE kind = 'status' AND run_id IN (
+           SELECT run_id FROM status_checks WHERE kind = 'status' GROUP BY run_id
+           HAVING min(checked_at) > $1::timestamptz - make_interval(days => $2))
+        ORDER BY checked_at DESC, id DESC LIMIT 10000`,
+      [nowIso, HISTORY_WINDOW_DAYS]
+    )).rows;
+  } catch {
+    return { status: 503, body: { error: { code: "UNAVAILABLE", message: "status history is unavailable right now; see /health" } } };
+  }
+  const { runs, partial: partial2 } = groupRuns(rows);
+  if (!runs.length) return { status: 200, body: { data: { state: "not_yet_measured", reason: "no completely stored status-check run in the window", runs: [], gaps: [], partial_runs: partial2, summary: { runs: 0, runs_all_passed: 0, percent_all_passed: null }, ...base } } };
+  const last = runs[0];
+  const age = hours(last.checked_at, nowIso);
+  const passed = runs.filter((r) => r.all_passed).length;
+  const state = age > NO_RUN_HOURS ? "no_recent_run" : last.all_passed ? "all_passed" : "failing";
+  return {
+    status: 200,
+    body: {
+      data: {
+        state,
+        last_run: last,
+        last_run_age_hours: age,
+        summary: { runs: runs.length, runs_all_passed: passed, percent_all_passed: Number((passed / runs.length * 100).toFixed(2)), first_run: runs[runs.length - 1].checked_at, last_run: last.checked_at },
+        runs,
+        gaps: findGaps(runs, nowIso),
+        partial_runs: partial2,
+        ...base
+      }
+    }
+  };
+}
+
+// node_modules/pg/esm/index.mjs
+var import_lib = __toESM(require_lib2(), 1);
+var Client = import_lib.default.Client;
+var Pool = import_lib.default.Pool;
+var Connection = import_lib.default.Connection;
+var types = import_lib.default.types;
+var Query = import_lib.default.Query;
+var DatabaseError = import_lib.default.DatabaseError;
+var escapeIdentifier = import_lib.default.escapeIdentifier;
+var escapeLiteral = import_lib.default.escapeLiteral;
+var Result = import_lib.default.Result;
+var TypeOverrides = import_lib.default.TypeOverrides;
+var defaults = import_lib.default.defaults;
+var esm_default = import_lib.default;
+
+// src/db/pg.ts
+function tls() {
+  return process.env.PGSSL_NO_VERIFY === "1" ? { rejectUnauthorized: false } : { rejectUnauthorized: true, ...process.env.DATABASE_CA_CERT ? { ca: process.env.DATABASE_CA_CERT } : {} };
+}
+var TRIAL_CONSUME_SQL = "SELECT trial_consume($1, $2::date) AS n";
+var REQUEST_LOG_SQL = "SELECT request_log($1, $2, $3, $4, $5, $6, $7, $8, $9) AS n";
+var STOCKID_EVENT_SQL = "SELECT stockid_event($1, $2, $3) AS n";
+var TRIAL_REFUND_SQL = "SELECT trial_refund($1, $2::date) AS n";
+var FEEDBACK_SQL = "SELECT feedback_submit($1, $2, $3, $4) AS result";
+var CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS result";
+var CAMPAIGN_LOG_SQL = "SELECT stockid_campaign_log($1, $2, $3, $4, $5, $6::jsonb) AS n";
+var CAMPAIGN_REVEAL_SQL = "SELECT stockid_campaign_reveal($1) AS n";
+var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL]);
+function openPg(connectionString) {
+  if (!connectionString) throw new Error("DATABASE_URL is not set");
+  const ssl = tls();
+  const pool = new esm_default.Pool({ connectionString, ssl, max: 3, idleTimeoutMillis: 1e4, connectionTimeoutMillis: 8e3, statement_timeout: 8e3 });
+  pool.on("connect", (c) => {
+    void c.query("SET search_path TO keldrin, public; SET default_transaction_read_only = on");
+  });
+  return {
+    async query(sql, params = []) {
+      const r = await pool.query(sql, params);
+      return { rows: r.rows };
+    },
+    async exec() {
+      throw new Error("read-only connection: exec is not allowed");
+    },
+    async writeOne(sql, params = []) {
+      if (!WRITE_ALLOWED.has(sql)) throw new Error("writeOne only runs the free-try counter, the feedback insert and the contact insert");
+      const c = await pool.connect();
+      try {
+        await c.query("BEGIN READ WRITE");
+        const r = await c.query(sql, params);
+        await c.query("COMMIT");
+        return { rows: r.rows };
+      } catch (e2) {
+        await c.query("ROLLBACK").catch(() => {
+        });
+        throw e2;
+      } finally {
+        c.release();
+      }
+    },
+    async close() {
+      await pool.end();
+    }
+  };
+}
+
+// src/api/helpErrors.ts
+var SYMBOL = /^[A-Za-z][A-Za-z0-9.]{0,11}$/;
+var PLACEHOLDER = /^(%7B|\{).*(%7D|\})$/i;
+var MCP_ENDPOINT = "POST https://usekeldrin.co/mcp";
+function isMcpGuess(p) {
+  if (p === "/mcp") return false;
+  return /^\/(api\/|v1\/)?(mcp|sse|a2a)(\/|:|$)/i.test(p) || /^\/messages?$/i.test(p);
+}
+function mcpWrongPath() {
+  return {
+    error: {
+      code: "WRONG_MCP_PATH",
+      message: "keldrin's MCP server has one endpoint: POST /mcp (Streamable HTTP, stateless JSON responses; no SSE stream)",
+      hint: `${MCP_ENDPOINT} with one JSON-RPC message, e.g. {"jsonrpc":"2.0","id":1,"method":"tools/list"}. Claude Code: claude mcp add --transport http keldrin https://usekeldrin.co/mcp. Local stdio: npx -y keldrin mcp`,
+      endpoint: "https://usekeldrin.co/mcp"
+    }
+  };
+}
+async function badAddress(db2, value, path) {
+  const base = { code: "BAD_ADDRESS", message: "contract must be a 0x-prefixed 20-byte address" };
+  let v = value;
+  try {
+    v = decodeURIComponent(value);
+  } catch {
+  }
+  if (PLACEHOLDER.test(value) || PLACEHOLDER.test(v)) {
+    return { error: { ...base, message: "{contract} is a placeholder from the docs: replace it with a token's contract address", hint: "GET /v1/assets lists every tracked token with its contract address" } };
+  }
+  if (SYMBOL.test(v)) {
+    const m = await findBySymbol(db2, v);
+    if (m && m !== "ambiguous") {
+      const parts = path.split("/");
+      const fixed = parts[1] === "v1" && parts[2] === "assets" && parts[3] === value ? [...parts.slice(0, 3), m.contract, ...parts.slice(4)].join("/") : null;
+      return {
+        error: {
+          ...base,
+          message: `"${m.given}" is a ticker; this route takes the token's contract address`,
+          hint: fixed ? `GET ${fixed}` : `use contract=${m.contract}`,
+          did_you_mean: { symbol: m.symbol, contract: m.contract, ...fixed ? { url: fixed } : {} }
+        }
+      };
+    }
+    const why = m === null ? "no tracked token has that ticker" : "more than one tracked token has that ticker";
+    return { error: { ...base, message: `"${v}" is not a contract address, and ${why}`, hint: "GET /v1/assets lists every tracked token with its contract address" } };
+  }
+  return { error: { ...base, hint: "GET /v1/assets lists every tracked token with its contract address" } };
+}
+async function lookupTicker(db2, value, decoded = false) {
+  let v = value;
+  if (!decoded) try {
+    v = decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+  if (!SYMBOL.test(v)) return null;
+  return findBySymbol(db2, v);
+}
+async function findBySymbol(db2, s) {
+  try {
+    const rows = (await db2.query(
+      "SELECT symbol, contract_address FROM assets WHERE chain_id=$1 AND identity_state='verified' AND (lower(symbol)=lower($2) OR lower(symbol)=lower($2)||'c') ORDER BY (lower(symbol)=lower($2)) DESC, symbol LIMIT 2",
+      [CHAIN_ID, s]
+    )).rows;
+    if (!rows.length) return null;
+    if (rows.length > 1 && rows[0].symbol.toLowerCase() === rows[1].symbol.toLowerCase()) return "ambiguous";
+    return { symbol: rows[0].symbol, contract: rows[0].contract_address, given: s };
+  } catch {
+    return null;
+  }
+}
+var V1_WORDS = /* @__PURE__ */ new Set(["assets", "asset", "actions", "events", "changes", "calendar", "pairs", "adoption", "market", "overview", "stats", "snapshot", "report", "stockid", "tokens", "token", "stocks", "stock", "prices", "price", "quote", "quotes", "nav", "dex", "risk", "earnings", "check", "search", "docs", "health", "mcp", "openapi", "symbols", "dividends", "splits", "corporate-actions", "corporate_actions", "news", "history"]);
+function notFoundKind(path) {
+  if (isMcpGuess(path)) return "(not found: MCP path)";
+  if (/\.(php|env|git|asp|aspx|cgi|bak|sql|ini|yml|yaml)\b|wp-|wordpress|xmlrpc|phpmyadmin|(^|\/)(admin|login|cgi-bin|\.git|\.env)(\/|$)/i.test(path)) return "(not found: scanner probe)";
+  if (/%7B|\{/i.test(path)) return "(not found: docs placeholder)";
+  const v1 = path.match(/^\/v1\/([^/]+)/);
+  if (v1) return V1_WORDS.has(v1[1].toLowerCase()) ? `(not found: /v1/${v1[1].toLowerCase()})` : "(not found: /v1/?)";
+  return "(not found: other)";
+}
+
+// src/api/trial.ts
+import { createHash } from "node:crypto";
+
+// src/api/events.ts
+var AMOUNT_FIT_BAND = { min: 0.25, max: 2 };
+var AMOUNT_NAV_MAX_AGE_S = 4 * 86400;
+var AMOUNT_METHOD = "expected = per_share / (NAV per token / multiplier_before), NAV = the last official Chainlink round (live phase, decimals matching the proxy) at or before the adjustment and at most 4 days older, of a feed whose latest independent review is CONFIRMED; fits when observed / expected is within [0.25, 2]. The band is wide on purpose: on the measurable events to 4 Dec 2026 the ratio was 0.50 to 0.66 (consistently below 1, cause not established), so only gross mismatches are flagged.";
+function amountCheck(perShare, ratio, multBeforeWad, nav) {
+  const unknown2 = (reason) => ({ result: "unknown", observed_delta: null, expected_delta: null, observed_vs_expected: null, reason });
+  if (!perShare || !ratio) return unknown2("no declared per-share amount or multiplier change");
+  if (!nav || !multBeforeWad) return unknown2("no verified official NAV round within 4 days before the adjustment");
+  const navPerToken = Number(nav.answer) / 10 ** nav.decimals, mult = Number(BigInt(multBeforeWad) / 10n ** 9n) / 1e9;
+  const price = navPerToken / mult, observed = Number(ratio) - 1, expected = Number(perShare) / price;
+  if (!(price > 0) || !(expected > 0) || !Number.isFinite(observed)) return unknown2("NAV or amount not usable");
+  const r = observed / expected;
+  const round2 = (x, d = 6) => Number(x.toPrecision(d));
+  return { result: r >= AMOUNT_FIT_BAND.min && r <= AMOUNT_FIT_BAND.max ? "fits" : "does_not_fit", observed_delta: round2(observed), expected_delta: round2(expected), observed_vs_expected: round2(r, 4) };
+}
+function eventType(description) {
+  const d = (description ?? "").toLowerCase();
+  if (/reverse/.test(d) && /split/.test(d)) return "reverse_split";
+  if (/split/.test(d)) return "split";
+  if (/dividend/.test(d)) return "dividend";
+  return "other";
+}
+var dayDiff = (a, b) => Math.round((Date.parse(a.slice(0, 10)) - Date.parse(b.slice(0, 10))) / 864e5);
+var LARGE_DIVIDEND_CHANGE = 0.1;
+function classifyApplied(adjustedAt, decl, opts = {}) {
+  const warnings = [];
+  if (opts.type === "dividend" && opts.ratio && Number(opts.ratio) - 1 > LARGE_DIVIDEND_CHANGE)
+    warnings.push("multiplier_change_unusually_large_for_cash_dividend");
+  const cap = (c) => warnings.length && c === "high" ? "medium" : c;
+  if (!decl?.payable_date) return { status: "confirmed_onchain", confidence: cap("medium"), basis: "Applied onchain and independently verified; no dated company declaration matched.", warnings };
+  const late = dayDiff(adjustedAt, decl.payable_date);
+  if (late > 1) return { status: "late", confidence: cap("high"), basis: `Token adjusted ${late} days after the declared payable date ${decl.payable_date}.`, warnings };
+  return { status: "verified_matched", confidence: cap("high"), basis: `Token adjusted on ${adjustedAt.slice(0, 10)}, matching the declared payable date ${decl.payable_date}.` + (warnings.length ? " The size of the multiplier change is not explained by the declaration." : ""), warnings };
+}
+function statusDescription(e2) {
+  const day3 = (v) => v ? v.slice(0, 10) : null;
+  switch (e2.status) {
+    case "predicted":
+      return `Announced, expected to apply ${day3(e2.expected_adjustment_date) ? "on or around " + day3(e2.expected_adjustment_date) : "on a date not yet known"}; not yet applied onchain.`;
+    case "late":
+      return e2.adjusted_at ? `Applied onchain on ${day3(e2.adjusted_at)}, more than a day after the declared payable date ${day3(e2.payable_date) ?? "?"}.` : `Overdue: expected ${day3(e2.expected_adjustment_date) ?? "earlier"} but not yet applied onchain. Prices derived from the current multiplier may be stale.`;
+    case "verified_matched":
+      return `Applied onchain on ${day3(e2.adjusted_at)}, matching the company's declared payable date (a timing match; see amount_check for the size).`;
+    case "confirmed_onchain":
+      return `Applied onchain on ${day3(e2.adjusted_at)} and independently verified; no dated company declaration was matched.`;
+    default:
+      return "Status unknown: keldrin could not classify this event.";
+  }
+}
+async function listEvents(db2, f = {}) {
+  const out = [];
+  const applied = (await db2.query(
+    `SELECT record_id, revision, payload, payload_sha256, reviewed_at FROM confirmed_records WHERE payload->'action'->>'status' = 'applied'${f.contract ? " AND lower(payload->'asset'->>'contract_address') = lower($1)" : ""}`,
+    f.contract ? [f.contract] : []
+  )).rows;
+  const recons = /* @__PURE__ */ new Map();
+  if (applied.length) {
+    for (const x of (await db2.query(
+      `SELECT DISTINCT ON (r.record_id) r.record_id, r.payload, r.created_at FROM reconciliations r
+         JOIN unnest($1::text[], $2::text[]) AS k(id, sha) ON r.record_id = k.id AND r.record_payload_sha256 = k.sha
+        WHERE r.review_verdict = 'CONFIRMED' ORDER BY r.record_id, r.created_at DESC`,
+      [applied.map((r) => r.record_id), applied.map((r) => r.payload_sha256)]
+    )).rows) recons.set(x.record_id, x);
+  }
+  const feeds = new Map((await db2.query(
+    `SELECT lower(f.token_address) AS k, f.feed_address, f.decimals FROM nav_feeds f
+       JOIN LATERAL (SELECT verdict FROM nav_reviews n WHERE n.chain_id = f.chain_id AND n.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) v ON v.verdict = 'CONFIRMED'`
+  ).catch(() => ({ rows: [] }))).rows.map((x) => [x.k, x]));
+  for (const r of applied) {
+    const recon = recons.get(r.record_id);
+    const a = r.payload.action;
+    const decl = recon?.payload?.declaration ?? null;
+    const cls = classifyApplied(a.effective.time, decl, { type: eventType(a.operator_description), ratio: a.ratio });
+    let amount2 = null;
+    if (eventType(a.operator_description) === "dividend") {
+      const f2 = feeds.get(String(r.payload.asset.contract_address).toLowerCase());
+      const nr = f2 ? (await db2.query(
+        // an official round: its phase was live at that time and the aggregator's decimals match the proxy (as navStore)
+        `WITH ph AS (SELECT DISTINCT ON (phase_id) phase_id, live_from_time, live_to_time, (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals) AS dec_ok
+                     FROM nav_phases WHERE feed_address = $1 ORDER BY phase_id, observed_block DESC)
+         SELECT r.round_id::text, r.answer::text, to_char(r.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at
+           FROM nav_rounds r JOIN ph ON ph.phase_id = r.phase_id AND ph.dec_ok
+                AND (ph.live_from_time IS NULL OR r.updated_at >= ph.live_from_time) AND (ph.live_to_time IS NULL OR r.updated_at < ph.live_to_time)
+          WHERE r.feed_address = $1 AND r.updated_at <= $2::timestamptz AND r.updated_at >= $2::timestamptz - make_interval(secs => $3) AND r.answer > 0
+          ORDER BY r.updated_at DESC LIMIT 1`,
+        [f2.feed_address, a.effective.time, AMOUNT_NAV_MAX_AGE_S]
+      ).catch(() => ({ rows: [] }))).rows[0] : void 0;
+      const c = amountCheck(decl?.per_share ?? null, a.ratio ?? null, a.multiplier_before_wad ?? null, nr && f2 ? { answer: nr.answer, decimals: f2.decimals } : null);
+      amount2 = { ...c, reference: nr && f2 ? { feed: f2.feed_address, round_id: nr.round_id, nav: (Number(nr.answer) / 10 ** f2.decimals).toString(), updated_at: nr.updated_at } : null, method: AMOUNT_METHOD };
+      if (c.result === "does_not_fit") {
+        cls.warnings.push("multiplier_change_does_not_fit_dividend_at_nav");
+        if (cls.confidence === "high") cls.confidence = "medium";
+      }
+    }
+    const applyTx = (r.payload.announcements ?? []).find((x) => (x.inner_events ?? []).some((e2) => /Multiplier/.test(e2)))?.tx_hash ?? null;
+    out.push({
+      event_id: r.record_id,
+      chain_id: 8453,
+      ticker: r.payload.asset.symbol,
+      contract_address: r.payload.asset.contract_address,
+      event_type: eventType(a.operator_description),
+      status: cls.status,
+      confidence: cls.confidence,
+      expected_adjustment_date: decl?.payable_date ?? null,
+      adjusted_at: a.effective.time,
+      multiplier_before_wad: a.multiplier_before_wad,
+      multiplier_after_wad: a.multiplier_after_wad,
+      multiplier_delta: a.ratio,
+      per_share: decl?.per_share ?? null,
+      record_date: decl?.record_date ?? null,
+      payable_date: decl?.payable_date ?? null,
+      sec_filing_url: decl?.document_url ?? null,
+      quoted_text: decl?.quote ?? null,
+      onchain_tx: applyTx,
+      issuer_corporate_action_uuid: a.corporate_action_uuid,
+      record_id: r.record_id,
+      basis: cls.basis,
+      warnings: cls.warnings,
+      amount_check: amount2,
+      updated_at: new Date(Math.max(Date.parse(r.reviewed_at), recon ? Date.parse(recon.created_at) : 0)).toISOString()
+    });
+  }
+  const snap = f.snapshot ? { snapshot_id: f.snapshot } : await latestCalendarSnapshot(db2);
+  if (snap) {
+    const rows = (await db2.query(
+      `SELECT c.payload, (SELECT min(x.as_of) FROM calendar_entries x WHERE x.entry_id = c.entry_id AND x.state = c.state AND x.review_verdict = 'CONFIRMED') AS first_seen
+       FROM calendar_entries c WHERE c.snapshot_id = $1 AND c.review_verdict = 'CONFIRMED' AND c.state IN ('upcoming','announced','not_observed')`,
+      [snap.snapshot_id]
+    )).rows;
+    for (const { payload: e2, first_seen } of rows) {
+      const d = e2.declaration;
+      const ia = e2.issuer_announcement;
+      const both = !!d && !!ia;
+      const status = e2.state === "not_observed" ? "late" : "predicted";
+      out.push({
+        event_id: e2.entry_id,
+        chain_id: 8453,
+        ticker: e2.token.symbol,
+        contract_address: e2.token.contract_address,
+        event_type: eventType(ia?.description ?? (d ? "dividend" : null)),
+        status,
+        confidence: status === "late" ? "high" : both ? "high" : "medium",
+        expected_adjustment_date: e2.expected_adjustment_date,
+        adjusted_at: null,
+        multiplier_before_wad: null,
+        multiplier_after_wad: null,
+        multiplier_delta: null,
+        per_share: d?.per_share ?? null,
+        record_date: d?.record_date ?? null,
+        payable_date: d?.payable_date ?? null,
+        sec_filing_url: d?.document_url ?? null,
+        quoted_text: d?.quote ?? null,
+        onchain_tx: ia?.announcements?.at(-1)?.tx_hash ?? null,
+        issuer_corporate_action_uuid: ia?.corporate_action_uuid ?? null,
+        record_id: null,
+        basis: e2.basis,
+        warnings: [],
+        updated_at: new Date(first_seen).toISOString()
+      });
+    }
+  }
+  const appliedUuids = new Set(out.filter((x) => x.adjusted_at).map((x) => x.issuer_corporate_action_uuid));
+  for (const x of out) x.status_description = statusDescription(x);
+  return out.filter((x) => x.adjusted_at || !x.issuer_corporate_action_uuid || !appliedUuids.has(x.issuer_corporate_action_uuid)).filter((x) => !f.contract || x.contract_address.toLowerCase() === f.contract.toLowerCase()).filter((x) => !f.status || x.status === f.status).sort((a, b) => (b.adjusted_at ?? b.expected_adjustment_date ?? "").localeCompare(a.adjusted_at ?? a.expected_adjustment_date ?? "") || a.ticker.localeCompare(b.ticker));
+}
+async function latestCalendarSnapshot(db2) {
+  const marked = (await db2.query("SELECT summary->>'snapshot_id' AS snapshot_id FROM runs WHERE kind='calendar' ORDER BY started_at DESC LIMIT 1")).rows[0];
+  if (marked?.snapshot_id) return marked;
+  return (await db2.query("SELECT snapshot_id FROM calendar_entries GROUP BY snapshot_id ORDER BY max(as_of) DESC LIMIT 1")).rows[0];
+}
+
+// src/api/assetActions.ts
+async function assetCorporateActions(db2, contract) {
+  const asset = (await db2.query("SELECT contract_address, symbol, multiplier_wad::text AS multiplier_wad FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
+  if (!asset) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
+  const events = await listEvents(db2, { contract });
+  const ids = [...new Set(events.map((e2) => e2.record_id).filter((x) => !!x))];
+  const recs = /* @__PURE__ */ new Map();
+  if (ids.length) {
+    for (const r of (await db2.query("SELECT record_id, payload, review_id FROM confirmed_records WHERE record_id = ANY($1::text[])", [ids])).rows) {
+      if (!recs.has(r.record_id)) recs.set(r.record_id, { payload: typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload, review_id: r.review_id });
+    }
+  }
+  const data = events.map((e2) => {
+    const rec = e2.record_id ? recs.get(e2.record_id) : void 0;
+    const p = rec?.payload;
+    const evBlock = p?.action?.scheduling_block ?? p?.action?.effective?.block;
+    const ui = p?.multiplier_events?.find((m) => m.event === "UIMultiplierUpdated" && String(m.block) === String(evBlock) && m.args?.newMultiplier === p?.action?.multiplier_after_wad);
+    const uuid3 = e2.issuer_corporate_action_uuid;
+    return {
+      ...e2,
+      effective_block: p?.action?.effective?.block ?? null,
+      effective_at: p?.action?.effective?.time ?? null,
+      effective_at_scheduled: p?.action?.effective_at_scheduled ?? null,
+      ui_multiplier_before_wad: ui?.args?.oldMultiplier ?? null,
+      ui_multiplier_after_wad: ui?.args?.newMultiplier ?? null,
+      ui_multiplier_effective_at: ui?.args?.effectiveAtTimestamp ? new Date(Number(ui.args.effectiveAtTimestamp) * 1e3).toISOString() : null,
+      ...p && !ui ? { ui_multiplier_unavailable_reason: p.flags?.includes("legacy_event_only") ? "legacy_event_only" : "no_matching_ui_multiplier_event" } : {},
+      issuer_context: p ? { operator_description: p.action?.operator_description ?? null, operator_description_source: "operator-supplied text in the onchain announcement; not verified", announced_at: p.issuer_record?.announced_at ?? null, announced_at_source: "Coinbase issuer record (api.coinbase.com corporate action)" } : null,
+      announcements: (p?.announcements ?? []).map((a) => ({ id: a.id, block: a.block, tx_hash: a.tx_hash, uri: a.uri })),
+      evidence: {
+        onchain_tx: e2.onchain_tx,
+        issuer_record_url: uuid3 ? `https://api.coinbase.com/v1/tokenized-stocks/corporate-actions/${uuid3}` : null,
+        sec_filing_url: e2.sec_filing_url,
+        keldrin_record: e2.record_id ? `/v1/actions/${encodeURIComponent(e2.record_id)}` : null
+      },
+      verification: rec ? { state: "confirmed", review_id: rec.review_id } : { state: "confirmed_calendar_entry", basis: e2.sec_filing_url ? "SEC declaration" : "issuer announcement onchain", note: "from an independently CONFIRMED calendar entry; no applied onchain record yet" }
+    };
+  });
+  return {
+    status: 200,
+    body: {
+      data,
+      meta: {
+        token: asset.contract_address,
+        symbol: asset.symbol,
+        current_multiplier_wad: asset.multiplier_wad,
+        count: data.length,
+        accounting_note: "The token's balance never changes for a dividend or split: the multiplier (WAD, 1e18) does. Shares per token = multiplier / 1e18. The Chainlink NAV is already total-return (it includes the multiplier): never apply the multiplier to the NAV again."
+      }
+    }
+  };
+}
+
+// src/lib/sessions.ts
+var CALENDAR_VERSION = "nyse-2026-2027.1";
+var COVERAGE = { from: "2026-01-01", to: "2027-12-31" };
+var HOLIDAYS = /* @__PURE__ */ new Set([
+  "2026-01-01",
+  "2026-01-19",
+  "2026-02-16",
+  "2026-04-03",
+  "2026-05-25",
+  "2026-06-19",
+  "2026-07-03",
+  "2026-09-07",
+  "2026-11-26",
+  "2026-12-25",
+  "2027-01-01",
+  "2027-01-18",
+  "2027-02-15",
+  "2027-03-26",
+  "2027-05-31",
+  "2027-06-18",
+  "2027-07-05",
+  "2027-09-06",
+  "2027-11-25",
+  "2027-12-24"
+]);
+var EARLY_CLOSES = /* @__PURE__ */ new Set(["2026-11-27", "2026-12-24", "2027-11-26"]);
+var fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+function nyParts(unixSec) {
+  const p = Object.fromEntries(fmt.formatToParts(new Date(unixSec * 1e3)).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, weekday: p.weekday, minutes: Number(p.hour) * 60 + Number(p.minute) };
+}
+var covered = (date5) => date5 >= COVERAGE.from && date5 <= COVERAGE.to;
+function isTradingDay(date5) {
+  if (!covered(date5)) return null;
+  const wd = (/* @__PURE__ */ new Date(`${date5}T12:00:00Z`)).getUTCDay();
+  if (wd === 0 || wd === 6) return false;
+  return !HOLIDAYS.has(date5);
+}
+function nyTime(date5, hh, mm) {
+  const target = hh * 60 + mm;
+  for (const offsetH of [4, 5]) {
+    const t = Date.parse(`${date5}T00:00:00Z`) / 1e3 + (target + offsetH * 60) * 60;
+    const p = nyParts(t);
+    if (p.date === date5 && p.minutes === target) return t;
+  }
+  throw new Error(`cannot place ${date5} ${hh}:${mm} in New York time`);
+}
+var sessionOpen = (date5) => nyTime(date5, 9, 30);
+var sessionClose = (date5) => EARLY_CLOSES.has(date5) ? nyTime(date5, 13, 0) : nyTime(date5, 16, 0);
+function dateRange(from, to) {
+  const out = [];
+  for (let d = Date.parse(`${from}T12:00:00Z`); d <= Date.parse(`${to}T12:00:00Z`); d += 864e5) out.push(new Date(d).toISOString().slice(0, 10));
+  return out;
+}
+
+// src/api/nav.ts
+function formatNav(answer, decimals) {
+  const neg = answer.startsWith("-");
+  const digits = (neg ? answer.slice(1) : answer).padStart(decimals + 1, "0");
+  const int2 = digits.slice(0, digits.length - decimals);
+  const frac = digits.slice(digits.length - decimals).replace(/0+$/, "");
+  return (neg ? "-" : "") + int2 + (frac ? "." + frac : "");
+}
+function dailyCloses(rows, from, to, nowSec = Math.floor(Date.now() / 1e3), indexedUntilSec = null, coveredFromSec = null) {
+  const byDay = /* @__PURE__ */ new Map();
+  for (const r of rows) {
+    const t = Number(r.updated_unix);
+    const day3 = nyParts(t).date;
+    if (isTradingDay(day3) !== true || t < sessionOpen(day3) || t > sessionClose(day3)) continue;
+    const prev = byDay.get(day3);
+    if (!prev || Number(r.updated_unix) > Number(prev.updated_unix) || r.updated_unix === prev.updated_unix && BigInt(r.round_id) > BigInt(prev.round_id)) byDay.set(day3, r);
+  }
+  const closes = [];
+  const missing_trading_days = [];
+  const not_covered_days = [];
+  const not_yet_indexed_days = [];
+  const before_coverage_days = [];
+  for (const d of dateRange(from, to)) {
+    const td = isTradingDay(d);
+    if (td === null) not_covered_days.push(d);
+    if (td !== true) continue;
+    const r = byDay.get(d);
+    if (!r && coveredFromSec !== null && sessionClose(d) < coveredFromSec) {
+      before_coverage_days.push(d);
+      continue;
+    }
+    if (r) closes.push({ session_day: d, session_close: new Date(sessionClose(d) * 1e3).toISOString(), provisional: sessionClose(d) > nowSec, row: r });
+    else if (indexedUntilSec !== null && sessionOpen(d) > indexedUntilSec) not_yet_indexed_days.push(d);
+    else if (sessionClose(d) <= nowSec) missing_trading_days.push(d);
+  }
+  return { closes, missing_trading_days, not_covered_days, not_yet_indexed_days, before_coverage_days };
+}
+var e = (status, code, message3, hint) => ({ status, body: { error: { code, message: message3, ...hint ? { hint } : {} } } });
+var DAY2 = /^\d{4}-\d{2}-\d{2}$/;
+var validDay = (d) => DAY2.test(d) && !Number.isNaN(Date.parse(d + "T00:00:00Z")) && (/* @__PURE__ */ new Date(d + "T00:00:00Z")).toISOString().slice(0, 10) === d;
+var iso2 = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
+var isoMs = `'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'`;
+async function navHistory(db2, contract, q, now = /* @__PURE__ */ new Date()) {
+  const interval = q.get("interval") ?? "daily";
+  if (interval !== "daily" && interval !== "round") return e(400, "BAD_INTERVAL", "interval must be daily or round");
+  const include = q.get("include") ?? "official";
+  if (include !== "official" && include !== "all") return e(400, "BAD_INCLUDE", "include must be official or all");
+  if (include === "all" && interval !== "round") return e(400, "BAD_INCLUDE", "include=all is only available with interval=round");
+  const today = now.toISOString().slice(0, 10);
+  const to = q.get("to") ?? today;
+  const from = q.get("from") ?? (interval === "daily" ? new Date(Date.parse(to + "T00:00:00Z") - 90 * 864e5).toISOString().slice(0, 10) : "2026-01-01");
+  if (!validDay(from) || !validDay(to)) return e(400, "BAD_DATE", "from and to must be real dates (YYYY-MM-DD)");
+  if (from > to) return e(400, "BAD_RANGE", "from must be on or before to");
+  if (interval === "daily" && Date.parse(to) - Date.parse(from) > 400 * 864e5) return e(400, "RANGE_TOO_LONG", "daily ranges are limited to 400 days", "page by date range");
+  const limit = Number(q.get("limit") ?? 500);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 1e3) return e(400, "BAD_LIMIT", "limit must be an integer 1-1000");
+  const cursor = q.get("cursor");
+  if (cursor !== null && !/^\d{1,12}-\d{1,30}$/.test(cursor)) return e(400, "BAD_CURSOR", "cursor is opaque; pass meta.next_cursor back unchanged");
+  const known = (await db2.query("SELECT count(*)::int AS n FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0].n;
+  if (!known) return e(404, "UNKNOWN_ASSET", `no tracked asset ${contract}`, "GET /v1/assets lists tracked tokens");
+  const feed = (await db2.query(
+    "SELECT feed_address, token_address, symbol, decimals, description FROM nav_feeds WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY discovered_at DESC LIMIT 1",
+    [CHAIN_ID, contract]
+  )).rows[0];
+  if (!feed) return e(404, "NO_NAV_FEED", `no Chainlink NAV feed is indexed for ${contract}`, "about 14 tokenized stocks have a NAV feed; corporate actions cover all tokens");
+  const rev = (await db2.query(
+    `SELECT review_id, verdict, sampled, mismatches, to_char(checked_at AT TIME ZONE 'UTC', ${isoMs}) AS checked_at, detail FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1`,
+    [CHAIN_ID, feed.feed_address]
+  )).rows[0];
+  const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail) : rev?.detail;
+  if (!rev || rev.verdict !== "CONFIRMED" || !Array.isArray(detail?.covered)) return e(503, "NAV_NOT_VERIFIED", `NAV history for ${feed.symbol} is not independently verified (${rev ? rev.verdict : "no review yet"})`, "Keldrin fails closed; read the feed onchain meanwhile: " + feed.feed_address);
+  const covered2 = JSON.stringify(detail.covered);
+  const phCte = (cov) => `ph AS (SELECT DISTINCT ON (phase_id) phase_id, live_from_time, live_to_time, aggregator_decimals,
+                     (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals) AS dec_ok
+                     FROM nav_phases WHERE chain_id=$1 AND feed_address=$2
+                       AND observed_block <= COALESCE((SELECT (c->>'phase_observed_block')::bigint FROM jsonb_array_elements(${cov}::jsonb) c WHERE (c->>'phase')::int = nav_phases.phase_id), -1)
+                     ORDER BY phase_id, observed_block DESC)`;
+  const ph = phCte("$5");
+  const liveExpr = "(ph.live_from_time IS NULL OR r.updated_at >= ph.live_from_time) AND (ph.live_to_time IS NULL OR r.updated_at < ph.live_to_time)";
+  const cols = `r.round_id::text AS round_id, r.phase_id, r.aggregator_round_id::text AS aggregator_round_id, r.aggregator_address, r.answer::text AS answer, r.decimals,
+    to_char(r.started_at AT TIME ZONE 'UTC', ${iso2}) AS started_at, to_char(r.updated_at AT TIME ZONE 'UTC', ${iso2}) AS updated_at, r.answered_in_round::text AS answered_in_round,
+    to_char(r.retrieved_at AT TIME ZONE 'UTC', ${iso2}) AS retrieved_at, r.retrieved_block::text AS retrieved_block, extract(epoch from r.updated_at)::bigint::text AS updated_unix,
+    (${liveExpr}) AS proxy_live, ph.dec_ok AS decimals_ok, ph.aggregator_decimals AS aggregator_decimals`;
+  const coveredExpr = "r.round_id <= (SELECT (c->>'max_round_id')::numeric FROM jsonb_array_elements($5::jsonb) c WHERE (c->>'phase')::int = r.phase_id)";
+  const officialExpr = `(${liveExpr}) AND ph.dec_ok`;
+  const lo = interval === "daily" ? new Date(Date.parse(from + "T00:00:00Z") - 864e5).toISOString() : from + "T00:00:00Z";
+  const hi = new Date(Date.parse(to + "T00:00:00Z") + (interval === "daily" ? 2 : 1) * 864e5).toISOString();
+  const ny = "(r.updated_at AT TIME ZONE 'America/New_York')";
+  let rows;
+  if (interval === "round") {
+    const [cu, cr] = cursor ? cursor.split("-") : [null, null];
+    rows = (await db2.query(
+      `WITH ${ph} SELECT ${cols} FROM nav_rounds r JOIN ph ON ph.phase_id = r.phase_id
+       WHERE r.chain_id=$1 AND r.feed_address=$2 AND r.updated_at >= $3::timestamptz AND r.updated_at < $4::timestamptz AND ${coveredExpr}
+         ${include === "official" ? "AND " + officialExpr : ""}
+         AND ($6::bigint IS NULL OR (extract(epoch from r.updated_at)::bigint, r.round_id) > ($6::bigint, $7::numeric))
+       ORDER BY r.updated_at, r.round_id LIMIT ${limit + 1}`,
+      [CHAIN_ID, feed.feed_address, lo, hi, covered2, cu, cr]
+    )).rows;
+  } else {
+    rows = (await db2.query(
+      `WITH ${ph} SELECT DISTINCT ON (${ny}::date, ${ny}::time <= '13:00') ${cols} FROM nav_rounds r JOIN ph ON ph.phase_id = r.phase_id
+       WHERE r.chain_id=$1 AND r.feed_address=$2 AND r.updated_at >= $3::timestamptz AND r.updated_at < $4::timestamptz AND ${coveredExpr} AND ${officialExpr}
+         AND ${ny}::time >= '09:30' AND ${ny}::time <= '16:00'
+       ORDER BY ${ny}::date, ${ny}::time <= '13:00', r.updated_at DESC, r.round_id DESC`,
+      [CHAIN_ID, feed.feed_address, lo, hi, covered2]
+    )).rows;
+  }
+  const item = (r, flags) => {
+    const dec = r.aggregator_decimals ?? r.decimals;
+    return {
+      chain_id: CHAIN_ID,
+      token: feed.token_address,
+      feed: feed.feed_address,
+      round_id: r.round_id,
+      phase_id: r.phase_id,
+      aggregator_round_id: r.aggregator_round_id,
+      aggregator: r.aggregator_address,
+      answer_raw: r.answer,
+      decimals: dec,
+      nav: r.decimals_ok === false ? null : formatNav(r.answer, dec),
+      ...r.decimals_ok === false ? { nav_unavailable_reason: "aggregator_decimals_differ_from_proxy" } : {},
+      started_at: r.started_at,
+      updated_at: r.updated_at,
+      answered_in_round: r.answered_in_round,
+      retrieved_at: r.retrieved_at,
+      retrieved_block: r.retrieved_block,
+      ...flags ? { official: Boolean(r.proxy_live && r.decimals_ok), proxy_live: Boolean(r.proxy_live), decimals_ok: Boolean(r.decimals_ok) } : {}
+    };
+  };
+  const span = (await db2.query(
+    `WITH ${phCte("$3")} SELECT to_char(min(r.updated_at) AT TIME ZONE 'UTC', ${iso2}) AS first, to_char(max(r.updated_at) AT TIME ZONE 'UTC', ${iso2}) AS last, count(*)::int AS n
+     FROM nav_rounds r JOIN ph ON ph.phase_id = r.phase_id WHERE r.chain_id=$1 AND r.feed_address=$2 AND ${coveredExpr.replace("$5", "$3")} AND ${officialExpr}`,
+    [CHAIN_ID, feed.feed_address, covered2]
+  )).rows[0];
+  const phases = (await db2.query(
+    `SELECT DISTINCT ON (phase_id) phase_id, aggregator_address AS aggregator, aggregator_decimals, proxy_decimals, live_from_block::text AS live_from_block,
+            to_char(live_from_time AT TIME ZONE 'UTC', ${iso2}) AS live_from, live_to_block::text AS live_to_block, to_char(live_to_time AT TIME ZONE 'UTC', ${iso2}) AS live_to
+     FROM nav_phases WHERE chain_id=$1 AND feed_address=$2 ORDER BY phase_id, observed_block DESC`,
+    [CHAIN_ID, feed.feed_address]
+  )).rows;
+  const stats2 = detail.stats ?? {};
+  const quality = {
+    official_rounds: span.n,
+    first_official_round_at: span.first,
+    last_official_round_at: span.last,
+    missing_round_ids: (stats2.missing_round_ids ?? []).slice(0, 50),
+    missing_round_ids_count: (stats2.missing_round_ids ?? []).length,
+    max_in_session_gap_s: stats2.max_in_session_gap_s ?? null,
+    p99_in_session_gap_s: stats2.p99_in_session_gap_s ?? null,
+    overlap_rounds_excluded: stats2.overlap_rounds_excluded ?? null,
+    decimals_conflict_phases: stats2.decimals_conflict_phases ?? [],
+    phases,
+    coverage_note: "History starts at the feed's first official round. Rounds an aggregator published outside the window in which the proxy served it, or from an aggregator whose decimals differ from the proxy's, are not official: they are excluded from daily closes and shown only with interval=round&include=all.",
+    verification: { verdict: rev.verdict, review_id: rev.review_id, checked_at: rev.checked_at, sampled: rev.sampled, mismatches: rev.mismatches }
+  };
+  const meta3 = {
+    token: feed.token_address,
+    symbol: feed.symbol,
+    feed: feed.feed_address,
+    feed_description: feed.description,
+    decimals: feed.decimals,
+    interval,
+    include,
+    from,
+    to,
+    semantics: "Chainlink total-return NAV per token: it already includes dividends and splits, so do not apply the multiplier again. A last published value outside market hours is a reference, not a live equity price.",
+    source: "Derived from public onchain Chainlink data on Base (feed listed by Coinbase /v1/tokenized-stocks/nav-feeds, cross-checked onchain); every point carries its round id so it can be re-read with getRoundData."
+  };
+  if (interval === "round") {
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    meta3.next_cursor = rows.length > limit && last ? `${last.updated_unix}-${last.round_id}` : null;
+    meta3.order = "updated_at, then round_id";
+    return { status: 200, body: { data: page.map((r) => item(r, include === "all")), meta: { ...meta3, count: page.length, quality } } };
+  }
+  const d = dailyCloses(rows, from, to, Math.floor(now.getTime() / 1e3), span.last ? Date.parse(span.last) / 1e3 : null, span.first ? Date.parse(span.first) / 1e3 : null);
+  quality.missing_trading_days = d.missing_trading_days;
+  quality.not_yet_indexed_days = d.not_yet_indexed_days;
+  quality.not_covered_days = d.not_covered_days;
+  quality.before_coverage = d.before_coverage_days.length ? { trading_days: d.before_coverage_days.length, first: d.before_coverage_days[0], last: d.before_coverage_days[d.before_coverage_days.length - 1], note: "trading days before the feed's first official round; not missing data" } : null;
+  meta3.calendar_version = CALENDAR_VERSION;
+  meta3.daily_rule = "last official round inside each New York trading day's regular session (09:30 to 16:00, or 13:00 on early closes); weekends and NYSE holidays excluded; a day with no official in-session round is listed in quality.missing_trading_days; provisional=true while that session has not closed yet; limit and cursor do not apply";
+  return { status: 200, body: { data: d.closes.map((c) => ({ session_day: c.session_day, session_close: c.session_close, provisional: c.provisional, ...item(c.row, false) })), meta: { ...meta3, count: d.closes.length, quality } } };
+}
+
+// src/lib/marketSession.ts
+var isoS = (s) => s === null ? null : new Date(s * 1e3).toISOString();
+var dayShift = (date5, n2) => new Date(Date.parse(date5 + "T12:00:00Z") + n2 * 864e5).toISOString().slice(0, 10);
+function lastSessionClose(nowSec) {
+  const today = nyParts(nowSec).date;
+  for (let i = 0; i <= 10; i++) {
+    const d = dayShift(today, -i);
+    const td = isTradingDay(d);
+    if (td === null) return null;
+    if (td && sessionClose(d) <= nowSec) return sessionClose(d);
+  }
+  return null;
+}
+function nextSession(nowSec) {
+  const today = nyParts(nowSec).date;
+  for (let i = 0; i <= 10; i++) {
+    const d = dayShift(today, i);
+    const td = isTradingDay(d);
+    if (td === null) return null;
+    if (td && sessionOpen(d) > nowSec) return { open: sessionOpen(d), close: sessionClose(d) };
+  }
+  return null;
+}
+function marketNow(nowSec) {
+  const p = nyParts(nowSec);
+  const td = isTradingDay(p.date);
+  const early = EARLY_CLOSES.has(p.date);
+  const hhmm = `${String(Math.floor(p.minutes / 60)).padStart(2, "0")}:${String(p.minutes % 60).padStart(2, "0")}`;
+  const base = { ny_date: p.date, ny_time: hhmm, is_trading_day: td, early_close: early, calendar_version: CALENDAR_VERSION, calendar_coverage: { from: COVERAGE.from, to: COVERAGE.to } };
+  if (td === null) return { ...base, session: "calendar_not_covered", next_open: null, next_close: null, last_close: null, note: "date outside the maintained NYSE calendar", ...extendedSession(nowSec) };
+  let session;
+  if (!td) session = p.weekday === "Sat" || p.weekday === "Sun" ? "weekend" : "holiday";
+  else if (nowSec >= sessionOpen(p.date) && nowSec < sessionClose(p.date)) session = "open";
+  else if (nowSec >= nyTime(p.date, 4, 0) && nowSec < sessionOpen(p.date)) session = "pre";
+  else if (nowSec >= sessionClose(p.date) && nowSec < (early ? nyTime(p.date, 17, 0) : nyTime(p.date, 20, 0))) session = "after";
+  else session = "closed";
+  const nxt = nextSession(nowSec);
+  const lc = lastSessionClose(nowSec);
+  const nextClose = session === "open" ? sessionClose(p.date) : nxt?.close ?? null;
+  return {
+    ...base,
+    session,
+    next_open: isoS(nxt?.open ?? null),
+    next_close: isoS(nextClose),
+    last_close: isoS(lc),
+    note: !nxt || lc === null ? "a neighbouring date is outside the maintained NYSE calendar (" + COVERAGE.from + " to " + COVERAGE.to + "); null means unknown, not none" : null,
+    ...extendedSession(nowSec)
+  };
+}
+var STALENESS_METHOD = "v2: count only regular-session (trading) seconds between the last round and now, across days. threshold = max(2 \xD7 the feed's p99 in-session gap between official rounds, 30 min). fresh (market open) / expected_closed (market closed) while that trading time is within the threshold; unexpectedly_stale once it exceeds it, open or closed. A NAV stuck through whole sessions accumulates trading time and is flagged.";
+function tradingSecondsBetween(fromSec, toSec) {
+  if (toSec <= fromSec) return 0;
+  let total = 0;
+  const first = nyParts(fromSec).date;
+  const last = nyParts(toSec).date;
+  for (let d = first, i = 0; d <= last && i < 400; d = dayShift(d, 1), i++) {
+    const td = isTradingDay(d);
+    if (td === null) return null;
+    if (!td) continue;
+    const a = Math.max(fromSec, sessionOpen(d));
+    const b = Math.min(toSec, sessionClose(d));
+    if (b > a) total += b - a;
+  }
+  return total;
+}
+function classifyStaleness(nowSec, updatedSec, p99GapS) {
+  const m = marketNow(nowSec);
+  if (m.session === "calendar_not_covered") return { state: "calendar_not_covered", threshold_s: null, trading_seconds_since_round: null };
+  if (p99GapS === null || p99GapS <= 0) return { state: "unknown", threshold_s: null, trading_seconds_since_round: null };
+  const threshold = Math.max(2 * p99GapS, 1800);
+  const elapsed = tradingSecondsBetween(updatedSec, nowSec);
+  if (elapsed === null) return { state: "calendar_not_covered", threshold_s: threshold, trading_seconds_since_round: null };
+  if (elapsed > threshold) return { state: "unexpectedly_stale", threshold_s: threshold, trading_seconds_since_round: elapsed };
+  return { state: m.session === "open" ? "fresh" : "expected_closed", threshold_s: threshold, trading_seconds_since_round: elapsed };
+}
+function extendedWindow(date5) {
+  if (isTradingDay(date5) !== true) return null;
+  const prev = dayShift(date5, -1);
+  if (isTradingDay(prev) === null) return null;
+  return { from: nyTime(prev, 20, 0), to: EARLY_CLOSES.has(date5) ? sessionClose(date5) + 2 * 3600 : nyTime(date5, 20, 0) };
+}
+function extendedWindowOf(t) {
+  const p = nyParts(t);
+  for (const d of [p.date, dayShift(p.date, 1)]) {
+    const w = extendedWindow(d);
+    if (w && t >= w.from && t < w.to) return d;
+  }
+  return null;
+}
+function extendedSecondsBetween(fromSec, toSec) {
+  if (toSec <= fromSec) return 0;
+  let total = 0;
+  const first = nyParts(fromSec).date;
+  const last = dayShift(nyParts(toSec).date, 1);
+  for (let d = first, i = 0; d <= last && i < 400; d = dayShift(d, 1), i++) {
+    const td = isTradingDay(d);
+    if (td === null) return null;
+    const w = extendedWindow(d);
+    if (!w) continue;
+    const a = Math.max(fromSec, w.from);
+    const b = Math.min(toSec, w.to);
+    if (b > a) total += b - a;
+  }
+  return total;
+}
+var EXTENDED_MAX_GAP_CAP_S = 16 * 3600;
+var EXTENDED_MIN_THRESHOLD_S = 4.5 * 3600;
+var EXTENDED_STALENESS_METHOD = "v1.1: count only seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) between the last round and now. threshold = max(2 \xD7 the feed's p99 gap between official rounds inside one window, the longest such gap observed but at most 16 h, 4.5 h: the 16:00-20:00 ET after-close quiet spell plus 30 min); at least 50 gaps since 1 Nov 2026 are needed, else unknown. fresh (inside a window) / expected_quiet (outside every window) while within the threshold; unexpectedly_stale once it exceeds it. Measured from keldrin's stored rounds; the windows are an observation, not a published Chainlink schedule.";
+function classifyExtendedStaleness(nowSec, updatedSec, p99GapS, maxGapS = null) {
+  if (isTradingDay(nyParts(nowSec).date) === null) return { state: "calendar_not_covered", threshold_s: null, window_seconds_since_round: null };
+  if (p99GapS === void 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "extended_rhythm_not_measured_yet" };
+  if (p99GapS === null || p99GapS <= 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "too_few_extended_rounds" };
+  const threshold = Math.max(2 * p99GapS, Math.min(maxGapS ?? 0, EXTENDED_MAX_GAP_CAP_S), EXTENDED_MIN_THRESHOLD_S);
+  const elapsed = extendedSecondsBetween(updatedSec, nowSec);
+  if (elapsed === null) return { state: "calendar_not_covered", threshold_s: threshold, window_seconds_since_round: null };
+  if (elapsed > threshold) return { state: "unexpectedly_stale", threshold_s: threshold, window_seconds_since_round: elapsed };
+  return { state: extendedWindowOf(nowSec) ? "fresh" : "expected_quiet", threshold_s: threshold, window_seconds_since_round: elapsed };
+}
+var OVERNIGHT_EXPECTED_FROM = "2026-12-07T02:00:00Z";
+var OVERNIGHT_STATUS = "announced_not_confirmed";
+function extendedSession(nowSec) {
+  const overnight_session = {
+    status: nowSec < Date.parse(OVERNIGHT_EXPECTED_FROM) / 1e3 ? "not_started" : OVERNIGHT_STATUS,
+    expected_from: OVERNIGHT_EXPECTED_FROM,
+    venues: "Nasdaq and NYSE Arca (23/5)",
+    note: "Labels are times of day in New York, not a statement that an exchange is trading. The overnight session was announced for 6 Dec 2026 21:00 ET pending SIP readiness; keldrin shows confirmed_live only after checking a primary source."
+  };
+  const p = nyParts(nowSec);
+  const td = isTradingDay(p.date);
+  if (td === null) return { extended_session: "calendar_not_covered", overnight_session };
+  const next = dayShift(p.date, 1);
+  const nextTd = isTradingDay(next) === true;
+  const early = EARLY_CLOSES.has(p.date);
+  if (td && nowSec < nyTime(p.date, 4, 0)) return { extended_session: "overnight", overnight_session };
+  if (td && nowSec < sessionOpen(p.date)) return { extended_session: "pre", overnight_session };
+  if (td && nowSec < sessionClose(p.date)) return { extended_session: "regular", overnight_session };
+  if (td && nowSec < (early ? nyTime(p.date, 17, 0) : nyTime(p.date, 20, 0))) return { extended_session: "post", overnight_session };
+  if (nextTd && nowSec >= nyTime(p.date, 21, 0)) return { extended_session: "overnight", overnight_session };
+  if (nextTd && nowSec >= nyTime(p.date, td ? early ? 17 : 20 : 20, 0)) return { extended_session: "pause", overnight_session };
+  if (td) return { extended_session: p.weekday === "Fri" ? "weekend" : "holiday", overnight_session };
+  return { extended_session: p.weekday === "Sat" || p.weekday === "Sun" ? "weekend" : "holiday", overnight_session };
+}
+
+// src/api/marketContext.ts
+var PUBLIC_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.base.org";
+var cache2 = /* @__PURE__ */ new Map();
+var CACHE_MS2 = 3e4;
+var NAV_REVIEW_MAX_AGE_S = 72 * 3600;
+var word2 = (hex4, i) => BigInt("0x" + hex4.slice(2 + i * 64, 2 + (i + 1) * 64));
+var liveLatestRound = async (feed) => {
+  const hit = cache2.get(feed);
+  if (hit && Date.now() - hit.at < CACHE_MS2) return hit.value;
+  const result = await retryOnce(async () => {
+    const r = await fetch(PUBLIC_RPC_URL, {
+      method: "POST",
+      signal: AbortSignal.timeout(5e3),
+      headers: { "content-type": "application/json", "user-agent": "Keldrin-API/0.4" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: feed, data: "0xfeaf968c" }, "latest"] })
+    });
+    const j2 = await r.json();
+    if (!j2.result || j2.result.length < 2 + 64 * 5) throw new Error("rpc_unavailable");
+    return j2.result;
+  });
+  const j = { result };
+  const a = word2(j.result, 1);
+  const value = { round_id: word2(j.result, 0).toString(), answer_raw: (a >= 1n << 255n ? a - (1n << 256n) : a).toString(), updated_unix: Number(word2(j.result, 3)), read_at: (/* @__PURE__ */ new Date()).toISOString() };
+  cache2.set(feed, { at: Date.now(), value });
+  return value;
+};
+async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
+  const asset = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
+  if (!asset) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
+  const nowSec = Math.floor(now.getTime() / 1e3);
+  const market = marketNow(nowSec);
+  const feed = (await db2.query("SELECT feed_address, decimals FROM nav_feeds WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY discovered_at DESC LIMIT 1", [CHAIN_ID, contract])).rows[0];
+  let dex = { price_usd: null, nav_premium_pct: null, unavailable_reason: "no_verified_pools" };
+  try {
+    const d = (await readDex(db2, contract)).body;
+    const mn = d?.data?.main;
+    dex = mn && mn.price_usd ? { price_usd: mn.price_usd, venue: mn.venue, pool: mn.pool, quote: mn.quote, depth_2pct_usd: mn.depth_2pct_usd, thin_market: mn.thin_market ?? null, block: d.data.block, nav_premium_pct: null } : { price_usd: null, nav_premium_pct: null, unavailable_reason: d?.data?.unavailable_reason ?? "no_verified_pools" };
+  } catch {
+    dex = { price_usd: null, nav_premium_pct: null, unavailable_reason: "rpc_unavailable" };
+  }
+  const base = { token: asset.contract_address, symbol: asset.symbol, market, dex };
+  if (!feed) return { status: 200, body: { data: { ...base, feed: null, nav: null, nav_unavailable_reason: "no_nav_feed", staleness: { state: "unknown", threshold_s: null } } } };
+  const rev = (await db2.query(
+    "SELECT verdict, detail, checked_at::text AS checked_at FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
+    [CHAIN_ID, feed.feed_address]
+  )).rows[0];
+  const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail) : rev?.detail;
+  const revStale = !!rev && !(nowSec - Date.parse(String(rev.checked_at)) / 1e3 <= NAV_REVIEW_MAX_AGE_S);
+  if (rev && rev.verdict === "CONFIRMED" && revStale) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_review_stale", staleness: { state: "unknown", threshold_s: null } } } };
+  if (!rev || rev.verdict !== "CONFIRMED") return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_not_verified", staleness: { state: "unknown", threshold_s: null } } } };
+  const p99 = detail?.stats?.p99_in_session_gap_s ?? null;
+  let round2;
+  try {
+    round2 = await readRound(feed.feed_address);
+  } catch (e2) {
+    const reason = e2.message === "rpc_result_invalid" ? "rpc_result_invalid" : "rpc_unavailable";
+    return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: reason, staleness: { state: "unknown", threshold_s: null } } } };
+  }
+  if (BigInt(round2.answer_raw) <= 0n || round2.updated_unix <= 0 || round2.updated_unix > nowSec + 60) {
+    cache2.delete(feed.feed_address);
+    return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "rpc_result_invalid", staleness: { state: "unknown", threshold_s: null } } } };
+  }
+  const id = BigInt(round2.round_id);
+  const livePhase = Number(id >> 64n);
+  const reviewed = Array.isArray(detail?.covered) && detail.covered.some((c) => Number(c.phase) === livePhase);
+  const ph = (await db2.query(
+    "SELECT (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals AND proxy_decimals = $4) AS ok FROM nav_phases WHERE chain_id=$1 AND feed_address=$2 AND phase_id=$3 ORDER BY observed_block DESC LIMIT 1",
+    [CHAIN_ID, feed.feed_address, livePhase, feed.decimals]
+  )).rows[0];
+  if (!reviewed || !ph?.ok) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: !reviewed ? "phase_not_reviewed" : "aggregator_decimals_differ_from_proxy", staleness: { state: "unknown", threshold_s: null } } } };
+  const st = classifyStaleness(nowSec, round2.updated_unix, p99);
+  const xs = classifyExtendedStaleness(nowSec, round2.updated_unix, detail?.stats?.p99_extended_gap_s, detail?.stats?.max_extended_gap_s ?? null);
+  if (dex.price_usd && st.state !== "fresh" && st.state !== "expected_closed") {
+    dex.nav_premium_pct = null;
+    dex.premium_unavailable_reason = `nav_${st.state}`;
+  } else if (dex.price_usd) {
+    const navNum = Number(formatNav(round2.answer_raw, feed.decimals));
+    dex.nav_premium_pct = Number(((Number(dex.price_usd) / navNum - 1) * 100).toFixed(4));
+    const when = `DEX at block ${dex.block} vs the NAV round updated ${new Date(round2.updated_unix * 1e3).toISOString()}.`;
+    dex.gap_reflects_market_closure = market.session !== "open";
+    dex.premium_note = (market.session === "open" ? "DEX price vs the last published NAV during the regular session. " : "Outside the regular session: the NAV may still update in extended hours (observed Sunday 20:00 to Friday 20:00 ET) or be held at its last value (weekends, holidays), while the DEX keeps trading, so the gap may reflect the session, not necessarily mispricing. ") + when;
+  }
+  return {
+    status: 200,
+    body: {
+      data: {
+        ...base,
+        feed: feed.feed_address,
+        nav: {
+          round_id: round2.round_id,
+          phase_id: Number(id >> 64n),
+          answer_raw: round2.answer_raw,
+          decimals: feed.decimals,
+          nav: formatNav(round2.answer_raw, feed.decimals),
+          updated_at: new Date(round2.updated_unix * 1e3).toISOString(),
+          age_s: Math.max(0, nowSec - round2.updated_unix),
+          read_at: round2.read_at,
+          source: "latestRoundData() on the Chainlink proxy, read live from Base's public RPC (reused for up to 30 s inside the server; responses are not CDN-cached)",
+          label: "Last published total-return reference per token, not a live equity price. It already includes dividends and splits."
+        },
+        staleness: {
+          state: st.state,
+          threshold_s: st.threshold_s,
+          trading_seconds_since_round: st.trading_seconds_since_round,
+          p99_in_session_gap_s: p99,
+          method: STALENESS_METHOD,
+          extended: { ...xs, p99_extended_gap_s: detail?.stats?.p99_extended_gap_s ?? null, max_extended_gap_s: detail?.stats?.max_extended_gap_s ?? null, method: EXTENDED_STALENESS_METHOD }
+        }
+      }
+    }
+  };
+}
+
+// src/api/trial.ts
+var FREE_TRIES_PER_DAY = 3;
+var PAID = {
+  price: "0.05 USDC on Base",
+  protocol: "x402",
+  snapshot: "https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot",
+  report: "https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-report"
+};
+var ADDR2 = /^0x[0-9a-fA-F]{40}$/;
+var TRANSIENT = /* @__PURE__ */ new Set(["rpc_unavailable", "rpc_result_invalid"]);
+var UNVERIFIED = /* @__PURE__ */ new Set(["feed_not_verified", "phase_not_reviewed", "aggregator_decimals_differ_from_proxy", "feed_review_stale"]);
+var err = (status, code, message3, hint) => ({ status, body: { error: { code, message: message3, ...hint ? { hint } : {} } } });
+var incomplete = (why) => err(503, "INCOMPLETE", `could not build a complete answer right now (${why}); this did not use a free try`, "retry in a minute");
+var dayOf = (now) => now.toISOString().slice(0, 10);
+function salt() {
+  if (process.env.TRIAL_SALT) return process.env.TRIAL_SALT;
+  if (process.env.DATABASE_URL) return createHash("sha256").update("keldrin-trial-salt|" + process.env.DATABASE_URL).digest("hex");
+  if (process.env.VERCEL) throw new Error("no secret salt configured");
+  return "keldrin-local-test-only";
+}
+function clientHash(client) {
+  return createHash("sha256").update(salt() + "|" + client).digest("hex").slice(0, 32);
+}
+async function reserveTry(db2, client, now = /* @__PURE__ */ new Date()) {
+  try {
+    const args = [clientHash(client), dayOf(now)];
+    const r = db2.writeOne ? await db2.writeOne(TRIAL_CONSUME_SQL, args) : await db2.query(TRIAL_CONSUME_SQL, args);
+    const n2 = r.rows[0]?.n;
+    return n2 === null || n2 === void 0 ? "used" : Math.max(0, FREE_TRIES_PER_DAY - Number(n2));
+  } catch (e2) {
+    console.warn("free-try counter unavailable (failing closed):", e2.message);
+    return "unavailable";
+  }
+}
+async function refundTry(db2, client, now = /* @__PURE__ */ new Date()) {
+  try {
+    const args = [clientHash(client), dayOf(now)];
+    if (db2.writeOne) await db2.writeOne(TRIAL_REFUND_SQL, args);
+    else await db2.query(TRIAL_REFUND_SQL, args);
+  } catch (e2) {
+    console.warn("free-try refund failed:", e2.message);
+  }
+}
+var trialUnavailable = () => ({
+  status: 503,
+  body: { error: { code: "FREE_TRIES_UNAVAILABLE", message: "free tries can't be counted right now, so none are given; this did not use a try", hint: "retry in a minute, use the paid link, or use the free one-stock routes" }, pay: PAID }
+});
+var trialUsedUp = () => ({
+  status: 402,
+  body: { error: { code: "FREE_TRIES_USED", message: `the ${FREE_TRIES_PER_DAY} free tries for today are used; each further answer is ${PAID.price} via x402`, hint: "call the paid endpoint with an x402 client (e.g. Bankr); the one-stock routes under /v1/assets stay free" }, pay: PAID }
+});
+async function withDeadline(p, ms) {
+  let t;
+  try {
+    return await Promise.race([p, new Promise((_, rej) => t = setTimeout(() => rej(new Error("deadline")), ms))]);
+  } finally {
+    clearTimeout(t);
+  }
+}
+function nextAction(events, token) {
+  const e2 = events.filter((x) => x.contract_address.toLowerCase() === token.toLowerCase() && x.status === "predicted").sort((a, b) => String(a.expected_adjustment_date ?? "").localeCompare(String(b.expected_adjustment_date ?? "")))[0];
+  return e2 ? { event_type: e2.event_type, expected_adjustment_date: e2.expected_adjustment_date ?? null, per_share: e2.per_share ?? null } : null;
+}
+async function snapshot(db2, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
+  if (process.env.NAV_HISTORY_PUBLIC !== "true") return err(503, "NAV_NOT_ENABLED", "NAV data is not enabled on this server");
+  const feeds = (await db2.query("SELECT DISTINCT f.token_address FROM nav_feeds f JOIN assets a ON lower(a.contract_address)=lower(f.token_address) WHERE f.chain_id=$1", [CHAIN_ID])).rows;
+  const started = Date.now();
+  const BUDGET_MS = 13e3;
+  if (readRound === liveLatestRound && readDex === liveDex) {
+    try {
+      const feedRows = (await db2.query("SELECT DISTINCT ON (lower(f.token_address)) f.token_address, f.feed_address FROM nav_feeds f JOIN assets a ON lower(a.contract_address)=lower(f.token_address) WHERE f.chain_id=$1 ORDER BY lower(f.token_address), f.discovered_at DESC", [CHAIN_ID])).rows;
+      const b = await withDeadline(batchRead(db2, feeds.map((f) => f.token_address), feedRows.map((f) => f.feed_address)), 6e3);
+      readRound = async (feed) => b.rounds.get(feed.toLowerCase()) ?? liveLatestRound(feed);
+      readDex = async (d, c) => {
+        const hit = b.dex.get(c.toLowerCase());
+        const reason = hit?.body?.data?.unavailable_reason;
+        return hit && !TRANSIENT.has(reason) ? hit : liveDex(d, c);
+      };
+    } catch {
+    }
+  }
+  try {
+    const events = await withDeadline(listEvents(db2), Math.max(1e3, BUDGET_MS - (Date.now() - started)));
+    const stocks = await withDeadline(mapLimit(feeds, 4, async (f) => {
+      const mc = await marketContext(db2, f.token_address, now, readRound, readDex);
+      if (mc.status !== 200) throw new Error("market context");
+      const d = mc.body.data;
+      if (TRANSIENT.has(d.nav_unavailable_reason) || TRANSIENT.has(d.dex?.unavailable_reason)) throw new Error(`live read ${d.symbol}`);
+      return { symbol: d.symbol, token: d.token, nav: d.nav, nav_unavailable_reason: d.nav_unavailable_reason ?? null, staleness: d.staleness, dex: d.dex, next_corporate_action: nextAction(events, f.token_address) };
+    }), Math.max(1e3, BUDGET_MS - (Date.now() - started)));
+    const verified = stocks.filter((s) => !UNVERIFIED.has(s.nav_unavailable_reason)).sort((a, b) => a.symbol.localeCompare(b.symbol));
+    return { status: 200, body: { data: { market: marketNow(Math.floor(now.getTime() / 1e3)), count: verified.length, stocks: verified }, meta: { note: "Verified data with provenance, not advice. The NAV is Chainlink's last published total-return reference, not a live equity price." } } };
+  } catch (e2) {
+    return incomplete(e2.message);
+  }
+}
+async function report(db2, token, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
+  const t = token.trim();
+  if (!t || t.length > 64) return err(400, "TOKEN_REQUIRED", "pass ?token=<ticker or 0x contract address>, e.g. NVDAc or NVDA");
+  const m = ADDR2.test(t) ? null : await lookupTicker(db2, t, true);
+  if (m === "ambiguous") return err(409, "AMBIGUOUS_SYMBOL", `more than one tracked token has the ticker ${t.slice(0, 40)}`, "pass the contract address");
+  const rows = m ? [{ contract_address: m.contract, symbol: m.symbol }] : (await db2.query(ADDR2.test(t) ? "SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)" : "SELECT contract_address, symbol FROM assets WHERE symbol=$1", [t])).rows;
+  if (rows.length === 0) return err(404, "UNKNOWN_ASSET", `no tracked token ${t.slice(0, 64)}`, "GET /v1/assets lists tracked tokens");
+  if (rows.length > 1) return err(409, "AMBIGUOUS_SYMBOL", `${rows.length} tokens use symbol ${t.slice(0, 40)}`, "pass the contract address");
+  const a = rows[0];
+  const hasFeed = (await db2.query("SELECT 1 FROM nav_feeds WHERE chain_id=$1 AND lower(token_address)=lower($2) LIMIT 1", [CHAIN_ID, a.contract_address])).rows.length > 0;
+  if (hasFeed && process.env.NAV_HISTORY_PUBLIC !== "true") return err(503, "NAV_NOT_ENABLED", "NAV data is not enabled on this server");
+  try {
+    return await withDeadline((async () => {
+      const dex = await readDex(db2, a.contract_address);
+      if (dex.status !== 200) return incomplete("dex");
+      const dexData = dex.body.data;
+      if (TRANSIENT.has(dexData?.unavailable_reason)) return incomplete("live dex read");
+      const once = async () => dex;
+      const [ca, mc] = await Promise.all([assetCorporateActions(db2, a.contract_address), marketContext(db2, a.contract_address, now, readRound, once)]);
+      if (ca.status !== 200 || mc.status !== 200) return incomplete("section");
+      const c = mc.body.data;
+      if (TRANSIENT.has(c.nav_unavailable_reason)) return incomplete("live NAV read");
+      let history = null;
+      if (hasFeed) {
+        const nh = await navHistory(db2, a.contract_address, new URLSearchParams({ interval: "daily", from: new Date(now.getTime() - 30 * 864e5).toISOString().slice(0, 10) }), now);
+        if (nh.status !== 200) return incomplete("nav history");
+        history = nh.body;
+      }
+      return { status: 200, body: { data: { token: a.contract_address, symbol: a.symbol, corporate_actions: ca.body.data, market_context: c, nav_daily_30d: history, ...hasFeed ? {} : { nav_unavailable_reason: "no_nav_feed" }, dex_pools: dexData }, meta: { note: "Verified data with provenance, not advice." } } };
+    })(), 1e4);
+  } catch (e2) {
+    return incomplete(e2.message);
+  }
+}
+
+// src/api/usage.ts
+var ADDR3 = /0x[0-9a-fA-F]{40}/g;
+var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
+var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/usage", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]);
+var KNOWN_RE = [
+  /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
+  /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
+  /^\/stockid\/\{contract\}(\.png)?$/,
+  /^\/research\/(latest|index|\{date\})\.(json|md|png)$/
+];
+function routeTemplate(path, status) {
+  const t = path.replace(ADDR3, "{contract}").replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg) => seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`).replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}").replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png) => `/stocks/{symbol}${png ?? ""}`).replace(/^\/research\/preview\/[^/]+$/, "/research/preview/{token}").replace(/^\/research\/\d{4}-\d{2}-\d{2}/, "/research/{date}");
+  if (KNOWN.has(t) || KNOWN_RE.some((r) => r.test(t))) return t;
+  return status >= 400 ? notFoundKind(path) : "(other)";
+}
+function clientKind(req, path) {
+  const ua = String(req.headers["user-agent"] ?? "");
+  if (path === "/mcp" && req.method === "POST") return "mcp";
+  if (/^keldrin-cli\//.test(ua)) return "cli";
+  const from = String(req.headers["origin"] ?? req.headers["referer"] ?? "");
+  if (/Mozilla\//.test(ua)) return SITES.test(from) ? "website" : "browser";
+  if (/curl|wget|python|requests|aiohttp|httpx|node|undici|axios|got|go-http|okhttp|java|ruby|php|deno|bun|postman|insomnia/i.test(ua)) return "script";
+  return "unknown";
+}
+function clientName(req) {
+  let q = "";
+  try {
+    q = new URL(req.url ?? "/", "http://localhost").searchParams.get("client") ?? "";
+  } catch {
+  }
+  const v = String(req.headers["x-keldrin-client"] ?? q).trim();
+  return /^[A-Za-z0-9._/-]{1,40}$/.test(v) ? v : null;
+}
+async function logRequest(db2, row, ms = 250) {
+  try {
+    const args = [row.route, ["GET", "HEAD", "POST"].includes(row.method) ? row.method : "GET", row.status, Math.max(0, Math.round(row.ms)), row.kind, row.name ?? "", row.tool ?? "", clientHash(row.client), row.internal];
+    const write = db2.writeOne ? db2.writeOne(REQUEST_LOG_SQL, args) : db2.query(REQUEST_LOG_SQL, args);
+    let t;
+    await Promise.race([write, new Promise((r) => t = setTimeout(r, ms))]).finally(() => clearTimeout(t));
+  } catch {
+  }
+}
+async function usageSummary(db2, days, detail) {
+  try {
+    const r = await db2.query("SELECT usage_summary($1, $2) AS u", [days, detail]);
+    const u = r.rows[0]?.u;
+    return typeof u === "string" ? JSON.parse(u) : u ?? null;
+  } catch {
+    return null;
+  }
+}
+async function stockIdEvent(db2, kind, label, client) {
+  try {
+    const args = [kind, label && /^[a-z_]{1,40}$/.test(label) ? label : "", clientHash(client)];
+    const w = db2.writeOne ? db2.writeOne(STOCKID_EVENT_SQL, args) : db2.query(STOCKID_EVENT_SQL, args);
+    let t;
+    await Promise.race([w, new Promise((r) => t = setTimeout(r, 250))]).finally(() => clearTimeout(t));
+  } catch {
+  }
+}
+
+// src/api/inbox.ts
+var EDITIONS = 12;
+var ts = (c) => `to_char(${c} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+async function part(f) {
+  try {
+    return { ok: true, v: await f() };
+  } catch (e2) {
+    return { ok: false, reason: /does not exist/i.test(String(e2?.message)) ? "not set up yet (one database step)" : "unavailable right now" };
+  }
+}
+async function inbox(db2, now = /* @__PURE__ */ new Date()) {
+  const eds = await part(async () => (await db2.query(
+    `SELECT w.report_id, ${ts("w.period_start")} AS period_start, ${ts("w.period_end")} AS period_end, ${ts("w.generated_at")} AS generated_at,
+            w.payload, p.title, ${ts("p.published_at")} AS published_at, v.token
+       FROM weekly_reports w LEFT JOIN report_publications p ON p.report_id = w.report_id LEFT JOIN report_previews v ON v.report_id = w.report_id
+      ORDER BY w.report_id DESC LIMIT ${EDITIONS}`
+  )).rows);
+  const st = await part(async () => statusHistory(db2, now));
+  const cs = await part(async () => {
+    const r = (await db2.query("SELECT stockid_campaign_summary() AS s")).rows[0]?.s;
+    return typeof r === "string" ? JSON.parse(r) : r ?? [];
+  });
+  const us = await usageSummary(db2, 7, false);
+  const editions = eds.ok ? eds.v.map((r) => {
+    let options = [];
+    if (r.published_at === null) {
+      try {
+        options = hookTitles((typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload) ?? {});
+      } catch {
+        options = [];
+      }
+    }
+    return {
+      report_id: r.report_id,
+      period_start: r.period_start,
+      period_end: r.period_end,
+      generated_at: r.generated_at,
+      published: r.published_at !== null,
+      published_at: r.published_at,
+      title: r.title ?? null,
+      title_options: options,
+      preview_path: r.published_at === null && r.token ? `/research/preview/${r.token}` : null,
+      public_path: r.published_at !== null ? `/research/${r.report_id}` : null,
+      approve_with: r.published_at === null ? `publish edition ${r.report_id}` : null
+    };
+  }) : null;
+  const sd2 = st.ok && st.v.status === 200 ? st.v.body.data : null;
+  const status = sd2 ? { state: sd2.state, last_run: sd2.last_run?.checked_at ?? null, last_run_age_hours: sd2.last_run_age_hours ?? null, failed: sd2.last_run?.failed ?? [], log_url: sd2.last_run?.log_url ?? null, percent_all_passed_30d: sd2.summary?.percent_all_passed ?? null } : null;
+  const waiting = editions ? editions.filter((e2) => !e2.published) : [];
+  return {
+    status: 200,
+    body: {
+      data: {
+        waiting_count: waiting.length + (status && status.state !== "all_passed" ? 1 : 0),
+        waiting,
+        editions,
+        editions_reason: eds.ok ? null : eds.reason,
+        status,
+        status_reason: status ? null : "status history unavailable right now",
+        campaigns: cs.ok ? cs.v : null,
+        campaigns_reason: cs.ok ? null : cs.reason,
+        campaigns_note: "Counts only. Real checks exclude the partner's test calls. Spending, not revenue or customers.",
+        usage_7d: us ? { requests_external: us.requests_external, external_clients_approx: us.external_clients_approx, returning_external_clients_approx: us.returning_external_clients_approx, external_mcp_tool_calls: us.external_mcp_tool_calls, external_errors: us.external_errors } : null,
+        usage_reason: us ? null : "usage log unavailable"
+      },
+      meta: { as_of: now.toISOString().replace(/\.\d{3}Z$/, "Z"), private: true }
+    }
+  };
+}
 
 // openapi/keldrin.v1.json
 var keldrin_v1_default = {
@@ -66748,1070 +68625,6 @@ var keldrin_v1_default = {
   }
 };
 
-// src/api/events.ts
-var AMOUNT_FIT_BAND = { min: 0.25, max: 2 };
-var AMOUNT_NAV_MAX_AGE_S = 4 * 86400;
-var AMOUNT_METHOD = "expected = per_share / (NAV per token / multiplier_before), NAV = the last official Chainlink round (live phase, decimals matching the proxy) at or before the adjustment and at most 4 days older, of a feed whose latest independent review is CONFIRMED; fits when observed / expected is within [0.25, 2]. The band is wide on purpose: on the measurable events to 4 Dec 2026 the ratio was 0.50 to 0.66 (consistently below 1, cause not established), so only gross mismatches are flagged.";
-function amountCheck(perShare, ratio, multBeforeWad, nav) {
-  const unknown2 = (reason) => ({ result: "unknown", observed_delta: null, expected_delta: null, observed_vs_expected: null, reason });
-  if (!perShare || !ratio) return unknown2("no declared per-share amount or multiplier change");
-  if (!nav || !multBeforeWad) return unknown2("no verified official NAV round within 4 days before the adjustment");
-  const navPerToken = Number(nav.answer) / 10 ** nav.decimals, mult = Number(BigInt(multBeforeWad) / 10n ** 9n) / 1e9;
-  const price = navPerToken / mult, observed = Number(ratio) - 1, expected = Number(perShare) / price;
-  if (!(price > 0) || !(expected > 0) || !Number.isFinite(observed)) return unknown2("NAV or amount not usable");
-  const r = observed / expected;
-  const round2 = (x, d = 6) => Number(x.toPrecision(d));
-  return { result: r >= AMOUNT_FIT_BAND.min && r <= AMOUNT_FIT_BAND.max ? "fits" : "does_not_fit", observed_delta: round2(observed), expected_delta: round2(expected), observed_vs_expected: round2(r, 4) };
-}
-function eventType(description) {
-  const d = (description ?? "").toLowerCase();
-  if (/reverse/.test(d) && /split/.test(d)) return "reverse_split";
-  if (/split/.test(d)) return "split";
-  if (/dividend/.test(d)) return "dividend";
-  return "other";
-}
-var dayDiff = (a, b) => Math.round((Date.parse(a.slice(0, 10)) - Date.parse(b.slice(0, 10))) / 864e5);
-var LARGE_DIVIDEND_CHANGE = 0.1;
-function classifyApplied(adjustedAt, decl, opts = {}) {
-  const warnings = [];
-  if (opts.type === "dividend" && opts.ratio && Number(opts.ratio) - 1 > LARGE_DIVIDEND_CHANGE)
-    warnings.push("multiplier_change_unusually_large_for_cash_dividend");
-  const cap = (c) => warnings.length && c === "high" ? "medium" : c;
-  if (!decl?.payable_date) return { status: "confirmed_onchain", confidence: cap("medium"), basis: "Applied onchain and independently verified; no dated company declaration matched.", warnings };
-  const late = dayDiff(adjustedAt, decl.payable_date);
-  if (late > 1) return { status: "late", confidence: cap("high"), basis: `Token adjusted ${late} days after the declared payable date ${decl.payable_date}.`, warnings };
-  return { status: "verified_matched", confidence: cap("high"), basis: `Token adjusted on ${adjustedAt.slice(0, 10)}, matching the declared payable date ${decl.payable_date}.` + (warnings.length ? " The size of the multiplier change is not explained by the declaration." : ""), warnings };
-}
-function statusDescription(e2) {
-  const day3 = (v) => v ? v.slice(0, 10) : null;
-  switch (e2.status) {
-    case "predicted":
-      return `Announced, expected to apply ${day3(e2.expected_adjustment_date) ? "on or around " + day3(e2.expected_adjustment_date) : "on a date not yet known"}; not yet applied onchain.`;
-    case "late":
-      return e2.adjusted_at ? `Applied onchain on ${day3(e2.adjusted_at)}, more than a day after the declared payable date ${day3(e2.payable_date) ?? "?"}.` : `Overdue: expected ${day3(e2.expected_adjustment_date) ?? "earlier"} but not yet applied onchain. Prices derived from the current multiplier may be stale.`;
-    case "verified_matched":
-      return `Applied onchain on ${day3(e2.adjusted_at)}, matching the company's declared payable date (a timing match; see amount_check for the size).`;
-    case "confirmed_onchain":
-      return `Applied onchain on ${day3(e2.adjusted_at)} and independently verified; no dated company declaration was matched.`;
-    default:
-      return "Status unknown: keldrin could not classify this event.";
-  }
-}
-async function listEvents(db2, f = {}) {
-  const out = [];
-  const applied = (await db2.query(
-    `SELECT record_id, revision, payload, payload_sha256, reviewed_at FROM confirmed_records WHERE payload->'action'->>'status' = 'applied'${f.contract ? " AND lower(payload->'asset'->>'contract_address') = lower($1)" : ""}`,
-    f.contract ? [f.contract] : []
-  )).rows;
-  const recons = /* @__PURE__ */ new Map();
-  if (applied.length) {
-    for (const x of (await db2.query(
-      `SELECT DISTINCT ON (r.record_id) r.record_id, r.payload, r.created_at FROM reconciliations r
-         JOIN unnest($1::text[], $2::text[]) AS k(id, sha) ON r.record_id = k.id AND r.record_payload_sha256 = k.sha
-        WHERE r.review_verdict = 'CONFIRMED' ORDER BY r.record_id, r.created_at DESC`,
-      [applied.map((r) => r.record_id), applied.map((r) => r.payload_sha256)]
-    )).rows) recons.set(x.record_id, x);
-  }
-  const feeds = new Map((await db2.query(
-    `SELECT lower(f.token_address) AS k, f.feed_address, f.decimals FROM nav_feeds f
-       JOIN LATERAL (SELECT verdict FROM nav_reviews n WHERE n.chain_id = f.chain_id AND n.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) v ON v.verdict = 'CONFIRMED'`
-  ).catch(() => ({ rows: [] }))).rows.map((x) => [x.k, x]));
-  for (const r of applied) {
-    const recon = recons.get(r.record_id);
-    const a = r.payload.action;
-    const decl = recon?.payload?.declaration ?? null;
-    const cls = classifyApplied(a.effective.time, decl, { type: eventType(a.operator_description), ratio: a.ratio });
-    let amount2 = null;
-    if (eventType(a.operator_description) === "dividend") {
-      const f2 = feeds.get(String(r.payload.asset.contract_address).toLowerCase());
-      const nr = f2 ? (await db2.query(
-        // an official round: its phase was live at that time and the aggregator's decimals match the proxy (as navStore)
-        `WITH ph AS (SELECT DISTINCT ON (phase_id) phase_id, live_from_time, live_to_time, (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals) AS dec_ok
-                     FROM nav_phases WHERE feed_address = $1 ORDER BY phase_id, observed_block DESC)
-         SELECT r.round_id::text, r.answer::text, to_char(r.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at
-           FROM nav_rounds r JOIN ph ON ph.phase_id = r.phase_id AND ph.dec_ok
-                AND (ph.live_from_time IS NULL OR r.updated_at >= ph.live_from_time) AND (ph.live_to_time IS NULL OR r.updated_at < ph.live_to_time)
-          WHERE r.feed_address = $1 AND r.updated_at <= $2::timestamptz AND r.updated_at >= $2::timestamptz - make_interval(secs => $3) AND r.answer > 0
-          ORDER BY r.updated_at DESC LIMIT 1`,
-        [f2.feed_address, a.effective.time, AMOUNT_NAV_MAX_AGE_S]
-      ).catch(() => ({ rows: [] }))).rows[0] : void 0;
-      const c = amountCheck(decl?.per_share ?? null, a.ratio ?? null, a.multiplier_before_wad ?? null, nr && f2 ? { answer: nr.answer, decimals: f2.decimals } : null);
-      amount2 = { ...c, reference: nr && f2 ? { feed: f2.feed_address, round_id: nr.round_id, nav: (Number(nr.answer) / 10 ** f2.decimals).toString(), updated_at: nr.updated_at } : null, method: AMOUNT_METHOD };
-      if (c.result === "does_not_fit") {
-        cls.warnings.push("multiplier_change_does_not_fit_dividend_at_nav");
-        if (cls.confidence === "high") cls.confidence = "medium";
-      }
-    }
-    const applyTx = (r.payload.announcements ?? []).find((x) => (x.inner_events ?? []).some((e2) => /Multiplier/.test(e2)))?.tx_hash ?? null;
-    out.push({
-      event_id: r.record_id,
-      chain_id: 8453,
-      ticker: r.payload.asset.symbol,
-      contract_address: r.payload.asset.contract_address,
-      event_type: eventType(a.operator_description),
-      status: cls.status,
-      confidence: cls.confidence,
-      expected_adjustment_date: decl?.payable_date ?? null,
-      adjusted_at: a.effective.time,
-      multiplier_before_wad: a.multiplier_before_wad,
-      multiplier_after_wad: a.multiplier_after_wad,
-      multiplier_delta: a.ratio,
-      per_share: decl?.per_share ?? null,
-      record_date: decl?.record_date ?? null,
-      payable_date: decl?.payable_date ?? null,
-      sec_filing_url: decl?.document_url ?? null,
-      quoted_text: decl?.quote ?? null,
-      onchain_tx: applyTx,
-      issuer_corporate_action_uuid: a.corporate_action_uuid,
-      record_id: r.record_id,
-      basis: cls.basis,
-      warnings: cls.warnings,
-      amount_check: amount2,
-      updated_at: new Date(Math.max(Date.parse(r.reviewed_at), recon ? Date.parse(recon.created_at) : 0)).toISOString()
-    });
-  }
-  const snap = f.snapshot ? { snapshot_id: f.snapshot } : await latestCalendarSnapshot(db2);
-  if (snap) {
-    const rows = (await db2.query(
-      `SELECT c.payload, (SELECT min(x.as_of) FROM calendar_entries x WHERE x.entry_id = c.entry_id AND x.state = c.state AND x.review_verdict = 'CONFIRMED') AS first_seen
-       FROM calendar_entries c WHERE c.snapshot_id = $1 AND c.review_verdict = 'CONFIRMED' AND c.state IN ('upcoming','announced','not_observed')`,
-      [snap.snapshot_id]
-    )).rows;
-    for (const { payload: e2, first_seen } of rows) {
-      const d = e2.declaration;
-      const ia = e2.issuer_announcement;
-      const both = !!d && !!ia;
-      const status = e2.state === "not_observed" ? "late" : "predicted";
-      out.push({
-        event_id: e2.entry_id,
-        chain_id: 8453,
-        ticker: e2.token.symbol,
-        contract_address: e2.token.contract_address,
-        event_type: eventType(ia?.description ?? (d ? "dividend" : null)),
-        status,
-        confidence: status === "late" ? "high" : both ? "high" : "medium",
-        expected_adjustment_date: e2.expected_adjustment_date,
-        adjusted_at: null,
-        multiplier_before_wad: null,
-        multiplier_after_wad: null,
-        multiplier_delta: null,
-        per_share: d?.per_share ?? null,
-        record_date: d?.record_date ?? null,
-        payable_date: d?.payable_date ?? null,
-        sec_filing_url: d?.document_url ?? null,
-        quoted_text: d?.quote ?? null,
-        onchain_tx: ia?.announcements?.at(-1)?.tx_hash ?? null,
-        issuer_corporate_action_uuid: ia?.corporate_action_uuid ?? null,
-        record_id: null,
-        basis: e2.basis,
-        warnings: [],
-        updated_at: new Date(first_seen).toISOString()
-      });
-    }
-  }
-  const appliedUuids = new Set(out.filter((x) => x.adjusted_at).map((x) => x.issuer_corporate_action_uuid));
-  for (const x of out) x.status_description = statusDescription(x);
-  return out.filter((x) => x.adjusted_at || !x.issuer_corporate_action_uuid || !appliedUuids.has(x.issuer_corporate_action_uuid)).filter((x) => !f.contract || x.contract_address.toLowerCase() === f.contract.toLowerCase()).filter((x) => !f.status || x.status === f.status).sort((a, b) => (b.adjusted_at ?? b.expected_adjustment_date ?? "").localeCompare(a.adjusted_at ?? a.expected_adjustment_date ?? "") || a.ticker.localeCompare(b.ticker));
-}
-async function latestCalendarSnapshot(db2) {
-  const marked = (await db2.query("SELECT summary->>'snapshot_id' AS snapshot_id FROM runs WHERE kind='calendar' ORDER BY started_at DESC LIMIT 1")).rows[0];
-  if (marked?.snapshot_id) return marked;
-  return (await db2.query("SELECT snapshot_id FROM calendar_entries GROUP BY snapshot_id ORDER BY max(as_of) DESC LIMIT 1")).rows[0];
-}
-
-// src/lib/sessions.ts
-var CALENDAR_VERSION = "nyse-2026-2027.1";
-var COVERAGE = { from: "2026-01-01", to: "2027-12-31" };
-var HOLIDAYS = /* @__PURE__ */ new Set([
-  "2026-01-01",
-  "2026-01-19",
-  "2026-02-16",
-  "2026-04-03",
-  "2026-05-25",
-  "2026-06-19",
-  "2026-07-03",
-  "2026-09-07",
-  "2026-11-26",
-  "2026-12-25",
-  "2027-01-01",
-  "2027-01-18",
-  "2027-02-15",
-  "2027-03-26",
-  "2027-05-31",
-  "2027-06-18",
-  "2027-07-05",
-  "2027-09-06",
-  "2027-11-25",
-  "2027-12-24"
-]);
-var EARLY_CLOSES = /* @__PURE__ */ new Set(["2026-11-27", "2026-12-24", "2027-11-26"]);
-var fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
-function nyParts(unixSec) {
-  const p = Object.fromEntries(fmt.formatToParts(new Date(unixSec * 1e3)).map((x) => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, weekday: p.weekday, minutes: Number(p.hour) * 60 + Number(p.minute) };
-}
-var covered = (date5) => date5 >= COVERAGE.from && date5 <= COVERAGE.to;
-function isTradingDay(date5) {
-  if (!covered(date5)) return null;
-  const wd = (/* @__PURE__ */ new Date(`${date5}T12:00:00Z`)).getUTCDay();
-  if (wd === 0 || wd === 6) return false;
-  return !HOLIDAYS.has(date5);
-}
-function nyTime(date5, hh, mm) {
-  const target = hh * 60 + mm;
-  for (const offsetH of [4, 5]) {
-    const t = Date.parse(`${date5}T00:00:00Z`) / 1e3 + (target + offsetH * 60) * 60;
-    const p = nyParts(t);
-    if (p.date === date5 && p.minutes === target) return t;
-  }
-  throw new Error(`cannot place ${date5} ${hh}:${mm} in New York time`);
-}
-var sessionOpen = (date5) => nyTime(date5, 9, 30);
-var sessionClose = (date5) => EARLY_CLOSES.has(date5) ? nyTime(date5, 13, 0) : nyTime(date5, 16, 0);
-function dateRange(from, to) {
-  const out = [];
-  for (let d = Date.parse(`${from}T12:00:00Z`); d <= Date.parse(`${to}T12:00:00Z`); d += 864e5) out.push(new Date(d).toISOString().slice(0, 10));
-  return out;
-}
-
-// src/api/nav.ts
-function formatNav(answer, decimals) {
-  const neg = answer.startsWith("-");
-  const digits = (neg ? answer.slice(1) : answer).padStart(decimals + 1, "0");
-  const int2 = digits.slice(0, digits.length - decimals);
-  const frac = digits.slice(digits.length - decimals).replace(/0+$/, "");
-  return (neg ? "-" : "") + int2 + (frac ? "." + frac : "");
-}
-function dailyCloses(rows, from, to, nowSec = Math.floor(Date.now() / 1e3), indexedUntilSec = null, coveredFromSec = null) {
-  const byDay = /* @__PURE__ */ new Map();
-  for (const r of rows) {
-    const t = Number(r.updated_unix);
-    const day3 = nyParts(t).date;
-    if (isTradingDay(day3) !== true || t < sessionOpen(day3) || t > sessionClose(day3)) continue;
-    const prev = byDay.get(day3);
-    if (!prev || Number(r.updated_unix) > Number(prev.updated_unix) || r.updated_unix === prev.updated_unix && BigInt(r.round_id) > BigInt(prev.round_id)) byDay.set(day3, r);
-  }
-  const closes = [];
-  const missing_trading_days = [];
-  const not_covered_days = [];
-  const not_yet_indexed_days = [];
-  const before_coverage_days = [];
-  for (const d of dateRange(from, to)) {
-    const td = isTradingDay(d);
-    if (td === null) not_covered_days.push(d);
-    if (td !== true) continue;
-    const r = byDay.get(d);
-    if (!r && coveredFromSec !== null && sessionClose(d) < coveredFromSec) {
-      before_coverage_days.push(d);
-      continue;
-    }
-    if (r) closes.push({ session_day: d, session_close: new Date(sessionClose(d) * 1e3).toISOString(), provisional: sessionClose(d) > nowSec, row: r });
-    else if (indexedUntilSec !== null && sessionOpen(d) > indexedUntilSec) not_yet_indexed_days.push(d);
-    else if (sessionClose(d) <= nowSec) missing_trading_days.push(d);
-  }
-  return { closes, missing_trading_days, not_covered_days, not_yet_indexed_days, before_coverage_days };
-}
-var e = (status, code, message3, hint) => ({ status, body: { error: { code, message: message3, ...hint ? { hint } : {} } } });
-var DAY = /^\d{4}-\d{2}-\d{2}$/;
-var validDay = (d) => DAY.test(d) && !Number.isNaN(Date.parse(d + "T00:00:00Z")) && (/* @__PURE__ */ new Date(d + "T00:00:00Z")).toISOString().slice(0, 10) === d;
-var iso = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
-var isoMs = `'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'`;
-async function navHistory(db2, contract, q, now = /* @__PURE__ */ new Date()) {
-  const interval = q.get("interval") ?? "daily";
-  if (interval !== "daily" && interval !== "round") return e(400, "BAD_INTERVAL", "interval must be daily or round");
-  const include = q.get("include") ?? "official";
-  if (include !== "official" && include !== "all") return e(400, "BAD_INCLUDE", "include must be official or all");
-  if (include === "all" && interval !== "round") return e(400, "BAD_INCLUDE", "include=all is only available with interval=round");
-  const today = now.toISOString().slice(0, 10);
-  const to = q.get("to") ?? today;
-  const from = q.get("from") ?? (interval === "daily" ? new Date(Date.parse(to + "T00:00:00Z") - 90 * 864e5).toISOString().slice(0, 10) : "2026-01-01");
-  if (!validDay(from) || !validDay(to)) return e(400, "BAD_DATE", "from and to must be real dates (YYYY-MM-DD)");
-  if (from > to) return e(400, "BAD_RANGE", "from must be on or before to");
-  if (interval === "daily" && Date.parse(to) - Date.parse(from) > 400 * 864e5) return e(400, "RANGE_TOO_LONG", "daily ranges are limited to 400 days", "page by date range");
-  const limit = Number(q.get("limit") ?? 500);
-  if (!Number.isInteger(limit) || limit < 1 || limit > 1e3) return e(400, "BAD_LIMIT", "limit must be an integer 1-1000");
-  const cursor = q.get("cursor");
-  if (cursor !== null && !/^\d{1,12}-\d{1,30}$/.test(cursor)) return e(400, "BAD_CURSOR", "cursor is opaque; pass meta.next_cursor back unchanged");
-  const known = (await db2.query("SELECT count(*)::int AS n FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0].n;
-  if (!known) return e(404, "UNKNOWN_ASSET", `no tracked asset ${contract}`, "GET /v1/assets lists tracked tokens");
-  const feed = (await db2.query(
-    "SELECT feed_address, token_address, symbol, decimals, description FROM nav_feeds WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY discovered_at DESC LIMIT 1",
-    [CHAIN_ID, contract]
-  )).rows[0];
-  if (!feed) return e(404, "NO_NAV_FEED", `no Chainlink NAV feed is indexed for ${contract}`, "about 14 tokenized stocks have a NAV feed; corporate actions cover all tokens");
-  const rev = (await db2.query(
-    `SELECT review_id, verdict, sampled, mismatches, to_char(checked_at AT TIME ZONE 'UTC', ${isoMs}) AS checked_at, detail FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1`,
-    [CHAIN_ID, feed.feed_address]
-  )).rows[0];
-  const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail) : rev?.detail;
-  if (!rev || rev.verdict !== "CONFIRMED" || !Array.isArray(detail?.covered)) return e(503, "NAV_NOT_VERIFIED", `NAV history for ${feed.symbol} is not independently verified (${rev ? rev.verdict : "no review yet"})`, "Keldrin fails closed; read the feed onchain meanwhile: " + feed.feed_address);
-  const covered2 = JSON.stringify(detail.covered);
-  const phCte = (cov) => `ph AS (SELECT DISTINCT ON (phase_id) phase_id, live_from_time, live_to_time, aggregator_decimals,
-                     (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals) AS dec_ok
-                     FROM nav_phases WHERE chain_id=$1 AND feed_address=$2
-                       AND observed_block <= COALESCE((SELECT (c->>'phase_observed_block')::bigint FROM jsonb_array_elements(${cov}::jsonb) c WHERE (c->>'phase')::int = nav_phases.phase_id), -1)
-                     ORDER BY phase_id, observed_block DESC)`;
-  const ph = phCte("$5");
-  const liveExpr = "(ph.live_from_time IS NULL OR r.updated_at >= ph.live_from_time) AND (ph.live_to_time IS NULL OR r.updated_at < ph.live_to_time)";
-  const cols = `r.round_id::text AS round_id, r.phase_id, r.aggregator_round_id::text AS aggregator_round_id, r.aggregator_address, r.answer::text AS answer, r.decimals,
-    to_char(r.started_at AT TIME ZONE 'UTC', ${iso}) AS started_at, to_char(r.updated_at AT TIME ZONE 'UTC', ${iso}) AS updated_at, r.answered_in_round::text AS answered_in_round,
-    to_char(r.retrieved_at AT TIME ZONE 'UTC', ${iso}) AS retrieved_at, r.retrieved_block::text AS retrieved_block, extract(epoch from r.updated_at)::bigint::text AS updated_unix,
-    (${liveExpr}) AS proxy_live, ph.dec_ok AS decimals_ok, ph.aggregator_decimals AS aggregator_decimals`;
-  const coveredExpr = "r.round_id <= (SELECT (c->>'max_round_id')::numeric FROM jsonb_array_elements($5::jsonb) c WHERE (c->>'phase')::int = r.phase_id)";
-  const officialExpr = `(${liveExpr}) AND ph.dec_ok`;
-  const lo = interval === "daily" ? new Date(Date.parse(from + "T00:00:00Z") - 864e5).toISOString() : from + "T00:00:00Z";
-  const hi = new Date(Date.parse(to + "T00:00:00Z") + (interval === "daily" ? 2 : 1) * 864e5).toISOString();
-  const ny = "(r.updated_at AT TIME ZONE 'America/New_York')";
-  let rows;
-  if (interval === "round") {
-    const [cu, cr] = cursor ? cursor.split("-") : [null, null];
-    rows = (await db2.query(
-      `WITH ${ph} SELECT ${cols} FROM nav_rounds r JOIN ph ON ph.phase_id = r.phase_id
-       WHERE r.chain_id=$1 AND r.feed_address=$2 AND r.updated_at >= $3::timestamptz AND r.updated_at < $4::timestamptz AND ${coveredExpr}
-         ${include === "official" ? "AND " + officialExpr : ""}
-         AND ($6::bigint IS NULL OR (extract(epoch from r.updated_at)::bigint, r.round_id) > ($6::bigint, $7::numeric))
-       ORDER BY r.updated_at, r.round_id LIMIT ${limit + 1}`,
-      [CHAIN_ID, feed.feed_address, lo, hi, covered2, cu, cr]
-    )).rows;
-  } else {
-    rows = (await db2.query(
-      `WITH ${ph} SELECT DISTINCT ON (${ny}::date, ${ny}::time <= '13:00') ${cols} FROM nav_rounds r JOIN ph ON ph.phase_id = r.phase_id
-       WHERE r.chain_id=$1 AND r.feed_address=$2 AND r.updated_at >= $3::timestamptz AND r.updated_at < $4::timestamptz AND ${coveredExpr} AND ${officialExpr}
-         AND ${ny}::time >= '09:30' AND ${ny}::time <= '16:00'
-       ORDER BY ${ny}::date, ${ny}::time <= '13:00', r.updated_at DESC, r.round_id DESC`,
-      [CHAIN_ID, feed.feed_address, lo, hi, covered2]
-    )).rows;
-  }
-  const item = (r, flags) => {
-    const dec = r.aggregator_decimals ?? r.decimals;
-    return {
-      chain_id: CHAIN_ID,
-      token: feed.token_address,
-      feed: feed.feed_address,
-      round_id: r.round_id,
-      phase_id: r.phase_id,
-      aggregator_round_id: r.aggregator_round_id,
-      aggregator: r.aggregator_address,
-      answer_raw: r.answer,
-      decimals: dec,
-      nav: r.decimals_ok === false ? null : formatNav(r.answer, dec),
-      ...r.decimals_ok === false ? { nav_unavailable_reason: "aggregator_decimals_differ_from_proxy" } : {},
-      started_at: r.started_at,
-      updated_at: r.updated_at,
-      answered_in_round: r.answered_in_round,
-      retrieved_at: r.retrieved_at,
-      retrieved_block: r.retrieved_block,
-      ...flags ? { official: Boolean(r.proxy_live && r.decimals_ok), proxy_live: Boolean(r.proxy_live), decimals_ok: Boolean(r.decimals_ok) } : {}
-    };
-  };
-  const span = (await db2.query(
-    `WITH ${phCte("$3")} SELECT to_char(min(r.updated_at) AT TIME ZONE 'UTC', ${iso}) AS first, to_char(max(r.updated_at) AT TIME ZONE 'UTC', ${iso}) AS last, count(*)::int AS n
-     FROM nav_rounds r JOIN ph ON ph.phase_id = r.phase_id WHERE r.chain_id=$1 AND r.feed_address=$2 AND ${coveredExpr.replace("$5", "$3")} AND ${officialExpr}`,
-    [CHAIN_ID, feed.feed_address, covered2]
-  )).rows[0];
-  const phases = (await db2.query(
-    `SELECT DISTINCT ON (phase_id) phase_id, aggregator_address AS aggregator, aggregator_decimals, proxy_decimals, live_from_block::text AS live_from_block,
-            to_char(live_from_time AT TIME ZONE 'UTC', ${iso}) AS live_from, live_to_block::text AS live_to_block, to_char(live_to_time AT TIME ZONE 'UTC', ${iso}) AS live_to
-     FROM nav_phases WHERE chain_id=$1 AND feed_address=$2 ORDER BY phase_id, observed_block DESC`,
-    [CHAIN_ID, feed.feed_address]
-  )).rows;
-  const stats2 = detail.stats ?? {};
-  const quality = {
-    official_rounds: span.n,
-    first_official_round_at: span.first,
-    last_official_round_at: span.last,
-    missing_round_ids: (stats2.missing_round_ids ?? []).slice(0, 50),
-    missing_round_ids_count: (stats2.missing_round_ids ?? []).length,
-    max_in_session_gap_s: stats2.max_in_session_gap_s ?? null,
-    p99_in_session_gap_s: stats2.p99_in_session_gap_s ?? null,
-    overlap_rounds_excluded: stats2.overlap_rounds_excluded ?? null,
-    decimals_conflict_phases: stats2.decimals_conflict_phases ?? [],
-    phases,
-    coverage_note: "History starts at the feed's first official round. Rounds an aggregator published outside the window in which the proxy served it, or from an aggregator whose decimals differ from the proxy's, are not official: they are excluded from daily closes and shown only with interval=round&include=all.",
-    verification: { verdict: rev.verdict, review_id: rev.review_id, checked_at: rev.checked_at, sampled: rev.sampled, mismatches: rev.mismatches }
-  };
-  const meta3 = {
-    token: feed.token_address,
-    symbol: feed.symbol,
-    feed: feed.feed_address,
-    feed_description: feed.description,
-    decimals: feed.decimals,
-    interval,
-    include,
-    from,
-    to,
-    semantics: "Chainlink total-return NAV per token: it already includes dividends and splits, so do not apply the multiplier again. A last published value outside market hours is a reference, not a live equity price.",
-    source: "Derived from public onchain Chainlink data on Base (feed listed by Coinbase /v1/tokenized-stocks/nav-feeds, cross-checked onchain); every point carries its round id so it can be re-read with getRoundData."
-  };
-  if (interval === "round") {
-    const page = rows.slice(0, limit);
-    const last = page[page.length - 1];
-    meta3.next_cursor = rows.length > limit && last ? `${last.updated_unix}-${last.round_id}` : null;
-    meta3.order = "updated_at, then round_id";
-    return { status: 200, body: { data: page.map((r) => item(r, include === "all")), meta: { ...meta3, count: page.length, quality } } };
-  }
-  const d = dailyCloses(rows, from, to, Math.floor(now.getTime() / 1e3), span.last ? Date.parse(span.last) / 1e3 : null, span.first ? Date.parse(span.first) / 1e3 : null);
-  quality.missing_trading_days = d.missing_trading_days;
-  quality.not_yet_indexed_days = d.not_yet_indexed_days;
-  quality.not_covered_days = d.not_covered_days;
-  quality.before_coverage = d.before_coverage_days.length ? { trading_days: d.before_coverage_days.length, first: d.before_coverage_days[0], last: d.before_coverage_days[d.before_coverage_days.length - 1], note: "trading days before the feed's first official round; not missing data" } : null;
-  meta3.calendar_version = CALENDAR_VERSION;
-  meta3.daily_rule = "last official round inside each New York trading day's regular session (09:30 to 16:00, or 13:00 on early closes); weekends and NYSE holidays excluded; a day with no official in-session round is listed in quality.missing_trading_days; provisional=true while that session has not closed yet; limit and cursor do not apply";
-  return { status: 200, body: { data: d.closes.map((c) => ({ session_day: c.session_day, session_close: c.session_close, provisional: c.provisional, ...item(c.row, false) })), meta: { ...meta3, count: d.closes.length, quality } } };
-}
-
-// src/lib/retry.ts
-async function retryOnce(fn, pauseMs = 250) {
-  try {
-    return await fn();
-  } catch {
-    await new Promise((r) => setTimeout(r, pauseMs + Math.floor(Math.random() * pauseMs)));
-    return fn();
-  }
-}
-async function mapLimit(items, limit, fn) {
-  const out = new Array(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return out;
-}
-
-// src/lib/marketSession.ts
-var isoS = (s) => s === null ? null : new Date(s * 1e3).toISOString();
-var dayShift = (date5, n2) => new Date(Date.parse(date5 + "T12:00:00Z") + n2 * 864e5).toISOString().slice(0, 10);
-function lastSessionClose(nowSec) {
-  const today = nyParts(nowSec).date;
-  for (let i = 0; i <= 10; i++) {
-    const d = dayShift(today, -i);
-    const td = isTradingDay(d);
-    if (td === null) return null;
-    if (td && sessionClose(d) <= nowSec) return sessionClose(d);
-  }
-  return null;
-}
-function nextSession(nowSec) {
-  const today = nyParts(nowSec).date;
-  for (let i = 0; i <= 10; i++) {
-    const d = dayShift(today, i);
-    const td = isTradingDay(d);
-    if (td === null) return null;
-    if (td && sessionOpen(d) > nowSec) return { open: sessionOpen(d), close: sessionClose(d) };
-  }
-  return null;
-}
-function marketNow(nowSec) {
-  const p = nyParts(nowSec);
-  const td = isTradingDay(p.date);
-  const early = EARLY_CLOSES.has(p.date);
-  const hhmm = `${String(Math.floor(p.minutes / 60)).padStart(2, "0")}:${String(p.minutes % 60).padStart(2, "0")}`;
-  const base = { ny_date: p.date, ny_time: hhmm, is_trading_day: td, early_close: early, calendar_version: CALENDAR_VERSION, calendar_coverage: { from: COVERAGE.from, to: COVERAGE.to } };
-  if (td === null) return { ...base, session: "calendar_not_covered", next_open: null, next_close: null, last_close: null, note: "date outside the maintained NYSE calendar", ...extendedSession(nowSec) };
-  let session;
-  if (!td) session = p.weekday === "Sat" || p.weekday === "Sun" ? "weekend" : "holiday";
-  else if (nowSec >= sessionOpen(p.date) && nowSec < sessionClose(p.date)) session = "open";
-  else if (nowSec >= nyTime(p.date, 4, 0) && nowSec < sessionOpen(p.date)) session = "pre";
-  else if (nowSec >= sessionClose(p.date) && nowSec < (early ? nyTime(p.date, 17, 0) : nyTime(p.date, 20, 0))) session = "after";
-  else session = "closed";
-  const nxt = nextSession(nowSec);
-  const lc = lastSessionClose(nowSec);
-  const nextClose = session === "open" ? sessionClose(p.date) : nxt?.close ?? null;
-  return {
-    ...base,
-    session,
-    next_open: isoS(nxt?.open ?? null),
-    next_close: isoS(nextClose),
-    last_close: isoS(lc),
-    note: !nxt || lc === null ? "a neighbouring date is outside the maintained NYSE calendar (" + COVERAGE.from + " to " + COVERAGE.to + "); null means unknown, not none" : null,
-    ...extendedSession(nowSec)
-  };
-}
-var STALENESS_METHOD = "v2: count only regular-session (trading) seconds between the last round and now, across days. threshold = max(2 \xD7 the feed's p99 in-session gap between official rounds, 30 min). fresh (market open) / expected_closed (market closed) while that trading time is within the threshold; unexpectedly_stale once it exceeds it, open or closed. A NAV stuck through whole sessions accumulates trading time and is flagged.";
-function tradingSecondsBetween(fromSec, toSec) {
-  if (toSec <= fromSec) return 0;
-  let total = 0;
-  const first = nyParts(fromSec).date;
-  const last = nyParts(toSec).date;
-  for (let d = first, i = 0; d <= last && i < 400; d = dayShift(d, 1), i++) {
-    const td = isTradingDay(d);
-    if (td === null) return null;
-    if (!td) continue;
-    const a = Math.max(fromSec, sessionOpen(d));
-    const b = Math.min(toSec, sessionClose(d));
-    if (b > a) total += b - a;
-  }
-  return total;
-}
-function classifyStaleness(nowSec, updatedSec, p99GapS) {
-  const m = marketNow(nowSec);
-  if (m.session === "calendar_not_covered") return { state: "calendar_not_covered", threshold_s: null, trading_seconds_since_round: null };
-  if (p99GapS === null || p99GapS <= 0) return { state: "unknown", threshold_s: null, trading_seconds_since_round: null };
-  const threshold = Math.max(2 * p99GapS, 1800);
-  const elapsed = tradingSecondsBetween(updatedSec, nowSec);
-  if (elapsed === null) return { state: "calendar_not_covered", threshold_s: threshold, trading_seconds_since_round: null };
-  if (elapsed > threshold) return { state: "unexpectedly_stale", threshold_s: threshold, trading_seconds_since_round: elapsed };
-  return { state: m.session === "open" ? "fresh" : "expected_closed", threshold_s: threshold, trading_seconds_since_round: elapsed };
-}
-function extendedWindow(date5) {
-  if (isTradingDay(date5) !== true) return null;
-  const prev = dayShift(date5, -1);
-  if (isTradingDay(prev) === null) return null;
-  return { from: nyTime(prev, 20, 0), to: EARLY_CLOSES.has(date5) ? sessionClose(date5) + 2 * 3600 : nyTime(date5, 20, 0) };
-}
-function extendedWindowOf(t) {
-  const p = nyParts(t);
-  for (const d of [p.date, dayShift(p.date, 1)]) {
-    const w = extendedWindow(d);
-    if (w && t >= w.from && t < w.to) return d;
-  }
-  return null;
-}
-function extendedSecondsBetween(fromSec, toSec) {
-  if (toSec <= fromSec) return 0;
-  let total = 0;
-  const first = nyParts(fromSec).date;
-  const last = dayShift(nyParts(toSec).date, 1);
-  for (let d = first, i = 0; d <= last && i < 400; d = dayShift(d, 1), i++) {
-    const td = isTradingDay(d);
-    if (td === null) return null;
-    const w = extendedWindow(d);
-    if (!w) continue;
-    const a = Math.max(fromSec, w.from);
-    const b = Math.min(toSec, w.to);
-    if (b > a) total += b - a;
-  }
-  return total;
-}
-var EXTENDED_MAX_GAP_CAP_S = 16 * 3600;
-var EXTENDED_MIN_THRESHOLD_S = 4.5 * 3600;
-var EXTENDED_STALENESS_METHOD = "v1.1: count only seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) between the last round and now. threshold = max(2 \xD7 the feed's p99 gap between official rounds inside one window, the longest such gap observed but at most 16 h, 4.5 h: the 16:00-20:00 ET after-close quiet spell plus 30 min); at least 50 gaps since 1 Nov 2026 are needed, else unknown. fresh (inside a window) / expected_quiet (outside every window) while within the threshold; unexpectedly_stale once it exceeds it. Measured from keldrin's stored rounds; the windows are an observation, not a published Chainlink schedule.";
-function classifyExtendedStaleness(nowSec, updatedSec, p99GapS, maxGapS = null) {
-  if (isTradingDay(nyParts(nowSec).date) === null) return { state: "calendar_not_covered", threshold_s: null, window_seconds_since_round: null };
-  if (p99GapS === void 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "extended_rhythm_not_measured_yet" };
-  if (p99GapS === null || p99GapS <= 0) return { state: "unknown", threshold_s: null, window_seconds_since_round: null, reason: "too_few_extended_rounds" };
-  const threshold = Math.max(2 * p99GapS, Math.min(maxGapS ?? 0, EXTENDED_MAX_GAP_CAP_S), EXTENDED_MIN_THRESHOLD_S);
-  const elapsed = extendedSecondsBetween(updatedSec, nowSec);
-  if (elapsed === null) return { state: "calendar_not_covered", threshold_s: threshold, window_seconds_since_round: null };
-  if (elapsed > threshold) return { state: "unexpectedly_stale", threshold_s: threshold, window_seconds_since_round: elapsed };
-  return { state: extendedWindowOf(nowSec) ? "fresh" : "expected_quiet", threshold_s: threshold, window_seconds_since_round: elapsed };
-}
-var OVERNIGHT_EXPECTED_FROM = "2026-12-07T02:00:00Z";
-var OVERNIGHT_STATUS = "announced_not_confirmed";
-function extendedSession(nowSec) {
-  const overnight_session = {
-    status: nowSec < Date.parse(OVERNIGHT_EXPECTED_FROM) / 1e3 ? "not_started" : OVERNIGHT_STATUS,
-    expected_from: OVERNIGHT_EXPECTED_FROM,
-    venues: "Nasdaq and NYSE Arca (23/5)",
-    note: "Labels are times of day in New York, not a statement that an exchange is trading. The overnight session was announced for 6 Dec 2026 21:00 ET pending SIP readiness; keldrin shows confirmed_live only after checking a primary source."
-  };
-  const p = nyParts(nowSec);
-  const td = isTradingDay(p.date);
-  if (td === null) return { extended_session: "calendar_not_covered", overnight_session };
-  const next = dayShift(p.date, 1);
-  const nextTd = isTradingDay(next) === true;
-  const early = EARLY_CLOSES.has(p.date);
-  if (td && nowSec < nyTime(p.date, 4, 0)) return { extended_session: "overnight", overnight_session };
-  if (td && nowSec < sessionOpen(p.date)) return { extended_session: "pre", overnight_session };
-  if (td && nowSec < sessionClose(p.date)) return { extended_session: "regular", overnight_session };
-  if (td && nowSec < (early ? nyTime(p.date, 17, 0) : nyTime(p.date, 20, 0))) return { extended_session: "post", overnight_session };
-  if (nextTd && nowSec >= nyTime(p.date, 21, 0)) return { extended_session: "overnight", overnight_session };
-  if (nextTd && nowSec >= nyTime(p.date, td ? early ? 17 : 20 : 20, 0)) return { extended_session: "pause", overnight_session };
-  if (td) return { extended_session: p.weekday === "Fri" ? "weekend" : "holiday", overnight_session };
-  return { extended_session: p.weekday === "Sat" || p.weekday === "Sun" ? "weekend" : "holiday", overnight_session };
-}
-
-// src/api/dex.ts
-init_esm();
-var DEX_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.base.org";
-var MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
-var STATE_VIEW = "0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71";
-var UNI_V3_FACTORY = "0x33128a8fC17869897dcE68Ed026d694621f6FDfD";
-var WETH = "0x4200000000000000000000000000000000000006";
-var USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
-var ETH_USD_POOL = "0xd0b53D9277642d899DF5C87A3966A349A798F224";
-var MIN_DEPTH_USD = 100;
-var THIN_DEPTH_USD = 1e3;
-var MAX_FEE_PPM = 1e4;
-var AGREE_PCT = 2;
-var BAND_PCT = 20;
-var MAX_DECIMALS = 36;
-var CACHE_MS = 8e3;
-var SQRT_102_MINUS_1 = Math.sqrt(1.02) - 1;
-var Q96 = 2n ** 96n;
-var ABI = parseAbi([
-  "function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])",
-  "function slot0() view returns (uint160, int24, uint16, uint16, uint16, uint8, bool)",
-  "function liquidity() view returns (uint128)",
-  "function fee() view returns (uint24)",
-  "function getReserves() view returns (uint256, uint256, uint256)",
-  "function decimals() view returns (uint8)",
-  "function balanceOf(address) view returns (uint256)",
-  "function getSlot0(bytes32) view returns (uint160, int24, uint24, uint24)",
-  "function getLiquidity(bytes32) view returns (uint128)",
-  "function getPool(address,address,uint24) view returns (address)",
-  "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)"
-]);
-var firstWord = (hex4) => BigInt("0x" + hex4.slice(2, 66));
-var publicRpc = (method, params) => retryOnce(() => rpcOnce(method, params));
-var rpcAt = (url3) => (method, params) => retryOnce(() => rpcOnceAt(url3, method, params));
-var rpcOnce = (method, params) => rpcOnceAt(DEX_RPC_URL, method, params);
-var rpcOnceAt = async (url3, method, params) => {
-  const r = await fetch(url3, { method: "POST", signal: AbortSignal.timeout(6e3), headers: { "content-type": "application/json", "user-agent": "Keldrin-API/0.6" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
-  const j = await r.json();
-  if (j.error || j.result === void 0) throw new Error("rpc_unavailable");
-  return j.result;
-};
-async function multicall(rpc, calls, block) {
-  const data = encodeFunctionData({ abi: ABI, functionName: "aggregate3", args: [calls.map((c) => ({ target: c.target, allowFailure: true, callData: encodeFunctionData({ abi: ABI, functionName: c.fn, args: c.args ?? [] }) }))] });
-  const raw = await rpc("eth_call", [{ to: MULTICALL3, data }, "0x" + block.toString(16)]);
-  const res = decodeFunctionResult({ abi: ABI, functionName: "aggregate3", data: raw });
-  return res.map((r) => r.success && r.returnData !== "0x" ? r.returnData : null);
-}
-function priceFromSqrt(sqrtP, stockIsToken0, decStock, decQuote) {
-  const S = 10n ** 18n;
-  const sq = sqrtP * sqrtP;
-  const shift = decStock - decQuote;
-  const up = shift >= 0 ? 10n ** BigInt(shift) : 1n;
-  const down = shift < 0 ? 10n ** BigInt(-shift) : 1n;
-  const v = stockIsToken0 ? sq * S * up / (2n ** 192n * down) : 2n ** 192n * S * up / (sq * down);
-  return fmt18(v);
-}
-function fmt18(v) {
-  const s = v.toString().padStart(19, "0");
-  const f = s.slice(-18).replace(/0+$/, "");
-  return s.slice(0, -18) + (f ? "." + f : "");
-}
-function depth2pctConcentrated(L, sqrtP, stockIsToken0, decQuote) {
-  if (L === 0n || sqrtP === 0n) return 0;
-  const raw = stockIsToken0 ? Number(L) * Number(sqrtP) * SQRT_102_MINUS_1 / Number(Q96) : Number(L) * Number(Q96) * SQRT_102_MINUS_1 / Number(sqrtP);
-  return raw / 10 ** decQuote;
-}
-function selectMain(out) {
-  for (const x of out) if (x.status === "ok" && (x.depth_2pct_usd ?? 0) < MIN_DEPTH_USD) x.status = "too_thin";
-  const eligible = out.filter((x) => x.status === "ok");
-  const capped = eligible.filter((x) => x.depth_capped_by_balance);
-  const refPrices = (capped.length ? capped : eligible).map((x) => Number(x.price_usd)).sort((a, b) => a - b);
-  const median = refPrices.length ? refPrices[Math.floor(refPrices.length / 2)] : null;
-  for (const x of eligible) if (median !== null && Math.abs(Number(x.price_usd) / median - 1) * 100 > BAND_PCT) x.status = "outlier";
-  const ok2 = out.filter((x) => x.status === "ok");
-  const corroborated = (x) => ok2.some((y) => y !== x && Math.abs(Number(y.price_usd) / Number(x.price_usd) - 1) * 100 <= AGREE_PCT);
-  const candidates = ok2.filter((x) => x.depth_capped_by_balance || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
-  const m = candidates[0];
-  if (!m) return { main: null, reason: ok2.length ? "uncorroborated_uncapped_pools_only" : "no_pool_with_usable_depth" };
-  return { main: { ...m, corroborated: corroborated(m), single_pool: ok2.length === 1 } };
-}
-var cache = /* @__PURE__ */ new Map();
-async function liveDex(db2, contract, rpc = publicRpc) {
-  const key = contract.toLowerCase();
-  const useCache = rpc === publicRpc;
-  const hit = useCache ? cache.get(key) : void 0;
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
-  const value = await liveDexUncached(db2, contract, rpc);
-  const d = value.body?.data;
-  if (useCache && value.status === 200 && d?.block) {
-    if (cache.size > 500) cache.clear();
-    cache.set(key, { at: Date.now(), value });
-  }
-  return value;
-}
-async function liveDexUncached(db2, contract, rpc) {
-  const prep = await prepareDex(db2, contract);
-  if ("done" in prep) return prep.done;
-  let block;
-  let raw;
-  try {
-    block = BigInt(await rpc("eth_blockNumber", []));
-    raw = await multicall(rpc, prep.calls, block);
-  } catch {
-    return { status: 200, body: { data: { ...prep.base, main: null, pools: [], unavailable_reason: "rpc_unavailable" } } };
-  }
-  return finishDex(prep, raw, block);
-}
-async function prepareDex(db2, contract) {
-  const asset = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
-  if (!asset) return { done: { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } } };
-  const rev = (await db2.query(
-    "SELECT verdict, detail, checked_at::text AS checked_at FROM dex_reviews WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY checked_at DESC LIMIT 1",
-    [CHAIN_ID, contract]
-  )).rows[0];
-  const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail) : rev?.detail;
-  const base = { token: asset.contract_address, symbol: asset.symbol };
-  if (!rev || rev.verdict !== "CONFIRMED" || !Array.isArray(detail?.covered) || detail.covered.length === 0) return { done: { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: rev ? "pools_not_verified" : "no_verified_pools" } } } };
-  const covered2 = new Set(detail.covered.map((x) => x.toLowerCase()));
-  const pools = (await db2.query(
-    "SELECT venue, pool_ref, currency0, currency1, quote, fee, stable FROM dex_pools WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY venue, pool_ref",
-    [CHAIN_ID, contract]
-  )).rows.filter((p) => covered2.has(`${p.venue}:${p.pool_ref}`.toLowerCase()));
-  const calls = [
-    { target: asset.contract_address, fn: "decimals" },
-    { target: UNI_V3_FACTORY, fn: "getPool", args: [WETH, USDC, 500] },
-    { target: ETH_USD_POOL, fn: "slot0", raw: true }
-  ];
-  const idx = [];
-  for (const p of pools) {
-    idx.push(calls.length);
-    const bal = { target: asset.contract_address, fn: "balanceOf", args: [p.pool_ref] };
-    if (p.venue === "uniswap_v4") calls.push({ target: STATE_VIEW, fn: "getSlot0", args: [p.pool_ref] }, { target: STATE_VIEW, fn: "getLiquidity", args: [p.pool_ref] });
-    else if (p.venue === "aerodrome_v2") calls.push({ target: p.pool_ref, fn: "getReserves" }, bal);
-    else calls.push({ target: p.pool_ref, fn: "slot0", raw: true }, { target: p.pool_ref, fn: "liquidity" }, bal);
-    if (p.venue === "aerodrome_cl") calls.push({ target: p.pool_ref, fn: "fee" });
-  }
-  return { asset, base, pools, calls, idx, checkedAt: rev.checked_at };
-}
-function finishDex(prep, raw, block) {
-  const { asset, base, pools, idx } = prep;
-  const rev = { checked_at: prep.checkedAt };
-  const decRaw = raw[0] ? firstWord(raw[0]) : null;
-  if (decRaw === null) return { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: "rpc_unavailable" } } };
-  if (decRaw > BigInt(MAX_DECIMALS)) return { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: "token_decimals_out_of_range" } } };
-  const dec = Number(decRaw);
-  const refOk = raw[1] !== null && "0x" + raw[1].slice(-40).toLowerCase() === ETH_USD_POOL.toLowerCase() && raw[2] !== null;
-  const ethUsd = refOk ? priceFromSqrt(firstWord(raw[2]), true, 18, 6) : null;
-  const out = pools.map((p0, i) => {
-    let p = p0;
-    const stockIsToken0 = p.currency0.toLowerCase() === asset.contract_address.toLowerCase();
-    const decQuote = p.quote === "USDC" ? 6 : 18;
-    const usdPer = p.quote === "USDC" ? 1 : ethUsd === null ? null : Number(ethUsd);
-    const q = { venue: p.venue, pool: p.pool_ref, quote: p.quote, fee: p.fee, price_quote: null, price_usd: null, depth_2pct_usd: null, depth_capped_by_balance: false, status: "unreadable" };
-    if (p.venue === "aerodrome_cl") {
-      const f = raw[idx[i] + 3];
-      if (f === null || f === void 0) return { ...q, note: "fee() unreadable: the 1% rule cannot be applied" };
-      q.fee = Number(firstWord(f));
-      p = { ...p, fee: q.fee };
-    }
-    if (p.fee !== null && p.fee > MAX_FEE_PPM) return { ...q, status: "high_fee", note: `fee ${(p.fee / 1e4).toFixed(2)}% is above 1%: not a market price` };
-    const a = raw[idx[i]];
-    const b = raw[idx[i] + 1];
-    if (a === null || b === null) return q;
-    if (usdPer === null) return { ...q, status: "no_eth_usd", note: "ETH/USD reference pool unreadable at this block" };
-    let stockBal = null;
-    if (p.venue === "aerodrome_v2") {
-      if (p.stable) return { ...q, status: "unsupported", note: "stable-curve pool: price is not x*y" };
-      const r0 = firstWord(a);
-      const r1 = BigInt("0x" + a.slice(66, 130));
-      const [rs, rq] = stockIsToken0 ? [r0, r1] : [r1, r0];
-      if (rs === 0n || rq === 0n) return { ...q, status: "too_thin" };
-      const v = rq * 10n ** 18n * 10n ** BigInt(dec) / (rs * 10n ** BigInt(decQuote));
-      q.price_quote = fmt18(v);
-      q.depth_2pct_usd = Number(rq) / 10 ** decQuote * SQRT_102_MINUS_1 * usdPer;
-      stockBal = firstWord(b);
-    } else {
-      const sqrtP = firstWord(a);
-      const L = firstWord(b);
-      if (sqrtP === 0n) return { ...q, status: "too_thin" };
-      q.price_quote = priceFromSqrt(sqrtP, stockIsToken0, dec, decQuote);
-      q.depth_2pct_usd = depth2pctConcentrated(L, sqrtP, stockIsToken0, decQuote) * usdPer;
-      const c = raw[idx[i] + 2];
-      if (p.venue !== "uniswap_v4" && c !== null && c !== void 0) stockBal = firstWord(c);
-    }
-    q.price_usd = (Number(q.price_quote) * usdPer).toFixed(8);
-    if (stockBal !== null) {
-      const heldUsd = Number(stockBal) / 10 ** dec * Number(q.price_usd);
-      if (heldUsd < (q.depth_2pct_usd ?? 0)) q.depth_2pct_usd = heldUsd;
-      q.depth_capped_by_balance = true;
-    }
-    q.status = "ok";
-    return q;
-  });
-  const { main, reason } = selectMain(out);
-  out.sort((x, y) => (y.depth_2pct_usd ?? -1) - (x.depth_2pct_usd ?? -1));
-  return {
-    status: 200,
-    body: {
-      data: {
-        ...base,
-        block: block.toString(),
-        main: main ? { ...main, thin_market: (main.depth_2pct_usd ?? 0) < THIN_DEPTH_USD } : null,
-        ...main ? {} : { unavailable_reason: reason },
-        eth_usd: ethUsd,
-        pools: out.slice(0, 10),
-        pools_total: out.length,
-        method: `Read onchain at block ${block} (Base public RPC). Price per token from slot0/getReserves; depth_2pct_usd = estimated quote needed to move the price up 2% (assumes constant active liquidity over the move), capped by the pool's real stock balance where readable (not Uniswap v4, whose pools share one balance). Pools above 1% fee are excluded. Main market = deepest pool with depth >= $${MIN_DEPTH_USD}, within \xB1${BAND_PCT}% of the median of balance-capped pools, and, if its depth is uncapped, corroborated by another pool within \xB1${AGREE_PCT}%. Pools come from canonical factories and plain (no-hook) Uniswap v4 pools, independently re-derived (review ${rev.checked_at}).`
-      }
-    }
-  };
-}
-async function batchRead(db2, tokens, feeds, rpc = publicRpc) {
-  const preps = await Promise.all(tokens.map((c) => prepareDex(db2, c)));
-  const calls = [];
-  const offsets = [];
-  for (const pr of preps) {
-    offsets.push(calls.length);
-    if (!("done" in pr)) calls.push(...pr.calls);
-  }
-  const navAt = calls.length;
-  for (const f of feeds) calls.push({ target: f, fn: "latestRoundData" });
-  const block = BigInt(await rpc("eth_blockNumber", []));
-  const raw = await multicall(rpc, calls, block);
-  const dex = /* @__PURE__ */ new Map();
-  preps.forEach((pr, i) => {
-    const key = tokens[i].toLowerCase();
-    if ("done" in pr) dex.set(key, pr.done);
-    else dex.set(key, finishDex(pr, raw.slice(offsets[i], offsets[i] + pr.calls.length), block));
-  });
-  const rounds = /* @__PURE__ */ new Map();
-  const readAt = (/* @__PURE__ */ new Date()).toISOString();
-  feeds.forEach((f, i) => {
-    const r = raw[navAt + i];
-    if (!r || r.length < 2 + 64 * 5) return;
-    const w = (n2) => BigInt("0x" + r.slice(2 + n2 * 64, 2 + (n2 + 1) * 64));
-    const a = w(1);
-    rounds.set(f.toLowerCase(), { round_id: w(0).toString(), answer_raw: (a >= 1n << 255n ? a - (1n << 256n) : a).toString(), updated_unix: Number(w(3)), read_at: readAt });
-  });
-  return { block, dex, rounds };
-}
-
-// src/api/marketContext.ts
-var PUBLIC_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.base.org";
-var cache2 = /* @__PURE__ */ new Map();
-var CACHE_MS2 = 3e4;
-var NAV_REVIEW_MAX_AGE_S = 72 * 3600;
-var word2 = (hex4, i) => BigInt("0x" + hex4.slice(2 + i * 64, 2 + (i + 1) * 64));
-var liveLatestRound = async (feed) => {
-  const hit = cache2.get(feed);
-  if (hit && Date.now() - hit.at < CACHE_MS2) return hit.value;
-  const result = await retryOnce(async () => {
-    const r = await fetch(PUBLIC_RPC_URL, {
-      method: "POST",
-      signal: AbortSignal.timeout(5e3),
-      headers: { "content-type": "application/json", "user-agent": "Keldrin-API/0.4" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: feed, data: "0xfeaf968c" }, "latest"] })
-    });
-    const j2 = await r.json();
-    if (!j2.result || j2.result.length < 2 + 64 * 5) throw new Error("rpc_unavailable");
-    return j2.result;
-  });
-  const j = { result };
-  const a = word2(j.result, 1);
-  const value = { round_id: word2(j.result, 0).toString(), answer_raw: (a >= 1n << 255n ? a - (1n << 256n) : a).toString(), updated_unix: Number(word2(j.result, 3)), read_at: (/* @__PURE__ */ new Date()).toISOString() };
-  cache2.set(feed, { at: Date.now(), value });
-  return value;
-};
-async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
-  const asset = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
-  if (!asset) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
-  const nowSec = Math.floor(now.getTime() / 1e3);
-  const market = marketNow(nowSec);
-  const feed = (await db2.query("SELECT feed_address, decimals FROM nav_feeds WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY discovered_at DESC LIMIT 1", [CHAIN_ID, contract])).rows[0];
-  let dex = { price_usd: null, nav_premium_pct: null, unavailable_reason: "no_verified_pools" };
-  try {
-    const d = (await readDex(db2, contract)).body;
-    const mn = d?.data?.main;
-    dex = mn && mn.price_usd ? { price_usd: mn.price_usd, venue: mn.venue, pool: mn.pool, quote: mn.quote, depth_2pct_usd: mn.depth_2pct_usd, thin_market: mn.thin_market ?? null, block: d.data.block, nav_premium_pct: null } : { price_usd: null, nav_premium_pct: null, unavailable_reason: d?.data?.unavailable_reason ?? "no_verified_pools" };
-  } catch {
-    dex = { price_usd: null, nav_premium_pct: null, unavailable_reason: "rpc_unavailable" };
-  }
-  const base = { token: asset.contract_address, symbol: asset.symbol, market, dex };
-  if (!feed) return { status: 200, body: { data: { ...base, feed: null, nav: null, nav_unavailable_reason: "no_nav_feed", staleness: { state: "unknown", threshold_s: null } } } };
-  const rev = (await db2.query(
-    "SELECT verdict, detail, checked_at::text AS checked_at FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
-    [CHAIN_ID, feed.feed_address]
-  )).rows[0];
-  const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail) : rev?.detail;
-  const revStale = !!rev && !(nowSec - Date.parse(String(rev.checked_at)) / 1e3 <= NAV_REVIEW_MAX_AGE_S);
-  if (rev && rev.verdict === "CONFIRMED" && revStale) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_review_stale", staleness: { state: "unknown", threshold_s: null } } } };
-  if (!rev || rev.verdict !== "CONFIRMED") return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_not_verified", staleness: { state: "unknown", threshold_s: null } } } };
-  const p99 = detail?.stats?.p99_in_session_gap_s ?? null;
-  let round2;
-  try {
-    round2 = await readRound(feed.feed_address);
-  } catch (e2) {
-    const reason = e2.message === "rpc_result_invalid" ? "rpc_result_invalid" : "rpc_unavailable";
-    return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: reason, staleness: { state: "unknown", threshold_s: null } } } };
-  }
-  if (BigInt(round2.answer_raw) <= 0n || round2.updated_unix <= 0 || round2.updated_unix > nowSec + 60) {
-    cache2.delete(feed.feed_address);
-    return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "rpc_result_invalid", staleness: { state: "unknown", threshold_s: null } } } };
-  }
-  const id = BigInt(round2.round_id);
-  const livePhase = Number(id >> 64n);
-  const reviewed = Array.isArray(detail?.covered) && detail.covered.some((c) => Number(c.phase) === livePhase);
-  const ph = (await db2.query(
-    "SELECT (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals AND proxy_decimals = $4) AS ok FROM nav_phases WHERE chain_id=$1 AND feed_address=$2 AND phase_id=$3 ORDER BY observed_block DESC LIMIT 1",
-    [CHAIN_ID, feed.feed_address, livePhase, feed.decimals]
-  )).rows[0];
-  if (!reviewed || !ph?.ok) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: !reviewed ? "phase_not_reviewed" : "aggregator_decimals_differ_from_proxy", staleness: { state: "unknown", threshold_s: null } } } };
-  const st = classifyStaleness(nowSec, round2.updated_unix, p99);
-  const xs = classifyExtendedStaleness(nowSec, round2.updated_unix, detail?.stats?.p99_extended_gap_s, detail?.stats?.max_extended_gap_s ?? null);
-  if (dex.price_usd && st.state !== "fresh" && st.state !== "expected_closed") {
-    dex.nav_premium_pct = null;
-    dex.premium_unavailable_reason = `nav_${st.state}`;
-  } else if (dex.price_usd) {
-    const navNum = Number(formatNav(round2.answer_raw, feed.decimals));
-    dex.nav_premium_pct = Number(((Number(dex.price_usd) / navNum - 1) * 100).toFixed(4));
-    const when = `DEX at block ${dex.block} vs the NAV round updated ${new Date(round2.updated_unix * 1e3).toISOString()}.`;
-    dex.gap_reflects_market_closure = market.session !== "open";
-    dex.premium_note = (market.session === "open" ? "DEX price vs the last published NAV during the regular session. " : "Outside the regular session: the NAV may still update in extended hours (observed Sunday 20:00 to Friday 20:00 ET) or be held at its last value (weekends, holidays), while the DEX keeps trading, so the gap may reflect the session, not necessarily mispricing. ") + when;
-  }
-  return {
-    status: 200,
-    body: {
-      data: {
-        ...base,
-        feed: feed.feed_address,
-        nav: {
-          round_id: round2.round_id,
-          phase_id: Number(id >> 64n),
-          answer_raw: round2.answer_raw,
-          decimals: feed.decimals,
-          nav: formatNav(round2.answer_raw, feed.decimals),
-          updated_at: new Date(round2.updated_unix * 1e3).toISOString(),
-          age_s: Math.max(0, nowSec - round2.updated_unix),
-          read_at: round2.read_at,
-          source: "latestRoundData() on the Chainlink proxy, read live from Base's public RPC (reused for up to 30 s inside the server; responses are not CDN-cached)",
-          label: "Last published total-return reference per token, not a live equity price. It already includes dividends and splits."
-        },
-        staleness: {
-          state: st.state,
-          threshold_s: st.threshold_s,
-          trading_seconds_since_round: st.trading_seconds_since_round,
-          p99_in_session_gap_s: p99,
-          method: STALENESS_METHOD,
-          extended: { ...xs, p99_extended_gap_s: detail?.stats?.p99_extended_gap_s ?? null, max_extended_gap_s: detail?.stats?.max_extended_gap_s ?? null, method: EXTENDED_STALENESS_METHOD }
-        }
-      }
-    }
-  };
-}
-
-// src/api/assetActions.ts
-async function assetCorporateActions(db2, contract) {
-  const asset = (await db2.query("SELECT contract_address, symbol, multiplier_wad::text AS multiplier_wad FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
-  if (!asset) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
-  const events = await listEvents(db2, { contract });
-  const ids = [...new Set(events.map((e2) => e2.record_id).filter((x) => !!x))];
-  const recs = /* @__PURE__ */ new Map();
-  if (ids.length) {
-    for (const r of (await db2.query("SELECT record_id, payload, review_id FROM confirmed_records WHERE record_id = ANY($1::text[])", [ids])).rows) {
-      if (!recs.has(r.record_id)) recs.set(r.record_id, { payload: typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload, review_id: r.review_id });
-    }
-  }
-  const data = events.map((e2) => {
-    const rec = e2.record_id ? recs.get(e2.record_id) : void 0;
-    const p = rec?.payload;
-    const evBlock = p?.action?.scheduling_block ?? p?.action?.effective?.block;
-    const ui = p?.multiplier_events?.find((m) => m.event === "UIMultiplierUpdated" && String(m.block) === String(evBlock) && m.args?.newMultiplier === p?.action?.multiplier_after_wad);
-    const uuid3 = e2.issuer_corporate_action_uuid;
-    return {
-      ...e2,
-      effective_block: p?.action?.effective?.block ?? null,
-      effective_at: p?.action?.effective?.time ?? null,
-      effective_at_scheduled: p?.action?.effective_at_scheduled ?? null,
-      ui_multiplier_before_wad: ui?.args?.oldMultiplier ?? null,
-      ui_multiplier_after_wad: ui?.args?.newMultiplier ?? null,
-      ui_multiplier_effective_at: ui?.args?.effectiveAtTimestamp ? new Date(Number(ui.args.effectiveAtTimestamp) * 1e3).toISOString() : null,
-      ...p && !ui ? { ui_multiplier_unavailable_reason: p.flags?.includes("legacy_event_only") ? "legacy_event_only" : "no_matching_ui_multiplier_event" } : {},
-      issuer_context: p ? { operator_description: p.action?.operator_description ?? null, operator_description_source: "operator-supplied text in the onchain announcement; not verified", announced_at: p.issuer_record?.announced_at ?? null, announced_at_source: "Coinbase issuer record (api.coinbase.com corporate action)" } : null,
-      announcements: (p?.announcements ?? []).map((a) => ({ id: a.id, block: a.block, tx_hash: a.tx_hash, uri: a.uri })),
-      evidence: {
-        onchain_tx: e2.onchain_tx,
-        issuer_record_url: uuid3 ? `https://api.coinbase.com/v1/tokenized-stocks/corporate-actions/${uuid3}` : null,
-        sec_filing_url: e2.sec_filing_url,
-        keldrin_record: e2.record_id ? `/v1/actions/${encodeURIComponent(e2.record_id)}` : null
-      },
-      verification: rec ? { state: "confirmed", review_id: rec.review_id } : { state: "confirmed_calendar_entry", basis: e2.sec_filing_url ? "SEC declaration" : "issuer announcement onchain", note: "from an independently CONFIRMED calendar entry; no applied onchain record yet" }
-    };
-  });
-  return {
-    status: 200,
-    body: {
-      data,
-      meta: {
-        token: asset.contract_address,
-        symbol: asset.symbol,
-        current_multiplier_wad: asset.multiplier_wad,
-        count: data.length,
-        accounting_note: "The token's balance never changes for a dividend or split: the multiplier (WAD, 1e18) does. Shares per token = multiplier / 1e18. The Chainlink NAV is already total-return (it includes the multiplier): never apply the multiplier to the NAV again."
-      }
-    }
-  };
-}
-
-// src/api/helpErrors.ts
-var SYMBOL = /^[A-Za-z][A-Za-z0-9.]{0,11}$/;
-var PLACEHOLDER = /^(%7B|\{).*(%7D|\})$/i;
-var MCP_ENDPOINT = "POST https://usekeldrin.co/mcp";
-function isMcpGuess(p) {
-  if (p === "/mcp") return false;
-  return /^\/(api\/|v1\/)?(mcp|sse|a2a)(\/|:|$)/i.test(p) || /^\/messages?$/i.test(p);
-}
-function mcpWrongPath() {
-  return {
-    error: {
-      code: "WRONG_MCP_PATH",
-      message: "keldrin's MCP server has one endpoint: POST /mcp (Streamable HTTP, stateless JSON responses; no SSE stream)",
-      hint: `${MCP_ENDPOINT} with one JSON-RPC message, e.g. {"jsonrpc":"2.0","id":1,"method":"tools/list"}. Claude Code: claude mcp add --transport http keldrin https://usekeldrin.co/mcp. Local stdio: npx -y keldrin mcp`,
-      endpoint: "https://usekeldrin.co/mcp"
-    }
-  };
-}
-async function badAddress(db2, value, path) {
-  const base = { code: "BAD_ADDRESS", message: "contract must be a 0x-prefixed 20-byte address" };
-  let v = value;
-  try {
-    v = decodeURIComponent(value);
-  } catch {
-  }
-  if (PLACEHOLDER.test(value) || PLACEHOLDER.test(v)) {
-    return { error: { ...base, message: "{contract} is a placeholder from the docs: replace it with a token's contract address", hint: "GET /v1/assets lists every tracked token with its contract address" } };
-  }
-  if (SYMBOL.test(v)) {
-    const m = await findBySymbol(db2, v);
-    if (m && m !== "ambiguous") {
-      const parts = path.split("/");
-      const fixed = parts[1] === "v1" && parts[2] === "assets" && parts[3] === value ? [...parts.slice(0, 3), m.contract, ...parts.slice(4)].join("/") : null;
-      return {
-        error: {
-          ...base,
-          message: `"${m.given}" is a ticker; this route takes the token's contract address`,
-          hint: fixed ? `GET ${fixed}` : `use contract=${m.contract}`,
-          did_you_mean: { symbol: m.symbol, contract: m.contract, ...fixed ? { url: fixed } : {} }
-        }
-      };
-    }
-    const why = m === null ? "no tracked token has that ticker" : "more than one tracked token has that ticker";
-    return { error: { ...base, message: `"${v}" is not a contract address, and ${why}`, hint: "GET /v1/assets lists every tracked token with its contract address" } };
-  }
-  return { error: { ...base, hint: "GET /v1/assets lists every tracked token with its contract address" } };
-}
-async function lookupTicker(db2, value, decoded = false) {
-  let v = value;
-  if (!decoded) try {
-    v = decodeURIComponent(value);
-  } catch {
-    return null;
-  }
-  if (!SYMBOL.test(v)) return null;
-  return findBySymbol(db2, v);
-}
-async function findBySymbol(db2, s) {
-  try {
-    const rows = (await db2.query(
-      "SELECT symbol, contract_address FROM assets WHERE chain_id=$1 AND identity_state='verified' AND (lower(symbol)=lower($2) OR lower(symbol)=lower($2)||'c') ORDER BY (lower(symbol)=lower($2)) DESC, symbol LIMIT 2",
-      [CHAIN_ID, s]
-    )).rows;
-    if (!rows.length) return null;
-    if (rows.length > 1 && rows[0].symbol.toLowerCase() === rows[1].symbol.toLowerCase()) return "ambiguous";
-    return { symbol: rows[0].symbol, contract: rows[0].contract_address, given: s };
-  } catch {
-    return null;
-  }
-}
-var V1_WORDS = /* @__PURE__ */ new Set(["assets", "asset", "actions", "events", "changes", "calendar", "pairs", "adoption", "market", "overview", "stats", "snapshot", "report", "stockid", "tokens", "token", "stocks", "stock", "prices", "price", "quote", "quotes", "nav", "dex", "risk", "earnings", "check", "search", "docs", "health", "mcp", "openapi", "symbols", "dividends", "splits", "corporate-actions", "corporate_actions", "news", "history"]);
-function notFoundKind(path) {
-  if (isMcpGuess(path)) return "(not found: MCP path)";
-  if (/\.(php|env|git|asp|aspx|cgi|bak|sql|ini|yml|yaml)\b|wp-|wordpress|xmlrpc|phpmyadmin|(^|\/)(admin|login|cgi-bin|\.git|\.env)(\/|$)/i.test(path)) return "(not found: scanner probe)";
-  if (/%7B|\{/i.test(path)) return "(not found: docs placeholder)";
-  const v1 = path.match(/^\/v1\/([^/]+)/);
-  if (v1) return V1_WORDS.has(v1[1].toLowerCase()) ? `(not found: /v1/${v1[1].toLowerCase()})` : "(not found: /v1/?)";
-  return "(not found: other)";
-}
-
 // src/api/risk.ts
 var RISK_METHOD = "risk-1";
 var sd = (r) => {
@@ -67890,14 +68703,14 @@ async function assetRisk(db2, contract, now = /* @__PURE__ */ new Date()) {
 }
 
 // src/api/earnings.ts
-var iso2 = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
+var iso3 = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
 async function assetEarnings(db2, contract) {
   const a = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
   if (!a) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
   const co = (await db2.query("SELECT cik, company_name, ticker FROM sec_companies WHERE chain_id=$1 AND lower(contract_address)=lower($2) ORDER BY resolved_at DESC LIMIT 1", [CHAIN_ID, contract])).rows[0];
   const rows = (await db2.query(
-    `SELECT e.accession, e.form, e.items, to_char(e.filed_date, 'YYYY-MM-DD') AS filed_date, to_char(e.accepted_at AT TIME ZONE 'UTC', ${iso2}) AS accepted_at,
-            to_char(e.report_date, 'YYYY-MM-DD') AS report_date, e.primary_document_url, r.verdict, to_char(r.checked_at AT TIME ZONE 'UTC', ${iso2}) AS checked_at
+    `SELECT e.accession, e.form, e.items, to_char(e.filed_date, 'YYYY-MM-DD') AS filed_date, to_char(e.accepted_at AT TIME ZONE 'UTC', ${iso3}) AS accepted_at,
+            to_char(e.report_date, 'YYYY-MM-DD') AS report_date, e.primary_document_url, r.verdict, to_char(r.checked_at AT TIME ZONE 'UTC', ${iso3}) AS checked_at
      FROM earnings_releases e LEFT JOIN LATERAL (SELECT verdict, checked_at FROM earnings_reviews v WHERE v.accession = e.accession AND lower(v.contract_address) = lower(e.contract_address) ORDER BY checked_at DESC LIMIT 1) r ON true
      WHERE e.chain_id = $1 AND lower(e.contract_address) = lower($2) ORDER BY e.accepted_at DESC`,
     [CHAIN_ID, contract]
@@ -68942,205 +69755,6 @@ async function calendarHealth(db2, contract, symbol2) {
   return { snapshot_id: run.snapshot_id, as_of: run.as_of, complete: run.outcome === "complete" && summary?.issuer_side_ok === true, sec_scope: Array.isArray(scope) && scope.includes(symbol2), unreviewed: Number(unreviewed?.n ?? 0) };
 }
 
-// src/api/trial.ts
-import { createHash } from "node:crypto";
-
-// node_modules/pg/esm/index.mjs
-var import_lib = __toESM(require_lib2(), 1);
-var Client = import_lib.default.Client;
-var Pool = import_lib.default.Pool;
-var Connection = import_lib.default.Connection;
-var types = import_lib.default.types;
-var Query = import_lib.default.Query;
-var DatabaseError = import_lib.default.DatabaseError;
-var escapeIdentifier = import_lib.default.escapeIdentifier;
-var escapeLiteral = import_lib.default.escapeLiteral;
-var Result = import_lib.default.Result;
-var TypeOverrides = import_lib.default.TypeOverrides;
-var defaults = import_lib.default.defaults;
-var esm_default = import_lib.default;
-
-// src/db/pg.ts
-function tls() {
-  return process.env.PGSSL_NO_VERIFY === "1" ? { rejectUnauthorized: false } : { rejectUnauthorized: true, ...process.env.DATABASE_CA_CERT ? { ca: process.env.DATABASE_CA_CERT } : {} };
-}
-var TRIAL_CONSUME_SQL = "SELECT trial_consume($1, $2::date) AS n";
-var REQUEST_LOG_SQL = "SELECT request_log($1, $2, $3, $4, $5, $6, $7, $8, $9) AS n";
-var STOCKID_EVENT_SQL = "SELECT stockid_event($1, $2, $3) AS n";
-var TRIAL_REFUND_SQL = "SELECT trial_refund($1, $2::date) AS n";
-var FEEDBACK_SQL = "SELECT feedback_submit($1, $2, $3, $4) AS result";
-var CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS result";
-var CAMPAIGN_LOG_SQL = "SELECT stockid_campaign_log($1, $2, $3, $4, $5, $6::jsonb) AS n";
-var CAMPAIGN_REVEAL_SQL = "SELECT stockid_campaign_reveal($1) AS n";
-var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL]);
-function openPg(connectionString) {
-  if (!connectionString) throw new Error("DATABASE_URL is not set");
-  const ssl = tls();
-  const pool = new esm_default.Pool({ connectionString, ssl, max: 3, idleTimeoutMillis: 1e4, connectionTimeoutMillis: 8e3, statement_timeout: 8e3 });
-  pool.on("connect", (c) => {
-    void c.query("SET search_path TO keldrin, public; SET default_transaction_read_only = on");
-  });
-  return {
-    async query(sql, params = []) {
-      const r = await pool.query(sql, params);
-      return { rows: r.rows };
-    },
-    async exec() {
-      throw new Error("read-only connection: exec is not allowed");
-    },
-    async writeOne(sql, params = []) {
-      if (!WRITE_ALLOWED.has(sql)) throw new Error("writeOne only runs the free-try counter, the feedback insert and the contact insert");
-      const c = await pool.connect();
-      try {
-        await c.query("BEGIN READ WRITE");
-        const r = await c.query(sql, params);
-        await c.query("COMMIT");
-        return { rows: r.rows };
-      } catch (e2) {
-        await c.query("ROLLBACK").catch(() => {
-        });
-        throw e2;
-      } finally {
-        c.release();
-      }
-    },
-    async close() {
-      await pool.end();
-    }
-  };
-}
-
-// src/api/trial.ts
-var FREE_TRIES_PER_DAY = 3;
-var PAID = {
-  price: "0.05 USDC on Base",
-  protocol: "x402",
-  snapshot: "https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot",
-  report: "https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-report"
-};
-var ADDR = /^0x[0-9a-fA-F]{40}$/;
-var TRANSIENT = /* @__PURE__ */ new Set(["rpc_unavailable", "rpc_result_invalid"]);
-var UNVERIFIED = /* @__PURE__ */ new Set(["feed_not_verified", "phase_not_reviewed", "aggregator_decimals_differ_from_proxy", "feed_review_stale"]);
-var err = (status, code, message3, hint) => ({ status, body: { error: { code, message: message3, ...hint ? { hint } : {} } } });
-var incomplete = (why) => err(503, "INCOMPLETE", `could not build a complete answer right now (${why}); this did not use a free try`, "retry in a minute");
-var dayOf = (now) => now.toISOString().slice(0, 10);
-function salt() {
-  if (process.env.TRIAL_SALT) return process.env.TRIAL_SALT;
-  if (process.env.DATABASE_URL) return createHash("sha256").update("keldrin-trial-salt|" + process.env.DATABASE_URL).digest("hex");
-  if (process.env.VERCEL) throw new Error("no secret salt configured");
-  return "keldrin-local-test-only";
-}
-function clientHash(client) {
-  return createHash("sha256").update(salt() + "|" + client).digest("hex").slice(0, 32);
-}
-async function reserveTry(db2, client, now = /* @__PURE__ */ new Date()) {
-  try {
-    const args = [clientHash(client), dayOf(now)];
-    const r = db2.writeOne ? await db2.writeOne(TRIAL_CONSUME_SQL, args) : await db2.query(TRIAL_CONSUME_SQL, args);
-    const n2 = r.rows[0]?.n;
-    return n2 === null || n2 === void 0 ? "used" : Math.max(0, FREE_TRIES_PER_DAY - Number(n2));
-  } catch (e2) {
-    console.warn("free-try counter unavailable (failing closed):", e2.message);
-    return "unavailable";
-  }
-}
-async function refundTry(db2, client, now = /* @__PURE__ */ new Date()) {
-  try {
-    const args = [clientHash(client), dayOf(now)];
-    if (db2.writeOne) await db2.writeOne(TRIAL_REFUND_SQL, args);
-    else await db2.query(TRIAL_REFUND_SQL, args);
-  } catch (e2) {
-    console.warn("free-try refund failed:", e2.message);
-  }
-}
-var trialUnavailable = () => ({
-  status: 503,
-  body: { error: { code: "FREE_TRIES_UNAVAILABLE", message: "free tries can't be counted right now, so none are given; this did not use a try", hint: "retry in a minute, use the paid link, or use the free one-stock routes" }, pay: PAID }
-});
-var trialUsedUp = () => ({
-  status: 402,
-  body: { error: { code: "FREE_TRIES_USED", message: `the ${FREE_TRIES_PER_DAY} free tries for today are used; each further answer is ${PAID.price} via x402`, hint: "call the paid endpoint with an x402 client (e.g. Bankr); the one-stock routes under /v1/assets stay free" }, pay: PAID }
-});
-async function withDeadline(p, ms) {
-  let t;
-  try {
-    return await Promise.race([p, new Promise((_, rej) => t = setTimeout(() => rej(new Error("deadline")), ms))]);
-  } finally {
-    clearTimeout(t);
-  }
-}
-function nextAction(events, token) {
-  const e2 = events.filter((x) => x.contract_address.toLowerCase() === token.toLowerCase() && x.status === "predicted").sort((a, b) => String(a.expected_adjustment_date ?? "").localeCompare(String(b.expected_adjustment_date ?? "")))[0];
-  return e2 ? { event_type: e2.event_type, expected_adjustment_date: e2.expected_adjustment_date ?? null, per_share: e2.per_share ?? null } : null;
-}
-async function snapshot(db2, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
-  if (process.env.NAV_HISTORY_PUBLIC !== "true") return err(503, "NAV_NOT_ENABLED", "NAV data is not enabled on this server");
-  const feeds = (await db2.query("SELECT DISTINCT f.token_address FROM nav_feeds f JOIN assets a ON lower(a.contract_address)=lower(f.token_address) WHERE f.chain_id=$1", [CHAIN_ID])).rows;
-  const started = Date.now();
-  const BUDGET_MS = 13e3;
-  if (readRound === liveLatestRound && readDex === liveDex) {
-    try {
-      const feedRows = (await db2.query("SELECT DISTINCT ON (lower(f.token_address)) f.token_address, f.feed_address FROM nav_feeds f JOIN assets a ON lower(a.contract_address)=lower(f.token_address) WHERE f.chain_id=$1 ORDER BY lower(f.token_address), f.discovered_at DESC", [CHAIN_ID])).rows;
-      const b = await withDeadline(batchRead(db2, feeds.map((f) => f.token_address), feedRows.map((f) => f.feed_address)), 6e3);
-      readRound = async (feed) => b.rounds.get(feed.toLowerCase()) ?? liveLatestRound(feed);
-      readDex = async (d, c) => {
-        const hit = b.dex.get(c.toLowerCase());
-        const reason = hit?.body?.data?.unavailable_reason;
-        return hit && !TRANSIENT.has(reason) ? hit : liveDex(d, c);
-      };
-    } catch {
-    }
-  }
-  try {
-    const events = await withDeadline(listEvents(db2), Math.max(1e3, BUDGET_MS - (Date.now() - started)));
-    const stocks = await withDeadline(mapLimit(feeds, 4, async (f) => {
-      const mc = await marketContext(db2, f.token_address, now, readRound, readDex);
-      if (mc.status !== 200) throw new Error("market context");
-      const d = mc.body.data;
-      if (TRANSIENT.has(d.nav_unavailable_reason) || TRANSIENT.has(d.dex?.unavailable_reason)) throw new Error(`live read ${d.symbol}`);
-      return { symbol: d.symbol, token: d.token, nav: d.nav, nav_unavailable_reason: d.nav_unavailable_reason ?? null, staleness: d.staleness, dex: d.dex, next_corporate_action: nextAction(events, f.token_address) };
-    }), Math.max(1e3, BUDGET_MS - (Date.now() - started)));
-    const verified = stocks.filter((s) => !UNVERIFIED.has(s.nav_unavailable_reason)).sort((a, b) => a.symbol.localeCompare(b.symbol));
-    return { status: 200, body: { data: { market: marketNow(Math.floor(now.getTime() / 1e3)), count: verified.length, stocks: verified }, meta: { note: "Verified data with provenance, not advice. The NAV is Chainlink's last published total-return reference, not a live equity price." } } };
-  } catch (e2) {
-    return incomplete(e2.message);
-  }
-}
-async function report(db2, token, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
-  const t = token.trim();
-  if (!t || t.length > 64) return err(400, "TOKEN_REQUIRED", "pass ?token=<ticker or 0x contract address>, e.g. NVDAc or NVDA");
-  const m = ADDR.test(t) ? null : await lookupTicker(db2, t, true);
-  if (m === "ambiguous") return err(409, "AMBIGUOUS_SYMBOL", `more than one tracked token has the ticker ${t.slice(0, 40)}`, "pass the contract address");
-  const rows = m ? [{ contract_address: m.contract, symbol: m.symbol }] : (await db2.query(ADDR.test(t) ? "SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)" : "SELECT contract_address, symbol FROM assets WHERE symbol=$1", [t])).rows;
-  if (rows.length === 0) return err(404, "UNKNOWN_ASSET", `no tracked token ${t.slice(0, 64)}`, "GET /v1/assets lists tracked tokens");
-  if (rows.length > 1) return err(409, "AMBIGUOUS_SYMBOL", `${rows.length} tokens use symbol ${t.slice(0, 40)}`, "pass the contract address");
-  const a = rows[0];
-  const hasFeed = (await db2.query("SELECT 1 FROM nav_feeds WHERE chain_id=$1 AND lower(token_address)=lower($2) LIMIT 1", [CHAIN_ID, a.contract_address])).rows.length > 0;
-  if (hasFeed && process.env.NAV_HISTORY_PUBLIC !== "true") return err(503, "NAV_NOT_ENABLED", "NAV data is not enabled on this server");
-  try {
-    return await withDeadline((async () => {
-      const dex = await readDex(db2, a.contract_address);
-      if (dex.status !== 200) return incomplete("dex");
-      const dexData = dex.body.data;
-      if (TRANSIENT.has(dexData?.unavailable_reason)) return incomplete("live dex read");
-      const once = async () => dex;
-      const [ca, mc] = await Promise.all([assetCorporateActions(db2, a.contract_address), marketContext(db2, a.contract_address, now, readRound, once)]);
-      if (ca.status !== 200 || mc.status !== 200) return incomplete("section");
-      const c = mc.body.data;
-      if (TRANSIENT.has(c.nav_unavailable_reason)) return incomplete("live NAV read");
-      let history = null;
-      if (hasFeed) {
-        const nh = await navHistory(db2, a.contract_address, new URLSearchParams({ interval: "daily", from: new Date(now.getTime() - 30 * 864e5).toISOString().slice(0, 10) }), now);
-        if (nh.status !== 200) return incomplete("nav history");
-        history = nh.body;
-      }
-      return { status: 200, body: { data: { token: a.contract_address, symbol: a.symbol, corporate_actions: ca.body.data, market_context: c, nav_daily_30d: history, ...hasFeed ? {} : { nav_unavailable_reason: "no_nav_feed" }, dex_pools: dexData }, meta: { note: "Verified data with provenance, not advice." } } };
-    })(), 1e4);
-  } catch (e2) {
-    return incomplete(e2.message);
-  }
-}
-
 // src/api/mcp.ts
 var PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 var tokenArg = { type: "string", description: "Token contract address (0x\u2026) or ticker: NVDAc, nvdac or NVDA all work when they name exactly one identity-verified token. Addresses are preferred." };
@@ -69162,11 +69776,11 @@ var TOOL_DEFS = [
 ];
 var TOOLS = TOOL_DEFS.map((t) => ({ ...t, annotations: { ...t.annotations, title: t.title } }));
 var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var ADDR2 = /^0x[0-9a-fA-F]{40}$/;
+var ADDR4 = /^0x[0-9a-fA-F]{40}$/;
 async function resolveToken(db2, token) {
   if (typeof token !== "string" || !token.trim()) throw new ToolError("token is required (contract address or ticker, e.g. NVDAc or NVDA)");
   const t = token.trim();
-  if (ADDR2.test(t)) return t;
+  if (ADDR4.test(t)) return t;
   const r = await lookupTicker(db2, t, true);
   if (r === "ambiguous") throw new ToolError(`more than one tracked token has the ticker ${t.slice(0, 40)}; pass the contract address`);
   if (r) return r.contract;
@@ -69337,265 +69951,13 @@ async function handleMcp(db2, raw, client = "mcp") {
   }
 }
 
-// src/api/stockid.ts
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
-// src/pipeline/walletKind.ts
-var ENTRY_POINT_SELECTOR = "0xb0d691fe";
-var SAFE_THRESHOLD_SELECTOR = "0xe75235b8";
-function kindFromCode(code) {
-  if (!code || code === "0x") return "wallet";
-  if (code.toLowerCase().startsWith("0xef0100")) return "wallet";
-  return "check";
-}
-async function walletKind(rpc, address, blockTag = "latest") {
-  const k = kindFromCode(String(await rpc("eth_getCode", [address, blockTag])));
-  if (k !== "check") return k;
-  try {
-    const r = String(await rpc("eth_call", [{ to: address, data: ENTRY_POINT_SELECTOR }, blockTag]));
-    if (/^0x0{24}[0-9a-fA-F]{40}$/.test(r) && !/^0x0+$/.test(r)) return "wallet";
-  } catch {
-  }
-  try {
-    const t = String(await rpc("eth_call", [{ to: address, data: SAFE_THRESHOLD_SELECTOR }, blockTag]));
-    if (/^0x[0-9a-fA-F]{64}$/.test(t) && BigInt(t) >= 1n && BigInt(t) <= 100n) return "wallet";
-  } catch {
-  }
-  return "contract";
-}
-
-// src/api/stockid.ts
-var GENESIS = { launch_block: 49874556, launch_time: "2026-08-12T12:40:59Z", pioneer_days: 7, edition: "Genesis Edition" };
-var DAY2 = 864e5;
-var COLOURS = {
-  pioneer: "#1400FF",
-  builder: "#0B1E6E",
-  diversified: "#5A2BE6",
-  holder: "#2F45D8",
-  specialist: "#123A9C",
-  former: "#3B3550",
-  explorer: "#24242B",
-  contract: "#33333B",
-  burn: "#2A2A30"
-};
-var LABELS = {
-  burn: { title: "BURN ADDRESS", rule: "A well-known address that tokens are sent to in order to destroy them. Nobody controls it.", line: "Tokens sent here are gone for good. Nobody holds this address." },
-  contract: { title: "CONTRACT", rule: "The address is an app contract (exchange, router, vault or pool), not a wallet. Smart wallets (EIP-7702, ERC-4337 accounts such as Coinbase Smart Wallet, and Safe multisigs) count as wallets.", line: "This address is an app contract, not a personal wallet." },
-  builder: { title: "STOCK BUILDER", rule: "Started at least one stock-paired token launch on Clanker v5 or BaseStonk (verified pools), from this wallet or its own smart wallet. Being named as creator on a launch another wallet started does not count.", line: "Launched tokens paired with tokenized stocks on Base." },
-  pioneer: { title: "EQUITY PIONEER", rule: `First received a tokenized stock within ${GENESIS.pioneer_days} days of the first mint on Base (12 Aug 2026).`, line: "Among the first addresses to hold tokenized stocks on Base." },
-  diversified: { title: "DIVERSIFIED HOLDER", rule: "Holds 5 or more tokenized stocks now.", line: "Holds a portfolio of tokenized stocks on Base." },
-  holder: { title: "EQUITY HOLDER", rule: "Holds 2 to 4 tokenized stocks now.", line: "Part of the programmable equity economy on Base." },
-  specialist: { title: "EQUITY SPECIALIST", rule: "Holds exactly 1 tokenized stock now.", line: "Conviction in one stock, onchain." },
-  former: { title: "FORMER HOLDER", rule: "Received tokenized stocks before but holds none now.", line: "Was here early. The economy is still being built." },
-  explorer: { title: "EARLY EXPLORER", rule: "Has never received a tokenized stock in this address.", line: "No tokenized stocks here yet. The economy is just getting started." }
-};
-var ADDR3 = /^0x[0-9a-fA-F]{40}$/;
-var BURN = /* @__PURE__ */ new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
-var short = (a) => a.slice(0, 6) + "\u2026" + a.slice(-4);
-var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var fmtDate = (iso4) => {
-  const t = new Date(iso4);
-  return `${t.getUTCDate()} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}`;
-};
-async function stockId(db2, address, rpc = publicRpc) {
-  if (!ADDR3.test(address)) return { status: 400, body: { error: { code: "BAD_ADDRESS", message: "paste a Base wallet address (0x followed by 40 hex characters)" } } };
-  const a = address.toLowerCase();
-  const steps = [];
-  const step = async (id, text, fn, result) => {
-    const t = Date.now();
-    const v = await fn();
-    steps.push({ id, text, result: result(v), ms: Date.now() - t });
-    return v;
-  };
-  const registered = (await db2.query("SELECT count(*)::int n FROM assets")).rows[0].n;
-  const toks = (await db2.query(
-    `SELECT a.contract_address c, a.symbol, a.multiplier_wad::text m, COALESCE((a.identity->>'decimals_onchain')::int, 8) dec,
-            (SELECT r.answer::text FROM nav_feeds f JOIN nav_rounds r ON r.feed_address = f.feed_address WHERE lower(f.token_address) = lower(a.contract_address) ORDER BY r.updated_at DESC LIMIT 1) nav,
-            (SELECT f.decimals FROM nav_feeds f WHERE lower(f.token_address) = lower(a.contract_address) LIMIT 1) ndec
-       FROM assets a WHERE COALESCE((a.identity->>'total_supply_raw')::numeric, 0) > 0 OR a.identity->>'total_supply_raw' IS NULL ORDER BY a.symbol`
-  )).rows;
-  const block = BigInt(await rpc("eth_blockNumber", []));
-  const kind = await step("wallet", "Checking the address on Base", async () => walletKind(rpc, a, "0x" + block.toString(16)), (k) => k === "contract" ? "a contract (app, vault or router)" : "a wallet");
-  const isContract = kind === "contract";
-  const bals = await step("holdings", `Reading ${toks.length} tokenized stocks on Base`, async () => multicall(rpc, toks.map((t) => ({ target: t.c, fn: "balanceOf", args: [a] })), block), (r) => {
-    const n2 = r.filter((x) => x && BigInt(x) > 0n).length;
-    return n2 ? `found ${n2}` : "none held";
-  });
-  const held = toks.map((t, i) => ({ ...t, bal: bals[i] ? BigInt(bals[i]) : 0n })).filter((t) => t.bal > 0n);
-  const value = (t) => t.nav && t.ndec !== null ? Number(t.bal) / 10 ** t.dec * (Number(BigInt(t.m) / 10n ** 12n) / 1e6) * (Number(t.nav) / 10 ** t.ndec) : null;
-  const priced = held.filter((t) => value(t) !== null).sort((x, y) => value(y) - value(x));
-  const top = priced[0] ?? [...held].sort((x, y) => y.bal > x.bal ? 1 : -1)[0] ?? null;
-  const idx = await step(
-    "history",
-    "Checking history since 12 Aug 2026",
-    async () => (await db2.query(`SELECT first_block::text, to_char(first_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') first_time, first_token, is_contract FROM holder_index WHERE address = $1`, [a])).rows[0] ?? null,
-    (r) => r ? `first stock received ${fmtDate(r.first_time)}` : "no stock received before the index block"
-  );
-  const meta3 = (await db2.query(`SELECT to_block::text, to_char(to_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') to_time, wallets_ever, wallets_now FROM holder_index_runs ORDER BY to_block DESC LIMIT 1`)).rows[0] ?? null;
-  const rank = await step("rank", `Ranking among ${meta3 ? meta3.wallets_ever.toLocaleString("en-US") : "all"} wallets`, async () => {
-    if (!idx || idx.is_contract || BURN.has(a) || !meta3) return null;
-    const r = (await db2.query("SELECT count(*)::int n FROM holder_index WHERE NOT is_contract AND first_block < $1", [idx.first_block])).rows[0];
-    let pct2 = null;
-    if (held.length) {
-      const d = (await db2.query("SELECT count(*) FILTER (WHERE stocks_now < $1)::int below, count(*)::int total FROM holder_index WHERE NOT is_contract AND stocks_now > 0", [held.length])).rows[0];
-      pct2 = d.total ? Math.floor(d.below / d.total * 100) : null;
-    }
-    return { holder_rank: r.n + 1, of: meta3.wallets_ever, more_stocks_than_pct: pct2 };
-  }, (r) => r ? `Holder #${r.holder_rank.toLocaleString("en-US")}` : isContract ? "contracts are not ranked" : "not ranked (no stock received before the index block)");
-  const lc = await step(
-    "builder",
-    "Checking Clanker, BaseStonk and Sento launches",
-    async () => (await db2.query(
-      "SELECT count(*) FILTER (WHERE EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int started, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int named FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk', 'sento') AND lower(l.creator) = $1 AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'",
-      [a]
-    )).rows[0],
-    (r) => r.started ? `${r.started} stock-paired launch${r.started === 1 ? "" : "es"}` : r.named ? `named as creator on ${r.named} launch${r.named === 1 ? "" : "es"} another wallet started` : "none"
-  );
-  const launches = lc.started;
-  const firstMs = idx ? Date.parse(idx.first_time) : null;
-  const dayJoined = firstMs ? Math.round((Date.parse(new Date(firstMs).toISOString().slice(0, 10)) - Date.parse(GENESIS.launch_time.slice(0, 10))) / DAY2) + 1 : null;
-  const contractFinal = idx ? idx.is_contract : isContract;
-  const label = BURN.has(a) ? "burn" : contractFinal ? "contract" : launches > 0 ? "builder" : dayJoined !== null && dayJoined <= GENESIS.pioneer_days ? "pioneer" : held.length >= 5 ? "diversified" : held.length >= 2 ? "holder" : held.length === 1 ? "specialist" : idx ? "former" : "explorer";
-  steps.push({ id: "card", text: "Drawing your Stock ID", result: LABELS[label].title, ms: 0 });
-  return {
-    status: 200,
-    body: {
-      data: {
-        address: a,
-        address_short: short(a),
-        label,
-        title: LABELS[label].title,
-        line: LABELS[label].line,
-        rule: LABELS[label].rule,
-        stocks_held: held.length,
-        held: held.map((t) => t.symbol),
-        top_holding: top?.symbol ?? null,
-        first_held: idx?.first_time ?? null,
-        first_token_symbol: idx ? toks.find((t) => t.c.toLowerCase() === idx.first_token)?.symbol ?? null : null,
-        day_joined: dayJoined,
-        holder_rank: rank?.holder_rank ?? null,
-        ranked_wallets: rank?.of ?? null,
-        more_stocks_than_pct: rank?.more_stocks_than_pct ?? null,
-        clanker_launches: launches,
-        clanker_named_by_others: lc.named,
-        is_contract: contractFinal,
-        registry: { registered, issued_on_base: toks.length },
-        as_of: { holdings_block: block.toString(), index_block: meta3?.to_block ?? null, index_time: meta3?.to_time ?? null },
-        steps
-      },
-      meta: {
-        edition: GENESIS.edition,
-        method: {
-          stocks_held: "balanceOf for every issued Coinbase tokenized stock on Base, one multicall at holdings_block (live).",
-          top_holding: "Largest value at the latest official Chainlink NAV among holdings that have one; otherwise the largest token balance. Amounts are never shown or stored.",
-          first_held: "Earliest block this address received any tokenized stock (value > 0), from every Transfer since the first mint (block 49,874,556).",
-          day_joined: "Calendar day (UTC) of first_held counted from the first tokenized-stock mint on Base: 12 Aug 2026 is day 1.",
-          holder_rank: "1 + the number of wallets that first received a tokenized stock in an earlier block. Wallets: no code, EIP-7702 accounts, ERC-4337 smart accounts (answer entryPoint()) or Safe multisigs (answer getThreshold()); app contracts are excluded. Ties share a rank.",
-          more_stocks_than_pct: "Share of wallets holding at least one tokenized stock at index_block that hold fewer stocks than this address holds now.",
-          clanker_launches: "Verified Clanker v5, BaseStonk and Sento launches (CONFIRMED pools) this address started: it sent the launch transaction, or its own ERC-4337 smart wallet did. Bankr does not record creators.",
-          clanker_named_by_others: "Verified Clanker v5, BaseStonk and Sento launches that name this address as creator but were started by another wallet. Clanker lets a launcher name any wallet, so these are not counted as launches by this address.",
-          labels: Object.fromEntries(Object.entries(LABELS).map(([k, v]) => [k, v.rule]))
-        },
-        context: "Base reported 100,000+ addresses holding tokenized stocks (Base, 28 Nov 2026). An address is not a person.",
-        privacy: "Public chain data only. No amounts shown or stored; the looked-up address is not stored.",
-        not_advice: "Facts from public chain data, not investment advice."
-      }
-    }
-  };
-}
-var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-function orbit(seed, dot, empty) {
-  let h = 0;
-  for (const ch of seed) h = h * 31 + ch.charCodeAt(0) >>> 0;
-  const rnd = () => (h = h * 1664525 + 1013904223 >>> 0) / 4294967296;
-  const n2 = 10 + Math.floor(rnd() * 8), base = rnd() * 180, rx = 300 + rnd() * 80, ry = 70 + rnd() * 40;
-  let g = "";
-  for (let i = 0; i < n2; i++) g += `<ellipse cx="0" cy="0" rx="${(rx - i * (rx - 120) / n2).toFixed(1)}" ry="${(ry + i * 6).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity="${(0.35 + 0.6 * i / n2).toFixed(2)}" stroke-width="2" transform="rotate(${(base + i * (160 / n2)).toFixed(1)})"/>`;
-  g += empty ? `<circle r="38" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 8"/>` : `<circle r="${46 + Math.min(dot, 10) * 2}" fill="#fff"/>`;
-  return g;
-}
-function cardSvg(d) {
-  const n2 = (v) => typeof v === "number" ? v.toLocaleString("en-US") : "\u2014";
-  const stats2 = d.label === "explorer" ? [[n2(d.registry?.registered), "Stocks registered"], [n2(d.registry?.issued_on_base), "Issued on Base"], ["0", "Held here"]] : d.label === "contract" || d.label === "burn" ? [[n2(d.stocks_held), "Stocks held"], ["\u2014", "Not ranked"], ["\u2014", d.label === "burn" ? "Burn address" : "Contract"]] : d.label === "builder" ? [[n2(d.clanker_launches), d.clanker_launches === 1 ? "Stock launched" : "Stocks launched"], [d.holder_rank ? "#" + n2(d.holder_rank) : "\u2014", "Holder rank"], [n2(d.stocks_held), "Stocks held"]] : [[d.holder_rank ? "#" + n2(d.holder_rank) : "\u2014", d.holder_rank ? "Holder rank" : "Rank pending"], [d.day_joined ? "Day " + n2(d.day_joined) : "\u2014", "Joined"], [n2(d.stocks_held), "Stocks held"]];
-  const extra = [d.top_holding ? `Top holding ${d.top_holding}` : null, typeof d.more_stocks_than_pct === "number" && d.stocks_held > 0 && d.more_stocks_than_pct >= 50 ? `More stocks than ${d.more_stocks_than_pct}% of holders` : null, d.first_held ? `First held ${fmtDate(d.first_held)}` : null].filter(Boolean).join("  \xB7  ");
-  const line = String(d.line);
-  const words = line.split(" ");
-  const lines = [];
-  let cur = "";
-  for (const w of words) {
-    if ((cur + " " + w).trim().length > 46) {
-      lines.push(cur.trim());
-      cur = w;
-    } else cur += " " + w;
-  }
-  if (cur.trim()) lines.push(cur.trim());
-  const asOf = d.as_of?.index_time ? fmtDate(d.as_of.index_time) : fmtDate((/* @__PURE__ */ new Date()).toISOString());
-  const titleSize = d.title.length > 17 ? 58 : d.title.length > 14 ? 64 : 72;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#000"/>
-<rect x="20" y="20" width="1160" height="590" rx="32" fill="${COLOURS[d.label] ?? "#1400FF"}"/>
-<defs><clipPath id="o"><rect x="700" y="20" width="480" height="590" rx="32"/></clipPath></defs>
-<g clip-path="url(#o)"><g transform="translate(948,300) scale(0.82)">${orbit(d.address, d.stocks_held, d.label === "explorer")}</g></g>
-<text x="72" y="92" font-family="JetBrains Mono" font-size="18" letter-spacing="2" fill="#fff" fill-opacity="0.85">STOCK ID \xB7 GENESIS EDITION</text>
-<text x="72" y="134" font-family="JetBrains Mono" font-size="20" fill="#fff" fill-opacity="0.7">${esc(d.address_short)}</text>
-<text x="70" y="${134 + titleSize + 18}" font-family="Inter" font-weight="700" font-size="${titleSize}" letter-spacing="-2" fill="#fff">${esc(d.title)}</text>
-${lines.slice(0, 3).map((l, i) => `<text x="72" y="${134 + titleSize + 62 + i * 32}" font-family="Inter" font-size="24" fill="#fff" fill-opacity="0.9">${esc(l)}</text>`).join("")}
-${stats2.map(([v, l], i) => {
-    const x = 72 + i * 202;
-    return `<rect x="${x}" y="356" width="190" height="104" rx="14" fill="#fff" fill-opacity="0.1" stroke="#fff" stroke-opacity="0.22"/><text x="${x + 20}" y="388" font-family="JetBrains Mono" font-size="13" letter-spacing="1.5" fill="#fff" fill-opacity="0.75">${esc(l.toUpperCase())}</text><text x="${x + 20}" y="436" font-family="Inter" font-weight="600" font-size="${v.length > 6 ? 30 : 34}" letter-spacing="-0.5" fill="#fff">${esc(v)}</text>`;
-  }).join("")}
-${extra ? `<text x="72" y="500" font-family="Inter" font-size="16" fill="#fff" fill-opacity="0.8">${esc(extra)}</text>` : ""}
-<text x="72" y="566" font-family="Inter" font-weight="600" font-size="26" letter-spacing="-0.8" fill="#fff">keldrin</text>
-<text x="180" y="566" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.6">Base \xB7 as of ${esc(asOf)} \xB7 usekeldrin.co/stockid</text>
-</svg>`;
-}
-var ready = null;
-function assets() {
-  ready ??= (async () => {
-    const dir = join(process.cwd(), "assets", "stockid");
-    const mod = await Promise.resolve().then(() => (init_resvg_wasm(), resvg_wasm_exports));
-    await mod.initWasm(readFileSync(join(dir, "resvg.wasm")));
-    const fonts = ["Inter_400Regular.ttf", "Inter_600SemiBold.ttf", "Inter_700Bold.ttf", "JetBrainsMono_400Regular.ttf"].map((f) => new Uint8Array(readFileSync(join(dir, f))));
-    return { Resvg: mod.Resvg, fonts };
-  })();
-  return ready;
-}
-async function svgToPng(svg) {
-  const { Resvg: Resvg3, fonts } = await assets();
-  return new Resvg3(svg, { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
-}
-async function cardPng(d) {
-  const { Resvg: Resvg3, fonts } = await assets();
-  const r = new Resvg3(cardSvg(d), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } });
-  return r.render().asPng();
-}
-function campaignSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#1400FF"/>
-<g transform="translate(985,315) scale(0.86)">${orbit("stock-id-genesis-edition", 4, false)}</g>
-<text x="72" y="92" font-family="Inter" font-weight="700" font-size="30" letter-spacing="2" fill="#fff">STOCK ID</text>
-<text x="72" y="126" font-family="JetBrains Mono" font-size="18" fill="#fff" fill-opacity="0.8">GENESIS EDITION \xB7 BASE \xB7 2026</text>
-<text x="72" y="300" font-family="Inter" font-weight="700" font-size="84" letter-spacing="-2" fill="#fff">100,000+</text>
-<text x="72" y="356" font-family="Inter" font-size="34" fill="#fff">addresses hold tokenized stocks on Base.</text>
-<text x="72" y="440" font-family="Inter" font-weight="700" font-size="54" letter-spacing="-1" fill="#fff">Are you one of them?</text>
-<text x="72" y="560" font-family="Inter" font-weight="700" font-size="30" fill="#fff">keldrin</text>
-<text x="210" y="560" font-family="Inter" font-size="22" fill="#fff" fill-opacity="0.85">usekeldrin.co/stockid</text>
-<text x="72" y="596" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.6">"100,000+" as reported by Base (28 Nov 2026). Public chain data. Not investment advice.</text>
-</svg>`;
-}
-async function campaignPng() {
-  const { Resvg: Resvg3, fonts } = await assets();
-  return new Resvg3(campaignSvg(), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
-}
-
 // src/api/campaignCheck.ts
 import { createHmac, timingSafeEqual } from "node:crypto";
 var RULE_VERSION = "first_stock_v1";
 var RULE_VERSION_V2 = "first_stock_v2";
 var RULES = /* @__PURE__ */ new Set([RULE_VERSION, RULE_VERSION_V2]);
 var TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
-var ADDR4 = /^0x[0-9a-f]{40}$/;
+var ADDR5 = /^0x[0-9a-f]{40}$/;
 var ID = /^[A-Za-z0-9_-]{1,64}$/;
 var INDEX_MAX_AGE_S = 2 * 86400;
 var ENTRY_POINTS = /* @__PURE__ */ new Set(["0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789", "0x0000000071727de22e5e9d8baf0edac6f37da032", "0x4337084d9e255ff0702461cf8895ce9e3b5ff108"]);
@@ -69608,12 +69970,12 @@ function signedByPartner(headers, raw, key, nowS = Math.floor(Date.now() / 1e3))
     const v = headers[n2];
     return Array.isArray(v) ? v[0] : v;
   };
-  const apiKey = h("x-api-key"), ts = h("x-giftedstock-timestamp"), sig2 = h("x-giftedstock-signature");
-  if (!apiKey || !ts || !sig2 || !/^\d{9,11}$/.test(ts) || !/^[0-9a-f]{64}$/i.test(sig2)) return false;
-  if (Math.abs(nowS - Number(ts)) > REPLAY_WINDOW_S) return false;
+  const apiKey = h("x-api-key"), ts2 = h("x-giftedstock-timestamp"), sig2 = h("x-giftedstock-signature");
+  if (!apiKey || !ts2 || !sig2 || !/^\d{9,11}$/.test(ts2) || !/^[0-9a-f]{64}$/i.test(sig2)) return false;
+  if (Math.abs(nowS - Number(ts2)) > REPLAY_WINDOW_S) return false;
   const a = Buffer.from(apiKey), b = Buffer.from(key);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
-  const want = Buffer.from(createHmac("sha256", key).update(`${ts}.${raw}`).digest("hex"), "hex");
+  const want = Buffer.from(createHmac("sha256", key).update(`${ts2}.${raw}`).digest("hex"), "hex");
   const got = Buffer.from(sig2, "hex");
   return want.length === got.length && timingSafeEqual(want, got);
 }
@@ -69749,7 +70111,7 @@ async function campaignCheck(db2, rpc, raw, opts = {}) {
   const wallet = typeof b.accounts?.wallet === "string" ? b.accounts.wallet.toLowerCase() : "";
   const code = typeof b.campaignId === "string" ? b.campaignId : "";
   const reqId = typeof b.requestId === "string" ? b.requestId : "";
-  if (!ADDR4.test(wallet) || !ID.test(code) || !ID.test(reqId)) return { status: 422, body: { error: "missing or malformed wallet, campaignId or requestId" } };
+  if (!ADDR5.test(wallet) || !ID.test(code) || !ID.test(reqId)) return { status: 422, body: { error: "missing or malformed wallet, campaignId or requestId" } };
   const isTest = code === "test";
   const c = (await db2.query(
     `SELECT code, provider, partner_slug, title, rule_version, active_block::text, active_label, min_tx, starts_at::text, ends_at::text, status FROM stockid_campaigns
@@ -69795,74 +70157,13 @@ async function campaignCheck(db2, rpc, raw, opts = {}) {
 }
 async function recordReveal(db2, address) {
   const a = address.toLowerCase();
-  if (!ADDR4.test(a)) return;
+  if (!ADDR5.test(a)) return;
   let t;
   try {
     await Promise.race([db2.writeOne ? db2.writeOne(CAMPAIGN_REVEAL_SQL, [a]) : db2.query(CAMPAIGN_REVEAL_SQL, [a]), new Promise((r) => t = setTimeout(r, 1500))]);
   } catch {
   } finally {
     clearTimeout(t);
-  }
-}
-
-// src/api/usage.ts
-var ADDR5 = /0x[0-9a-fA-F]{40}/g;
-var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
-var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/usage", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]);
-var KNOWN_RE = [
-  /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
-  /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
-  /^\/stockid\/\{contract\}(\.png)?$/,
-  /^\/research\/(latest|index|\{date\})\.(json|md|png)$/
-];
-function routeTemplate(path, status) {
-  const t = path.replace(ADDR5, "{contract}").replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg) => seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`).replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}").replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png) => `/stocks/{symbol}${png ?? ""}`).replace(/^\/research\/preview\/[^/]+$/, "/research/preview/{token}").replace(/^\/research\/\d{4}-\d{2}-\d{2}/, "/research/{date}");
-  if (KNOWN.has(t) || KNOWN_RE.some((r) => r.test(t))) return t;
-  return status >= 400 ? notFoundKind(path) : "(other)";
-}
-function clientKind(req, path) {
-  const ua = String(req.headers["user-agent"] ?? "");
-  if (path === "/mcp" && req.method === "POST") return "mcp";
-  if (/^keldrin-cli\//.test(ua)) return "cli";
-  const from = String(req.headers["origin"] ?? req.headers["referer"] ?? "");
-  if (/Mozilla\//.test(ua)) return SITES.test(from) ? "website" : "browser";
-  if (/curl|wget|python|requests|aiohttp|httpx|node|undici|axios|got|go-http|okhttp|java|ruby|php|deno|bun|postman|insomnia/i.test(ua)) return "script";
-  return "unknown";
-}
-function clientName(req) {
-  let q = "";
-  try {
-    q = new URL(req.url ?? "/", "http://localhost").searchParams.get("client") ?? "";
-  } catch {
-  }
-  const v = String(req.headers["x-keldrin-client"] ?? q).trim();
-  return /^[A-Za-z0-9._/-]{1,40}$/.test(v) ? v : null;
-}
-async function logRequest(db2, row, ms = 250) {
-  try {
-    const args = [row.route, ["GET", "HEAD", "POST"].includes(row.method) ? row.method : "GET", row.status, Math.max(0, Math.round(row.ms)), row.kind, row.name ?? "", row.tool ?? "", clientHash(row.client), row.internal];
-    const write = db2.writeOne ? db2.writeOne(REQUEST_LOG_SQL, args) : db2.query(REQUEST_LOG_SQL, args);
-    let t;
-    await Promise.race([write, new Promise((r) => t = setTimeout(r, ms))]).finally(() => clearTimeout(t));
-  } catch {
-  }
-}
-async function usageSummary(db2, days, detail) {
-  try {
-    const r = await db2.query("SELECT usage_summary($1, $2) AS u", [days, detail]);
-    const u = r.rows[0]?.u;
-    return typeof u === "string" ? JSON.parse(u) : u ?? null;
-  } catch {
-    return null;
-  }
-}
-async function stockIdEvent(db2, kind, label, client) {
-  try {
-    const args = [kind, label && /^[a-z_]{1,40}$/.test(label) ? label : "", clientHash(client)];
-    const w = db2.writeOne ? db2.writeOne(STOCKID_EVENT_SQL, args) : db2.query(STOCKID_EVENT_SQL, args);
-    let t;
-    await Promise.race([w, new Promise((r) => t = setTimeout(r, 250))]).finally(() => clearTimeout(t));
-  } catch {
   }
 }
 
@@ -69996,9 +70297,6 @@ async function overview(db2) {
   const b = s.body;
   return { status: 200, body: { data: b.data, meta: { ...b.meta ?? {}, freshness: "cached at the CDN and refreshed in the background: normally a few minutes old, at most about 30 minutes (market session included); the paid snapshot (x402) and the per-stock routes are read live" } } };
 }
-
-// src/ops/statusRecord.ts
-var RUN_STORED = "run stored";
 
 // src/api/analytics.ts
 var UPTIME_WINDOW_DAYS = 30;
@@ -70154,97 +70452,14 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
   };
 }
 
-// src/api/statusHistory.ts
-var HISTORY_WINDOW_DAYS = 30;
-var EXPECTED_EVERY_HOURS = 6;
-var NO_RUN_HOURS = 8;
-var REPO_RUNS = "https://github.com/danbuildss/Keldrin/actions/runs/";
-var METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
-var iso3 = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
-var hours = (a, b) => Number(((Date.parse(b) - Date.parse(a)) / 36e5).toFixed(1));
-function groupRuns(rows) {
-  const by = /* @__PURE__ */ new Map();
-  for (const r of rows) by.set(r.run_id, [...by.get(r.run_id) ?? [], r]);
-  const runs = [];
-  let partial2 = 0;
-  for (const [run_id, rs] of by) {
-    const end = rs.filter((r) => r.name === RUN_STORED);
-    const results = rs.filter((r) => r.name !== RUN_STORED);
-    if (end.length !== 1 || Number(end[0].value) !== results.length) {
-      partial2++;
-      continue;
-    }
-    const gh = /^gh-(\d{1,20})-\d{1,4}$/.exec(run_id);
-    runs.push({
-      run_id,
-      checked_at: rs.map((r) => r.t).sort()[0],
-      all_passed: results.every((r) => r.ok),
-      checks: results.length,
-      failed: results.filter((r) => !r.ok).map((r) => ({ name: r.name, detail: r.detail })),
-      log_url: gh ? REPO_RUNS + gh[1] : null
-    });
-  }
-  runs.sort((a, b) => a.checked_at < b.checked_at ? 1 : a.checked_at > b.checked_at ? -1 : 0);
-  return { runs, partial: partial2 };
-}
-function findGaps(runs, nowIso) {
-  const gaps = [];
-  if (runs.length && hours(runs[0].checked_at, nowIso) > NO_RUN_HOURS) gaps.push({ from: runs[0].checked_at, to: null, hours: hours(runs[0].checked_at, nowIso) });
-  for (let i = 0; i + 1 < runs.length; i++) {
-    const h = hours(runs[i + 1].checked_at, runs[i].checked_at);
-    if (h > NO_RUN_HOURS) gaps.push({ from: runs[i + 1].checked_at, to: runs[i].checked_at, hours: h });
-  }
-  return gaps;
-}
-async function statusHistory(db2, now = /* @__PURE__ */ new Date()) {
-  const nowIso = iso3(now);
-  const base = { window_days: HISTORY_WINDOW_DAYS, expected_every_hours: EXPECTED_EVERY_HOURS, no_run_after_hours: NO_RUN_HOURS, method: METHOD, as_of: nowIso };
-  let rows;
-  try {
-    rows = (await db2.query(
-      // newest first, so a row limit can only ever drop the oldest runs; whole runs only: a run whose first row falls
-      // before the window edge is left out entirely instead of being counted as partly stored
-      `SELECT run_id, name, ok, detail, value::text AS value, to_char(checked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS t
-         FROM status_checks WHERE kind = 'status' AND run_id IN (
-           SELECT run_id FROM status_checks WHERE kind = 'status' GROUP BY run_id
-           HAVING min(checked_at) > $1::timestamptz - make_interval(days => $2))
-        ORDER BY checked_at DESC, id DESC LIMIT 10000`,
-      [nowIso, HISTORY_WINDOW_DAYS]
-    )).rows;
-  } catch {
-    return { status: 503, body: { error: { code: "UNAVAILABLE", message: "status history is unavailable right now; see /health" } } };
-  }
-  const { runs, partial: partial2 } = groupRuns(rows);
-  if (!runs.length) return { status: 200, body: { data: { state: "not_yet_measured", reason: "no completely stored status-check run in the window", runs: [], gaps: [], partial_runs: partial2, summary: { runs: 0, runs_all_passed: 0, percent_all_passed: null }, ...base } } };
-  const last = runs[0];
-  const age = hours(last.checked_at, nowIso);
-  const passed = runs.filter((r) => r.all_passed).length;
-  const state = age > NO_RUN_HOURS ? "no_recent_run" : last.all_passed ? "all_passed" : "failing";
-  return {
-    status: 200,
-    body: {
-      data: {
-        state,
-        last_run: last,
-        last_run_age_hours: age,
-        summary: { runs: runs.length, runs_all_passed: passed, percent_all_passed: Number((passed / runs.length * 100).toFixed(2)), first_run: runs[runs.length - 1].checked_at, last_run: last.checked_at },
-        runs,
-        gaps: findGaps(runs, nowIso),
-        partial_runs: partial2,
-        ...base
-      }
-    }
-  };
-}
-
 // src/api/stockCard.ts
 var ADDR6 = /^0x[0-9a-fA-F]{40}$/;
-var MON2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var day = (iso4) => {
+var MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var day2 = (iso4) => {
   const d = new Date(iso4);
-  return `${d.getUTCDate()} ${MON2[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  return `${d.getUTCDate()} ${MON3[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
-var esc2 = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+var esc3 = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 var COVERAGE_COLOURS = { full: "#0000FF", market: "#6B5CF5", identity: "#6E6E7E", unverified: "#B04A4A", unknown: "#6E6E7E" };
 async function resolveAsset(db2, token) {
   const q = ADDR6.test(token) ? "SELECT contract_address, symbol, name FROM assets WHERE lower(contract_address) = lower($1)" : "SELECT contract_address, symbol, name FROM assets WHERE symbol = $1";
@@ -70286,16 +70501,16 @@ function stockCardSvg(c) {
   const chip = `${c.coverage.toUpperCase()} COVERAGE`;
   const chipW = 40 + chip.length * 11;
   const tile = (x, label, value, sub) => `<rect x="${x}" y="300" width="340" height="170" rx="20" fill="#F5F5F8"/>
-<text x="${x + 26}" y="342" font-family="JetBrains Mono" font-size="16" letter-spacing="1.5" fill="#6B6B73">${esc2(label)}</text>
-<text x="${x + 26}" y="404" font-family="Inter" font-weight="600" font-size="${value.length > 9 ? 40 : 50}" letter-spacing="-1.5" fill="#0B0B0F">${esc2(value)}</text>
-<text x="${x + 26}" y="444" font-family="Inter" font-size="${sub.length > 30 ? 15 : sub.length > 26 ? 17 : 19}" fill="#6B6B73">${esc2(sub)}</text>`;
+<text x="${x + 26}" y="342" font-family="JetBrains Mono" font-size="16" letter-spacing="1.5" fill="#6B6B73">${esc3(label)}</text>
+<text x="${x + 26}" y="404" font-family="Inter" font-weight="600" font-size="${value.length > 9 ? 40 : 50}" letter-spacing="-1.5" fill="#0B0B0F">${esc3(value)}</text>
+<text x="${x + 26}" y="444" font-family="Inter" font-size="${sub.length > 30 ? 15 : sub.length > 26 ? 17 : 19}" fill="#6B6B73">${esc3(sub)}</text>`;
   const venue = (v) => v.replace(/_v\d+$/, "").replace(/^./, (x) => x.toUpperCase());
   const noNav = c.nav_feed_missing ? "no verified NAV feed yet" : "NAV unavailable right now";
-  const first = c.nav ? ["OFFICIAL NAV", "$" + Number(c.nav.value).toFixed(2), "Chainlink \xB7 " + day(c.nav.updated_at) + (c.nav_stale ? " \xB7 stale" : "")] : c.dex ? ["DEX PRICE", "$" + Number(c.dex.price).toFixed(2), `verified ${venue(c.dex.venue)} pool`] : ["OFFICIAL NAV", "\u2014", noNav];
+  const first = c.nav ? ["OFFICIAL NAV", "$" + Number(c.nav.value).toFixed(2), "Chainlink \xB7 " + day2(c.nav.updated_at) + (c.nav_stale ? " \xB7 stale" : "")] : c.dex ? ["DEX PRICE", "$" + Number(c.dex.price).toFixed(2), `verified ${venue(c.dex.venue)} pool`] : ["OFFICIAL NAV", "\u2014", noNav];
   const over = c.gap ? Math.abs(c.gap.pct) > c.gap.threshold : false;
   const gap = c.nav ? c.gap ? ["DEX VS NAV", (c.gap.pct >= 0 ? "+" : "") + c.gap.pct.toFixed(1) + "%", (over ? `above the ${c.gap.threshold}% threshold` : "verified pool") + (c.gap.market_closed ? " \xB7 market closed" : "")] : ["DEX VS NAV", "\u2014", "no verified gap"] : c.dex ? ["OFFICIAL NAV", "\u2014", noNav] : ["DEX PRICE", "\u2014", "no verified price right now"];
   const nd = c.next ? /* @__PURE__ */ new Date(c.next.expected + "T00:00:00Z") : null;
-  const next = c.next && nd ? [c.next.per_share ? "$" + Number(c.next.per_share).toFixed(2) : c.next.type, `${c.next.type} \xB7 ${c.next.overdue ? "overdue since" : "expected"} ${nd.getUTCDate()} ${MON2[nd.getUTCMonth()]}`] : c.degraded ? ["\u2014", "calendar unavailable right now"] : ["none", "none on keldrin's calendar"];
+  const next = c.next && nd ? [c.next.per_share ? "$" + Number(c.next.per_share).toFixed(2) : c.next.type, `${c.next.type} \xB7 ${c.next.overdue ? "overdue since" : "expected"} ${nd.getUTCDate()} ${MON3[nd.getUTCMonth()]}`] : c.degraded ? ["\u2014", "calendar unavailable right now"] : ["none", "none on keldrin's calendar"];
   const sym = c.symbol.length > 9 ? 72 : 96;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
 <rect width="1200" height="630" fill="#fff"/>
@@ -70303,160 +70518,17 @@ function stockCardSvg(c) {
 <path transform="translate(64,62) scale(1.3)" fill="#0000FF" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/>
 <text x="114" y="94" font-family="Inter" font-weight="700" font-size="32" letter-spacing="-1" fill="#0B0B0F">keldrin</text>
 <rect x="${1136 - chipW}" y="62" width="${chipW}" height="40" rx="20" fill="${col}"/>
-<text x="${1136 - chipW / 2}" y="89" text-anchor="middle" font-family="JetBrains Mono" font-size="16" letter-spacing="1.5" fill="#fff">${esc2(chip)}</text>
-<text x="64" y="210" font-family="Inter" font-weight="600" font-size="${sym}" letter-spacing="-4" fill="#0B0B0F">${esc2(c.symbol)}</text>
-<text x="66" y="256" font-family="Inter" font-size="24" fill="#55555D">${esc2((c.name ?? "Tokenized stock").slice(0, 48))} \xB7 Coinbase \xB7 Base</text>
+<text x="${1136 - chipW / 2}" y="89" text-anchor="middle" font-family="JetBrains Mono" font-size="16" letter-spacing="1.5" fill="#fff">${esc3(chip)}</text>
+<text x="64" y="210" font-family="Inter" font-weight="600" font-size="${sym}" letter-spacing="-4" fill="#0B0B0F">${esc3(c.symbol)}</text>
+<text x="66" y="256" font-family="Inter" font-size="24" fill="#55555D">${esc3((c.name ?? "Tokenized stock").slice(0, 48))} \xB7 Coinbase \xB7 Base</text>
 ${tile(64, ...first)}
 ${tile(430, ...gap)}
 ${tile(796, "NEXT ACTION", next[0], next[1])}
-<text x="64" y="556" font-family="JetBrains Mono" font-size="18" fill="#6B6B73">usekeldrin.co/stocks/${esc2(c.symbol)} \xB7 as of ${day(c.as_of)}</text>
+<text x="64" y="556" font-family="JetBrains Mono" font-size="18" fill="#6B6B73">usekeldrin.co/stocks/${esc3(c.symbol)} \xB7 as of ${day2(c.as_of)}</text>
 <text x="1136" y="556" text-anchor="end" font-family="Inter" font-weight="600" font-size="20" fill="#0B0B0F">Facts with evidence. Not advice.</text>
 </svg>`;
 }
 var stockCardPng = (c) => svgToPng(stockCardSvg(c));
-
-// src/api/research.ts
-var MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var day2 = (iso4) => {
-  const d = new Date(iso4);
-  return `${d.getUTCDate()} ${MON3[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-};
-var n = (v) => typeof v === "number" && isFinite(v) ? v.toLocaleString("en-US") : "\u2014";
-var esc3 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-function hookTitles(p) {
-  const out = [];
-  const h = p.headline ?? {};
-  const liq = p.liquidity ?? {}, top = liq.top?.[0];
-  const total = Number(liq.total_depth_2pct_usd ?? (liq.top ?? []).reduce((s, x) => s + Number(x.depth_2pct_usd || 0), 0));
-  if (top && total > 0) {
-    const share = Math.round(Number(top.depth_2pct_usd) / total * 100);
-    if (share >= 25) out.push({ score: share, t: `One stock holds ${share}% of all tokenized-stock liquidity on Base` });
-  }
-  const lead = p.adoption?.most_used_stocks_7d?.[0];
-  const trades7 = Object.values(p.adoption?.by_platform ?? {}).reduce((s, v) => s + Number(v.swaps_7d || 0), 0);
-  if (lead && trades7 > 0) {
-    const share = Math.round(Number(lead.swaps_7d) / trades7 * 100);
-    if (share >= 40) out.push({ score: share - 5, t: `${lead.symbol} took ${share}% of this week's stock-paired trades on Base` });
-  }
-  if (h.issued && h.with_official_nav !== void 0) out.push({ score: 30, t: `Only ${n(h.with_official_nav)} of ${n(h.issued)} issued tokenized stocks have an official price feed` });
-  if (h.corporate_actions_upcoming_30d) out.push({ score: 28, t: `${n(h.corporate_actions_upcoming_30d)} dividends land on Base in the next 30 days` });
-  if (h.stock_paired_launches && h.stocks_with_launches) out.push({ score: 26, t: `${n(h.stock_paired_launches)} launches on ${n(h.stocks_with_launches)} stocks: who is building on tokenized equities` });
-  const c = p.change_vs_previous ?? {};
-  if (typeof c.stock_paired_launches === "number" && c.stock_paired_launches > 0) out.push({ score: 35, t: `${n(c.stock_paired_launches)} new stock-paired launches on Base this week` });
-  out.push({ score: 0, t: `State of Tokenized Equities on Base: ${day2(p.period?.end ?? p.generated_at)}` });
-  return [...new Set(out.sort((a, b) => b.score - a.score).map((x) => x.t))];
-}
-var CSS = `:root{--blue:#0000FF;--ink:#0B0B0F;--mute:#6B6B73;--line:#E3E6EC;--soft:#F5F5F8;--text:#44444C;--mono:"JetBrains Mono",ui-monospace,monospace}
-*{box-sizing:border-box;margin:0;padding:0}body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:#fff;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-a{color:inherit}.wrap{max-width:980px;margin:0 auto;padding:0 20px}
-nav{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}nav .wrap{display:flex;justify-content:space-between;align-items:center;height:60px}
-.brand{display:flex;gap:9px;align-items:center;font-weight:700;font-size:19px;letter-spacing:-.02em;text-decoration:none}.links{display:flex;gap:22px;font-size:14px}.links a{text-decoration:none;color:#333}.links a.on{color:var(--blue)}
-@media(max-width:760px){.links a:not(.on):not(.keep){display:none}}
-.label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);display:inline-flex;gap:8px;align-items:center}.label::before{content:"";width:7px;height:7px;background:var(--blue)}
-h1{font-size:clamp(30px,5vw,48px);font-weight:600;letter-spacing:-.04em;line-height:1.05;margin-top:14px}
-.meta{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--mute);margin-top:16px}
-.draft{background:#FFF4D6;border-bottom:1px solid #F0D98A;font-size:14px;padding:12px 0}.draft b{color:#8A5A00}
-.alts{margin-top:10px;font-size:13.5px;color:var(--text)}.alts li{margin-left:18px;margin-top:4px}
-.note-box{margin-top:26px;border-left:3px solid var(--blue);background:var(--soft);padding:16px 18px;border-radius:0 12px 12px 0}
-.note-box b{font-size:12px;font-family:var(--mono);letter-spacing:.08em;color:var(--blue)}.note-box p{margin-top:8px;color:var(--text);line-height:1.6;white-space:pre-line}
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:24px}
-.tile{border:1px solid var(--line);border-radius:14px;padding:16px}.tile b{display:block;font-size:28px;font-weight:600;letter-spacing:-.03em;color:var(--blue)}.tile span{font-size:13px;color:var(--mute)}
-h2{font-size:22px;letter-spacing:-.02em;margin-top:44px}.h2sub{color:var(--mute);font-size:14px;margin-top:4px;line-height:1.5}
-.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}th{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);text-align:left;padding:8px;border-bottom:1px solid var(--ink);white-space:nowrap}td{padding:10px 8px;border-bottom:1px solid var(--line)}td a{color:var(--blue)}
-.bar{height:10px;background:var(--blue);border-radius:0 4px 4px 0;min-width:2px}
-.limits{margin-top:44px;background:var(--soft);border-radius:16px;padding:20px;font-size:13.5px;color:var(--text);line-height:1.6}.limits li{margin-left:18px}
-.share{display:flex;gap:8px;margin-top:30px;flex-wrap:wrap}.share a,.share button{font:600 13px Inter,sans-serif;border:1px solid var(--ink);padding:9px 14px;border-radius:10px;text-decoration:none;background:#fff;color:var(--ink);cursor:pointer}
-footer{margin-top:60px;border-top:1px solid var(--line);padding:22px 0 40px;font-size:12.5px;color:var(--mute)}footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}footer a{color:var(--mute)}
-@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}}`;
-var SEC = /^https:\/\/(www\.)?sec\.gov\//;
-function renderEdition(p, o) {
-  const titles = hookTitles(p), title = o.title || titles[0];
-  const h = p.headline ?? {}, url3 = `https://usekeldrin.co/research/${o.edition}`;
-  const plat = Object.entries(p.adoption?.by_platform ?? {});
-  const most = (p.adoption?.most_used_stocks_7d ?? []).slice(0, 8);
-  const liq = p.liquidity ?? {}, ltop = (liq.top ?? []).slice(0, 8), lmax = Math.max(1, ...ltop.map((t) => Number(t.depth_2pct_usd) || 0));
-  const div = p.nav_dex_divergence ?? {};
-  const ca = p.corporate_actions ?? {};
-  const up = (ca.upcoming_30d ?? []).slice().sort((a, b) => String(a.expected_adjustment_date).localeCompare(String(b.expected_adjustment_date)));
-  const applied = ca.applied_in_period ?? ca.applied ?? [];
-  const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-  const secLink = (u) => typeof u === "string" && SEC.test(u) ? `<a href="${esc3(u)}" target="_blank" rel="noopener">SEC filing</a>` : "\u2014";
-  const desc = `${n(h.issued)} of ${n(h.registered)} registered tokenized stocks issued on Base, ${n(h.with_official_nav)} with an official NAV, ${n(h.stock_paired_launches)} stock-paired launches, ${n(h.corporate_actions_upcoming_30d)} dividends expected in 30 days. Facts with provenance, not advice.`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc3(title)} \xB7 keldrin Research</title>
-<meta name="description" content="${esc3(desc)}">
-${o.draft ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="canonical" href="${url3}"><meta property="og:type" content="article"><meta property="og:url" content="${url3}"><meta property="og:title" content="${esc3(title)}"><meta property="og:description" content="${esc3(desc)}"><meta property="og:image" content="${url3}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${url3}.png">`}
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>${CSS}</style></head><body>
-<nav id="nav"></nav><script type="module">import { nav } from "/site.js"; nav("Research");</script>
-${o.draft ? `<div class="draft"><div class="wrap"><b>DRAFT \xB7 not published.</b> Private preview for review. Nothing here is public until the founder says "publish edition ${esc3(o.edition)}".<div class="alts">Hook title options (the founder may pick or reword one):<ul>${titles.slice(0, 4).map((t) => `<li>${esc3(t)}</li>`).join("")}</ul></div></div></div>` : ""}
-<main class="wrap" style="padding-top:44px">
-  <span class="label">keldrin Research \xB7 Edition ${esc3(o.edition)}</span>
-  <h1>${esc3(title)}</h1>
-  <div class="meta"><span>State of Tokenized Equities on Base</span><span>Period ${esc3(day2(p.period?.start))} \u2013 ${esc3(day2(p.period?.end))}</span><span>Generated ${esc3(String(p.generated_at ?? "").slice(0, 16).replace("T", " "))} UTC</span><span>Facts with provenance, not advice</span></div>
-  ${o.note ? `<div class="note-box"><b>FOUNDER'S NOTE \xB7 OPINION</b><p>${esc3(o.note)}</p></div>` : ""}
-  <div class="tiles">
-    <div class="tile"><b>${n(h.issued)}</b><span>issued of ${n(h.registered)} registered</span></div>
-    <div class="tile"><b>${n(h.with_official_nav)}</b><span>with an official Chainlink NAV</span></div>
-    <div class="tile"><b>${n(h.stock_paired_launches)}</b><span>stock-paired launches (${esc3(plat.map(([k]) => k).join(" + ") || "launch platforms")})</span></div>
-    <div class="tile"><b>${n(h.corporate_actions_upcoming_30d)}</b><span>dividends expected in 30 days</span></div>
-  </div>
-  <p class="h2sub" style="margin-top:12px">${p.change_vs_previous?.previous_edition ? `Changes are versus the edition of ${esc3(p.change_vs_previous.previous_edition)}.` : "First edition: no comparison yet."}</p>
-
-  <h2>Launch activity</h2><p class="h2sub">Verified stock-paired pools on ${esc3(plat.map(([k]) => k).join(", ").replace(/, ([^,]*)$/, " and $1") || "launch platforms")}.</p>
-  <div class="scroll"><table><thead><tr><th>Platform</th><th>Launches (7d)</th><th>Trades (7d)</th><th>Launches (all)</th><th>Trades (all)</th><th>Stocks</th></tr></thead><tbody>
-  ${plat.map(([k, v]) => `<tr><td><b>${esc3(k)}</b></td><td>${n(v.launches_7d)}</td><td>${n(v.swaps_7d)}</td><td>${n(v.launches_all)}</td><td>${n(v.swaps_all)}</td><td>${n(v.stocks)}</td></tr>`).join("")}</tbody></table></div>
-
-  <h2>Most used stocks this week</h2>
-  <div class="scroll"><table><thead><tr><th>Stock</th><th>Trades (7d)</th><th>Launches (7d)</th><th>Platforms</th></tr></thead><tbody>
-  ${most.map((s) => `<tr><td><b><a href="/explorer?token=${encodeURIComponent(s.symbol)}" style="color:inherit">${esc3(s.symbol)}</a></b></td><td>${n(s.swaps_7d)}</td><td>${n(s.launches_7d)}</td><td>${esc3((s.platforms ?? []).join(", "))}</td></tr>`).join("")}</tbody></table></div>
-
-  <h2>Liquidity</h2><p class="h2sub">Estimated USD depth for a 2% price move in each stock's main verified pool${liq.observed_block ? `, at block ${n(Number(liq.observed_block))}` : ""}. ${n(liq.tokens_priceable)} of ${n(liq.tokens_with_verified_pools)} stocks with verified pools were priceable.</p>
-  <div class="scroll"><table><tbody>${ltop.map((t) => `<tr><td style="width:100px"><b>${esc3(t.symbol)}</b></td><td><div class="bar" style="width:${(Number(t.depth_2pct_usd) || 0) / lmax * 100}%"></div></td><td style="width:100px;text-align:right">$${n(Number(t.depth_2pct_usd))}</td></tr>`).join("")}</tbody></table></div>
-
-  <h2>NAV vs DEX</h2><p class="h2sub">${esc3(div.method ?? "")}</p>
-  ${(div.stocks ?? []).length ? `<div class="scroll"><table><thead><tr><th>Stock</th><th>Official NAV</th><th>DEX price</th><th>Gap</th></tr></thead><tbody>${(div.stocks ?? []).slice().sort((a, b) => Math.abs(b.gap_pct ?? 0) - Math.abs(a.gap_pct ?? 0)).slice(0, 8).map((s) => `<tr><td><b>${esc3(s.symbol)}</b></td><td>$${Number(s.nav).toFixed(2)}</td><td>${s.dex_price_usd ? "$" + Number(s.dex_price_usd).toFixed(2) : "\u2014"}</td><td>${typeof s.gap_pct === "number" ? (s.gap_pct >= 0 ? "+" : "") + s.gap_pct.toFixed(2) + "%" : "withheld"}</td></tr>`).join("")}</tbody></table></div>` : ""}
-
-  <h2>Dividends</h2>
-  ${applied.length ? `<p class="h2sub">Applied this period</p><div class="scroll"><table><tbody>${applied.map((a) => `<tr><td><b>${esc3(a.ticker)}</b></td><td>${esc3(a.event_type ?? "dividend")}${a.per_share ? " $" + esc3(a.per_share) + "/share" : ""}</td><td>${esc3(String(a.adjusted_at ?? "").slice(0, 10))}</td><td>${secLink(a.sec_filing_url)}</td></tr>`).join("")}</tbody></table></div>` : ""}
-  <p class="h2sub" style="margin-top:14px">Expected in the next 30 days (or overdue)</p>
-  <div class="scroll"><table><thead><tr><th>Stock</th><th>Per share</th><th>Expected</th><th>Source</th></tr></thead><tbody>
-  ${up.length ? up.map((a) => `<tr><td><b>${esc3(a.ticker)}</b></td><td>${a.per_share ? "$" + esc3(a.per_share) : "\u2014"}</td><td>${esc3(day2(String(a.expected_adjustment_date) + "T00:00:00Z"))}${String(a.expected_adjustment_date) < today ? " \xB7 overdue" : ""}</td><td>${secLink(a.sec_filing_url)}</td></tr>`).join("") : `<tr><td colspan="4">None on keldrin's calendar.</td></tr>`}</tbody></table></div>
-
-  ${o.draft ? "" : `<div class="share"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=${encodeURIComponent(title + "\n\nkeldrin Research, edition " + o.edition + ". Facts with provenance, not advice.")}&url=${encodeURIComponent(url3)}">Share on X</a><button type="button" onclick="navigator.clipboard.writeText('${url3}').then(()=>this.textContent='Copied')">Copy link</button><a href="/research/${esc3(o.edition)}.json">JSON</a><a href="/research/${esc3(o.edition)}.md">Markdown</a></div>`}
-
-  <div class="limits"><b>Verification, sources and limits</b><p style="margin-top:8px">${esc3(p.verification ?? "")}</p><ul style="margin-top:8px">${(p.limitations ?? []).map((l) => `<li>${esc3(l.replace(/\s*\(docs\/research\/[A-Z_]+\.md\)/, ""))}</li>`).join("")}</ul>
-  <p style="margin-top:8px">Sources: ${(p.sources ?? []).map((s) => s.startsWith("https://usekeldrin.co/") ? `<a href="${esc3(s)}">${esc3(s.replace("https://usekeldrin.co", ""))}</a>` : esc3(s)).join(" \xB7 ")}. Methodology: <a href="/docs#verification">/docs#verification</a>. Edition sha256 <span style="font-family:var(--mono)">${esc3(o.sha.slice(0, 16))}</span>.</p></div>
-</main>
-<footer><div class="wrap"><span><a href="/research">All editions</a> \xB7 <a href="/">keldrin</a> \xB7 <a href="/legal#privacy">Privacy</a></span><span>${esc3(p.not_advice ?? "Facts with provenance, not investment advice.")} The only official $KELD address is at <a href="/token">usekeldrin.co/token</a>.</span></div></footer>
-</body></html>`;
-}
-function editionCardSvg(p, edition, title) {
-  const h = p.headline ?? {};
-  const words = title.split(" "), lines = [];
-  let cur = "";
-  for (const w of words) {
-    if ((cur + " " + w).trim().length > 34) {
-      lines.push(cur.trim());
-      cur = w;
-    } else cur += " " + w;
-  }
-  if (cur.trim()) lines.push(cur.trim());
-  const size2 = lines.length > 3 ? 46 : 54;
-  const tiles = [[n(h.issued), "issued stocks"], [n(h.with_official_nav), "with official NAV"], [n(h.stock_paired_launches), "stock-paired launches"], [n(h.corporate_actions_upcoming_30d), "dividends in 30 days"]];
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#fff"/><rect width="1200" height="10" fill="#0000FF"/>
-<path transform="translate(64,58) scale(1.2)" fill="#0000FF" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/>
-<text x="110" y="88" font-family="Inter" font-weight="700" font-size="30" letter-spacing="-1" fill="#0B0B0F">keldrin</text>
-<text x="1136" y="86" text-anchor="end" font-family="JetBrains Mono" font-size="17" letter-spacing="2" fill="#6B6B73">RESEARCH \xB7 EDITION ${esc3(edition)}</text>
-${lines.slice(0, 4).map((l, i) => `<text x="64" y="${190 + i * (size2 + 10)}" font-family="Inter" font-weight="600" font-size="${size2}" letter-spacing="-2" fill="#0B0B0F">${esc3(l)}</text>`).join("")}
-${tiles.map(([v, l], i) => `<rect x="${64 + i * 272}" y="436" width="256" height="112" rx="16" fill="#F5F5F8"/><text x="${88 + i * 272}" y="490" font-family="Inter" font-weight="600" font-size="38" letter-spacing="-1" fill="#0000FF">${esc3(v)}</text><text x="${88 + i * 272}" y="524" font-family="Inter" font-size="17" fill="#6B6B73">${esc3(l)}</text>`).join("")}
-<text x="64" y="594" font-family="JetBrains Mono" font-size="16" fill="#6B6B73">State of Tokenized Equities on Base \xB7 usekeldrin.co/research \xB7 facts with provenance, not advice</text>
-</svg>`;
-}
-var editionCardPng = (p, edition, title) => svgToPng(editionCardSvg(p, edition, title));
 
 // src/api/x402.ts
 var X402_PAY_TO = DIRECT_PAY_TO;
@@ -70622,6 +70694,11 @@ function adapter2(req, path, url3) {
 // src/api/server.ts
 var ADDR7 = /^0x[0-9a-fA-F]{40}$/;
 var escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function adminOk(req) {
+  const want = process.env.KELDRIN_ADMIN_TOKEN ?? "";
+  const got = String(req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "");
+  return want.length >= 24 && got.length === want.length && timingSafeEqual2(Buffer.from(got), Buffer.from(want));
+}
 function send(res, status, body, type = "application/json", cacheOverride) {
   const cache4 = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
   if (status >= 400) {
@@ -71018,12 +71095,15 @@ async function handleRoute(db2, req, res) {
       return send(res, 200, renderEdition(parsed(row), { edition: row.report_id, sha: row.payload_sha256, title: row.title, note: row.founder_note, draft: !row.published }), "text/html; charset=utf-8", "private, no-store");
     }
     if (p === "/v1/internal/usage") {
-      const want = process.env.KELDRIN_ADMIN_TOKEN ?? "";
-      const got = String(req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "");
-      if (want.length < 24 || got.length !== want.length || !timingSafeEqual2(Buffer.from(got), Buffer.from(want))) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const days = Math.min(90, Math.max(1, Number(url3.searchParams.get("days")) || 7));
       const u = await usageSummary(db2, days, true);
       return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } : err3("UNAVAILABLE", "usage log unavailable"), void 0, "no-store");
+    }
+    if (p === "/v1/internal/inbox") {
+      if (!adminOk(req)) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      const out = await inbox(db2);
+      return send(res, out.status, out.body, void 0, "no-store");
     }
     if (p === "/v1/stats") {
       const out = await stats(db2);

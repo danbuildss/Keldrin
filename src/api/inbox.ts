@@ -1,0 +1,76 @@
+// GET /v1/internal/inbox (founder-approved 2026-12-15: "build"). The private Founder inbox behind /admin: what is waiting
+// for the founder and the numbers that are not public. Served only with the admin key (KELDRIN_ADMIN_TOKEN), never
+// cached. Show-only: nothing here publishes, approves or changes anything.
+//   waiting   — report editions not yet published, each with its hook title options and private preview path
+//   editions  — the latest editions and whether each is published
+//   status    — the latest stored status-check run (state, failed checks)
+//   campaigns — partner campaign totals from stockid_campaign_summary(): counts only, never a wallet address
+//   usage     — the last 7 days of the private usage summary (the full view stays on /usage)
+// A part that cannot be read is null with a reason; the other parts still answer.
+import type { PGlite } from "@electric-sql/pglite";
+import { hookTitles } from "./research.ts";
+import { statusHistory } from "./statusHistory.ts";
+import { usageSummary } from "./usage.ts";
+
+type J = any;
+const EDITIONS = 12;
+const ts = (c: string) => `to_char(${c} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+
+async function part<T>(f: () => Promise<T>): Promise<{ ok: true; v: T } | { ok: false; reason: string }> {
+  try {
+    return { ok: true, v: await f() };
+  } catch (e) {
+    return { ok: false, reason: /does not exist/i.test(String((e as Error)?.message)) ? "not set up yet (one database step)" : "unavailable right now" };
+  }
+}
+
+export async function inbox(db: PGlite, now = new Date()): Promise<{ status: number; body: unknown }> {
+  const eds = await part(async () => (await db.query<J>(
+    `SELECT w.report_id, ${ts("w.period_start")} AS period_start, ${ts("w.period_end")} AS period_end, ${ts("w.generated_at")} AS generated_at,
+            w.payload, p.title, ${ts("p.published_at")} AS published_at, v.token
+       FROM weekly_reports w LEFT JOIN report_publications p ON p.report_id = w.report_id LEFT JOIN report_previews v ON v.report_id = w.report_id
+      ORDER BY w.report_id DESC LIMIT ${EDITIONS}`)).rows);
+  const st = await part(async () => statusHistory(db, now));
+  const cs = await part(async () => {
+    const r = (await db.query<{ s: J }>("SELECT stockid_campaign_summary() AS s")).rows[0]?.s;
+    return typeof r === "string" ? JSON.parse(r) : (r ?? []);
+  });
+  const us = await usageSummary(db as never, 7, false);
+
+  const editions = eds.ok ? eds.v.map((r: J) => {
+    let options: string[] = [];
+    if (r.published_at === null) {
+      try { options = hookTitles((typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload) ?? {}); } catch { options = []; } // one bad payload never blanks the inbox
+    }
+    return {
+      report_id: r.report_id, period_start: r.period_start, period_end: r.period_end, generated_at: r.generated_at,
+      published: r.published_at !== null, published_at: r.published_at, title: r.title ?? null,
+      title_options: options,
+      preview_path: r.published_at === null && r.token ? `/research/preview/${r.token}` : null,
+      public_path: r.published_at !== null ? `/research/${r.report_id}` : null,
+      approve_with: r.published_at === null ? `publish edition ${r.report_id}` : null,
+    };
+  }) : null;
+  const sd = st.ok && st.v.status === 200 ? (st.v.body as J).data : null;
+  const status = sd ? { state: sd.state, last_run: sd.last_run?.checked_at ?? null, last_run_age_hours: sd.last_run_age_hours ?? null, failed: sd.last_run?.failed ?? [], log_url: sd.last_run?.log_url ?? null, percent_all_passed_30d: sd.summary?.percent_all_passed ?? null } : null;
+  const waiting = editions ? editions.filter((e: J) => !e.published) : [];
+  return {
+    status: 200,
+    body: {
+      data: {
+        waiting_count: waiting.length + (status && status.state !== "all_passed" ? 1 : 0),
+        waiting,
+        editions,
+        editions_reason: eds.ok ? null : eds.reason,
+        status,
+        status_reason: status ? null : "status history unavailable right now",
+        campaigns: cs.ok ? cs.v : null,
+        campaigns_reason: cs.ok ? null : cs.reason,
+        campaigns_note: "Counts only. Real checks exclude the partner's test calls. Spending, not revenue or customers.",
+        usage_7d: us ? { requests_external: us.requests_external, external_clients_approx: us.external_clients_approx, returning_external_clients_approx: us.returning_external_clients_approx, external_mcp_tool_calls: us.external_mcp_tool_calls, external_errors: us.external_errors } : null,
+        usage_reason: us ? null : "usage log unavailable",
+      },
+      meta: { as_of: now.toISOString().replace(/\.\d{3}Z$/, "Z"), private: true },
+    },
+  };
+}
