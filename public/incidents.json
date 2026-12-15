@@ -48,7 +48,7 @@
       "started": "2026-12-02T11:00:07Z",
       "ended": "2026-12-02T17:00:07Z",
       "title": "One documented example got an internal error from the API",
-      "what_failed": "The documented CLI example "cli-context" got keldrin's INTERNAL error after about 10 seconds in one run; the next run passed.",
+      "what_failed": "The documented CLI example \"cli-context\" got keldrin's INTERNAL error after about 10 seconds in one run; the next run passed.",
       "users_saw": "Unknown: a caller making the same request at that moment may have got the same error.",
       "fix": "No fix; cause unknown.",
       "fix_url": null
