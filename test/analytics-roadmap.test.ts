@@ -108,8 +108,7 @@ test("pages: /analytics and /roadmap use the shared menu, read live sources, no 
   assert.match(r, /Nothing listed here yet/);
   assert.match(r, /could not be loaded right now/);
   const js = pub("site.js");
-  for (const href of ["/analytics", "/roadmap", "/transparency"]) assert.ok(js.includes(`"${href}"`), href);
-  assert.match(pub("transparency.html"), /href="\/analytics"/);
+  for (const href of ["/analytics", "/roadmap", "/status"]) assert.ok(js.includes(`"${href}"`), href);
   for (const u of ["/analytics", "/roadmap"]) assert.match(pub("sitemap.xml"), new RegExp(`usekeldrin\\.co${u}<`));
 });
 

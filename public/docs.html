@@ -268,7 +268,7 @@ curl BASE/research/index.json</code></pre>
 </tbody></table></div>
 
 <h2 id="usage">Usage records and the optional client name</h2>
-<p>keldrin keeps a private usage record of each request that reaches its server (route template, status, response time, client type, MCP tool name, and a salted one-way hash of the network address; never your IP address or request contents; deleted after 90 days). It tells us whether keldrin is useful and which endpoints matter. Totals only appear on the <a href="/transparency">Transparency page</a>. Details: <a href="/legal#privacy">privacy</a>.</p>
+<p>keldrin keeps a private usage record of each request that reaches its server (route template, status, response time, client type, MCP tool name, and a salted one-way hash of the network address; never your IP address or request contents; deleted after 90 days). It tells us whether keldrin is useful and which endpoints matter. Totals only appear on the <a href="/analytics">Analytics page</a>. Details: <a href="/legal#privacy">privacy</a>.</p>
 <p><b>Optional:</b> if you build on keldrin, send a short name for your app so we can see that your integration works and contact you before changing anything you rely on. No key, and nothing else changes:</p>
 <pre data-copy><code>curl -H "x-keldrin-client: my-app" BASE/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context</code></pre>
 <p>From a browser or a shared link, add <code>?client=</code> instead (the header wins if both are sent):</p>
@@ -287,7 +287,7 @@ curl BASE/research/index.json</code></pre>
 </ul>
 
 <h2 id="support">Support and contact</h2>
-<p>Questions, bugs, integrations and partnerships: the <a href="/contact">contact form</a>, <a href="https://x.com/usekeldrin" target="_blank" rel="noopener">@usekeldrin</a> on X, or the <a href="https://t.me/usekeldrin" target="_blank" rel="noopener">keldrin Telegram community</a>. Live counts: <a href="/transparency">Transparency</a>. Terms and privacy: <a href="/legal">/legal</a>.</p>
+<p>Questions, bugs, integrations and partnerships: the <a href="/contact">contact form</a>, <a href="https://x.com/usekeldrin" target="_blank" rel="noopener">@usekeldrin</a> on X, or the <a href="https://t.me/usekeldrin" target="_blank" rel="noopener">keldrin Telegram community</a>. Live counts: <a href="/analytics">Analytics</a>. Terms and privacy: <a href="/legal">/legal</a>.</p>
 </article></div>
 </main>
 <footer id="foot"></footer>

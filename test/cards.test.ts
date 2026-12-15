@@ -95,7 +95,7 @@ test("/cards has no free-text input; /gaps and /cards draw only from the live AP
 
 test("/methodology points to the method section, and the new pages are in the footer and sitemap", () => {
   const v = JSON.parse(read("../vercel.json"));
-  assert.deepEqual(v.redirects, [{ source: "/methodology", destination: "/verification#gaps", permanent: false }]);
+  assert.deepEqual(v.redirects, [{ source: "/methodology", destination: "/verification#gaps", permanent: false }, { source: "/transparency", destination: "/analytics", permanent: true }]);
   assert.match(read("verification.html"), /<section[^>]*id="gaps"/);
   const site = read("site.js");
   assert.match(site, /href="\/gaps"/);
