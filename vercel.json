@@ -73,6 +73,11 @@
       "source": "/methodology",
       "destination": "/verification#gaps",
       "permanent": false
+    },
+    {
+      "source": "/transparency",
+      "destination": "/analytics",
+      "permanent": true
     }
   ]
 }

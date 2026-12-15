@@ -7,7 +7,7 @@
   <a href="https://usekeldrin.co/explorer">Explorer</a> ·
   <a href="https://usekeldrin.co/adoption">Adoption</a> ·
   <a href="https://usekeldrin.co/playground">Playground</a> ·
-  <a href="https://usekeldrin.co/transparency">Transparency</a> ·
+  <a href="https://usekeldrin.co/analytics">Analytics</a> ·
   <a href="https://usekeldrin.co/start.md">5-minute start</a> ·
   <a href="https://usekeldrin.co/skill.md">Agent guide</a>
 </p>
@@ -131,7 +131,7 @@ A first real payment settled on 2026-11-28 ([tx](https://basescan.org/tx/0x5c366
 - No request content is stored. The free-try counter keeps a salted hash of the client address for 2 days.
 - Facts with provenance, not investment advice. Not affiliated with Base, Coinbase or Chainlink.
 
-Live numbers and methodology: [Transparency](https://usekeldrin.co/transparency).
+Live numbers and methodology: [Analytics](https://usekeldrin.co/analytics).
 
 ## Community
 

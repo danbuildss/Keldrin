@@ -45,73 +45,62 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offs
 </style>
 <main class="wrap">
 <section class="rv"><span class="label">Verification</span><h1>How keldrin verifies.</h1>
-<p class="lead">Research once. Verify independently. Serve many. Every fact keldrin serves was re-derived by a separate checker, with its own code, its own database login and its own data provider. When the evidence is missing or disagrees, the answer is unknown, not a guess.</p></section>
+<p class="lead">Every fact is re-checked by a separate checker, with its own code and its own data provider. If the evidence is missing or disagrees, the answer is unknown, not a guess. Uptime of these checks: <a href="/status">/status</a>.</p></section>
 
 <section class="sec" aria-labelledby="h1s"><h2 id="h1s">The lifecycle of a fact</h2>
 <div class="steps">
-<div class="step"><span class="k">1 · SOURCE</span><h3>Primary sources only</h3><p>Token contracts and issuer events on Base, the issuer's registry and corporate-action records, Chainlink NAV feeds, SEC filings, canonical DEX factories.</p></div>
-<div class="step"><span class="k">2 · INDEPENDENT CHECK</span><h3>A second, separate checker</h3><p>Shares no code with the robot that found the fact. Re-fetches every source and gives each claim CONFIRMED, REJECTED or UNSURE. One REJECTED rejects the record; one UNSURE keeps it unpublished.</p></div>
-<div class="step"><span class="k">3 · RECHECK</span><h3>Checked again, on a schedule</h3><p>Corporate actions and NAV samples every daily run, DEX pools at least weekly, SEC quotes and the public CLI checks every week, service and data checks every 6 hours.</p></div>
-<div class="step"><span class="k">4 · SERVE</span><h3>Only confirmed, with proof</h3><p>The API serves a record only if its latest review CONFIRMED that exact payload (by hash). Asset Check answers pass, review or unknown, never "safe".</p></div>
+<div class="step"><span class="k">1 · SOURCE</span><h3>Primary sources only</h3><p>Token contracts on Base, the issuer's registry and records, Chainlink NAV feeds, SEC filings, canonical DEX factories.</p></div>
+<div class="step"><span class="k">2 · INDEPENDENT CHECK</span><h3>A second, separate checker</h3><p>Re-fetches every source. One REJECTED rejects the record; one UNSURE keeps it unpublished.</p></div>
+<div class="step"><span class="k">3 · RECHECK</span><h3>Checked again, on a schedule</h3><p>Daily, weekly, and service checks every 6 hours.</p></div>
+<div class="step"><span class="k">4 · SERVE</span><h3>Only confirmed, with proof</h3><p>A record is served only if its latest review confirmed that exact payload (by hash). Asset Check answers pass, review or unknown, never "safe".</p></div>
 </div></section>
 
-<section class="sec" aria-labelledby="h2s"><h2 id="h2s">What is verified, how and how often</h2>
-<div class="cat"><h3>Token identity</h3><dl><dt>Source</dt><dd>Issuer registry (Coinbase) and the token contract on Base</dd><dt>Check</dt><dd>Every tracked token: the robot compares the registry's symbol and ISIN with the contract onchain; a mismatch is never shown as verified. Every token with a corporate-action record: the separate checker also re-reads symbol and ISIN at the action block and confirms the contract with the issuer's factory</dd><dt>How often</dt><dd>Every daily run</dd><dt>Data provider</dt><dd>Robot: its own provider. Separate checker: Base public RPC</dd></dl></div>
-<div class="cat"><h3>Corporate actions (dividends, splits)</h3><dl><dt>Source</dt><dd>Issuer announcements and multiplier events onchain; the issuer's corporate-action record; SEC filings for dates and amounts</dd><dt>Check</dt><dd>Multiplier before and after at the effective block, block hash and time, every announcement log, the caller's issuer role, the issuer record, the ratio arithmetic; the SEC clause is quoted with its sha256</dd><dt>How often</dt><dd>Every applied action, every daily run; SEC quotes weekly</dd><dt>Data provider</dt><dd>Base public RPC; sec.gov with a declared contact</dd></dl></div>
-<div class="cat"><h3>Official NAV (Chainlink)</h3><dl><dt>Source</dt><dd>The token's Chainlink NAV feed, every round with its round id</dd><dt>Check</dt><dd>A random sample of 50 stored rounds per feed plus each phase's ends, re-read with getRoundData; aggregator decimals, phase windows and description must match</dd><dt>How often</dt><dd>Every daily run; 3 stocks a week through the public CLI</dd><dt>Data provider</dt><dd>Base public RPC</dd></dl></div>
-<div class="cat"><h3>DEX pools and prices</h3><dl><dt>Source</dt><dd>Canonical factories (Uniswap v3/v4, Aerodrome)</dd><dt>Check</dt><dd>Each pool re-derived from the factory or the v4 PoolManager; tokens and fee must match. Prices are read live per request at a stated block</dd><dt>How often</dt><dd>Pools at least weekly and whenever a new pool appears; 3 prices a week through the public CLI</dd><dt>Data provider</dt><dd>Base public RPC</dd></dl></div>
-<div class="cat"><h3>Launch platforms and earnings</h3><dl><dt>Source</dt><dd>Platform factories and launch receipts; SEC 8-K item 2.02 filings</dd><dt>Check</dt><dd>Launches and pools re-derived per platform by its own checker; earnings filing headers re-read</dd><dt>How often</dt><dd>Every daily run</dd><dt>Data provider</dt><dd>Base public RPC; sec.gov</dd></dl></div>
+<section class="sec" aria-labelledby="h2s"><h2 id="h2s">What is checked</h2>
+<div class="cat"><h3>Token identity</h3><dl><dt>Check</dt><dd>Registry symbol and ISIN against the contract on Base; a mismatch is never shown as verified</dd><dt>How often</dt><dd>Every daily run</dd></dl></div>
+<div class="cat"><h3>Corporate actions</h3><dl><dt>Check</dt><dd>Multiplier before and after onchain, the issuer's record and role, the SEC clause quoted with its sha256</dd><dt>How often</dt><dd>Daily; SEC quotes weekly</dd></dl></div>
+<div class="cat"><h3>Official NAV (Chainlink)</h3><dl><dt>Check</dt><dd>A random 50 stored rounds per feed re-read with getRoundData</dd><dt>How often</dt><dd>Daily</dd></dl></div>
+<div class="cat"><h3>DEX pools and prices</h3><dl><dt>Check</dt><dd>Each pool re-derived from its canonical factory (Uniswap v3/v4, Aerodrome); prices read live at a stated block</dd><dt>How often</dt><dd>Weekly and when a new pool appears</dd></dl></div>
+<div class="cat"><h3>Launch platforms and earnings</h3><dl><dt>Check</dt><dd>Launches re-derived per platform; SEC 8-K item 2.02 filings re-read</dd><dt>How often</dt><dd>Daily</dd></dl></div>
 </section>
 
 <section class="sec" id="gaps" aria-labelledby="hgs"><h2 id="hgs">How the gap and flags work</h2>
-<p class="note" style="max-width:760px;line-height:1.7">This is the method behind <a href="/gaps">/gaps</a> and the share cards at <a href="/cards">/cards</a>. Both read <a href="/v1/overview">/v1/overview</a> and show its time.</p>
+<p class="note" style="max-width:760px;line-height:1.7">The method behind <a href="/gaps">/gaps</a> and <a href="/cards">/cards</a>. Both read <a href="/v1/overview">/v1/overview</a> and show its time.</p>
 <ul class="note" style="margin:10px 0 0 18px;line-height:1.8;max-width:760px">
-<li><b>Gap vs NAV</b>: (main DEX price ÷ official NAV − 1) × 100. The official NAV is the last value published by the token's Chainlink feed. It already includes dividends and splits, and it is not a live equity price.</li>
-<li><b>Main DEX price</b>: the deepest verified pool for the token, read at a stated block.</li>
-<li><b>NAV stale</b>: the time since the last NAV round, counted in regular-session trading seconds, is longer than the feed's own rhythm allows (twice its 99th-percentile gap, at least 30 minutes). The gap is then withheld. The same happens when the NAV is unavailable or its freshness cannot be judged.</li>
-<li><b>Thin market</b>: it would take less than $1,000 to move the main pool's price 2%. A gap on a thin pool says little.</li>
-<li><b>Outside regular hours</b>: the US regular session is not open (pre-market, after-hours, overnight, weekends, holidays). The NAV may still update in extended hours or be held at its last value while the DEX keeps trading, so the gap may reflect the session, not necessarily mispricing.</li>
-<li><b>No DEX price</b>: no usable verified pool price right now; the API states the reason. Nothing is estimated.</li>
+<li><b>Gap vs NAV</b>: (main DEX price ÷ official NAV − 1) × 100. The NAV is the last Chainlink value; it is not a live equity price.</li>
+<li><b>NAV stale</b>: the NAV is older than its feed's normal rhythm allows. The gap is then withheld.</li>
+<li><b>Thin market</b>: under $1,000 moves the main pool's price 2%.</li>
+<li><b>Outside regular hours</b>: the gap may reflect the session, not mispricing.</li>
+<li><b>No DEX price</b>: no usable verified pool right now. Nothing is estimated.</li>
 </ul>
-<p class="note" style="margin-top:10px;max-width:760px">Every card names its source endpoint and the time of the data, and keeps these flags on. A gap is a fact, not a trade idea or advice.</p>
+<p class="note" style="margin-top:10px;max-width:760px">A gap is a fact, not a trade idea or advice.</p>
 </section>
 
 <section class="sec" aria-labelledby="h3s"><h2 id="h3s">Latest results</h2>
 <div class="panel"><p class="note" id="asof">loading…</p><div id="live" class="res"><p class="skeleton">loading live results…</p></div></div></section>
 
 <section class="sec" aria-labelledby="h4s"><h2 id="h4s">Wrong data is rejected: tested</h2>
-<div class="panel"><p class="note" style="margin:0 0 8px">Wrong or missing evidence is fed into the real checkers. None of it may come out as a pass. Each case is a test that runs before every change.</p>
+<div class="panel"><p class="note" style="margin:0 0 8px">Wrong or missing evidence is fed into the real checkers before every change. None of it may pass:</p>
 <ul class="note" style="margin:0 0 0 18px;line-height:1.8">
-<li>Wrong multiplier or ratio → REJECTED</li>
-<li>Wrong activation block → REJECTED on the live chain (the demo below); in the offline test, where the next block is not recorded, UNSURE</li>
-<li>Another stock's contract, or the wrong symbol → REJECTED</li>
-<li>Announcements removed → REJECTED</li>
-<li>Data provider down, or the issuer's API down → UNSURE</li>
-<li>The chain or the issuer's record disagreeing with the claim → REJECTED</li>
+<li>Wrong multiplier, contract or symbol → REJECTED (a wrong block: REJECTED on the live chain, UNSURE offline)</li>
 <li>A pool the canonical factory does not know → REJECTED</li>
+<li>Data provider or issuer API down → UNSURE</li>
 <li>A checker on the same provider as the robot → UNSURE (not independent)</li>
-<li>A NAV feed silent past its own rhythm → unexpectedly_stale; no measured rhythm → unknown</li>
-<li>A record whose latest review is REJECTED or UNSURE, or whose review covers a different payload → not served</li>
+<li>A record without a confirmed review of that exact payload → not served</li>
 </ul>
 <p class="note" style="margin-top:8px">Source: <a href="https://github.com/danbuildss/Keldrin/blob/main/test/bad-data-rejected.test.ts">test/bad-data-rejected.test.ts</a> and <a href="https://github.com/danbuildss/Keldrin/blob/main/test/asset-check-failclosed.test.ts">the Asset Check fault tests</a>.</p></div></section>
 
 <section class="sec" aria-labelledby="h5s"><h2 id="h5s">Reproduce it yourself</h2>
-<div class="panel"><p class="note" style="margin:0">Re-read served NAV rounds onchain and compare every field:</p>
-<pre class="cmd">npx keldrin verify-nav NVDAc --n=20</pre>
-<p class="note" style="margin:10px 0 0">Re-read the main pool's price onchain at the same block:</p>
-<pre class="cmd">npx keldrin verify-dex NVDAc</pre>
-<p class="note" style="margin:10px 0 0">Watch keldrin catch wrong data: a local copy of the API serves one wrong NAV round and one wrong price, and wrong copies of a real corporate-action record go to the independent checker:</p>
-<pre class="cmd">git clone https://github.com/danbuildss/Keldrin &amp;&amp; cd Keldrin
-npm ci &amp;&amp; node scripts/demo-wrong-data.ts NVDAc</pre>
-<p class="note" style="margin-top:8px">Exit code 1 means a mismatch was found. No keys, no payments; everything is read from public endpoints.</p></div></section>
+<div class="panel"><pre class="cmd">npx keldrin verify-nav NVDAc --n=20
+npx keldrin verify-dex NVDAc</pre>
+<p class="note" style="margin-top:8px">Re-reads served NAV rounds and the main pool price onchain. Exit code 1 means a mismatch. No keys, no payments.</p></div></section>
 
 <section class="sec" id="limits" aria-labelledby="h6s" style="padding-top:0"><div class="panel"><h2 id="h6s">Limits, stated plainly</h2><ul class="note" style="margin:8px 0 0 18px;line-height:1.8">
-<li>Every data provider reads the same Base chain. Base's public RPC, used by the checker, is operated by Base, part of Coinbase, which also issues these tokens and runs the registry. A second provider protects against one provider's error, not against the chain or the issuer itself.</li>
-<li>Identity of tokens without a corporate action is cross-checked by the robot (registry against chain), not yet by the separate checker.</li>
-<li>Live NAV and DEX values are read at request time with their round id or block, not re-verified per request. Anyone can re-check them with the commands above.</li>
-<li>SEC quotes are re-checked weekly, not daily. "Applied on the payable date" is a timing match; the amount check flags only gross mismatches, because measured dividends change the token by 0.50 to 0.66 of the size the NAV implies, for a reason not yet established.</li>
-<li>Verification depends on the daily robot. From 4 to 6 Dec 2026 a test bug made it skip identity and corporate-action discovery for three nights; Asset Check reported identity as unknown instead of passing, and the 6-hourly check now names a skipped run as a robot outage. Fixed 7 Dec.</li>
-<li>There is no statistical anomaly detection: checks are exact comparisons against primary sources.</li>
+<li>Every provider reads the same Base chain, and Base's public RPC is run by Coinbase, which also issues these tokens. A second provider protects against one provider's error, not against the chain or the issuer.</li>
+<li>Live NAV and DEX values are read at request time with their round id or block, not re-verified per request.</li>
+<li>Identity of tokens without a corporate action is checked by the robot (registry against chain), not yet by the separate checker.</li>
+<li>The dividend amount check flags only gross mismatches: measured dividends change the token by 0.50 to 0.66 of the size the NAV implies, for a reason not yet established.</li>
+<li>Verification depends on the daily robot. Past outages are in the incident log on <a href="/status">/status</a>.</li>
+<li>Checks are exact comparisons against primary sources; there is no statistical anomaly detection.</li>
 <li>Facts with provenance, not investment advice, not a price oracle.</li></ul></div></section>
 </main>
 <footer id="foot"></footer>

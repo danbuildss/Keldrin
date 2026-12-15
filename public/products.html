@@ -51,7 +51,7 @@
 <nav id="nav"></nav>
 <main class="wrap pr">
 <section class="rv"><span class="label">Products</span><h1>Five APIs for tokenized stocks.</h1>
-<p class="lead">Everything keldrin knows about tokenized stocks on Base, grouped by the question it answers. Each product works over the REST API and MCP, takes a ticker or a contract address, and returns facts with their proof, or "unknown" with the reason.</p>
+<p class="lead">Grouped by the question each answers. Every product works over REST and MCP, takes a ticker or a contract, and returns facts with proof, or "unknown" with the reason.</p>
 <div class="stats" aria-live="polite">
   <div><b id="s-assets">…</b><span>tokens tracked</span></div>
   <div><b id="s-verified">…</b><span>identity-verified</span></div>
@@ -61,14 +61,14 @@
 <p class="note" style="margin-top:10px" id="s-note">Counts are read live from <a href="/health">/health</a> and the MCP server when this page loads.</p></section>
 
 <section id="ticker"><span class="label">New</span><h2>Call any product by ticker.</h2>
-<p><code>NVDA</code>, <code>nvdac</code> and <code>NVDAc</code> now work anywhere a contract address does, over REST and MCP. A ticker is accepted only when it names exactly one identity-verified token, and the response headers say which one. If a ticker is unknown or matches more than one token, the API refuses it and tells you why. It never guesses.</p>
+<p><code>NVDA</code>, <code>nvdac</code> or <code>NVDAc</code> work anywhere a contract does. A ticker is accepted only when it names exactly one verified token; an unknown or ambiguous ticker is refused, never guessed.</p>
 <pre data-copy><code>curl BASE/v1/assets/NVDA/check
 curl "BASE/v1/events?symbol=NVDA"</code></pre></section>
 
 <section id="tokenized-stocks"><div class="fam">
 <div><span class="label">01 · Tokenized Stocks</span><h2>Tokenized Stocks</h2>
 <p class="q">Which tokenized stocks exist, and what is each one worth right now?</p>
-<p>The official Chainlink NAV with round ids, its freshness, the US market session, live DEX prices from verified pools, and NAV-based risk.</p>
+<p>Official NAV with round ids, freshness, market session, live DEX prices and risk.</p>
 <div class="meta"><span class="tag free">Free</span><span class="tag">REST · MCP</span></div>
 <a class="try" href="/playground?endpoint=market-context&amp;token=NVDAc">Try it in the playground →</a></div>
 <ul>
@@ -84,7 +84,7 @@ curl "BASE/v1/events?symbol=NVDA"</code></pre></section>
 <section id="asset-verification"><div class="fam">
 <div><span class="label">02 · Asset Verification</span><h2>Asset Verification</h2>
 <p class="q">Is this token what it claims to be, before I act on it?</p>
-<p>Asset Check runs every documented check on one token in one call: identity, issuance, NAV and freshness, session, DEX price and gap, liquidity, corporate actions and multiplier. Each check has a result, a reason and evidence. It is never a statement that a trade is safe.</p>
+<p>Asset Check: every documented check on one token in one call, each with a result, reason and evidence. Never a statement that a trade is safe.</p>
 <div class="meta"><span class="tag free">Free</span><span class="tag">REST · MCP</span></div>
 <a class="try" href="/playground?endpoint=check&amp;token=NVDAc">Try it in the playground →</a> · <a class="try" href="/verification">How we verify →</a></div>
 <ul>
@@ -97,7 +97,7 @@ curl "BASE/v1/events?symbol=NVDA"</code></pre></section>
 <section id="market-events"><div class="fam">
 <div><span class="label">03 · Market Events</span><h2>Market Events</h2>
 <p class="q">What is happening to this stock, and when does it hit onchain?</p>
-<p>Dividends, splits and multiplier changes, linked from the SEC filing or announcement to the onchain multiplier step. Includes upcoming events with expected dates, earnings releases from SEC 8-K filings, and a changes feed for polling.</p>
+<p>Dividends, splits and multiplier changes, from the SEC filing to the onchain step, plus earnings releases and a changes feed.</p>
 <div class="meta"><span class="tag free">Free</span><span class="tag">REST · MCP</span></div>
 <a class="try" href="/playground?endpoint=events">Try it in the playground →</a></div>
 <ul>
@@ -113,7 +113,7 @@ curl "BASE/v1/events?symbol=NVDA"</code></pre></section>
 <section id="adoption"><div class="fam">
 <div><span class="label">04 · Adoption Intelligence</span><h2>Adoption Intelligence</h2>
 <p class="q">How are tokenized stocks used onchain as pair assets?</p>
-<p>Community tokens launched against a stock on Clanker v5, Bankr, BaseStonk, Feel.cash and Sento, with pools, swaps and stock-side volume from independently verified pools. These pools price the community token in the stock, never the stock itself.</p>
+<p>Tokens launched against a stock on Clanker v5, Bankr, BaseStonk, Feel.cash and Sento, from verified pools. These pools price the launched token in the stock, never the stock itself.</p>
 <div class="meta"><span class="tag free">Free</span><span class="tag">REST · MCP</span></div>
 <a class="try" href="/playground?endpoint=adoption&amp;token=NVDAc">Try it in the playground →</a> · <a class="try" href="/adoption">See the data →</a></div>
 <ul>
@@ -127,7 +127,7 @@ curl "BASE/v1/events?symbol=NVDA"</code></pre></section>
 <section id="reports"><div class="fam">
 <div><span class="label">05 · Reports</span><h2>Reports</h2>
 <p class="q">Everything on one stock, or every stock, in one answer.</p>
-<p>The report combines corporate actions with evidence, market context, 30 daily NAV closes with round ids and every verified DEX pool. The snapshot covers every verified stock at once.</p>
+<p>The report covers one stock in full; the snapshot covers every verified stock at once.</p>
 <div class="meta"><span class="tag free">3 free a day</span><span class="tag">then $0.05 USDC via x402</span><span class="tag">REST · MCP</span></div>
 <a class="try" href="/docs">Read the docs →</a></div>
 <ul>

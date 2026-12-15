@@ -108,8 +108,7 @@ test("pages: /analytics and /roadmap use the shared menu, read live sources, no 
   assert.match(r, /Nothing listed here yet/);
   assert.match(r, /could not be loaded right now/);
   const js = pub("site.js");
-  for (const href of ["/analytics", "/roadmap", "/transparency"]) assert.ok(js.includes(`"${href}"`), href);
-  assert.match(pub("transparency.html"), /href="\/analytics"/);
+  for (const href of ["/analytics", "/roadmap", "/status"]) assert.ok(js.includes(`"${href}"`), href);
   for (const u of ["/analytics", "/roadmap"]) assert.match(pub("sitemap.xml"), new RegExp(`usekeldrin\\.co${u}<`));
 });
 
@@ -191,4 +190,13 @@ test("/health and /v1/stats report the robot's own run, not the calendar complet
     const s = (await (await fetch(base + "/v1/stats")).json()).data.research_runs;
     assert.deepEqual([s.total, s.ok, s.last_outcome], [1, 1, "ok"], "the marker is not a research run");
   } finally { srv.close(); await db.close(); }
+});
+
+test("the privacy page's promise holds: /analytics lists each x402 payment transaction (moved from /transparency)", () => {
+  const a = readFileSync(new URL("../public/analytics.html", import.meta.url), "utf8");
+  assert.match(a, /getJson\("\/v1\/stats"\)/);
+  assert.match(a, /px\.transactions\.map/);
+  const legal = readFileSync(new URL("../public/legal.html", import.meta.url), "utf8");
+  assert.match(legal, /publishes the transaction hashes on the Analytics page/);
+  assert.doesNotMatch(legal, /Transparency page/);
 });

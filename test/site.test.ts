@@ -59,7 +59,7 @@ test("feedback: validated, stored with a hashed client (no IP), honeypot ignored
 });
 
 test("product pages: no hard-coded financial figures; every number comes from the API at load time", () => {
-  for (const f of ["explorer", "playground", "transparency", "adoption", "docs", "contact", "cards", "gaps", "status"]) {
+  for (const f of ["explorer", "playground", "analytics", "adoption", "docs", "contact", "cards", "gaps", "status"]) {
     const page = readFileSync(new URL(`../public/${f}.html`, import.meta.url), "utf8");
     const body = page.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/\$0\.05 USDC/g, "PRICE");
     assert.doesNotMatch(body, /\$\s?\d/, `${f}: a dollar figure is hard-coded`);
@@ -128,16 +128,17 @@ test("token page: addresses only in the constants block, empty or malformed show
 
 test("menu: five top-level items (Stock ID, Products, Developers, Research, Pricing); every page link still reachable", () => {
   const js = readFileSync(new URL("../public/site.js", import.meta.url), "utf8");
-  for (const href of ["/stockid", "/explorer", "/adoption", "/transparency", "/contact", "/docs", "/playground", "/agents", "/health", "/research", "/#doors", "/docs#start60"]) assert.ok(js.includes(`"${href}"`) || js.includes(`href="${href}"`), href);
+  for (const href of ["/stockid", "/explorer", "/adoption", "/status", "/contact", "/docs", "/playground", "/agents", "/research", "/#doors", "/docs#start60"]) assert.ok(js.includes(`"${href}"`) || js.includes(`href="${href}"`), href);
   assert.match(js, /aria-expanded/);
   assert.match(js, /key === "Escape"/);
   assert.match(readFileSync(new URL("../public/index.html", import.meta.url), "utf8"), /<nav id="nav"><\/nav>/, "home uses the shared menu");
   // 2026-12-09: three links per dropdown; the rest live in a four-column footer on every page
   const menu = js.slice(js.indexOf("const MENU"), js.indexOf("const NAV_CSS"));
-  assert.equal((menu.match(/\["\//g) || []).length, 7, "seven dropdown links (All products + three per group)");
+  // 2026-12-15 site cleanup: Status joins Verification under Products
+  assert.equal((menu.match(/\["\//g) || []).length, 8, "eight dropdown links (All products + four, Developers three)");
   const foot = js.slice(js.indexOf("const FOOT"), js.indexOf("const MENU"));
   for (const h of ["Product", "Developers", "Trust", "Company"]) assert.match(foot, new RegExp(`<h5>${h}</h5>`), h);
-  for (const href of ["/verification", "/transparency", "/analytics", "/roadmap", "/health", "/contact", "/token", "/legal"]) assert.ok(foot.includes(`href="${href}"`), `footer ${href}`);
+  for (const href of ["/verification", "/status", "/analytics", "/roadmap", "/contact", "/token", "/legal"]) assert.ok(foot.includes(`href="${href}"`), `footer ${href}`);
 });
 
 test("products page: five families, ticker examples, every listed endpoint and MCP tool exists", async () => {

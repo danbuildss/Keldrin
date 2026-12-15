@@ -145,8 +145,8 @@
     },
     {
      "type": "page",
-     "label": "Live: /transparency",
-     "url": "https://usekeldrin.co/transparency"
+     "label": "Live: /analytics",
+     "url": "https://usekeldrin.co/analytics"
     }
    ],
    "order": 7,
@@ -1246,8 +1246,8 @@
     },
     {
      "type": "page",
-     "label": "Live: /transparency",
-     "url": "https://usekeldrin.co/transparency"
+     "label": "Live: /analytics",
+     "url": "https://usekeldrin.co/analytics"
     }
    ]
   },
