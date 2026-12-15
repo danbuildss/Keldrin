@@ -67347,6 +67347,7 @@ var ABI = parseAbi([
   "function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])",
   "function slot0() view returns (uint160, int24, uint16, uint16, uint16, uint8, bool)",
   "function liquidity() view returns (uint128)",
+  "function fee() view returns (uint24)",
   "function getReserves() view returns (uint256, uint256, uint256)",
   "function decimals() view returns (uint8)",
   "function balanceOf(address) view returns (uint256)",
@@ -67458,6 +67459,7 @@ async function prepareDex(db2, contract) {
     if (p.venue === "uniswap_v4") calls.push({ target: STATE_VIEW, fn: "getSlot0", args: [p.pool_ref] }, { target: STATE_VIEW, fn: "getLiquidity", args: [p.pool_ref] });
     else if (p.venue === "aerodrome_v2") calls.push({ target: p.pool_ref, fn: "getReserves" }, bal);
     else calls.push({ target: p.pool_ref, fn: "slot0", raw: true }, { target: p.pool_ref, fn: "liquidity" }, bal);
+    if (p.venue === "aerodrome_cl") calls.push({ target: p.pool_ref, fn: "fee" });
   }
   return { asset, base, pools, calls, idx, checkedAt: rev.checked_at };
 }
@@ -67470,11 +67472,18 @@ function finishDex(prep, raw, block) {
   const dec = Number(decRaw);
   const refOk = raw[1] !== null && "0x" + raw[1].slice(-40).toLowerCase() === ETH_USD_POOL.toLowerCase() && raw[2] !== null;
   const ethUsd = refOk ? priceFromSqrt(firstWord(raw[2]), true, 18, 6) : null;
-  const out = pools.map((p, i) => {
+  const out = pools.map((p0, i) => {
+    let p = p0;
     const stockIsToken0 = p.currency0.toLowerCase() === asset.contract_address.toLowerCase();
     const decQuote = p.quote === "USDC" ? 6 : 18;
     const usdPer = p.quote === "USDC" ? 1 : ethUsd === null ? null : Number(ethUsd);
     const q = { venue: p.venue, pool: p.pool_ref, quote: p.quote, fee: p.fee, price_quote: null, price_usd: null, depth_2pct_usd: null, depth_capped_by_balance: false, status: "unreadable" };
+    if (p.venue === "aerodrome_cl") {
+      const f = raw[idx[i] + 3];
+      if (f === null || f === void 0) return { ...q, note: "fee() unreadable: the 1% rule cannot be applied" };
+      q.fee = Number(firstWord(f));
+      p = { ...p, fee: q.fee };
+    }
     if (p.fee !== null && p.fee > MAX_FEE_PPM) return { ...q, status: "high_fee", note: `fee ${(p.fee / 1e4).toFixed(2)}% is above 1%: not a market price` };
     const a = raw[idx[i]];
     const b = raw[idx[i] + 1];

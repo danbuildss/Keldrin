@@ -49,6 +49,7 @@ offers (attribution in app and repo, joint announcement, Fair Swap access) are p
 - The SwapRouter NAVigator uses, `0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418`, reports `factory()` = that factory. The
   factory has 718 pools, `voter()` `0x382409fad8503fbcdbb27a4211551fa03e884078`, `owner()` `0x42255e3c…4ce0`.
 - Not established yet: that this factory and router are Aerodrome's official deployment (no Aerodrome source checked);
+- **Update 2026-12-15:** the factory is Aero's newer Slipstream deployment (dromos-labs/metadex-slipstream-public `deployment-addresses/cl-base.json` lists this clFactory, voter `0x3824…4078`, swapRouter `0x9Ee3…D418` and dynamicSwapFeeHook `0xC0ed…e434`). In the published pool source the hook only sets fees (pre-swap `fee()`, post-swap fee capped at 10% and credited to the gauge); it does not move `slot0`. keldrin now scans this factory, verifies each pool's factory and hook, and applies the 1% rule to the live `fee()` (built, awaiting merge). The hook contract's own source is not in that repo, so the post-swap fee logic is not verified.
   what the pools' `afterSwap` hook does; where the dynamic fee and the unstaked-LP fee are computed.
 - Feasibility: keldrin's discovery already handles Slipstream (`getPool(token, quote, tickSpacing)`) and its verifier
   checks `factory.getPool` against the stored pool. Adding a second pinned factory, after confirming it is Aerodrome's,
