@@ -15,6 +15,10 @@
 .a .card{border:1px solid var(--line);padding:14px 16px;margin-top:10px}.a .card.hot{border-color:#0000FF;border-left-width:4px}
 .a .pill{font-family:"JetBrains Mono",monospace;font-size:11px;padding:2px 6px;border:1px solid var(--line)}.a .ok{color:#0A7A3D}.a .bad{color:#B42318}
 .a code{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:#F5F5F8;padding:1px 5px}.a ul{margin:6px 0 0 18px;font-size:13.5px}
+.a .md h1,.a .md h2,.a .md h3{font-size:17px;margin:16px 0 6px}.a .md p,.a .md li{font-size:14px;line-height:1.55}.a .md blockquote{border-left:3px solid #0000FF;background:#F5F5F8;padding:8px 12px;margin:8px 0;font-size:14px}
+.a .md table{margin:8px 0}.a .notes button{font:inherit;font-size:13.5px;background:none;border:0;padding:4px 0;color:#0000FF;text-decoration:underline;cursor:pointer;text-align:left}
+.a .viewer{border:1px solid var(--line);padding:14px 16px;margin-top:12px;overflow-x:auto}
+.a .copy{font:inherit;font-size:12.5px;margin-top:8px;padding:4px 10px;border:1px solid #0000FF;background:#fff;color:#0000FF;cursor:pointer}
 </style>
 </head>
 <body>
@@ -32,6 +36,59 @@ const day = (s) => s ? new Date(s).toUTCString().replace(/:\d\d GMT$/, " UTC") :
 const short = (s) => s ? s.slice(0, 10) : "—";
 const n = (x) => x == null ? "—" : Number(x).toLocaleString("en-US");
 const why = (r) => `<p class="note">${esc(r || "unavailable right now")}</p>`;
+// Notes are Markdown or CSV from the founder's private notes; every character is escaped before any formatting.
+const inline = (t) => esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\[([^\]]+)\]\((https:\/\/[^)\s"]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+function md(text) {
+  const out = []; let list = null, quote = [], table = [];
+  const flush = () => { if (list) { out.push(`<${list.t}${list.start > 1 ? ` start="${list.start}"` : ""}>${list.items.map((i) => `<li>${inline(i)}</li>`).join("")}</${list.t}>`); list = null; }
+    if (quote.length) { out.push(`<blockquote>${quote.map(inline).join("<br>")}<div><button type="button" class="copy" data-copy="${esc(quote.join("\n"))}">Copy message</button></div></blockquote>`); quote = []; }
+    if (table.length) { const rows = table.filter((r) => !/^\|?\s*:?-{2,}/.test(r)).map((r) => r.replace(/^\||\|$/g, "").split("|"));
+      out.push(`<div class="scroll"><table>${rows.map((c, i) => `<tr>${c.map((x) => i ? `<td>${inline(x.trim())}</td>` : `<th>${inline(x.trim())}</th>`).join("")}</tr>`).join("")}</table></div>`); table = []; } };
+  for (const raw of String(text).split("\n")) {
+    const l = raw.replace(/\s+$/, ""); let m;
+    if (/^\s*\|/.test(l)) { if (list || quote.length) { const t = table; table = []; flush(); table = t; } table.push(l.trim()); continue; }
+    if (table.length) flush();
+    if ((m = /^\s*>\s?(.*)$/.exec(l))) { if (list) { const q = quote; quote = []; flush(); quote = q; } quote.push(m[1]); continue; }
+    if (quote.length) flush();
+    if ((m = /^\s*(?:[-*]|(\d+)\.)\s+(.*)$/.exec(l))) { const t = m[1] ? "ol" : "ul"; if (!list || list.t !== t) { flush(); list = { t, items: [], start: Number(m[1]) || 1 }; } list.items.push(m[2]); continue; }
+    if (list && /^\s{2,}\S/.test(l)) { list.items[list.items.length - 1] += " " + l.trim(); continue; }
+    flush();
+    if ((m = /^(#{1,4})\s+(.*)$/.exec(l))) out.push(`<h3>${inline(m[2])}</h3>`);
+    else if (l.trim()) out.push(`<p>${inline(l)}</p>`);
+  }
+  flush(); return out.join("");
+}
+function csvRows(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) { const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+    else if (c === '"') q = true; else if (c === ",") { row.push(cell); cell = ""; } else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; } else if (c !== "\r") cell += c; }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+const csvTable = (text) => { const r = csvRows(text); return r.length ? `<div class="scroll"><table><thead><tr>${r[0].map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${r.slice(1).map((x) => `<tr>${x.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""; };
+const showNote = (n) => n.name.toLowerCase().endsWith(".csv") ? csvTable(n.text) : md(n.text);
+async function api(path) {
+  const r = await fetch(path, { headers: { authorization: "Bearer " + key.value, "x-keldrin-internal": "1" }, cache: "no-store" });
+  const j = await r.json().catch(() => ({}));
+  return r.ok ? j.data : { error: j.error?.message || "unavailable (" + r.status + ")" };
+}
+async function openNote(path, where) {
+  const el = document.getElementById(where); el.innerHTML = '<p class="note">Loading…</p>';
+  const n = await api("/v1/internal/notes/file?path=" + encodeURIComponent(path));
+  el.innerHTML = n.error ? `<p class="note">${esc(n.error)}</p>` : `<p class="note">${esc(n.path)}</p><div class="md">${showNote(n)}</div>`;
+}
+async function loadNotes() {
+  const box = document.getElementById("notes"), todo = document.getElementById("todo");
+  const d = await api("/v1/internal/notes");
+  if (d.error || !d.set_up) { const why = `<p class="note">${esc(d.error || d.reason)}</p>`; box.innerHTML = why; todo.innerHTML = why; return; }
+  const notes = d.notes || [];
+  const t = notes.find((n) => n.path === "founder/TODO.md");
+  if (t) openNote(t.path, "todo"); else todo.innerHTML = '<p class="note">No to-do list yet.</p>';
+  const label = { founder: "For you", growth: "Growth", strategy: "Strategy" };
+  box.innerHTML = (d.dirs || []).map((dir) => { const ns = notes.filter((n) => n.dir === dir); return ns.length ? `<h3 style="margin-top:14px">${esc(label[dir] || dir)}</h3><ul class="notes">${ns.map((n) => `<li><button type="button" data-path="${esc(n.path)}">${esc(n.name)}</button></li>`).join("")}</ul>` : ""; }).join("") + '<div id="viewer" class="viewer" hidden></div>';
+  box.querySelectorAll("button[data-path]").forEach((b) => b.addEventListener("click", () => { const v = document.getElementById("viewer"); v.hidden = false; openNote(b.dataset.path, "viewer"); v.scrollIntoView({ behavior: "smooth", block: "start" }); }));
+}
 function render(d) {
   const w = d.waiting || [];
   const st = d.status;
@@ -54,11 +111,14 @@ function render(d) {
   const edHtml = eds ? `<div class="scroll"><table><thead><tr><th>Edition</th><th>State</th><th>Title</th></tr></thead><tbody>${eds.map((e) => `<tr><td>${e.public_path ? `<a href="${esc(e.public_path)}">${esc(e.report_id)}</a>` : esc(e.report_id)}</td><td>${e.published ? `published ${esc(short(e.published_at))}` : "draft, waiting for you"}</td><td>${esc(e.title || e.title_options?.[0] || "")}</td></tr>`).join("")}</tbody></table></div>` : why(d.editions_reason);
   document.title = (d.waiting_count ? `(${Number(d.waiting_count)}) ` : "") + "Founder inbox (private) · keldrin";
   out.innerHTML = `<p class="note">As of ${esc(day(d.as_of))}</p>
+  <h2>Your to-do (kept by Claude)</h2><div id="todo" class="viewer"><p class="note">Loading…</p></div>
   <h2>Waiting for you (${Number(d.waiting_count) || 0})</h2>${waitingHtml}
   <h2>Checks</h2>${statusHtml}
   <h2>Partner campaigns</h2>${campHtml}
   <h2>Usage</h2>${usageHtml}
-  <h2>Report editions</h2>${edHtml}`;
+  <h2>Report editions</h2>${edHtml}
+  <h2>Notes and plans</h2><p class="note">Private notes Claude keeps for you: growth lists, draft messages, strategy. Read-only here.</p><div id="notes"><p class="note">Loading…</p></div>`;
+  loadNotes();
 }
 async function show() {
   try { sessionStorage.setItem("keldrin_admin", key.value); } catch {}
@@ -70,6 +130,11 @@ async function show() {
     render({ ...j.data, as_of: j.meta?.as_of });
   } catch { out.textContent = "Could not reach keldrin. Try again in a minute."; }
 }
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest && e.target.closest("button.copy"); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied ✓"; } catch { b.textContent = "Select the text and copy it"; }
+  setTimeout(() => { b.textContent = "Copy message"; }, 2000);
+});
 document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); show(); });
 document.getElementById("forget").addEventListener("click", () => { try { sessionStorage.removeItem("keldrin_admin"); } catch {} key.value = ""; out.textContent = ""; });
 if (key.value) show();

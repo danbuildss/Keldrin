@@ -38027,17 +38027,17 @@ var init_chunk_PVRH2E6N = __esm({
        * @returns Verification response
        */
       async verify(paymentPayload, paymentRequirements) {
-        let headers = {
+        let headers2 = {
           "Content-Type": "application/json"
         };
         if (this._createAuthHeaders) {
           const authHeaders = await this.createAuthHeaders("verify");
-          headers = { ...headers, ...authHeaders.headers };
+          headers2 = { ...headers2, ...authHeaders.headers };
         }
         return this.withRequestTimeout("verify", async (signal) => {
           const response = await fetch(`${this.url}/verify`, {
             method: "POST",
-            headers,
+            headers: headers2,
             redirect: "follow",
             body: JSON.stringify({
               x402Version: paymentPayload.x402Version,
@@ -38075,17 +38075,17 @@ var init_chunk_PVRH2E6N = __esm({
        * @returns Settlement response
        */
       async settle(paymentPayload, paymentRequirements) {
-        let headers = {
+        let headers2 = {
           "Content-Type": "application/json"
         };
         if (this._createAuthHeaders) {
           const authHeaders = await this.createAuthHeaders("settle");
-          headers = { ...headers, ...authHeaders.headers };
+          headers2 = { ...headers2, ...authHeaders.headers };
         }
         return this.withRequestTimeout("settle", async (signal) => {
           const response = await fetch(`${this.url}/settle`, {
             method: "POST",
-            headers,
+            headers: headers2,
             redirect: "follow",
             body: JSON.stringify({
               x402Version: paymentPayload.x402Version,
@@ -38122,19 +38122,19 @@ var init_chunk_PVRH2E6N = __esm({
        * @returns Supported payment kinds and extensions
        */
       async getSupported() {
-        let headers = {
+        let headers2 = {
           "Content-Type": "application/json"
         };
         if (this._createAuthHeaders) {
           const authHeaders = await this.createAuthHeaders("supported");
-          headers = { ...headers, ...authHeaders.headers };
+          headers2 = { ...headers2, ...authHeaders.headers };
         }
         let lastError = null;
         for (let attempt = 0; attempt < GET_SUPPORTED_RETRIES; attempt++) {
           const outcome = await this.withRequestTimeout("supported", async (signal) => {
             const response = await fetch(`${this.url}/supported`, {
               method: "GET",
-              headers,
+              headers: headers2,
               redirect: "follow",
               signal
             });
@@ -41010,7 +41010,7 @@ function extractDiscoveryInfoV1(paymentRequirements) {
   }
   const method = typeof v1Input.method === "string" ? v1Input.method.toUpperCase() : "";
   const headersRaw = v1Input.headerFields || v1Input.header_fields || v1Input.headers;
-  const headers = headersRaw && typeof headersRaw === "object" ? headersRaw : void 0;
+  const headers2 = headersRaw && typeof headersRaw === "object" ? headersRaw : void 0;
   const output2 = outputSchema.output ? {
     type: "json",
     example: outputSchema.output
@@ -41022,7 +41022,7 @@ function extractDiscoveryInfoV1(paymentRequirements) {
         type: "http",
         method,
         ...queryParams ? { queryParams } : {},
-        ...headers ? { headers } : {}
+        ...headers2 ? { headers: headers2 } : {}
       },
       ...output2 ? { output: output2 } : {}
     };
@@ -41037,7 +41037,7 @@ function extractDiscoveryInfoV1(paymentRequirements) {
         bodyType,
         body,
         ...queryParams ? { queryParams } : {},
-        ...headers ? { headers } : {}
+        ...headers2 ? { headers: headers2 } : {}
       },
       ...output2 ? { output: output2 } : {}
     };
@@ -41425,10 +41425,10 @@ function validateBazaarRouteExtensions(routes) {
     }
   }
 }
-async function getDiscovery(client, operation, endpoint, headers) {
+async function getDiscovery(client, operation, endpoint, headers2) {
   const signal = AbortSignal.timeout(client.timeoutMs);
   try {
-    const response = await fetch(endpoint, { method: "GET", headers, signal });
+    const response = await fetch(endpoint, { method: "GET", headers: headers2, signal });
     if (!response.ok) {
       const errorText = await readLimitedText(response, MAX_DISCOVERY_RESPONSE_BYTES).catch(
         () => response.statusText
@@ -41450,11 +41450,11 @@ function withBazaar(client) {
     ...existingExtensions,
     bazaar: {
       async listResources(params) {
-        let headers = {
+        let headers2 = {
           "Content-Type": "application/json"
         };
         const authHeaders = await client.createAuthHeaders("bazaar");
-        headers = { ...headers, ...authHeaders.headers };
+        headers2 = { ...headers2, ...authHeaders.headers };
         const queryParams = new URLSearchParams();
         if (params?.type !== void 0) {
           queryParams.set("type", params.type);
@@ -41483,15 +41483,15 @@ function withBazaar(client) {
           client,
           "listDiscoveryResources",
           endpoint,
-          headers
+          headers2
         );
       },
       async search(params) {
-        let headers = {
+        let headers2 = {
           "Content-Type": "application/json"
         };
         const authHeaders = await client.createAuthHeaders("bazaar");
-        headers = { ...headers, ...authHeaders.headers };
+        headers2 = { ...headers2, ...authHeaders.headers };
         const queryParams = new URLSearchParams();
         queryParams.set("query", params.query);
         if (params.type !== void 0) {
@@ -41520,7 +41520,7 @@ function withBazaar(client) {
           client,
           "searchDiscoveryResources",
           endpoint,
-          headers
+          headers2
         );
       }
     }
@@ -42898,9 +42898,9 @@ function sanitizeValue(value, invalidChars) {
   }
   return trimSPorHTAB(String(value).replace(invalidChars, ""));
 }
-function toByteStringHeaderObject(headers) {
+function toByteStringHeaderObject(headers2) {
   const byteStringHeaders = /* @__PURE__ */ Object.create(null);
-  utils_default.forEach(headers.toJSON(), (value, header) => {
+  utils_default.forEach(headers2.toJSON(), (value, header) => {
     byteStringHeaders[header] = sanitizeByteStringHeaderValue(value);
   });
   return byteStringHeaders;
@@ -43066,8 +43066,8 @@ var init_AxiosHeaders = __esm({
     PROTO_HEADER_SLOT = "__Proto__";
     headerSlot = (name) => name === "__proto__" ? PROTO_HEADER_SLOT : name;
     AxiosHeaders = class {
-      constructor(headers) {
-        headers && this.set(headers);
+      constructor(headers2) {
+        headers2 && this.set(headers2);
       }
       set(header, valueOrRewrite, rewrite) {
         const self2 = this;
@@ -43081,7 +43081,7 @@ var init_AxiosHeaders = __esm({
             self2[headerSlot(key || _header)] = normalizeValue(_value);
           }
         }
-        const setHeaders = (headers, _rewrite) => utils_default.forEach(headers, (_value, _header) => setHeader(_value, _header, _rewrite));
+        const setHeaders = (headers2, _rewrite) => utils_default.forEach(headers2, (_value, _header) => setHeader(_value, _header, _rewrite));
         if (utils_default.isPlainObject(header) || header instanceof this.constructor) {
           setHeaders(header, valueOrRewrite);
         } else if (utils_default.isString(header) && (header = header.trim()) && !isValidHeaderName(header)) {
@@ -43171,9 +43171,9 @@ var init_AxiosHeaders = __esm({
       }
       normalize(format) {
         const self2 = this;
-        const headers = /* @__PURE__ */ Object.create(null);
+        const headers2 = /* @__PURE__ */ Object.create(null);
         utils_default.forEach(this, (value, header) => {
-          const key = utils_default.findKey(headers, header);
+          const key = utils_default.findKey(headers2, header);
           if (key) {
             self2[key] = normalizeValue(value);
             delete self2[header];
@@ -43184,7 +43184,7 @@ var init_AxiosHeaders = __esm({
             delete self2[header];
           }
           self2[normalized] = normalizeValue(value);
-          headers[normalized] = true;
+          headers2[normalized] = true;
         });
         return this;
       }
@@ -53516,19 +53516,19 @@ var require_form_data = __commonJS({
       var contentDisposition = this._getContentDisposition(value, options);
       var contentType = this._getContentType(value, options);
       var contents = "";
-      var headers = {
+      var headers2 = {
         // add custom disposition as third element or keep it two elements if not
         "Content-Disposition": ["form-data", 'name="' + escapeHeaderParam(field) + '"'].concat(contentDisposition || []),
         // if no content type. allow it to be empty array
         "Content-Type": [].concat(contentType || [])
       };
       if (typeof options.header === "object") {
-        populate(headers, options.header);
+        populate(headers2, options.header);
       }
       var header;
-      for (var prop in headers) {
-        if (hasOwn(headers, prop)) {
-          header = headers[prop];
+      for (var prop in headers2) {
+        if (hasOwn(headers2, prop)) {
+          header = headers2[prop];
           if (header == null) {
             continue;
           }
@@ -54412,8 +54412,8 @@ var init_defaults = __esm({
       transitional: transitional_default,
       adapter: ["xhr", "http", "fetch"],
       transformRequest: [
-        function transformRequest(data, headers) {
-          const contentType = headers.getContentType() || "";
+        function transformRequest(data, headers2) {
+          const contentType = headers2.getContentType() || "";
           const hasJSONContentType = contentType.indexOf("application/json") > -1;
           const isObjectPayload = utils_default.isObject(data);
           if (isObjectPayload && utils_default.isHTMLForm(data)) {
@@ -54430,7 +54430,7 @@ var init_defaults = __esm({
             return data.buffer;
           }
           if (utils_default.isURLSearchParams(data)) {
-            headers.setContentType("application/x-www-form-urlencoded;charset=utf-8", false);
+            headers2.setContentType("application/x-www-form-urlencoded;charset=utf-8", false);
             return data.toString();
           }
           let isFileList2;
@@ -54450,7 +54450,7 @@ var init_defaults = __esm({
             }
           }
           if (isObjectPayload || hasJSONContentType) {
-            headers.setContentType("application/json", false);
+            headers2.setContentType("application/json", false);
             return stringifySafely2(data);
           }
           return data;
@@ -54516,12 +54516,12 @@ var init_defaults = __esm({
 function transformData(fns, response) {
   const config2 = this || defaults_default;
   const context = response || config2;
-  const headers = AxiosHeaders_default.from(context.headers);
+  const headers2 = AxiosHeaders_default.from(context.headers);
   let data = context.data;
   utils_default.forEach(fns, function transform2(fn) {
-    data = fn.call(config2, data, headers.normalize(), response ? response.status : void 0);
+    data = fn.call(config2, data, headers2.normalize(), response ? response.status : void 0);
   });
-  headers.normalize();
+  headers2.normalize();
   return data;
 }
 var init_transformData = __esm({
@@ -55789,21 +55789,21 @@ var require_agent = __commonJS({
             debug("Creating `net.Socket`: %o", proxy);
             socket = net_1.default.connect(proxy);
           }
-          const headers = Object.assign({}, proxy.headers);
+          const headers2 = Object.assign({}, proxy.headers);
           const hostname3 = `${opts.host}:${opts.port}`;
           let payload = `CONNECT ${hostname3} HTTP/1.1\r
 `;
           if (proxy.auth) {
-            headers["Proxy-Authorization"] = `Basic ${Buffer.from(proxy.auth).toString("base64")}`;
+            headers2["Proxy-Authorization"] = `Basic ${Buffer.from(proxy.auth).toString("base64")}`;
           }
           let { host, port, secureEndpoint } = opts;
           if (!isDefaultPort(port, secureEndpoint)) {
             host += `:${port}`;
           }
-          headers.Host = host;
-          headers.Connection = "close";
-          for (const name of Object.keys(headers)) {
-            payload += `${name}: ${headers[name]}\r
+          headers2.Host = host;
+          headers2.Connection = "close";
+          for (const name of Object.keys(headers2)) {
+            payload += `${name}: ${headers2[name]}\r
 `;
           }
           const proxyResponsePromise = parse_proxy_response_1.default(socket);
@@ -56347,12 +56347,12 @@ var require_follow_redirects = __commonJS({
       spread3.path = spread3.search ? spread3.pathname + spread3.search : spread3.pathname;
       return spread3;
     }
-    function removeMatchingHeaders(regex, headers) {
+    function removeMatchingHeaders(regex, headers2) {
       var lastValue;
-      for (var header in headers) {
+      for (var header in headers2) {
         if (regex.test(header)) {
-          lastValue = headers[header];
-          delete headers[header];
+          lastValue = headers2[header];
+          delete headers2[header];
         }
       }
       return lastValue === null || typeof lastValue === "undefined" ? void 0 : String(lastValue).trim();
@@ -56479,14 +56479,14 @@ var init_fromDataURI = __esm({
 });
 
 // node_modules/axios/lib/core/setFormDataHeaders.js
-function setFormDataHeaders(headers, formHeaders, policy) {
+function setFormDataHeaders(headers2, formHeaders, policy) {
   if (policy !== "content-only") {
-    headers.set(formHeaders);
+    headers2.set(formHeaders);
     return;
   }
   Object.entries(formHeaders || {}).forEach(([key, val]) => {
     if (FORM_DATA_CONTENT_HEADERS.includes(key.toLowerCase())) {
-      headers.set(key, val);
+      headers2.set(key, val);
     }
   });
 }
@@ -56672,14 +56672,14 @@ var init_formDataToStream = __esm({
       constructor(name, value) {
         const { escapeName: escapeName2 } = this.constructor;
         const isStringValue = utils_default.isString(value);
-        let headers = `Content-Disposition: form-data; name="${escapeName2(name)}"${!isStringValue && value.name ? `; filename="${escapeName2(value.name)}"` : ""}${CRLF}`;
+        let headers2 = `Content-Disposition: form-data; name="${escapeName2(name)}"${!isStringValue && value.name ? `; filename="${escapeName2(value.name)}"` : ""}${CRLF}`;
         if (isStringValue) {
           value = textEncoder.encode(String(value).replace(/\r?\n|\r\n?/g, CRLF));
         } else {
           const safeType = String(value.type || "application/octet-stream").replace(/[\r\n]/g, "");
-          headers += `Content-Type: ${safeType}${CRLF}`;
+          headers2 += `Content-Type: ${safeType}${CRLF}`;
         }
-        this.headers = textEncoder.encode(headers + CRLF);
+        this.headers = textEncoder.encode(headers2 + CRLF);
         this.contentLength = isStringValue ? value.byteLength : value.size;
         this.size = this.headers.byteLength + this.contentLength + CRLF_BYTES_COUNT;
         this.name = name;
@@ -57651,13 +57651,13 @@ function dispatchBeforeRedirect(options, responseDetails, requestDetails) {
   options.host = void 0;
   setRedirectDefaults(options);
 }
-function stripMatchingHeaders(headers, sensitiveSet) {
-  if (!headers) {
+function stripMatchingHeaders(headers2, sensitiveSet) {
+  if (!headers2) {
     return;
   }
-  Object.keys(headers).forEach((header) => {
+  Object.keys(headers2).forEach((header) => {
     if (sensitiveSet.has(header.toLowerCase())) {
-      delete headers[header];
+      delete headers2[header];
     }
   });
 }
@@ -57942,7 +57942,7 @@ var init_http2 = __esm({
     http2Transport = {
       request(options, cb) {
         const authority = options.protocol + "//" + options.hostname + ":" + (options.port || (options.protocol === "https:" ? 443 : 80));
-        const { http2Options, headers } = options;
+        const { http2Options, headers: headers2 } = options;
         const session = http2Sessions.getSession(authority, http2Options);
         const { HTTP2_HEADER_SCHEME, HTTP2_HEADER_METHOD, HTTP2_HEADER_PATH, HTTP2_HEADER_STATUS } = http22.constants;
         const http2Headers = {
@@ -57950,7 +57950,7 @@ var init_http2 = __esm({
           [HTTP2_HEADER_METHOD]: options.method,
           [HTTP2_HEADER_PATH]: options.path
         };
-        utils_default.forEach(headers, (header, name) => {
+        utils_default.forEach(headers2, (header, name) => {
           name.charAt(0) !== ":" && (http2Headers[name] = header);
         });
         const req = session.request(http2Headers);
@@ -58147,18 +58147,18 @@ var init_http2 = __esm({
             new AxiosError_default("Unsupported protocol " + protocol, AxiosError_default.ERR_BAD_REQUEST, config2)
           );
         }
-        const headers = AxiosHeaders_default.from(config2.headers).normalize();
-        headers.set("User-Agent", "axios/" + VERSION, false);
+        const headers2 = AxiosHeaders_default.from(config2.headers).normalize();
+        headers2.set("User-Agent", "axios/" + VERSION, false);
         const { onUploadProgress, onDownloadProgress } = config2;
         const maxRate = config2.maxRate;
         let maxUploadRate = void 0;
         let maxDownloadRate = void 0;
         if (utils_default.isSpecCompliantForm(data)) {
-          const userBoundary = headers.getContentType(/boundary=([-_\w\d]{10,70})/i);
+          const userBoundary = headers2.getContentType(/boundary=([-_\w\d]{10,70})/i);
           data = formDataToStream_default(
             data,
             (formHeaders) => {
-              headers.set(formHeaders);
+              headers2.set(formHeaders);
             },
             {
               tag: `axios-${VERSION}-boundary`,
@@ -58166,17 +58166,17 @@ var init_http2 = __esm({
             }
           );
         } else if (utils_default.isFormData(data) && utils_default.isFunction(data.getHeaders) && data.getHeaders !== Object.prototype.getHeaders) {
-          setFormDataHeaders(headers, data.getHeaders(), own3("formDataHeaderPolicy"));
-          if (!headers.hasContentLength()) {
+          setFormDataHeaders(headers2, data.getHeaders(), own3("formDataHeaderPolicy"));
+          if (!headers2.hasContentLength()) {
             try {
               const knownLength = await util3.promisify(data.getLength).call(data);
-              Number.isFinite(knownLength) && knownLength >= 0 && headers.setContentLength(knownLength);
+              Number.isFinite(knownLength) && knownLength >= 0 && headers2.setContentLength(knownLength);
             } catch (e2) {
             }
           }
         } else if (utils_default.isBlob(data) || utils_default.isFile(data)) {
-          data.size && headers.setContentType(data.type || "application/octet-stream");
-          headers.setContentLength(data.size || 0);
+          data.size && headers2.setContentType(data.type || "application/octet-stream");
+          headers2.setContentLength(data.size || 0);
           data = stream3.Readable.from(readBlob_default(data));
         } else if (data && !utils_default.isStream(data)) {
           if (Buffer.isBuffer(data)) {
@@ -58193,7 +58193,7 @@ var init_http2 = __esm({
               )
             );
           }
-          headers.setContentLength(data.length, false);
+          headers2.setContentLength(data.length, false);
           if (maxBodyLength > -1 && data.length > maxBodyLength) {
             return reject(
               new AxiosError_default(
@@ -58204,7 +58204,7 @@ var init_http2 = __esm({
             );
           }
         }
-        const contentLength = utils_default.toFiniteNumber(headers.getContentLength());
+        const contentLength = utils_default.toFiniteNumber(headers2.getContentLength());
         if (utils_default.isArray(maxRate)) {
           maxUploadRate = maxRate[0];
           maxDownloadRate = maxRate[1];
@@ -58223,7 +58223,7 @@ var init_http2 = __esm({
           const urlPassword = decodeURIComponentSafe(parsed.password);
           auth = urlUsername + ":" + urlPassword;
         }
-        auth && headers.delete("authorization");
+        auth && headers2.delete("authorization");
         let path;
         try {
           path = buildURL(
@@ -58239,7 +58239,7 @@ var init_http2 = __esm({
             })
           );
         }
-        headers.set(
+        headers2.set(
           "Accept-Encoding",
           utils_default.hasOwnProp(transitional2, "advertiseZstdAcceptEncoding") && transitional2.advertiseZstdAcceptEncoding === true ? ACCEPT_ENCODING_WITH_ZSTD : ACCEPT_ENCODING,
           false
@@ -58250,7 +58250,7 @@ var init_http2 = __esm({
         const options = Object.assign(/* @__PURE__ */ Object.create(null), {
           path,
           method,
-          headers: toByteStringHeaderObject(headers),
+          headers: toByteStringHeaderObject(headers2),
           agents: { http: httpAgent, https: httpsAgent },
           auth,
           protocol,
@@ -59029,12 +59029,12 @@ function resolveConfig(config2, readXsrfCookie = readCookie) {
   let withXSRFToken = own3("withXSRFToken");
   const xsrfHeaderName = own3("xsrfHeaderName");
   const xsrfCookieName = own3("xsrfCookieName");
-  let headers = own3("headers");
+  let headers2 = own3("headers");
   const auth = own3("auth");
   const baseURL = own3("baseURL");
   const allowAbsoluteUrls = own3("allowAbsoluteUrls");
   const url3 = own3("url");
-  newConfig.headers = headers = AxiosHeaders_default.from(headers);
+  newConfig.headers = headers2 = AxiosHeaders_default.from(headers2);
   newConfig.url = buildURL(
     buildFullPath(baseURL, url3, allowAbsoluteUrls, newConfig),
     own3("params"),
@@ -59046,7 +59046,7 @@ function resolveConfig(config2, readXsrfCookie = readCookie) {
     const transitional2 = own3("transitional");
     const encodeUsername = transitional2 && utils_default.hasOwnProp(transitional2, "encodeBasicAuthUsername") && transitional2.encodeBasicAuthUsername === true;
     try {
-      headers.set(
+      headers2.set(
         "Authorization",
         // Preserve legacy username bytes unless the caller opts in to UTF-8.
         "Basic " + btoa(
@@ -59060,9 +59060,9 @@ function resolveConfig(config2, readXsrfCookie = readCookie) {
   if (utils_default.isFormData(data)) {
     const getHeaders = utils_default.getSafeProp(data, "getHeaders");
     if (platform_default.hasStandardBrowserEnv || platform_default.hasStandardBrowserWebWorkerEnv || utils_default.isReactNative(data)) {
-      headers.setContentType(void 0);
+      headers2.setContentType(void 0);
     } else if (utils_default.isFunction(getHeaders)) {
-      setFormDataHeaders(headers, getHeaders.call(data), own3("formDataHeaderPolicy"));
+      setFormDataHeaders(headers2, getHeaders.call(data), own3("formDataHeaderPolicy"));
     }
   }
   if (platform_default.hasStandardBrowserEnv) {
@@ -59073,7 +59073,7 @@ function resolveConfig(config2, readXsrfCookie = readCookie) {
     if (shouldSendXSRF) {
       const xsrfValue = xsrfHeaderName && xsrfCookieName && readXsrfCookie(xsrfCookieName);
       if (xsrfValue) {
-        headers.set(xsrfHeaderName, xsrfValue);
+        headers2.set(xsrfHeaderName, xsrfValue);
       }
     }
   }
@@ -59808,8 +59808,8 @@ var init_fetch = __esm({
           return (await encodeText(body)).byteLength;
         }
       };
-      const resolveBodyLength = async (headers, body) => {
-        const length = utils_default.toFiniteNumber(headers.getContentLength());
+      const resolveBodyLength = async (headers2, body) => {
+        const length = utils_default.toFiniteNumber(headers2.getContentLength());
         return length == null ? getBodyLength(body) : length;
       };
       return async (config2) => {
@@ -59823,7 +59823,7 @@ var init_fetch = __esm({
           onDownloadProgress,
           onUploadProgress,
           responseType,
-          headers,
+          headers: headers2,
           withCredentials = "same-origin",
           fetchOptions,
           maxContentLength,
@@ -59881,8 +59881,8 @@ var init_fetch = __esm({
             }
           }
           if (auth) {
-            headers.delete("authorization");
-            headers.set(
+            headers2.delete("authorization");
+            headers2.set(
               "Authorization",
               "Basic " + btoa(encodeUTF82((auth.username || "") + ":" + (auth.password || "")))
             );
@@ -59912,7 +59912,7 @@ var init_fetch = __esm({
               maxBodyLengthError,
               formBoundary
             );
-            headers.setContentType(formBoundary === void 0 ? data.type : formContentType);
+            headers2.setContentType(formBoundary === void 0 ? data.type : formContentType);
             requestContentLength = data.size;
           }
           if (hasMaxBodyLength && method !== "get" && method !== "head") {
@@ -59937,7 +59937,7 @@ var init_fetch = __esm({
             flush
           );
           if (supportsRequestStream && method !== "get" && method !== "head" && (onUploadProgress || mustEnforceStreamBody)) {
-            requestContentLength = requestContentLength == null ? await resolveBodyLength(headers, data) : requestContentLength;
+            requestContentLength = requestContentLength == null ? await resolveBodyLength(headers2, data) : requestContentLength;
             if (requestContentLength !== 0 || mustEnforceStreamBody) {
               let _request = new Request2(url3, {
                 method: "POST",
@@ -59946,7 +59946,7 @@ var init_fetch = __esm({
               });
               let contentTypeHeader;
               if (utils_default.isFormData(data) && (contentTypeHeader = _request.headers.get("content-type"))) {
-                headers.setContentType(contentTypeHeader);
+                headers2.setContentType(contentTypeHeader);
               }
               if (_request.body) {
                 const [onProgress, flush] = onUploadProgress && progressEventDecorator(
@@ -59971,12 +59971,12 @@ var init_fetch = __esm({
           }
           const isCredentialsSupported = isRequestSupported && "credentials" in Request2.prototype;
           if (utils_default.isFormData(data)) {
-            const contentType = headers.getContentType();
+            const contentType = headers2.getContentType();
             if (contentType && /^multipart\/form-data/i.test(contentType) && !/boundary=/i.test(contentType)) {
-              headers.delete("content-type");
+              headers2.delete("content-type");
             }
           }
-          headers.set("User-Agent", "axios/" + VERSION, false);
+          headers2.set("User-Agent", "axios/" + VERSION, false);
           const safeFetchOptions = fetchOptions == null ? fetchOptions : Object.assign(/* @__PURE__ */ Object.create(null), fetchOptions);
           if (safeFetchOptions) {
             delete safeFetchOptions.body;
@@ -59989,7 +59989,7 @@ var init_fetch = __esm({
           const resolvedOptions = Object.assign(/* @__PURE__ */ Object.create(null), safeFetchOptions, {
             signal: composedSignal,
             method: method.toUpperCase(),
-            headers: toByteStringHeaderObject(headers.normalize()),
+            headers: toByteStringHeaderObject(headers2.normalize()),
             body: data,
             duplex: "half",
             credentials: isCredentialsSupported ? withCredentials : void 0
@@ -60542,7 +60542,7 @@ var init_Axios = __esm({
           config2 = configOrUrl || {};
         }
         config2 = mergeConfig(this.defaults, config2);
-        const { transitional: transitional2, paramsSerializer, headers } = config2;
+        const { transitional: transitional2, paramsSerializer, headers: headers2 } = config2;
         if (transitional2 !== void 0) {
           validator_default.assertOptions(
             transitional2,
@@ -60589,18 +60589,18 @@ var init_Axios = __esm({
           true
         );
         config2.method = (utils_default.getSafeProp(config2, "method") || utils_default.getSafeProp(this.defaults, "method") || "get").toLowerCase();
-        const commonHeaders = utils_default.getSafeProp(headers, "common");
-        const methodHeaders = utils_default.getSafeProp(headers, config2.method);
-        const contextHeaders = headers && utils_default.merge(
+        const commonHeaders = utils_default.getSafeProp(headers2, "common");
+        const methodHeaders = utils_default.getSafeProp(headers2, config2.method);
+        const contextHeaders = headers2 && utils_default.merge(
           isHeadersBucket(commonHeaders) ? commonHeaders : void 0,
           isHeadersBucket(methodHeaders) ? methodHeaders : void 0
         );
-        headers && utils_default.forEach(methodList_default.concat("common"), (method) => {
-          if (isHeadersBucket(utils_default.getSafeProp(headers, method))) {
-            delete headers[method];
+        headers2 && utils_default.forEach(methodList_default.concat("common"), (method) => {
+          if (isHeadersBucket(utils_default.getSafeProp(headers2, method))) {
+            delete headers2[method];
           }
         });
-        config2.headers = AxiosHeaders_default.concat(contextHeaders, headers);
+        config2.headers = AxiosHeaders_default.concat(contextHeaders, headers2);
         const requestInterceptorChain = [];
         let synchronousRequestInterceptors = true;
         this.interceptors.request.forEach(function unshiftRequestInterceptors(interceptor) {
@@ -61149,9 +61149,9 @@ function isObject3(input2) {
   const prototype2 = Object.getPrototypeOf(input2);
   return prototype2 === null || Object.getPrototypeOf(prototype2) === null;
 }
-function isDisjoint(...headers) {
+function isDisjoint(...headers2) {
   const parameters = /* @__PURE__ */ new Set();
-  for (const header of headers)
+  for (const header of headers2)
     if (header)
       for (const parameter of Object.keys(header)) {
         if (parameters.has(parameter))
@@ -62154,8 +62154,8 @@ var init_version3 = __esm({
 
 // node_modules/@coinbase/cdp-sdk/_esm/auth/utils/http.js
 async function getAuthHeaders(options) {
-  const headers = {};
-  headers["Content-Type"] = "application/json";
+  const headers2 = {};
+  headers2["Content-Type"] = "application/json";
   const hasCredentials = Boolean(options.apiKeyId && options.apiKeySecret);
   if (!hasCredentials && !isPublicOperation(options.requestMethod, options.requestPath)) {
     throw new UserInputValidationError("Missing required CDP API Key configuration. Please set the CDP_API_KEY_ID and CDP_API_KEY_SECRET environment variables, or pass them as options to the CdpClient constructor.");
@@ -62170,7 +62170,7 @@ async function getAuthHeaders(options) {
       expiresIn: options.expiresIn,
       audience: options.audience
     });
-    headers["Authorization"] = `Bearer ${jwt2}`;
+    headers2["Authorization"] = `Bearer ${jwt2}`;
     if (requiresWalletAuth(options.requestMethod, options.requestPath)) {
       if (!options.walletSecret) {
         throw new UserInputValidationError("Wallet Secret not configured. Please set the CDP_WALLET_SECRET environment variable, or pass it as an option to the CdpClient constructor.");
@@ -62182,11 +62182,11 @@ async function getAuthHeaders(options) {
         requestPath: options.requestPath,
         requestData: options.requestBody || {}
       });
-      headers["X-Wallet-Auth"] = walletAuthToken;
+      headers2["X-Wallet-Auth"] = walletAuthToken;
     }
   }
-  headers["Correlation-Context"] = getCorrelationData(options.source, options.sourceVersion);
-  return headers;
+  headers2["Correlation-Context"] = getCorrelationData(options.source, options.sourceVersion);
+  return headers2;
 }
 function requiresWalletAuth(requestMethod, requestPath) {
   return (
@@ -62232,7 +62232,7 @@ function withAuth(axiosClient, options) {
     if (axiosConfig.data) {
       axiosConfig.data = convertBigIntsToStrings(axiosConfig.data);
     }
-    const headers = await getAuthHeaders({
+    const headers2 = await getAuthHeaders({
       apiKeyId: options.apiKeyId,
       apiKeySecret: options.apiKeySecret,
       requestMethod: method,
@@ -62246,7 +62246,7 @@ function withAuth(axiosClient, options) {
     });
     axiosConfig.headers = new AxiosHeaders2({
       ...axiosConfig.headers,
-      ...headers
+      ...headers2
     });
     if (options.debug) {
       console.log("Request:", {
@@ -62303,7 +62303,7 @@ var init_axios3 = __esm({
 
 // node_modules/@coinbase/cdp-sdk/_esm/auth/utils/ws.js
 async function getWebSocketAuthHeaders(options) {
-  const headers = {};
+  const headers2 = {};
   const jwt2 = await generateJwt({
     apiKeyId: options.apiKeyId,
     apiKeySecret: options.apiKeySecret,
@@ -62314,10 +62314,10 @@ async function getWebSocketAuthHeaders(options) {
     expiresIn: options.expiresIn,
     audience: options.audience
   });
-  headers["Authorization"] = `Bearer ${jwt2}`;
-  headers["Content-Type"] = "application/json";
-  headers["Correlation-Context"] = getCorrelationData(options.source, options.sourceVersion);
-  return headers;
+  headers2["Authorization"] = `Bearer ${jwt2}`;
+  headers2["Content-Type"] = "application/json";
+  headers2["Correlation-Context"] = getCorrelationData(options.source, options.sourceVersion);
+  return headers2;
 }
 var init_ws = __esm({
   "node_modules/@coinbase/cdp-sdk/_esm/auth/utils/ws.js"() {
@@ -64864,7 +64864,7 @@ async function report(db2, token, now = /* @__PURE__ */ new Date(), readRound = 
 // src/api/usage.ts
 var ADDR3 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
-var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/usage", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]);
+var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]);
 var KNOWN_RE = [
   /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
   /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
@@ -64990,6 +64990,47 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
       meta: { as_of: now.toISOString().replace(/\.\d{3}Z$/, "Z"), private: true }
     }
   };
+}
+
+// src/api/privateNotes.ts
+var NOTE_DIRS = ["founder", "growth", "strategy"];
+var EXT = /\.(md|csv)$/i;
+var MAX_BYTES = 4e5;
+var GH = "https://api.github.com";
+function cfg() {
+  const repo = process.env.KELDRIN_NOTES_REPO ?? "", token = process.env.KELDRIN_NOTES_TOKEN ?? "";
+  return /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repo) && !repo.split("/").some((x) => /^\.+$/.test(x)) && token.length >= 20 ? { repo, token } : null;
+}
+var headers = (token, accept = "application/vnd.github+json") => ({ authorization: `Bearer ${token}`, accept, "x-github-api-version": "2022-11-28", "user-agent": "keldrin-admin" });
+var notSetUp = { status: 200, body: { data: { set_up: false, reason: "not set up yet: add the read-only notes key in Vercel (one step)", notes: [] } } };
+async function listNotes(f = fetch) {
+  const c = cfg();
+  if (!c) return notSetUp;
+  try {
+    const r = await f(`${GH}/repos/${c.repo}/git/trees/HEAD?recursive=1`, { headers: headers(c.token), signal: AbortSignal.timeout(8e3) });
+    if (!r.ok) return { status: 502, body: { error: { code: "NOTES_UNAVAILABLE", message: `notes repository answered ${r.status}` } } };
+    const tree = (await r.json()).tree ?? [];
+    const notes = tree.filter((t) => t.type === "blob" && t.mode !== "120000" && EXT.test(t.path) && NOTE_DIRS.some((d) => t.path.startsWith(d + "/"))).map((t) => ({ path: t.path, dir: t.path.split("/")[0], name: t.path.split("/").pop(), size: t.size ?? 0, date: /(\d{4}-\d{2}-\d{2})/.exec(t.path)?.[1] ?? null })).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.path.localeCompare(b.path));
+    return { status: 200, body: { data: { set_up: true, dirs: NOTE_DIRS, notes } } };
+  } catch {
+    return { status: 502, body: { error: { code: "NOTES_UNAVAILABLE", message: "notes repository unreachable right now" } } };
+  }
+}
+async function readNote(path, f = fetch) {
+  const c = cfg();
+  if (!c) return notSetUp;
+  const list = await listNotes(f);
+  if (list.status !== 200) return list;
+  const note = list.body.data.notes.find((n2) => n2.path === path);
+  if (!note) return { status: 404, body: { error: { code: "NOT_FOUND", message: "no such note" } } };
+  if (note.size > MAX_BYTES) return { status: 413, body: { error: { code: "TOO_LARGE", message: "note too large to show here" } } };
+  try {
+    const r = await f(`${GH}/repos/${c.repo}/contents/${note.path.split("/").map(encodeURIComponent).join("/")}`, { headers: headers(c.token, "application/vnd.github.raw+json"), signal: AbortSignal.timeout(8e3) });
+    if (!r.ok) return { status: 502, body: { error: { code: "NOTES_UNAVAILABLE", message: `notes repository answered ${r.status}` } } };
+    return { status: 200, body: { data: { ...note, text: (await r.text()).slice(0, MAX_BYTES) } } };
+  } catch {
+    return { status: 502, body: { error: { code: "NOTES_UNAVAILABLE", message: "notes repository unreachable right now" } } };
+  }
 }
 
 // openapi/keldrin.v1.json
@@ -69964,10 +70005,10 @@ var ENTRY_POINTS = /* @__PURE__ */ new Set(["0x5ff137d4b0fdcd49dca30c7cf57e578a0
 var NONCE_KEYS = [0n, 8453n];
 var GET_NONCE = "0x35567e1a";
 var REPLAY_WINDOW_S = 300;
-function signedByPartner(headers, raw, key, nowS = Math.floor(Date.now() / 1e3)) {
+function signedByPartner(headers2, raw, key, nowS = Math.floor(Date.now() / 1e3)) {
   if (!key || key.length < 24) return false;
   const h = (n2) => {
-    const v = headers[n2];
+    const v = headers2[n2];
     return Array.isArray(v) ? v[0] : v;
   };
   const apiKey = h("x-api-key"), ts2 = h("x-giftedstock-timestamp"), sig2 = h("x-giftedstock-signature");
@@ -71105,6 +71146,11 @@ async function handleRoute(db2, req, res) {
       const out = await inbox(db2);
       return send(res, out.status, out.body, void 0, "no-store");
     }
+    if (p === "/v1/internal/notes" || p === "/v1/internal/notes/file") {
+      if (!adminOk(req)) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      const out = p === "/v1/internal/notes" ? await listNotes() : await readNote(url3.searchParams.get("path") ?? "");
+      return send(res, out.status, out.body, void 0, "no-store");
+    }
     if (p === "/v1/stats") {
       const out = await stats(db2);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, out.status !== 200 ? "no-store" : out.body.data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
@@ -71335,7 +71381,7 @@ async function handleRoute(db2, req, res) {
 }
 var paidInner = /* @__PURE__ */ new WeakSet();
 async function paidAnswer(db2, req, p, url3, path) {
-  const headers = {};
+  const headers2 = {};
   if (p === "/x402/snapshot" || p === "/x402/report") {
     const out = p === "/x402/snapshot" ? await snapshot(db2) : await report(db2, (url3.searchParams.get("token") ?? "").trim());
     const b = out.body;
@@ -71344,23 +71390,23 @@ async function paidAnswer(db2, req, p, url3, path) {
   }
   const inner = Object.assign(Object.create(req), { url: path, method: "GET" });
   paidInner.add(inner);
-  const cap = { status: 200, headers, body: "" };
+  const cap = { status: 200, headers: headers2, body: "" };
   const fake = {
     statusCode: 200,
     setHeader(k, v) {
-      headers[k.toLowerCase()] = String(v);
+      headers2[k.toLowerCase()] = String(v);
       return fake;
     },
     getHeader(k) {
-      return headers[k.toLowerCase()];
+      return headers2[k.toLowerCase()];
     },
     removeHeader(k) {
-      delete headers[k.toLowerCase()];
+      delete headers2[k.toLowerCase()];
     },
     writeHead(st, h = {}) {
       cap.status = st;
       fake.statusCode = st;
-      for (const [k, v] of Object.entries(h)) headers[k.toLowerCase()] = String(v);
+      for (const [k, v] of Object.entries(h)) headers2[k.toLowerCase()] = String(v);
       return fake;
     },
     end(b) {
@@ -71371,9 +71417,9 @@ async function paidAnswer(db2, req, p, url3, path) {
   await handleRoute(db2, inner, fake);
   return cap;
 }
-function writeOut(res, status, headers, body) {
+function writeOut(res, status, headers2, body) {
   const one = {};
-  for (const [k, v] of Object.entries(headers)) one[k.toLowerCase()] = v;
+  for (const [k, v] of Object.entries(headers2)) one[k.toLowerCase()] = v;
   res.writeHead(status, { ...one, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, x-keldrin-resolved-symbol, x-keldrin-resolved-contract" });
   res.end(body);
 }
