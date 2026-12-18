@@ -294,3 +294,4 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
 - Independent review (separate context): no bugs; risk noted: peak DB concurrency per request 3 → 4 on a 3-connection pool.
 - Not proven yet: the production speed after deploy (same bench).
 - 2026-12-18, after merge (#134), same bench: p50 1.26 s, p95 1.41 s, max 2.65 s, 300/300 OK (before: 1.84 / 2.2 / 9.6 s). Target p50 < 0.8 s not met. Server-Timing shows the market step (NAV + DEX reads) is now the slowest (0.7–1.5 s).
+- 2026-12-18, after #135 (function region fra1, next to the database): same bench, p50 0.296 s, p95 0.823 s, max 0.969 s, 300/300 OK. Server-Timing sample: calendar 7 ms, events 52 ms, coverage 97 ms, market 288 ms, total 293 ms. Target met.

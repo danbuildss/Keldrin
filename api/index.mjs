@@ -71223,7 +71223,7 @@ function send(res, status, body, type = "application/json", cacheOverride) {
     res.removeHeader("x-keldrin-resolved-symbol");
     res.removeHeader("x-keldrin-resolved-contract");
   }
-  res.writeHead(status, { "content-type": type, "cache-control": cache4, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left" });
+  res.writeHead(status, { "content-type": type, "cache-control": cache4, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
 var lastOverview = null;
