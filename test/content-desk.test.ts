@@ -264,11 +264,16 @@ test("Grok check: tone may change, facts may not; list layout is not a fact; ban
   assert.ok(!/api\.x\.ai|grok\.com\/api/i.test(admin), "no Grok API call: copy and paste only");
 });
 
-test("homepage listings row: plain text links, https, no logos, no partner wording", () => {
+test("homepage listings row: brand logos from /logos (each with a recorded source), https links, no partner wording", () => {
   const html = readFileSync("public/index.html", "utf8");
-  const row = html.slice(html.indexOf('<p class="listed"'), html.indexOf("</p>", html.indexOf('<p class="listed"')));
+  const row = html.slice(html.indexOf('<div class="listed"'), html.indexOf("</div>", html.indexOf('<div class="listed"')));
   assert.match(row, /Find keldrin on/);
-  assert.ok(!/<img|<svg/.test(row), "no logos");
+  const sources = readFileSync("public/logos/SOURCES.md", "utf8");
+  for (const m of row.matchAll(/<img src="\/logos\/([a-z0-9-]+\.svg)"/g)) {
+    assert.ok(sources.includes(`| ${m[1]} |`), `${m[1]} has a recorded source`);
+    assert.ok(!/<script|on[a-z]+=|javascript:|<foreignObject/i.test(readFileSync(`public/logos/${m[1]}`, "utf8")), `${m[1]} is a plain image`);
+  }
+  assert.equal([...row.matchAll(/<a /g)].length, 5);
   assert.ok(!/partner|sponsor|official partner|integrated with/i.test(row));
   for (const m of row.matchAll(/href="([^"]+)"/g)) assert.match(m[1], /^https:\/\//);
   assert.match(row, /Listings checked \d{1,2} [A-Z][a-z]{2} 20\d\d/);

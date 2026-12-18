@@ -37,8 +37,9 @@ test("watchedListed: finds watched feeds on Coinbase's nav list case-insensitive
 test("homepage listings: every name on the homepage row has a live check, and the checks read the right shape", async () => {
   const { HOMEPAGE_LISTINGS } = await import("../scripts/weekly-verify.ts");
   const html = (await import("node:fs")).readFileSync("public/index.html", "utf8");
-  const row = html.slice(html.indexOf('<p class="listed"'), html.indexOf("</p>", html.indexOf('<p class="listed"')));
-  const names = [...row.matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map((m) => m[1]);
+  const row = html.slice(html.indexOf('<div class="listed"'), html.indexOf("</div>", html.indexOf('<div class="listed"')));
+  // each link's accessible name: its aria-label, else its visible text
+  const names = [...row.matchAll(/<a ([^>]*)>(.*?)<\/a>/g)].map((m) => /aria-label="([^"]+)"/.exec(m[1])?.[1] ?? m[2].replace(/<[^>]+>/g, "").trim());
   assert.deepEqual(names.sort(), HOMEPAGE_LISTINGS.map((l) => l.name).sort(), "homepage row and weekly check list the same places");
   const by = Object.fromEntries(HOMEPAGE_LISTINGS.map((l) => [l.name, l.live]));
   assert.equal(by["Bankr Skills"]("---\nname: keldrin\ndescription: x"), true);
