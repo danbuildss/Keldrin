@@ -608,6 +608,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       const ckc = await toContract(ck[1]);
       if (!ckc) return send(res, 400, await badAddress(db, ck[1], p));
       const out = await assetCheck(db, ckc);
+      if (out.server_timing) res.setHeader("server-timing", out.server_timing);
       return send(res, out.status, out.status === 200 ? withMeta(out.body as Json) : (out.body as Json), undefined, "no-store");
     }
     const dm = p.match(/^\/v1\/assets\/([^/]+)\/dex$/);

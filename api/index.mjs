@@ -64717,36 +64717,37 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
   if (!asset) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
   const nowSec = Math.floor(now.getTime() / 1e3);
   const market = marketNow(nowSec);
+  const dexP = (async () => {
+    try {
+      const d = (await readDex(db2, contract)).body;
+      const mn = d?.data?.main;
+      return mn && mn.price_usd ? { price_usd: mn.price_usd, venue: mn.venue, pool: mn.pool, quote: mn.quote, depth_2pct_usd: mn.depth_2pct_usd, thin_market: mn.thin_market ?? null, block: d.data.block, nav_premium_pct: null } : { price_usd: null, nav_premium_pct: null, unavailable_reason: d?.data?.unavailable_reason ?? "no_verified_pools" };
+    } catch {
+      return { price_usd: null, nav_premium_pct: null, unavailable_reason: "rpc_unavailable" };
+    }
+  })();
   const feed = (await db2.query("SELECT feed_address, decimals FROM nav_feeds WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY discovered_at DESC LIMIT 1", [CHAIN_ID, contract])).rows[0];
-  let dex = { price_usd: null, nav_premium_pct: null, unavailable_reason: "no_verified_pools" };
-  try {
-    const d = (await readDex(db2, contract)).body;
-    const mn = d?.data?.main;
-    dex = mn && mn.price_usd ? { price_usd: mn.price_usd, venue: mn.venue, pool: mn.pool, quote: mn.quote, depth_2pct_usd: mn.depth_2pct_usd, thin_market: mn.thin_market ?? null, block: d.data.block, nav_premium_pct: null } : { price_usd: null, nav_premium_pct: null, unavailable_reason: d?.data?.unavailable_reason ?? "no_verified_pools" };
-  } catch {
-    dex = { price_usd: null, nav_premium_pct: null, unavailable_reason: "rpc_unavailable" };
-  }
-  const base = { token: asset.contract_address, symbol: asset.symbol, market, dex };
-  if (!feed) return { status: 200, body: { data: { ...base, feed: null, nav: null, nav_unavailable_reason: "no_nav_feed", staleness: { state: "unknown", threshold_s: null } } } };
+  const out = async (data) => ({ status: 200, body: { data: { token: asset.contract_address, symbol: asset.symbol, market, dex: await dexP, ...data } } });
+  if (!feed) return out({ feed: null, nav: null, nav_unavailable_reason: "no_nav_feed", staleness: { state: "unknown", threshold_s: null } });
   const rev = (await db2.query(
     "SELECT verdict, detail, checked_at::text AS checked_at FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
     [CHAIN_ID, feed.feed_address]
   )).rows[0];
   const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail) : rev?.detail;
   const revStale = !!rev && !(nowSec - Date.parse(String(rev.checked_at)) / 1e3 <= NAV_REVIEW_MAX_AGE_S);
-  if (rev && rev.verdict === "CONFIRMED" && revStale) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_review_stale", staleness: { state: "unknown", threshold_s: null } } } };
-  if (!rev || rev.verdict !== "CONFIRMED") return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_not_verified", staleness: { state: "unknown", threshold_s: null } } } };
+  if (rev && rev.verdict === "CONFIRMED" && revStale) return out({ feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_review_stale", staleness: { state: "unknown", threshold_s: null } });
+  if (!rev || rev.verdict !== "CONFIRMED") return out({ feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_not_verified", staleness: { state: "unknown", threshold_s: null } });
   const p99 = detail?.stats?.p99_in_session_gap_s ?? null;
   let round2;
   try {
     round2 = await readRound(feed.feed_address);
   } catch (e2) {
     const reason = e2.message === "rpc_result_invalid" ? "rpc_result_invalid" : "rpc_unavailable";
-    return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: reason, staleness: { state: "unknown", threshold_s: null } } } };
+    return out({ feed: feed.feed_address, nav: null, nav_unavailable_reason: reason, staleness: { state: "unknown", threshold_s: null } });
   }
   if (BigInt(round2.answer_raw) <= 0n || round2.updated_unix <= 0 || round2.updated_unix > nowSec + 60) {
     cache2.delete(feed.feed_address);
-    return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "rpc_result_invalid", staleness: { state: "unknown", threshold_s: null } } } };
+    return out({ feed: feed.feed_address, nav: null, nav_unavailable_reason: "rpc_result_invalid", staleness: { state: "unknown", threshold_s: null } });
   }
   const id = BigInt(round2.round_id);
   const livePhase = Number(id >> 64n);
@@ -64755,9 +64756,10 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
     "SELECT (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals AND proxy_decimals = $4) AS ok FROM nav_phases WHERE chain_id=$1 AND feed_address=$2 AND phase_id=$3 ORDER BY observed_block DESC LIMIT 1",
     [CHAIN_ID, feed.feed_address, livePhase, feed.decimals]
   )).rows[0];
-  if (!reviewed || !ph?.ok) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: !reviewed ? "phase_not_reviewed" : "aggregator_decimals_differ_from_proxy", staleness: { state: "unknown", threshold_s: null } } } };
+  if (!reviewed || !ph?.ok) return out({ feed: feed.feed_address, nav: null, nav_unavailable_reason: !reviewed ? "phase_not_reviewed" : "aggregator_decimals_differ_from_proxy", staleness: { state: "unknown", threshold_s: null } });
   const st = classifyStaleness(nowSec, round2.updated_unix, p99);
   const xs = classifyExtendedStaleness(nowSec, round2.updated_unix, detail?.stats?.p99_extended_gap_s, detail?.stats?.max_extended_gap_s ?? null);
+  const dex = await dexP;
   if (dex.price_usd && st.state !== "fresh" && st.state !== "expected_closed") {
     dex.nav_premium_pct = null;
     dex.premium_unavailable_reason = `nav_${st.state}`;
@@ -64772,7 +64774,10 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
     status: 200,
     body: {
       data: {
-        ...base,
+        token: asset.contract_address,
+        symbol: asset.symbol,
+        market,
+        dex,
         feed: feed.feed_address,
         nav: {
           round_id: round2.round_id,
@@ -70084,6 +70089,14 @@ async function coverageMap(db2) {
     return null;
   }
 }
+async function coverageFor(db2, contract) {
+  try {
+    const r = (await db2.query(`${COVERAGE_SQL} WHERE lower(a.contract_address) = lower($2)`, [CHAIN_ID, contract])).rows[0];
+    return r ? coverageOf({ ...r, adoption_ok: null }) : null;
+  } catch {
+    return null;
+  }
+}
 async function coverageRows(db2) {
   const rows = (await db2.query(COVERAGE_SQL, [CHAIN_ID])).rows;
   let adopted = null;
@@ -70166,15 +70179,22 @@ function checkStatus(results, navOk, dexOk) {
   return "all_checks_passed";
 }
 async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex, readSupply = (c) => liveSupply.read(c)) {
+  const started = performance.now();
   const a = (await db2.query(
     `SELECT contract_address, symbol, identity_state, multiplier_wad::text, identity->>'total_supply_raw' AS total_supply_raw, observed_block::text, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at FROM assets WHERE lower(contract_address) = lower($1)`,
     [contract]
   )).rows[0];
   if (!a) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
   const at = now.toISOString();
-  const cal = await calendarHealth(db2, a.contract_address, a.symbol).catch(() => null);
-  const [mc, cov, events] = await Promise.all([marketContext(db2, a.contract_address, now, readRound, readDex), coverageMap(db2).catch(() => null), listEvents(db2, { contract: a.contract_address, snapshot: cal?.snapshot_id ?? null }).catch(() => null)]);
-  const c = cov?.get(a.contract_address.toLowerCase()) ?? null;
+  const timing = {};
+  const timed = (name, p) => {
+    const t0 = performance.now();
+    return p.finally(() => {
+      timing[name] = performance.now() - t0;
+    });
+  };
+  const calEvents = timed("calendar", calendarHealth(db2, a.contract_address, a.symbol).catch(() => null)).then(async (cal2) => ({ cal: cal2, events: await timed("events", listEvents(db2, { contract: a.contract_address, snapshot: cal2?.snapshot_id ?? null })).catch(() => null) }));
+  const [mc, c, { cal, events }] = await Promise.all([timed("market", marketContext(db2, a.contract_address, now, readRound, readDex)), timed("coverage", coverageFor(db2, a.contract_address)), calEvents]);
   const m = mc.status === 200 ? mc.body.data : null;
   const checks = [];
   const reg = { observed_block: a.observed_block, source: "Coinbase token list cross-checked against Base chain state (GET /v1/assets)" };
@@ -70182,7 +70202,7 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
   const tooOld = (t) => !(ageH(t) <= THRESHOLDS.max_record_age_hours);
   checks.push(a.identity_state === "verified" && tooOld(a.updated_at) ? check("identity", "unknown", "identity_stale", a.updated_at, reg, `older than ${THRESHOLDS.max_record_age_hours} h`) : a.identity_state === "verified" ? check("identity", "pass", "identity_verified", a.updated_at, reg) : a.identity_state === "mismatch" ? check("identity", "fail", "identity_mismatch", a.updated_at, reg) : check("identity", "unknown", "identity_not_checked", a.updated_at, reg));
   const supply = a.total_supply_raw;
-  const live = supply === "0" && a.identity_state === "verified" ? await readSupply(a.contract_address).catch(() => null) : null;
+  const live = supply === "0" && a.identity_state === "verified" ? await timed("supply", readSupply(a.contract_address).catch(() => null)) : null;
   const stored = { total_supply_raw: supply, observed_block: a.observed_block };
   checks.push(supply === null || supply === void 0 ? check("issuance", "unknown", "supply_unknown", null) : live && BigInt(live.total_supply_raw) > 0n ? check("issuance", "pass", "issued", at, { total_supply_raw: live.total_supply_raw, observed_block: live.block, read: "live", stored }, "read live: keldrin's stored record still says not issued until its next refresh") : BigInt(supply) > 0n ? check("issuance", "pass", "issued", a.updated_at, stored) : live ? check("issuance", "fail", "registered_not_issued", at, { total_supply_raw: live.total_supply_raw, observed_block: live.block, read: "live", stored }) : check("issuance", "fail", "registered_not_issued", a.updated_at, { ...stored, ...supply === "0" && a.identity_state === "verified" ? { read: "stored", live_read: "unavailable" } : {} }));
   const navOk = !!m?.nav && !!m?.feed;
@@ -70214,8 +70234,10 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
   checks.push(lastApplied && lastApplied.multiplier_after_wad !== a.multiplier_wad ? check("multiplier", "unknown", "multiplier_not_current", a.updated_at, { ...mEv, latest_action_multiplier_after_wad: lastApplied.multiplier_after_wad, latest_action_adjusted_at: lastApplied.adjusted_at }) : check("multiplier", "info", "multiplier_reported", a.updated_at, mEv));
   const by = (r) => checks.filter((x) => x.result === r);
   const status = checkStatus(checks.map((x) => x.result), navOk, dexOk);
+  timing.total = performance.now() - started;
   return {
     status: 200,
+    server_timing: Object.entries(timing).map(([k, v]) => `${k};dur=${v.toFixed(1)}`).join(", "),
     body: {
       data: {
         token: a.contract_address,
@@ -71731,6 +71753,7 @@ async function handleRoute(db2, req, res) {
       const ckc = await toContract(ck[1]);
       if (!ckc) return send(res, 400, await badAddress(db2, ck[1], p));
       const out = await assetCheck(db2, ckc);
+      if (out.server_timing) res.setHeader("server-timing", out.server_timing);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, "no-store");
     }
     const dm = p.match(/^\/v1\/assets\/([^/]+)\/dex$/);

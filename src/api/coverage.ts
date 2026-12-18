@@ -75,6 +75,17 @@ export async function coverageMap(db: PGlite): Promise<Map<string, Coverage> | n
     return null; // callers answer "unknown" with a reason; a coverage failure never takes down /v1/assets
   }
 }
+/** Coverage for one token (speed plan 2026-12-18: Asset Check no longer builds the map for every token). Same SQL and
+ *  rules as coverageMap; launch-platform adoption is not read (adoption_ok null), so `coverage_level` and every `missing`
+ *  reason except onchain_adoption equal the coverageMap entry. null when the token is unknown or coverage is unreadable. */
+export async function coverageFor(db: PGlite, contract: string): Promise<Coverage | null> {
+  try {
+    const r = (await db.query<CoverageRow>(`${COVERAGE_SQL} WHERE lower(a.contract_address) = lower($2)`, [CHAIN_ID, contract])).rows[0];
+    return r ? coverageOf({ ...r, adoption_ok: null }) : null;
+  } catch {
+    return null;
+  }
+}
 async function coverageRows(db: PGlite): Promise<Map<string, Coverage>> {
   const rows = (await db.query<CoverageRow & { k: string }>(COVERAGE_SQL, [CHAIN_ID])).rows;
   let adopted: Set<string> | null = null;
