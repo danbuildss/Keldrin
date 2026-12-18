@@ -180,7 +180,7 @@ test("HTTP: /v1/analytics is served, cached, and listed for agents", async () =>
 
 test("/health and /v1/stats report the robot's own run, not the calendar completion marker (fix 2026-12-07)", async () => {
   const db = await openDb();
-  await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ('r-1','discover','2026-12-06T21:23:00Z','2026-12-06T21:25:00Z','ok','{}'), ('calendar:snap-1','calendar','2026-12-06T21:25:30Z','2026-12-06T21:38:00Z','complete','{}')");
+  await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ('r-1','discover',now() - interval '3 hours',now() - interval '170 minutes','ok','{}'), ('calendar:snap-1','calendar',now() - interval '169 minutes',now() - interval '150 minutes','complete','{}')"); // recent: /health is degraded once the nightly run is over 30 h old (freshness plan 2026-12-18)
   const srv = await serve(db, 0);
   try {
     const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;

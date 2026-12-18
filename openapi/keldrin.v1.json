@@ -25,7 +25,7 @@
     "/health": {
       "get": {
         "operationId": "getHealth",
-        "summary": "Coverage, last run and limitations",
+        "summary": "Coverage, data age (freshness), last run and limitations",
         "responses": {
           "200": {
             "description": "Health",
@@ -50,7 +50,8 @@
             }
           }
         },
-        "security": []
+        "security": [],
+        "description": "status is ok or degraded. degraded_reasons says why: the nightly run did not end ok or is older than 30 h, or the 15-minute issuance watch has run but none ended ok in the last 60 min. freshness.issuance (state ok | stale | not_started, checked_at, age_min), freshness.nightly (finished_at, age_h, outcome) and freshness.nav_history (latest stored Chainlink round, reported only)."
       }
     },
     "/v1/assets": {
@@ -1636,6 +1637,139 @@
           },
           "503": {
             "description": "Status storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/issuance/events": {
+      "get": {
+        "operationId": "getIssuanceEvents",
+        "summary": "New contracts, first supply and supply back to zero, as keldrin detected them",
+        "description": "Every time keldrin saw a tokenized stock appear on Coinbase's list (new_contract), get its first supply onchain (first_supply) or go back to zero supply (supply_to_zero), newest first. Written by the 15-minute issuance watch and the nightly run, each after the full identity check at the same block. detected_at is keldrin's detection time (up to about 15 minutes after the block); observed_block is the Base block the supply was read at; identity_state is the identity check at that block. Facts with provenance, not trading signals. Cached up to about 2 min.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new_contract",
+                "first_supply",
+                "supply_to_zero"
+              ]
+            }
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "identity-verified ticker, e.g. IBITc"
+          },
+          {
+            "name": "contract",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "only events detected after this time"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Issuance events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "chain_id": {
+                            "type": "integer"
+                          },
+                          "contract_address": {
+                            "type": "string"
+                          },
+                          "symbol": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "new_contract",
+                              "first_supply",
+                              "supply_to_zero"
+                            ]
+                          },
+                          "total_supply_raw": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "identity_state": {
+                            "type": "string",
+                            "enum": [
+                              "verified",
+                              "incomplete",
+                              "mismatch"
+                            ]
+                          },
+                          "observed_block": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "issuance_watch",
+                              "discover"
+                            ]
+                          },
+                          "detected_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad parameter"
+          },
+          "503": {
+            "description": "Issuance events cannot be read right now"
           }
         }
       }

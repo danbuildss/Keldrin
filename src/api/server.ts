@@ -1,5 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { inbox } from "./inbox.ts";
+import { freshness } from "./freshness.ts";
+import { issuanceEvents } from "./issuanceEvents.ts";
 import { listNotes, readNote } from "./privateNotes.ts";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { PGlite } from "@electric-sql/pglite";
@@ -107,6 +109,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /agents — agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 13 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
 - GET /contact — contact and partnership form (HTML)
 - GET /v1/status/history — the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, failing, no_recent_run)
+- GET /v1/issuance/events?kind=new_contract|first_supply|supply_to_zero&symbol=|contract=&since=ISO&limit=1..500 — when keldrin saw each tokenized stock appear on Coinbase's list, get its first supply onchain or go back to zero supply, newest first, with the block and detection time. Issuance is checked every 15 minutes (GET /health → freshness.issuance)
 - GET /status — the status history as a page (HTML; data from /v1/status/history)
 - GET /analytics — every public metric with its definition, source, last update and how to verify it (HTML; data from /v1/analytics)
 - GET /roadmap — what keldrin shipped (each with proof), is building, plans next and is exploring; plans are not promises (HTML; data from /roadmap.json)
@@ -305,7 +308,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     if (p === "/mcp") return send(res, 405, err("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), undefined, "no-store");
 
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
 
     if (p === "/v1/events" || p === "/v1/changes") {
       const cp = await contractParam();
@@ -480,6 +483,13 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       return send(res, out.status, out.status === 200 ? withMeta(out.body as Json) : (out.body as Json), undefined, out.status !== 200 ? "no-store" : (out.body as { data?: { x402_payments?: unknown } }).data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
     }
     // status history (T049): every stored status-check run of the last 30 days, failed checks and missed runs
+    // issuance events (freshness plan 2026-12-18): new contracts, first supply, supply back to zero
+    if (p === "/v1/issuance/events") {
+      const cp = await contractParam();
+      if (cp.error) return send(res, cp.error[0], cp.error[1]);
+      const out = await issuanceEvents(db, { contract: cp.contract, kind: url.searchParams.get("kind"), since: url.searchParams.get("since"), limit: url.searchParams.get("limit") });
+      return send(res, out.status, out.body as Json, undefined, out.status === 200 ? "public, max-age=60, s-maxage=120, stale-while-revalidate=300" : "no-store");
+    }
     if (p === "/v1/status/history") {
       const out = await statusHistory(db);
       return send(res, out.status, out.body as Json, undefined, out.status === 200 ? "public, max-age=60, s-maxage=300, stale-while-revalidate=600" : "no-store");
@@ -520,15 +530,18 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
         db.query<{ n: number }>("SELECT count(*)::int n FROM confirmed_records"),
         db.query<Json>("SELECT run_id, kind, started_at, finished_at, head_block::text, outcome, summary FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1" /* the robot's own run record; calendar completion markers are not runs (fix 2026-12-07) */),
       ]);
+      const fr = await freshness(db);
       return send(res, 200, ok({
-        status: run.rows[0]?.outcome === "ok" ? "ok" : "degraded",
+        status: fr.status,
+        degraded_reasons: fr.degraded_reasons,
         chain_id: CHAIN_ID,
         assets: a.rows[0].n,
         assets_identity_verified: a.rows[0].verified,
         records: r.rows[0].n,
         records_confirmed: c.rows[0].n,
         last_run: run.rows[0] ?? null,
-        limitations: ["Data is as fresh as the last research run (daily; see last_run); NAV and DEX values are read live per request.", "Announcements without a multiplier effect are only covered when the issuer record lists them."],
+        freshness: fr.freshness,
+        limitations: ["Issuance (new tokens, first supply) is checked every 15 minutes (see freshness.issuance); identity details and corporate actions refresh in the daily run (see last_run); NAV and DEX values are read live per request.", "Announcements without a multiplier effect are only covered when the issuer record lists them."],
       }));
     }
 

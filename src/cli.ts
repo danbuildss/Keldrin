@@ -8,6 +8,7 @@ import { findChangePoints, gatherEvidence } from "./pipeline/discover.ts";
 import { buildIssuerActionRecord, hashRecord, type IssuerActionRecord } from "./pipeline/records.ts";
 import { hashReconciliation, reconcileAction } from "./pipeline/reconcile.ts";
 import { verifyIdentities } from "./pipeline/registry.ts";
+import { diffIssuance, insertIssuanceEvents, issuanceWatch, loadPrior } from "./pipeline/issuance.ts";
 import { verifyDeclaration, verifyIssuerAction, verifyIssuerAnnouncement, verifyReconciliation } from "./verify/verify.ts";
 import { buildCalendar, mergeIssuerAnnounced, deriveState, type CalendarEntry } from "./pipeline/calendar.ts";
 import { scanLogs } from "./pipeline/indexer.ts";
@@ -51,6 +52,13 @@ async function run() {
   console.log(`registry: ${tokens.length} tokens (${pages.length} pages); scope ${scope.length}`);
 
   const assets = await verifyIdentities(scope, head.number);
+  // issuance events (freshness plan 2026-12-18): the nightly run also logs what the 15-minute watch may have missed,
+  // BEFORE the assets are saved, so a failed insert is found again next time instead of being lost. Never stops the run
+  // (identity and corporate actions matter more): a failure is printed and kept in the summary.
+  let issuanceEvents: number | string = 0;
+  try { issuanceEvents = await insertIssuanceEvents(db, diffIssuance(await loadPrior(db), assets), "discover", runId); }
+  catch (e) { issuanceEvents = `error: ${String((e as Error)?.message ?? e).slice(0, 200)}`; console.error(`issuance events not stored: ${issuanceEvents}`); }
+  console.log(`issuance events: ${issuanceEvents}`);
   for (const a of assets) await upsertAsset(db, a);
   const byState = Object.groupBy(assets, (a) => a.identity_state);
   console.log(`identity: verified ${byState.verified?.length ?? 0}, incomplete ${byState.incomplete?.length ?? 0}, mismatch ${byState.mismatch?.length ?? 0}`);
@@ -93,6 +101,7 @@ async function run() {
     scope: scope.length,
     identity: { verified: byState.verified?.length ?? 0, incomplete: byState.incomplete?.length ?? 0, mismatch: byState.mismatch?.length ?? 0, mismatches: (byState.mismatch ?? []).map((a) => ({ symbol: a.symbol_registry, failed: a.checks.filter((c) => c.result === "fail").map((c) => `${c.name}: ${c.detail ?? ""}`) })) },
     change_points: points.length,
+    issuance_events: issuanceEvents,
     records: results,
     verdicts: Object.fromEntries(Object.entries(Object.groupBy(results, (r) => r.verdict)).map(([k, v]) => [k, v!.length])),
     rpc_calls: rpcCalls,
@@ -567,6 +576,20 @@ async function verifyFile() {
   process.exit(rv.verdict === "CONFIRMED" ? 0 : 1);
 }
 
+/** The 15-minute issuance watch (freshness plan, founder-approved 2026-12-18). Exits 0 when a source was unavailable
+ *  (stored as the run's outcome; /health turns degraded after an hour without an ok run), 1 on a database error. */
+async function issuanceWatchCmd() {
+  const db = await openDb(DB_DIR);
+  try {
+    const s = await issuanceWatch(db, {
+      listTokens, verifyIdentities, upsertAsset, recordSource,
+      headBlock: async () => (await getBlock("latest")).number,
+      readSupplies: async (addrs, block) => (await readMany(addrs.map((address) => ({ address, fn: "totalSupply" as const })), block)) as (bigint | null)[],
+    });
+    console.log(`issuance watch: ${s.outcome}; coinbase ${s.coinbase_tokens}, watched ${s.watched}, unread ${s.supply_unread}, changed ${s.changed.length ? s.changed.join(",") : "none"}${s.events.length ? "; events " + s.events.map((e) => `${e.symbol}:${e.kind}`).join(",") : ""}${s.error ? "; " + s.error : ""}`);
+  } finally { await db.close(); }
+}
+
 const commands: Record<string, () => Promise<void>> = {
   discover: run,
   reconcile: () => reconcileAll(flag("symbols")?.split(",")),
@@ -587,6 +610,7 @@ const commands: Record<string, () => Promise<void>> = {
   "platforms-totals": platformsTotalsCmd,
   "weekly-report": weeklyReportCmd,
   "holders-index": holdersIndexCmd,
+  "issuance-watch": issuanceWatchCmd,
   serve: async () => {
     const db = await openDb(DB_DIR);
     const port = Number(flag("port") ?? 8787);

@@ -64864,7 +64864,7 @@ async function report(db2, token, now = /* @__PURE__ */ new Date(), readRound = 
 // src/api/usage.ts
 var ADDR3 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
-var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]);
+var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]);
 var KNOWN_RE = [
   /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
   /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
@@ -64945,6 +64945,11 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
     return typeof r === "string" ? JSON.parse(r) : r ?? [];
   });
   const us = await usageSummary(db2, 7, false);
+  const iss = await part(async () => (await db2.query(
+    `SELECT symbol, contract_address, kind, total_supply_raw::text AS total_supply_raw, identity_state, observed_block::text AS observed_block, ${ts("detected_at")} AS detected_at
+       FROM issuance_events WHERE detected_at > $1 ORDER BY detected_at DESC, id DESC LIMIT 200`,
+    [new Date(now.getTime() - 48 * 36e5).toISOString()]
+  )).rows);
   const editions = eds.ok ? eds.v.map((r) => {
     let options = [];
     if (r.published_at === null) {
@@ -64985,11 +64990,73 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
         campaigns_reason: cs.ok ? null : cs.reason,
         campaigns_note: "Counts only. Real checks exclude the partner's test calls. Spending, not revenue or customers.",
         usage_7d: us ? { requests_external: us.requests_external, external_clients_approx: us.external_clients_approx, returning_external_clients_approx: us.returning_external_clients_approx, external_mcp_tool_calls: us.external_mcp_tool_calls, external_errors: us.external_errors } : null,
-        usage_reason: us ? null : "usage log unavailable"
+        usage_reason: us ? null : "usage log unavailable",
+        issuance_48h: iss.ok ? iss.v : null,
+        issuance_reason: iss.ok ? null : iss.reason,
+        issuance_note: "Seen by keldrin's 15-minute watch or nightly run, after the full identity check. Re-check numbers at the source on the day before posting."
       },
       meta: { as_of: now.toISOString().replace(/\.\d{3}Z$/, "Z"), private: true }
     }
   };
+}
+
+// src/api/freshness.ts
+var WATCH_MAX_MIN = 60;
+var NIGHTLY_MAX_H = 30;
+async function freshness(db2, now = /* @__PURE__ */ new Date()) {
+  const iso4 = (c) => `to_char(${c} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+  const [nightly, watchLast, watchOk, nav] = await Promise.all([
+    db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1`),
+    db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'issuance_watch' ORDER BY started_at DESC LIMIT 1`),
+    db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'issuance_watch' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1`),
+    // one indexed lookup per feed (nav_rounds_feed_time), not a scan of every round
+    db2.query(`SELECT ${iso4("max(m)")} AS at FROM (SELECT (SELECT max(r.updated_at) FROM nav_rounds r WHERE r.feed_address = f.feed_address) AS m FROM nav_feeds f) x`).catch(() => ({ rows: [{ at: null }] }))
+  ]);
+  const ageMin = (t) => t ? Math.round((now.getTime() - Date.parse(t)) / 6e4) : null;
+  const n2 = nightly.rows[0], wl = watchLast.rows[0], wo = watchOk.rows[0];
+  const reasons = [];
+  const nAge = ageMin(n2?.finished_at);
+  if (!n2) reasons.push("no nightly run stored");
+  else if (n2.outcome !== "ok") reasons.push(`last nightly run ended ${n2.outcome ?? "without an outcome"}`);
+  if (n2 && !(nAge !== null && nAge <= NIGHTLY_MAX_H * 60)) reasons.push(`nightly run older than ${NIGHTLY_MAX_H} h`);
+  const wAge = ageMin(wo?.finished_at);
+  const watchState = !wl ? "not_started" : wAge !== null && wAge <= WATCH_MAX_MIN ? "ok" : "stale";
+  if (watchState === "stale") reasons.push(`issuance not checked for over ${WATCH_MAX_MIN} min (last ok watch: ${wo?.finished_at ?? "none"}; last attempt ${wl.finished_at ?? "unfinished"}, ${wl.outcome ?? "no outcome"})`);
+  return {
+    status: reasons.length ? "degraded" : "ok",
+    degraded_reasons: reasons,
+    freshness: {
+      issuance: { state: watchState, checked_at: wo?.finished_at ?? null, age_min: wAge, last_attempt_outcome: wl?.outcome ?? null, every_min: 15, degraded_after_min: WATCH_MAX_MIN },
+      nightly: { finished_at: n2?.finished_at ?? null, age_h: nAge === null ? null : Math.round(nAge / 6) / 10, outcome: n2?.outcome ?? null, degraded_after_h: NIGHTLY_MAX_H },
+      nav_history: { latest_round_at: nav.rows[0]?.at ?? null, age_h: ageMin(nav.rows[0]?.at) === null ? null : Math.round(ageMin(nav.rows[0]?.at) / 6) / 10, note: "reported only: Chainlink publishes NAV on its own rhythm; live NAV is read per request (market-context)" }
+    }
+  };
+}
+
+// src/api/issuanceEvents.ts
+var KINDS = ["new_contract", "first_supply", "supply_to_zero"];
+var ISSUANCE_NOTE = "detected_at is when keldrin saw the change (the watch runs every 15 minutes, so it can be up to about 15 minutes after the block). observed_block is the Base block the supply was read at. identity_state is the full identity check at that block: only verified tokens are confirmed to match Coinbase's registry. Facts, not trading signals.";
+async function issuanceEvents(db2, q, now = /* @__PURE__ */ new Date()) {
+  const bad = (code, message3) => ({ status: 400, body: { error: { code, message: message3, hint: "see /openapi.json#/paths/~1v1~1issuance~1events" } } });
+  if (q.kind !== null && !KINDS.includes(q.kind)) return bad("BAD_KIND", "kind must be new_contract, first_supply or supply_to_zero");
+  const since = q.since === null ? null : Date.parse(q.since);
+  if (since !== null && Number.isNaN(since)) return bad("BAD_SINCE", "since must be an ISO 8601 timestamp");
+  const limit = q.limit === null ? 100 : Number(q.limit);
+  if (!(Number.isInteger(limit) && limit >= 1 && limit <= 500)) return bad("BAD_LIMIT", "limit must be an integer 1..500");
+  try {
+    const rows = (await db2.query(
+      `SELECT chain_id, contract_address, symbol, kind, total_supply_raw::text AS total_supply_raw, identity_state, observed_block::text AS observed_block, source,
+              to_char(detected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS detected_at
+       FROM issuance_events
+       WHERE ($1::text IS NULL OR lower(contract_address) = lower($1)) AND ($2::text IS NULL OR kind = $2) AND ($3::timestamptz IS NULL OR detected_at > $3)
+       ORDER BY detected_at DESC, id DESC LIMIT $4`,
+      [q.contract, q.kind, since === null ? null : new Date(since).toISOString(), limit]
+    )).rows;
+    return { status: 200, body: { data: rows, meta: { as_of: now.toISOString(), count: rows.length, limit, note: ISSUANCE_NOTE, ...since !== null ? { since: new Date(since).toISOString() } : {} } } };
+  } catch (e2) {
+    console.error("keldrin issuance events:", e2?.message ?? e2);
+    return { status: 503, body: { error: { code: "ISSUANCE_EVENTS_UNAVAILABLE", message: "issuance events cannot be read right now", hint: "try again shortly; GET /health shows freshness.issuance" } } };
+  }
 }
 
 // src/api/privateNotes.ts
@@ -65061,7 +65128,7 @@ var keldrin_v1_default = {
     "/health": {
       get: {
         operationId: "getHealth",
-        summary: "Coverage, last run and limitations",
+        summary: "Coverage, data age (freshness), last run and limitations",
         responses: {
           "200": {
             description: "Health",
@@ -65086,7 +65153,8 @@ var keldrin_v1_default = {
             }
           }
         },
-        security: []
+        security: [],
+        description: "status is ok or degraded. degraded_reasons says why: the nightly run did not end ok or is older than 30 h, or the 15-minute issuance watch has run but none ended ok in the last 60 min. freshness.issuance (state ok | stale | not_started, checked_at, age_min), freshness.nightly (finished_at, age_h, outcome) and freshness.nav_history (latest stored Chainlink round, reported only)."
       }
     },
     "/v1/assets": {
@@ -66672,6 +66740,139 @@ var keldrin_v1_default = {
           },
           "503": {
             description: "Status storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/issuance/events": {
+      get: {
+        operationId: "getIssuanceEvents",
+        summary: "New contracts, first supply and supply back to zero, as keldrin detected them",
+        description: "Every time keldrin saw a tokenized stock appear on Coinbase's list (new_contract), get its first supply onchain (first_supply) or go back to zero supply (supply_to_zero), newest first. Written by the 15-minute issuance watch and the nightly run, each after the full identity check at the same block. detected_at is keldrin's detection time (up to about 15 minutes after the block); observed_block is the Base block the supply was read at; identity_state is the identity check at that block. Facts with provenance, not trading signals. Cached up to about 2 min.",
+        security: [],
+        parameters: [
+          {
+            name: "kind",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "new_contract",
+                "first_supply",
+                "supply_to_zero"
+              ]
+            }
+          },
+          {
+            name: "symbol",
+            in: "query",
+            schema: {
+              type: "string"
+            },
+            description: "identity-verified ticker, e.g. IBITc"
+          },
+          {
+            name: "contract",
+            in: "query",
+            schema: {
+              type: "string",
+              pattern: "^0x[0-9a-fA-F]{40}$"
+            }
+          },
+          {
+            name: "since",
+            in: "query",
+            schema: {
+              type: "string",
+              format: "date-time"
+            },
+            description: "only events detected after this time"
+          },
+          {
+            name: "limit",
+            in: "query",
+            schema: {
+              type: "integer",
+              minimum: 1,
+              maximum: 500,
+              default: 100
+            }
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Issuance events",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          chain_id: {
+                            type: "integer"
+                          },
+                          contract_address: {
+                            type: "string"
+                          },
+                          symbol: {
+                            type: "string"
+                          },
+                          kind: {
+                            type: "string",
+                            enum: [
+                              "new_contract",
+                              "first_supply",
+                              "supply_to_zero"
+                            ]
+                          },
+                          total_supply_raw: {
+                            type: [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          identity_state: {
+                            type: "string",
+                            enum: [
+                              "verified",
+                              "incomplete",
+                              "mismatch"
+                            ]
+                          },
+                          observed_block: {
+                            type: "string"
+                          },
+                          source: {
+                            type: "string",
+                            enum: [
+                              "issuance_watch",
+                              "discover"
+                            ]
+                          },
+                          detected_at: {
+                            type: "string",
+                            format: "date-time"
+                          }
+                        }
+                      }
+                    },
+                    meta: {
+                      type: "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Bad parameter"
+          },
+          "503": {
+            description: "Issuance events cannot be read right now"
           }
         }
       }
@@ -69670,6 +69871,30 @@ async function coverageRows(db2) {
 var PACKAGE_VERSION = "0.7.4";
 
 // src/api/assetCheck.ts
+var supplyCache = /* @__PURE__ */ new Map();
+var rpcCall = async (method, params) => {
+  const r = await fetch(PUBLIC_RPC_URL, { method: "POST", signal: AbortSignal.timeout(3e3), headers: { "content-type": "application/json", "user-agent": "Keldrin-API/0.4" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const j = await r.json();
+  if (typeof j.result !== "string" || !/^0x[0-9a-fA-F]*$/.test(j.result)) throw new Error("rpc_unavailable");
+  return j.result;
+};
+var liveSupply = {
+  read: async (contract) => {
+    const k = contract.toLowerCase();
+    const hit = supplyCache.get(k);
+    if (hit && Date.now() - hit.at < 3e4) return hit.value;
+    try {
+      const block = await rpcCall("eth_blockNumber", []);
+      const raw = await rpcCall("eth_call", [{ to: contract, data: "0x18160ddd" }, block]);
+      if (raw.length !== 66) return null;
+      const value = { total_supply_raw: BigInt(raw).toString(), block: BigInt(block).toString() };
+      supplyCache.set(k, { at: Date.now(), value });
+      return value;
+    } catch {
+      return null;
+    }
+  }
+};
 var THRESHOLDS = { nav_dex_gap_review_pct: 2, corporate_action_window_days: 7, max_record_age_hours: 72 };
 var CODES = {
   identity_verified: "Contract, symbol, decimals and multiplier match Coinbase's registry and the chain",
@@ -69712,7 +69937,7 @@ function checkStatus(results, navOk, dexOk) {
   if (results.includes("review")) return "review_required";
   return "all_checks_passed";
 }
-async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
+async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex, readSupply = (c) => liveSupply.read(c)) {
   const a = (await db2.query(
     `SELECT contract_address, symbol, identity_state, multiplier_wad::text, identity->>'total_supply_raw' AS total_supply_raw, observed_block::text, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at FROM assets WHERE lower(contract_address) = lower($1)`,
     [contract]
@@ -69729,7 +69954,9 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
   const tooOld = (t) => !(ageH(t) <= THRESHOLDS.max_record_age_hours);
   checks.push(a.identity_state === "verified" && tooOld(a.updated_at) ? check("identity", "unknown", "identity_stale", a.updated_at, reg, `older than ${THRESHOLDS.max_record_age_hours} h`) : a.identity_state === "verified" ? check("identity", "pass", "identity_verified", a.updated_at, reg) : a.identity_state === "mismatch" ? check("identity", "fail", "identity_mismatch", a.updated_at, reg) : check("identity", "unknown", "identity_not_checked", a.updated_at, reg));
   const supply = a.total_supply_raw;
-  checks.push(supply === null || supply === void 0 ? check("issuance", "unknown", "supply_unknown", null) : BigInt(supply) > 0n ? check("issuance", "pass", "issued", a.updated_at, { total_supply_raw: supply, observed_block: a.observed_block }) : check("issuance", "fail", "registered_not_issued", a.updated_at, { total_supply_raw: supply, observed_block: a.observed_block }));
+  const live = supply === "0" && a.identity_state === "verified" ? await readSupply(a.contract_address).catch(() => null) : null;
+  const stored = { total_supply_raw: supply, observed_block: a.observed_block };
+  checks.push(supply === null || supply === void 0 ? check("issuance", "unknown", "supply_unknown", null) : live && BigInt(live.total_supply_raw) > 0n ? check("issuance", "pass", "issued", at, { total_supply_raw: live.total_supply_raw, observed_block: live.block, read: "live", stored }, "read live: keldrin's stored record still says not issued until its next refresh") : BigInt(supply) > 0n ? check("issuance", "pass", "issued", a.updated_at, stored) : live ? check("issuance", "fail", "registered_not_issued", at, { total_supply_raw: live.total_supply_raw, observed_block: live.block, read: "live", stored }) : check("issuance", "fail", "registered_not_issued", a.updated_at, { ...stored, ...supply === "0" && a.identity_state === "verified" ? { read: "stored", live_read: "unavailable" } : {} }));
   const navOk = !!m?.nav && !!m?.feed;
   checks.push(navOk ? check("nav_feed", "pass", "nav_feed_verified", m.nav.read_at ?? at, { feed: m.feed, round_id: m.nav.round_id, phase_id: m.nav.phase_id }) : check("nav_feed", "unknown", "no_nav_feed", at, null, String(m?.nav_unavailable_reason ?? c?.missing?.nav_history ?? "no_nav_feed")));
   const st = m?.staleness?.state;
@@ -70798,6 +71025,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /agents \u2014 agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 13 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
 - GET /contact \u2014 contact and partnership form (HTML)
 - GET /v1/status/history \u2014 the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, failing, no_recent_run)
+- GET /v1/issuance/events?kind=new_contract|first_supply|supply_to_zero&symbol=|contract=&since=ISO&limit=1..500 \u2014 when keldrin saw each tokenized stock appear on Coinbase's list, get its first supply onchain or go back to zero supply, newest first, with the block and detection time. Issuance is checked every 15 minutes (GET /health \u2192 freshness.issuance)
 - GET /status \u2014 the status history as a page (HTML; data from /v1/status/history)
 - GET /analytics \u2014 every public metric with its definition, source, last update and how to verify it (HTML; data from /v1/analytics)
 - GET /roadmap \u2014 what keldrin shipped (each with proof), is building, plans next and is exploring; plans are not promises (HTML; data from /roadmap.json)
@@ -70990,7 +71218,7 @@ async function handleRoute(db2, req, res) {
       return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");
     }
     if (p === "/mcp") return send(res, 405, err3("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const cp = await contractParam();
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
@@ -71155,6 +71383,12 @@ async function handleRoute(db2, req, res) {
       const out = await stats(db2);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, out.status !== 200 ? "no-store" : out.body.data?.x402_payments ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "public, max-age=30, s-maxage=60");
     }
+    if (p === "/v1/issuance/events") {
+      const cp = await contractParam();
+      if (cp.error) return send(res, cp.error[0], cp.error[1]);
+      const out = await issuanceEvents(db2, { contract: cp.contract, kind: url3.searchParams.get("kind"), since: url3.searchParams.get("since"), limit: url3.searchParams.get("limit") });
+      return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=120, stale-while-revalidate=300" : "no-store");
+    }
     if (p === "/v1/status/history") {
       const out = await statusHistory(db2);
       return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=300, stale-while-revalidate=600" : "no-store");
@@ -71198,15 +71432,18 @@ async function handleRoute(db2, req, res) {
           /* the robot's own run record; calendar completion markers are not runs (fix 2026-12-07) */
         )
       ]);
+      const fr = await freshness(db2);
       return send(res, 200, ok({
-        status: run.rows[0]?.outcome === "ok" ? "ok" : "degraded",
+        status: fr.status,
+        degraded_reasons: fr.degraded_reasons,
         chain_id: CHAIN_ID,
         assets: a.rows[0].n,
         assets_identity_verified: a.rows[0].verified,
         records: r.rows[0].n,
         records_confirmed: c.rows[0].n,
         last_run: run.rows[0] ?? null,
-        limitations: ["Data is as fresh as the last research run (daily; see last_run); NAV and DEX values are read live per request.", "Announcements without a multiplier effect are only covered when the issuer record lists them."]
+        freshness: fr.freshness,
+        limitations: ["Issuance (new tokens, first supply) is checked every 15 minutes (see freshness.issuance); identity details and corporate actions refresh in the daily run (see last_run); NAV and DEX values are read live per request.", "Announcements without a multiplier effect are only covered when the issuer record lists them."]
       }));
     }
     if (p === "/v1/calendar") {

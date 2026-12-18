@@ -1,0 +1,36 @@
+name: keldrin issuance watch
+# Freshness plan (founder-approved 2026-12-18). Every 15 minutes: read Coinbase's tokenized-stock list and, in one
+# batched onchain read, totalSupply of every token keldrin holds as not issued (plus any new contract). Only when
+# something changed does it run the nightly robot's full identity check on those tokens and save them, logging each
+# change in keldrin.issuance_events (GET /v1/issuance/events). Uses the research robot's writer login (supabase/006,
+# 040). Started by cron-job.org through workflow_dispatch, like the research run and the status check; the watchdog
+# and the status check alarm when it stops (/health freshness.issuance). A source outage is stored as the run's
+# outcome (exit 0); a database error fails the run, which emails the owner.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: issuance-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    # same switch and environment (secrets) as the research run
+    if: vars.RESEARCH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: keldrin-research
+    timeout-minutes: 8
+    steps:
+      # Actions pinned to the commits their tags pointed to on 2026-11-27 (git ls-remote), as in research.yml.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - run: npm ci --omit=dev --ignore-scripts # before any secret is in the environment
+      - name: Issuance watch (writer role)
+        run: node src/cli.ts issuance-watch --db=pg
+        env:
+          BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
+          BASE_RPC_BEARER: ${{ secrets.BASE_RPC_BEARER }}
+          KELDRIN_WRITER_URL: ${{ secrets.KELDRIN_WRITER_URL }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}

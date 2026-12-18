@@ -2,7 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb, upsertAsset } from "../src/db/db.ts";
-import { assetCheck, CODES, THRESHOLDS } from "../src/api/assetCheck.ts";
+import { assetCheck, CODES, THRESHOLDS, liveSupply } from "../src/api/assetCheck.ts";
+
+// hermetic: the live supply re-read (freshness plan 2026-12-18) answers "unavailable" here; test/issuance.test.ts covers it
+liveSupply.read = async () => null;
 import { handleMcp } from "../src/api/mcp.ts";
 
 const A = "0xb2000000000000000000002d0ba3164cc74f58b7";

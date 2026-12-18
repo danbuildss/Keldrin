@@ -49,7 +49,11 @@ await check("api freshness", async () => {
   // the robot-outage alert (verification integrity review, 2026-12-07): /health's last_run is the robot's discovery run
   // (identity + corporate actions + their independent re-check); if it is skipped, this fails within 30 h
   must(age < MAX_RUN_AGE_H, `ROBOT OUTAGE: discovery (identity, corporate actions and their independent re-check) last ran ${age.toFixed(1)} h ago; Asset Check reads identity unknown after 72 h`);
-  return `last run ${age.toFixed(1)} h ago, ${d.records_confirmed} confirmed records`;
+  // freshness plan (2026-12-18): /health is degraded when issuance has not been checked for over an hour; that must
+  // reach a person, not sit behind an "ok" (16 Dec: ETF supply shown late for ~8 h). After the robot checks above, so a
+  // nightly outage keeps its own, more specific message.
+  must(d.status === "ok", `DATA STALE: /health is ${d.status}: ${(d.degraded_reasons ?? []).join("; ") || "no reason given"}`);
+  return `last run ${age.toFixed(1)} h ago, issuance ${d.freshness?.issuance?.state ?? "?"}${d.freshness?.issuance?.age_min != null ? ` (${d.freshness.issuance.age_min} min)` : ""}, ${d.records_confirmed} confirmed records`;
 });
 await check("mcp", async () => {
   const r = await get(SITE + "/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });

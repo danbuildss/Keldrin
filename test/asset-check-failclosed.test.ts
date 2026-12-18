@@ -6,7 +6,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { openDb, upsertAsset, insertRecord, insertReview } from "../src/db/db.ts";
-import { assetCheck } from "../src/api/assetCheck.ts";
+import { assetCheck , liveSupply } from "../src/api/assetCheck.ts";
+
+// hermetic: the live supply re-read (freshness plan 2026-12-18) answers "unavailable" here; test/issuance.test.ts covers it
+liveSupply.read = async () => null;
 
 const A = "0xb2000000000000000000002d0ba3164cc74f58b7";
 const FEED = "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2";

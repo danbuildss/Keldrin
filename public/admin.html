@@ -107,12 +107,16 @@ function render(d) {
   const campHtml = camps ? (camps.length ? `<div class="scroll"><table><thead><tr><th>Campaign</th><th>Status</th><th>Open</th><th>Real checks</th><th>Wallets</th><th>Eligible</th><th>Reveals</th><th>Test checks</th></tr></thead><tbody>${camps.map((c) => `<tr><td>${esc(c.title)}<div class="note">${esc(c.campaign)} · ${esc(c.rule)}</div></td><td>${esc(c.status)}</td><td>${esc(short(c.starts_at))} → ${esc(short(c.ends_at))}</td><td>${n(c.checks)}</td><td>${n(c.wallets)}</td><td>${n(c.by_result?.eligible ?? 0)}</td><td>${n(c.reveals)}</td><td>${n(c.test_checks)}</td></tr><tr><td colspan="8" class="note">Answers: ${esc(Object.entries(c.by_result || {}).map(([k, v]) => `${k.replace(/_/g, " ")} ${v}`).join(" · ") || "none yet")}</td></tr>`).join("")}</tbody></table></div><p class="note">${esc(d.campaigns_note)}</p>` : `<p class="note">No campaigns set up.</p>`) : why(d.campaigns_reason);
   const u = d.usage_7d;
   const usageHtml = u ? `<div class="k"><div><b>${n(u.requests_external)}</b>external requests</div><div><b>${n(u.external_clients_approx)}</b>clients (approx.)</div><div><b>${n(u.returning_external_clients_approx)}</b>returning on 2+ days</div><div><b>${n(u.external_mcp_tool_calls)}</b>MCP tool calls</div><div><b>${n(u.external_errors)}</b>server errors (5xx)</div></div><p class="note" style="margin-top:8px">Last 7 days, keldrin's own checks and website excluded. Full view: <a href="/usage">/usage</a>.</p>` : why(d.usage_reason);
+  const iss = d.issuance_48h;
+  const kindLabel = { new_contract: "new on Coinbase's list", first_supply: "first supply onchain", supply_to_zero: "supply back to zero" };
+  const issHtml = iss ? (iss.length ? `<div class="scroll"><table><thead><tr><th>Token</th><th>What happened</th><th>Detected</th><th>Identity</th><th>Block</th></tr></thead><tbody>${iss.map((e) => `<tr><td><a href="/stocks/${encodeURIComponent(e.symbol)}">${esc(e.symbol)}</a></td><td>${esc(kindLabel[e.kind] || e.kind)}</td><td>${esc(day(e.detected_at))}</td><td>${esc(e.identity_state)}</td><td>${esc(e.observed_block)}</td></tr>`).join("")}</tbody></table></div><p class="note">${esc(d.issuance_note)} Full list: <a href="/v1/issuance/events">/v1/issuance/events</a>.</p>` : `<p class="note">No new tokens or first supply in the last 48 hours.</p>`) : why(d.issuance_reason);
   const eds = d.editions;
   const edHtml = eds ? `<div class="scroll"><table><thead><tr><th>Edition</th><th>State</th><th>Title</th></tr></thead><tbody>${eds.map((e) => `<tr><td>${e.public_path ? `<a href="${esc(e.public_path)}">${esc(e.report_id)}</a>` : esc(e.report_id)}</td><td>${e.published ? `published ${esc(short(e.published_at))}` : "draft, waiting for you"}</td><td>${esc(e.title || e.title_options?.[0] || "")}</td></tr>`).join("")}</tbody></table></div>` : why(d.editions_reason);
   document.title = (d.waiting_count ? `(${Number(d.waiting_count)}) ` : "") + "Founder inbox (private) · keldrin";
   out.innerHTML = `<p class="note">As of ${esc(day(d.as_of))}</p>
   <h2>Your to-do (kept by Claude)</h2><div id="todo" class="viewer"><p class="note">Loading…</p></div>
   <h2>Waiting for you (${Number(d.waiting_count) || 0})</h2>${waitingHtml}
+  <h2>New on Base (48 h)</h2>${issHtml}
   <h2>Checks</h2>${statusHtml}
   <h2>Partner campaigns</h2>${campHtml}
   <h2>Usage</h2>${usageHtml}
