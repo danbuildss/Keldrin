@@ -103,3 +103,9 @@
 2026-12-15 — Founder inbox (Claude). The founder did not know two report editions were waiting: the approval step depended on Claude remembering to mention them. Built a private, show-only /admin page that lists what waits for the founder, behind the existing admin key; GitHub login judged not worth a new OAuth app for one person. Campaign totals come from a SECURITY DEFINER counts-only function, so the API login still cannot read campaign rows. Lesson: any step that needs the founder's word needs a place where the founder can see it is waiting.
 
 2026-12-15 — Private notes on /admin (Claude). The founder could not see what was saved in the private repo. Rather than copy private content into the public codebase or the database, /admin reads the private notes live with a read-only key held in Vercel; the public code names neither the repository nor its content. Every draft message has a copy button.
+
+2026-12-18 — Issuance freshness (T111), founder: "Approve freshness plan".
+- Cause: nightly-only refresh; 16 Dec ETF first supply shown ~8 h late; /health only looked at the last run's outcome.
+- Built: issuance watch (15 min), issuance_events, Asset Check live supply re-read, /health freshness + degraded rule, status check/watchdog alarms, inbox section, GET /v1/issuance/events; upsertAsset never goes back to an older block.
+- Verified: tests 407/407; real-data dry run (local DB) 529 tokens, 283 watched, no false changes; live supply reads correct for IBITc/ETHBc.
+- Not verified yet: production run (needs the SQL, merge and the cron-job.org job). Costs: $0.

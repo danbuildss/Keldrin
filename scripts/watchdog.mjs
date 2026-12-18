@@ -3,7 +3,8 @@
 // schedule (watchdog.yml), independent of cron-job.org, and fails, which emails the owner, when:
 //   - the last completely stored status-check run is older than STATUS_MAX_HOURS (two 6-hourly runs missed), or
 //     the status history cannot be read;
-//   - the research robot's last run (from /health) is older than ROBOT_MAX_HOURS or did not end ok.
+//   - the research robot's last run (from /health) is older than ROBOT_MAX_HOURS or did not end ok;
+//   - the 15-minute issuance watch (from /health freshness.issuance) is stale.
 // Read-only, public endpoints, no secrets. Use: node scripts/watchdog.mjs [site]
 export const STATUS_MAX_HOURS = 13;
 export const ROBOT_MAX_HOURS = 30;
@@ -30,6 +31,10 @@ export function judge(history, health, now = Date.now()) {
     if (r.outcome !== "ok") problems.push(`research robot: last run outcome ${r.outcome}`);
     if (!(age <= ROBOT_MAX_HOURS)) problems.push(`research robot stopped: last run ${r.finished_at} is ${age.toFixed(1)} h old (limit ${ROBOT_MAX_HOURS} h)`);
   }
+  // freshness plan (2026-12-18): the 15-minute issuance watch is also started by cron-job.org; once it has run, an
+  // hour without an ok pass is an outage (not_started is not, so the code can ship before its schedule exists)
+  const iss = health?.data?.freshness?.issuance;
+  if (iss?.state === "stale") problems.push(`issuance watch stopped: last ok check ${iss.checked_at ?? "none"} (limit ${iss.degraded_after_min ?? 60} min)`);
   return problems;
 }
 

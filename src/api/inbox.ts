@@ -36,6 +36,10 @@ export async function inbox(db: PGlite, now = new Date()): Promise<{ status: num
     return typeof r === "string" ? JSON.parse(r) : (r ?? []);
   });
   const us = await usageSummary(db as never, 7, false);
+  // freshness plan (2026-12-18): what changed on Base in the last 48 h, so the founder can post first
+  const iss = await part(async () => (await db.query<J>(
+    `SELECT symbol, contract_address, kind, total_supply_raw::text AS total_supply_raw, identity_state, observed_block::text AS observed_block, ${ts("detected_at")} AS detected_at
+       FROM issuance_events WHERE detected_at > $1 ORDER BY detected_at DESC, id DESC LIMIT 200`, [new Date(now.getTime() - 48 * 3_600_000).toISOString()])).rows);
 
   const editions = eds.ok ? eds.v.map((r: J) => {
     let options: string[] = [];
@@ -69,6 +73,9 @@ export async function inbox(db: PGlite, now = new Date()): Promise<{ status: num
         campaigns_note: "Counts only. Real checks exclude the partner's test calls. Spending, not revenue or customers.",
         usage_7d: us ? { requests_external: us.requests_external, external_clients_approx: us.external_clients_approx, returning_external_clients_approx: us.returning_external_clients_approx, external_mcp_tool_calls: us.external_mcp_tool_calls, external_errors: us.external_errors } : null,
         usage_reason: us ? null : "usage log unavailable",
+        issuance_48h: iss.ok ? iss.v : null,
+        issuance_reason: iss.ok ? null : iss.reason,
+        issuance_note: "Seen by keldrin's 15-minute watch or nightly run, after the full identity check. Re-check numbers at the source on the day before posting.",
       },
       meta: { as_of: now.toISOString().replace(/\.\d{3}Z$/, "Z"), private: true },
     },

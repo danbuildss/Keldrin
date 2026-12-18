@@ -1,8 +1,35 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { marketContext, liveLatestRound, type DexReader, type RoundReader } from "./marketContext.ts";
+import { marketContext, liveLatestRound, PUBLIC_RPC_URL, type DexReader, type RoundReader } from "./marketContext.ts";
 import { liveDex } from "./dex.ts";
 import { listEvents } from "./events.ts";
 import { coverageMap, MISSING_REASONS } from "./coverage.ts";
+
+/** totalSupply read live at one block; null when the chain could not be read. */
+export type SupplyReader = (contract: string) => Promise<{ total_supply_raw: string; block: string } | null>;
+const supplyCache = new Map<string, { at: number; value: { total_supply_raw: string; block: string } }>();
+const rpcCall = async (method: string, params: unknown[]) => {
+  const r = await fetch(PUBLIC_RPC_URL, { method: "POST", signal: AbortSignal.timeout(3000), headers: { "content-type": "application/json", "user-agent": "Keldrin-API/0.4" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const j = (await r.json()) as { result?: string };
+  if (typeof j.result !== "string" || !/^0x[0-9a-fA-F]*$/.test(j.result)) throw new Error("rpc_unavailable");
+  return j.result;
+};
+/** Freshness plan (2026-12-18): a token keldrin holds as not issued is re-read live (totalSupply, selector 0x18160ddd),
+ *  so Asset Check cannot say "not issued" for hours after the first supply. Cached 30 s; any failure gives null. */
+export const liveSupply: { read: SupplyReader } = {
+  read: async (contract) => {
+    const k = contract.toLowerCase();
+    const hit = supplyCache.get(k);
+    if (hit && Date.now() - hit.at < 30_000) return hit.value;
+    try {
+      const block = await rpcCall("eth_blockNumber", []);
+      const raw = await rpcCall("eth_call", [{ to: contract, data: "0x18160ddd" }, block]);
+      if (raw.length !== 66) return null;
+      const value = { total_supply_raw: BigInt(raw).toString(), block: BigInt(block).toString() };
+      supplyCache.set(k, { at: Date.now(), value });
+      return value;
+    } catch { return null; }
+  },
+};
 
 // Asset Check (strategy v2 Phase 4, approved 2026-11-29): one call that composes keldrin's existing verified answers
 // into documented checks an app or agent can run before it interacts with a tokenized stock. No new collectors.
@@ -63,7 +90,7 @@ export function checkStatus(results: Result[], navOk: boolean, dexOk: boolean): 
   return "all_checks_passed";
 }
 
-export async function assetCheck(db: PGlite, contract: string, now = new Date(), readRound: RoundReader = liveLatestRound, readDex: DexReader = liveDex): Promise<Out> {
+export async function assetCheck(db: PGlite, contract: string, now = new Date(), readRound: RoundReader = liveLatestRound, readDex: DexReader = liveDex, readSupply: SupplyReader = (c) => liveSupply.read(c)): Promise<Out> {
   const a = (await db.query<{ contract_address: string; symbol: string; identity_state: string; multiplier_wad: string; total_supply_raw: string | null; observed_block: string; updated_at: string | null }>(
     "SELECT contract_address, symbol, identity_state, multiplier_wad::text, identity->>'total_supply_raw' AS total_supply_raw, observed_block::text, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at FROM assets WHERE lower(contract_address) = lower($1)",
     [contract],
@@ -87,9 +114,14 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
     : check("identity", "unknown", "identity_not_checked", a.updated_at, reg));
   // 2. issuance
   const supply = a.total_supply_raw;
+  // stored as not issued: re-read live first (freshness plan 2026-12-18); the stored record is kept as evidence
+  const live = supply === "0" && a.identity_state === "verified" ? await readSupply(a.contract_address).catch(() => null) : null;
+  const stored = { total_supply_raw: supply, observed_block: a.observed_block };
   checks.push(supply === null || supply === undefined ? check("issuance", "unknown", "supply_unknown", null)
-    : BigInt(supply) > 0n ? check("issuance", "pass", "issued", a.updated_at, { total_supply_raw: supply, observed_block: a.observed_block })
-    : check("issuance", "fail", "registered_not_issued", a.updated_at, { total_supply_raw: supply, observed_block: a.observed_block }));
+    : live && BigInt(live.total_supply_raw) > 0n ? check("issuance", "pass", "issued", at, { total_supply_raw: live.total_supply_raw, observed_block: live.block, read: "live", stored }, "read live: keldrin's stored record still says not issued until its next refresh")
+    : BigInt(supply) > 0n ? check("issuance", "pass", "issued", a.updated_at, stored)
+    : live ? check("issuance", "fail", "registered_not_issued", at, { total_supply_raw: live.total_supply_raw, observed_block: live.block, read: "live", stored })
+    : check("issuance", "fail", "registered_not_issued", a.updated_at, { ...stored, ...(supply === "0" && a.identity_state === "verified" ? { read: "stored", live_read: "unavailable" } : {}) }));
   // 3. official NAV feed
   const navOk = !!m?.nav && !!m?.feed;
   checks.push(navOk ? check("nav_feed", "pass", "nav_feed_verified", m!.nav.read_at ?? at, { feed: m!.feed, round_id: m!.nav.round_id, phase_id: m!.nav.phase_id })

@@ -34,12 +34,15 @@ export async function openDb(dataDir?: string): Promise<PGlite> {
   return db;
 }
 
+/** Never goes back in time: a read at an older block (the nightly run reads at its start; the 15-minute issuance watch
+ *  may have saved a newer block meanwhile) leaves the newer row as it is (freshness plan 2026-12-18). */
 export async function upsertAsset(db: PGlite, a: AssetIdentity) {
   await db.query(
     `INSERT INTO assets (chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad, observed_block, identity, updated_at)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now())
      ON CONFLICT (chain_id, contract_address) DO UPDATE SET symbol=EXCLUDED.symbol, name=EXCLUDED.name, isin=EXCLUDED.isin,
-       identity_state=EXCLUDED.identity_state, multiplier_wad=EXCLUDED.multiplier_wad, observed_block=EXCLUDED.observed_block, identity=EXCLUDED.identity, updated_at=now()`,
+       identity_state=EXCLUDED.identity_state, multiplier_wad=EXCLUDED.multiplier_wad, observed_block=EXCLUDED.observed_block, identity=EXCLUDED.identity, updated_at=now()
+     WHERE assets.observed_block <= EXCLUDED.observed_block`,
     [a.chain_id, a.contract_address, a.symbol_onchain ?? a.symbol_registry, a.name, a.isin_onchain ?? a.isin_registry, a.identity_state, a.multiplier_wad, a.observed_block, JSON.stringify(a)],
   );
 }
