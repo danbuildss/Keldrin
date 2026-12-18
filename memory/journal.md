@@ -160,3 +160,7 @@
 - #144 merged and live: Grok check in /admin, homepage listings row with brand logos (official sources only, listed in /logos/SOURCES.md; logos checked for scripts).
 - A push hung then GitHub returned 503 for a few minutes; a retry a minute later went through. Lesson: wrap pushes in a timeout and confirm the PR head sha.
 - Open for Mon/Tue: /build page PR on "ready to post"; Bankr call 22 Dec.
+
+## 2026-12-18 (late)
+- Roadmap v3 (founder "Yes"): Instinct off; keldrin positioned as the data layer others build on, not a competitor to launchpads. Monitoring is next, but only after the founder hears from teams already using keldrin.
+- Lesson: the old roadmap had drifted 9 days behind what shipped; each roadmap PR should add shipped items with their merged PRs.

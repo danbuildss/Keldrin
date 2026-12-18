@@ -54,7 +54,8 @@ test("roadmap.json: schema, proof for every shipped item, commit links only to t
   for (const b of BANNED) assert.doesNotMatch(text, b, String(b));
   // six pillars, six months (Dec to May), live products and every item tied to a pillar
   const pillars = new Set(rm.pillars.map((p: any) => p.id));
-  assert.deepEqual([...pillars], ["intelligence", "stockid", "instinct", "community", "media", "keld"]);
+  // roadmap v3 (founder 2026-12-18): Instinct paused and removed; Verify, Monitor, Requests, Stock ID, Community & Research, $KELD
+  assert.deepEqual([...pillars], ["verify", "monitor", "requests", "stockid", "community", "keld"]);
   assert.deepEqual(rm.months.map((m: any) => m.month), ["Dec 2026", "Jan 2027", "Feb 2027", "Mar 2027", "Apr 2027", "May 2027"]);
   for (const i of [...rm.items, ...rm.live]) assert.ok(pillars.has(i.pillar), `${i.id ?? i.title}: pillar`);
   for (const l of rm.live) assert.ok(l.url === null || /^https:\/\/usekeldrin\.co\//.test(l.url), l.title);
@@ -62,7 +63,7 @@ test("roadmap.json: schema, proof for every shipped item, commit links only to t
   // (shipped items may name the launchpads keldrin reads data from; plans may not name partner venues)
   const plans = JSON.stringify([rm.months, rm.live, rm.items.filter((i: any) => i.column !== "shipped")]);
   for (const b of [/utility/i, /distribution of (tokenized )?stocks/i, /holders? (will )?receive/i, /staking/i, /Clanker/i, /Bankr/i, /Base App/i, /(an|the|its) Instinct token/i]) assert.doesNotMatch(plans, b, String(b));
-  assert.match(plans, /No Instinct token/);
+  assert.doesNotMatch(JSON.stringify(rm), /Instinct/, "Instinct is paused (founder 2026-12-18): not on the public roadmap");
 });
 
 test("roadmap commits exist in this repository's history, and each shipped item is dated by its newest commit", async () => {
@@ -80,6 +81,14 @@ test("roadmap commits exist in this repository's history, and each shipped item 
     if (!shas.length) continue;
     const days = shas.map((sha: string) => { try { return day(sha); } catch { assert.fail(`commit ${sha} not found (${it.id})`); } });
     if (it.column === "shipped" || it.roadmap_item_id) assert.equal(it.date, [...days].sort().at(-1), `${it.id}: date should be its newest commit's date`);
+    // a "Merged PR #N (sha)" label must name the pull request that sha merged (review 2026-12-18 caught #137 pointing at #136's merge)
+    for (const p of (it.proof ?? []).filter((q: any) => q.type === "commit")) {
+      const m = /^Merged PR #(\d+) \(([0-9a-f]{7,40})\)$/.exec(p.label);
+      if (!m) continue;
+      assert.ok(p.url.endsWith(m[2]), `${it.id}: label and link name different commits`);
+      const subject = execFileSync("git", ["log", "-1", "--format=%s", `${m[2]}^{commit}`], { encoding: "utf8" }).trim();
+      if (/^Merge pull request #\d+/.test(subject)) assert.match(subject, new RegExp(`^Merge pull request #${m[1]}\\b`), `${it.id}: ${p.label} merges ${subject}`);
+    }
   }
 });
 
@@ -107,6 +116,8 @@ test("pages: /analytics and /roadmap use the shared menu, read live sources, no 
   assert.match(r, /plans, not promises/);
   assert.match(r, /Nothing listed here yet/);
   assert.match(r, /could not be loaded right now/);
+  assert.doesNotMatch(r, /Instinct/, "Instinct is paused (founder 2026-12-18)");
+  assert.match(r, /You don't need it to use keldrin/);
   const js = pub("site.js");
   for (const href of ["/analytics", "/roadmap", "/status"]) assert.ok(js.includes(`"${href}"`), href);
   for (const u of ["/analytics", "/roadmap"]) assert.match(pub("sitemap.xml"), new RegExp(`usekeldrin\\.co${u}<`));
