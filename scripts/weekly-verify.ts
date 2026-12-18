@@ -42,6 +42,8 @@ export const HOMEPAGE_LISTINGS: { name: string; check: string; live: (body: stri
   { name: "Bankr Skills", check: "https://raw.githubusercontent.com/BankrBot/skills/main/keldrin/SKILL.md", live: (b) => /^name:\s*["']?keldrin["']?\s*$/m.test(b) },
   { name: "Official MCP Registry", check: "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.danbuildss/keldrin&version=latest", live: (b) => { try { return (JSON.parse(b).servers ?? []).some((x: any) => (x.server ?? x).name === "io.github.danbuildss/keldrin" && x._meta?.["io.modelcontextprotocol.registry/official"]?.status === "active"); } catch { return false; } } },
   { name: "npm", check: "https://registry.npmjs.org/keldrin", live: (b) => { try { return typeof JSON.parse(b)["dist-tags"]?.latest === "string"; } catch { return false; } } },
+  { name: "Agentic Market", check: "https://agentic.market/services/usekeldrin-co", live: (b) => b.includes("usekeldrin.co") },
+  { name: "Agent402", check: "https://agent402.tools/api/index?seller=usekeldrin.co", live: (b) => { try { const d = JSON.parse(b); return d.origin === "https://usekeldrin.co" && Number(d.toolCount) > 0; } catch { return false; } } },
 ];
 
 /** Check every homepage listing. A listing that is gone (404, or the endpoint no longer shows it) is `gone`; a read that

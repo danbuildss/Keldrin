@@ -47,4 +47,8 @@ test("homepage listings: every name on the homepage row has a live check, and th
   assert.equal(by["Official MCP Registry"](JSON.stringify({ servers: [{ server: { name: "io.github.danbuildss/keldrin" }, _meta: { "io.modelcontextprotocol.registry/official": { status: "deleted" } } }] })), false);
   assert.equal(by["npm"](JSON.stringify({ "dist-tags": { latest: "0.7.4" } })), true);
   assert.equal(by["npm"]("{}"), false);
+  assert.equal(by["Agentic Market"]("<html>… usekeldrin.co/docs …</html>"), true);
+  assert.equal(by["Agentic Market"]("<html>Service not found</html>"), false);
+  assert.equal(by["Agent402"](JSON.stringify({ origin: "https://usekeldrin.co", toolCount: 37 })), true);
+  assert.equal(by["Agent402"](JSON.stringify({ origin: "https://usekeldrin.co", toolCount: 0 })), false);
 });
