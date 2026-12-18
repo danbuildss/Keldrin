@@ -9,6 +9,7 @@
 // A part that cannot be read is null with a reason; the other parts still answer.
 import type { PGlite } from "@electric-sql/pglite";
 import { hookTitles } from "./research.ts";
+import { episodes } from "./comparisons.ts";
 import { statusHistory } from "./statusHistory.ts";
 import { usageSummary } from "./usage.ts";
 
@@ -36,6 +37,8 @@ export async function inbox(db: PGlite, now = new Date()): Promise<{ status: num
     return typeof r === "string" ? JSON.parse(r) : (r ?? []);
   });
   const us = await usageSummary(db as never, 7, false);
+  // comparison plan (2026-12-18): open disagreements and those that ended in the last 48 h, lasting ones first
+  const cmp = await part(async () => episodes(db, 2, now));
   // freshness plan (2026-12-18): what changed on Base in the last 48 h, so the founder can post first
   const iss = await part(async () => (await db.query<J>(
     `SELECT symbol, contract_address, kind, total_supply_raw::text AS total_supply_raw, identity_state, observed_block::text AS observed_block, ${ts("detected_at")} AS detected_at
@@ -73,6 +76,9 @@ export async function inbox(db: PGlite, now = new Date()): Promise<{ status: num
         campaigns_note: "Counts only. Real checks exclude the partner's test calls. Spending, not revenue or customers.",
         usage_7d: us ? { requests_external: us.requests_external, external_clients_approx: us.external_clients_approx, returning_external_clients_approx: us.returning_external_clients_approx, external_mcp_tool_calls: us.external_mcp_tool_calls, external_errors: us.external_errors } : null,
         usage_reason: us ? null : "usage log unavailable",
+        disagreements_48h: cmp.ok ? cmp.v : null,
+        disagreements_reason: cmp.ok ? null : cmp.reason,
+        disagreements_note: "Where Coinbase's list, the chain, Chainlink and keldrin's own records disagree (checked every 15 minutes). Lasting = over 60 minutes. Check the values at the source before posting; never say a source is wrong, say they disagree.",
         issuance_48h: iss.ok ? iss.v : null,
         issuance_reason: iss.ok ? null : iss.reason,
         issuance_note: "Seen by keldrin's 15-minute watch or nightly run, after the full identity check. Re-check numbers at the source on the day before posting.",

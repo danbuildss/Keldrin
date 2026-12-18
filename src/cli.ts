@@ -9,6 +9,7 @@ import { buildIssuerActionRecord, hashRecord, type IssuerActionRecord } from "./
 import { hashReconciliation, reconcileAction } from "./pipeline/reconcile.ts";
 import { verifyIdentities } from "./pipeline/registry.ts";
 import { diffIssuance, insertIssuanceEvents, issuanceWatch, loadPrior } from "./pipeline/issuance.ts";
+import { compareSources } from "./pipeline/compare.ts";
 import { verifyDeclaration, verifyIssuerAction, verifyIssuerAnnouncement, verifyReconciliation } from "./verify/verify.ts";
 import { buildCalendar, mergeIssuerAnnounced, deriveState, type CalendarEntry } from "./pipeline/calendar.ts";
 import { scanLogs } from "./pipeline/indexer.ts";
@@ -580,13 +581,32 @@ async function verifyFile() {
  *  (stored as the run's outcome; /health turns degraded after an hour without an ok run), 1 on a database error. */
 async function issuanceWatchCmd() {
   const db = await openDb(DB_DIR);
+  // one Coinbase list and one head block per pass, shared by the watch and the comparison (comparison plan 2026-12-18)
+  let listP: ReturnType<typeof listTokens> | null = null, headP: Promise<bigint> | null = null;
+  const list = () => (listP ??= listTokens());
+  const head = () => (headP ??= getBlock("latest").then((b) => b.number));
   try {
     const s = await issuanceWatch(db, {
-      listTokens, verifyIdentities, upsertAsset, recordSource,
-      headBlock: async () => (await getBlock("latest")).number,
+      listTokens: list, headBlock: head, verifyIdentities, upsertAsset, recordSource,
       readSupplies: async (addrs, block) => (await readMany(addrs.map((address) => ({ address, fn: "totalSupply" as const })), block)) as (bigint | null)[],
     });
     console.log(`issuance watch: ${s.outcome}; coinbase ${s.coinbase_tokens}, watched ${s.watched}, unread ${s.supply_unread}, changed ${s.changed.length ? s.changed.join(",") : "none"}${s.events.length ? "; events " + s.events.map((e) => `${e.symbol}:${e.kind}`).join(",") : ""}${s.error ? "; " + s.error : ""}`);
+    // the comparison runs after the watch, so it sees the watch's saves; its outcome is stored on its own runs row.
+    // A comparison failure must not fail the watch: it is stored as a failed comparison run, so /health turns stale
+    // and alarms after an hour; only if even that cannot be stored does the job fail (independent review 2026-12-18)
+    const c = await compareSources(db, {
+      listTokens: list, headBlock: head, verifyIdentities,
+      readRounds: async (feeds, block) => (await readMany(feeds.map((address) => ({ address, fn: "latestRoundData" as const })), block)).map((r) => {
+        const t = r as readonly [bigint, bigint, bigint, bigint, bigint] | null;
+        return t ? { answer: t[1], updated_at: Number(t[3]) } : null;
+      }),
+    }).catch(async (e) => {
+      const msg = String((e as Error)?.message ?? e).slice(0, 300);
+      console.error(`comparison failed: ${msg}`);
+      await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ($1,'comparison',now(),now(),'failed',$2)", [`compare-failed-${Date.now()}`, JSON.stringify({ error: msg })]);
+      return null;
+    });
+    if (c) console.log(`comparison: ${c.outcome}; tokens ${c.tokens}, compared ${c.compared} (nav ${c.nav_compared}), disagree now ${c.disagreements_now}, opened ${c.opened}, ended ${c.ended}, open ${c.open}${c.error ? "; " + c.error : ""}`);
   } finally { await db.close(); }
 }
 

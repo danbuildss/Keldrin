@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { inbox } from "./inbox.ts";
 import { freshness } from "./freshness.ts";
 import { issuanceEvents } from "./issuanceEvents.ts";
+import { comparisons } from "./comparisons.ts";
 import { listNotes, readNote } from "./privateNotes.ts";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { PGlite } from "@electric-sql/pglite";
@@ -110,6 +111,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /contact — contact and partnership form (HTML)
 - GET /v1/status/history — the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, failing, no_recent_run)
 - GET /v1/issuance/events?kind=new_contract|first_supply|supply_to_zero&symbol=|contract=&since=ISO&limit=1..500 — when keldrin saw each tokenized stock appear on Coinbase's list, get its first supply onchain or go back to zero supply, newest first, with the block and detection time. Issuance is checked every 15 minutes (GET /health → freshness.issuance)
+- GET /v1/comparisons?state=open|ended|all&field=supply|multiplier|symbol|decimals|isin|nav|keldrin_issued|keldrin_multiplier&symbol=|contract=&days=1..90 — where Coinbase's list, the Base chain, Chainlink's verified NAV feeds and keldrin's own records disagree, checked every 15 minutes: each disagreement with every source's value, when it opened and ended, and whether it lasted over 60 minutes. Facts about the sources, not a statement that one is wrong
 - GET /status — the status history as a page (HTML; data from /v1/status/history)
 - GET /analytics — every public metric with its definition, source, last update and how to verify it (HTML; data from /v1/analytics)
 - GET /roadmap — what keldrin shipped (each with proof), is building, plans next and is exploring; plans are not promises (HTML; data from /roadmap.json)
@@ -308,7 +310,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     if (p === "/mcp") return send(res, 405, err("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), undefined, "no-store");
 
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/v1/comparisons", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
 
     if (p === "/v1/events" || p === "/v1/changes") {
       const cp = await contractParam();
@@ -488,6 +490,13 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       const cp = await contractParam();
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
       const out = await issuanceEvents(db, { contract: cp.contract, kind: url.searchParams.get("kind"), since: url.searchParams.get("since"), limit: url.searchParams.get("limit") });
+      return send(res, out.status, out.body as Json, undefined, out.status === 200 ? "public, max-age=60, s-maxage=120, stale-while-revalidate=300" : "no-store");
+    }
+    // source comparison log (comparison plan 2026-12-18): Coinbase vs chain vs Chainlink vs keldrin
+    if (p === "/v1/comparisons") {
+      const cp = await contractParam();
+      if (cp.error) return send(res, cp.error[0], cp.error[1]);
+      const out = await comparisons(db, { contract: cp.contract, field: url.searchParams.get("field"), state: url.searchParams.get("state"), days: url.searchParams.get("days") });
       return send(res, out.status, out.body as Json, undefined, out.status === 200 ? "public, max-age=60, s-maxage=120, stale-while-revalidate=300" : "no-store");
     }
     if (p === "/v1/status/history") {

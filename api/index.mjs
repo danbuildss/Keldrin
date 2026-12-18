@@ -63775,6 +63775,75 @@ ${tiles.map(([v, l], i) => `<rect x="${64 + i * 272}" y="436" width="256" height
 }
 var editionCardPng = (p, edition, title) => svgToPng(editionCardSvg(p, edition, title));
 
+// src/pipeline/compare.ts
+var TOLERANCES = {
+  supply: "exact at Coinbase's published precision: its total_supply is a JSON number, so a difference within half a unit of its last published decimal place (half a token for a whole number, whose trailing zeros JSON drops) is not counted",
+  multiplier: "exact: Coinbase's multiplier must equal the onchain WAD / 1e18 (keldrin's identity rule)",
+  nav: "0.5%, compared only when Coinbase's nav_price_updated_at and Chainlink's updatedAt are within 1 hour of each other",
+  lasting_after_min: 60
+};
+
+// src/api/comparisons.ts
+var COMPARISON_NOTE = "keldrin compares Coinbase's tokenized-stock list, the Base chain, Chainlink's verified NAV feeds and its own stored records every 15 minutes. Each item is one disagreement: values from each source when it opened, and when the sources agreed again (ended_at null = still open). lasting = open at least 60 minutes; brief ones are often a source catching up (for example a list snapshot during a mint). A disagreement is a fact about the sources, not a statement that one of them is wrong, and not a trading signal.";
+var FIELDS = ["supply", "multiplier", "symbol", "decimals", "isin", "nav", "keldrin_issued", "keldrin_multiplier"];
+async function episodes(db2, days, now = /* @__PURE__ */ new Date()) {
+  const since = new Date(now.getTime() - days * 864e5).toISOString();
+  const cols = `id::text, contract_address, symbol, field, sources, event, "values", observed_block::text, to_char(detected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS detected_at`;
+  const inWindow = (await db2.query(`SELECT ${cols} FROM source_disagreements WHERE detected_at > $1 ORDER BY id DESC LIMIT 20000`, [since])).rows;
+  const spanning = (await db2.query(
+    `SELECT ${cols} FROM source_disagreements d WHERE d.detected_at <= $1 AND d.event = 'opened'
+        AND d.id = (SELECT max(z.id) FROM source_disagreements z WHERE lower(z.contract_address) = lower(d.contract_address) AND z.field = d.field AND z.detected_at <= $1)`,
+    [since]
+  )).rows;
+  const rows = [...spanning, ...inWindow].sort((x, y) => Number(x.id) - Number(y.id));
+  const open2 = /* @__PURE__ */ new Map();
+  const out = [];
+  for (const r of rows) {
+    const k = `${r.contract_address.toLowerCase()}|${r.field}`;
+    if (r.event === "opened") {
+      const ep = { symbol: r.symbol, contract_address: r.contract_address, field: r.field, sources: r.sources, opened_at: r.detected_at, opened_block: r.observed_block, ended_at: null, ended_block: null, values_at_open: typeof r.values === "string" ? JSON.parse(r.values) : r.values };
+      open2.set(k, ep);
+      out.push(ep);
+    } else {
+      const ep = open2.get(k);
+      if (ep) {
+        ep.ended_at = r.detected_at;
+        ep.ended_block = r.observed_block;
+        open2.delete(k);
+      }
+    }
+  }
+  const nowMs = now.getTime();
+  return out.map((e2) => {
+    const min = Math.round(((e2.ended_at ? Date.parse(e2.ended_at) : nowMs) - Date.parse(e2.opened_at)) / 6e4);
+    return { ...e2, open: e2.ended_at === null, duration_min: min, lasting: min >= TOLERANCES.lasting_after_min };
+  }).filter((e2) => e2.open || Date.parse(e2.ended_at) > Date.parse(since)).sort((a, b) => Number(b.open) - Number(a.open) || Number(b.lasting) - Number(a.lasting) || Date.parse(b.opened_at) - Date.parse(a.opened_at));
+}
+async function comparisons(db2, q, now = /* @__PURE__ */ new Date()) {
+  const bad = (code, message3) => ({ status: 400, body: { error: { code, message: message3, hint: "see /openapi.json#/paths/~1v1~1comparisons" } } });
+  if (q.field !== null && !FIELDS.includes(q.field)) return bad("BAD_FIELD", `field must be one of ${FIELDS.join(", ")}`);
+  if (q.state !== null && !["open", "ended", "all"].includes(q.state)) return bad("BAD_STATE", "state must be open, ended or all");
+  const days = q.days === null ? 30 : Number(q.days);
+  if (!(Number.isInteger(days) && days >= 1 && days <= 90)) return bad("BAD_DAYS", "days must be an integer 1..90");
+  try {
+    const last = (await db2.query(`SELECT to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at, outcome, summary FROM runs WHERE kind = 'comparison' ORDER BY started_at DESC LIMIT 1`)).rows[0];
+    const sum = last ? typeof last.summary === "string" ? JSON.parse(last.summary) : last.summary : null;
+    const items = (await episodes(db2, days, now)).filter((e2) => !q.contract || e2.contract_address.toLowerCase() === q.contract.toLowerCase()).filter((e2) => !q.field || e2.field === q.field).filter((e2) => !q.state || q.state === "all" || (q.state === "open" ? e2.open : !e2.open));
+    return { status: 200, body: { data: items, meta: {
+      as_of: now.toISOString(),
+      count: items.length,
+      days,
+      open_now: items.filter((e2) => e2.open).length,
+      last_comparison: last ? { finished_at: last.at, outcome: last.outcome, tokens: sum?.tokens ?? null, values_compared: sum?.compared ?? null, nav_compared: sum?.nav_compared ?? null } : null,
+      tolerances: TOLERANCES,
+      note: COMPARISON_NOTE
+    } } };
+  } catch (e2) {
+    console.error("keldrin comparisons:", e2?.message ?? e2);
+    return { status: 503, body: { error: { code: "COMPARISONS_UNAVAILABLE", message: "the comparison log cannot be read right now", hint: "try again shortly; GET /health shows freshness.comparison" } } };
+  }
+}
+
 // src/ops/statusRecord.ts
 var RUN_STORED = "run stored";
 
@@ -64864,7 +64933,7 @@ async function report(db2, token, now = /* @__PURE__ */ new Date(), readRound = 
 // src/api/usage.ts
 var ADDR3 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
-var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]);
+var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]);
 var KNOWN_RE = [
   /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
   /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
@@ -64945,6 +65014,7 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
     return typeof r === "string" ? JSON.parse(r) : r ?? [];
   });
   const us = await usageSummary(db2, 7, false);
+  const cmp = await part(async () => episodes(db2, 2, now));
   const iss = await part(async () => (await db2.query(
     `SELECT symbol, contract_address, kind, total_supply_raw::text AS total_supply_raw, identity_state, observed_block::text AS observed_block, ${ts("detected_at")} AS detected_at
        FROM issuance_events WHERE detected_at > $1 ORDER BY detected_at DESC, id DESC LIMIT 200`,
@@ -64991,6 +65061,9 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
         campaigns_note: "Counts only. Real checks exclude the partner's test calls. Spending, not revenue or customers.",
         usage_7d: us ? { requests_external: us.requests_external, external_clients_approx: us.external_clients_approx, returning_external_clients_approx: us.returning_external_clients_approx, external_mcp_tool_calls: us.external_mcp_tool_calls, external_errors: us.external_errors } : null,
         usage_reason: us ? null : "usage log unavailable",
+        disagreements_48h: cmp.ok ? cmp.v : null,
+        disagreements_reason: cmp.ok ? null : cmp.reason,
+        disagreements_note: "Where Coinbase's list, the chain, Chainlink and keldrin's own records disagree (checked every 15 minutes). Lasting = over 60 minutes. Check the values at the source before posting; never say a source is wrong, say they disagree.",
         issuance_48h: iss.ok ? iss.v : null,
         issuance_reason: iss.ok ? null : iss.reason,
         issuance_note: "Seen by keldrin's 15-minute watch or nightly run, after the full identity check. Re-check numbers at the source on the day before posting."
@@ -65005,12 +65078,15 @@ var WATCH_MAX_MIN = 60;
 var NIGHTLY_MAX_H = 30;
 async function freshness(db2, now = /* @__PURE__ */ new Date()) {
   const iso4 = (c) => `to_char(${c} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-  const [nightly, watchLast, watchOk, nav] = await Promise.all([
+  const [nightly, watchLast, watchOk, nav, cmpLast, cmpOk] = await Promise.all([
     db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1`),
     db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'issuance_watch' ORDER BY started_at DESC LIMIT 1`),
     db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'issuance_watch' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1`),
     // one indexed lookup per feed (nav_rounds_feed_time), not a scan of every round
-    db2.query(`SELECT ${iso4("max(m)")} AS at FROM (SELECT (SELECT max(r.updated_at) FROM nav_rounds r WHERE r.feed_address = f.feed_address) AS m FROM nav_feeds f) x`).catch(() => ({ rows: [{ at: null }] }))
+    db2.query(`SELECT ${iso4("max(m)")} AS at FROM (SELECT (SELECT max(r.updated_at) FROM nav_rounds r WHERE r.feed_address = f.feed_address) AS m FROM nav_feeds f) x`).catch(() => ({ rows: [{ at: null }] })),
+    // the source comparison (comparison plan 2026-12-18) runs inside the same 15-minute job
+    db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'comparison' ORDER BY started_at DESC LIMIT 1`),
+    db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'comparison' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1`)
   ]);
   const ageMin = (t) => t ? Math.round((now.getTime() - Date.parse(t)) / 6e4) : null;
   const n2 = nightly.rows[0], wl = watchLast.rows[0], wo = watchOk.rows[0];
@@ -65022,11 +65098,16 @@ async function freshness(db2, now = /* @__PURE__ */ new Date()) {
   const wAge = ageMin(wo?.finished_at);
   const watchState = !wl ? "not_started" : wAge !== null && wAge <= WATCH_MAX_MIN ? "ok" : "stale";
   if (watchState === "stale") reasons.push(`issuance not checked for over ${WATCH_MAX_MIN} min (last ok watch: ${wo?.finished_at ?? "none"}; last attempt ${wl.finished_at ?? "unfinished"}, ${wl.outcome ?? "no outcome"})`);
+  const cl = cmpLast.rows[0], co = cmpOk.rows[0];
+  const cAge = ageMin(co?.finished_at);
+  const cmpState = !cl ? "not_started" : cAge !== null && cAge <= WATCH_MAX_MIN ? "ok" : "stale";
+  if (cmpState === "stale") reasons.push(`sources not compared for over ${WATCH_MAX_MIN} min (last ok comparison: ${co?.finished_at ?? "none"}; last attempt ${cl.finished_at ?? "unfinished"}, ${cl.outcome ?? "no outcome"})`);
   return {
     status: reasons.length ? "degraded" : "ok",
     degraded_reasons: reasons,
     freshness: {
       issuance: { state: watchState, checked_at: wo?.finished_at ?? null, age_min: wAge, last_attempt_outcome: wl?.outcome ?? null, every_min: 15, degraded_after_min: WATCH_MAX_MIN },
+      comparison: { state: cmpState, compared_at: co?.finished_at ?? null, age_min: cAge, last_attempt_outcome: cl?.outcome ?? null, every_min: 15, degraded_after_min: WATCH_MAX_MIN },
       nightly: { finished_at: n2?.finished_at ?? null, age_h: nAge === null ? null : Math.round(nAge / 6) / 10, outcome: n2?.outcome ?? null, degraded_after_h: NIGHTLY_MAX_H },
       nav_history: { latest_round_at: nav.rows[0]?.at ?? null, age_h: ageMin(nav.rows[0]?.at) === null ? null : Math.round(ageMin(nav.rows[0]?.at) / 6) / 10, note: "reported only: Chainlink publishes NAV on its own rhythm; live NAV is read per request (market-context)" }
     }
@@ -65154,7 +65235,7 @@ var keldrin_v1_default = {
           }
         },
         security: [],
-        description: "status is ok or degraded. degraded_reasons says why: the nightly run did not end ok or is older than 30 h, or the 15-minute issuance watch has run but none ended ok in the last 60 min. freshness.issuance (state ok | stale | not_started, checked_at, age_min), freshness.nightly (finished_at, age_h, outcome) and freshness.nav_history (latest stored Chainlink round, reported only)."
+        description: "status is ok or degraded. degraded_reasons says why: the nightly run did not end ok or is older than 30 h, or the 15-minute issuance watch (or the source comparison in the same job) has run but none ended ok in the last 60 min. freshness.issuance (state ok | stale | not_started, checked_at, age_min), freshness.comparison (same shape), freshness.nightly (finished_at, age_h, outcome) and freshness.nav_history (latest stored Chainlink round, reported only)."
       }
     },
     "/v1/assets": {
@@ -66873,6 +66954,153 @@ var keldrin_v1_default = {
           },
           "503": {
             description: "Issuance events cannot be read right now"
+          }
+        }
+      }
+    },
+    "/v1/comparisons": {
+      get: {
+        operationId: "getComparisons",
+        summary: "Where Coinbase's list, the Base chain, Chainlink and keldrin disagree",
+        description: "keldrin compares Coinbase's tokenized-stock list, the Base chain, Chainlink's verified NAV feeds and its own stored records every 15 minutes. Each item is one disagreement episode: the field, which sources, each source's value when it opened (values_at_open), opened_at/opened_block, ended_at/ended_block (null while open), duration_min and lasting (open at least 60 minutes). Fields: supply, multiplier, symbol, decimals, isin (Coinbase vs chain); nav (Coinbase nav_price vs Chainlink latest round, compared only when both updated within 1 hour; 0.5% tolerance); keldrin_issued, keldrin_multiplier (keldrin's stored record vs chain). Open items first, then lasting, then newest. meta.last_comparison says when the last pass ran and how many values it compared; meta.tolerances lists the fixed rules. A disagreement is a fact about the sources, not a statement that one is wrong, and not a trading signal. Cached up to about 2 min.",
+        security: [],
+        parameters: [
+          {
+            name: "state",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "open",
+                "ended",
+                "all"
+              ],
+              default: "all"
+            }
+          },
+          {
+            name: "field",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "supply",
+                "multiplier",
+                "symbol",
+                "decimals",
+                "isin",
+                "nav",
+                "keldrin_issued",
+                "keldrin_multiplier"
+              ]
+            }
+          },
+          {
+            name: "symbol",
+            in: "query",
+            schema: {
+              type: "string"
+            },
+            description: "identity-verified ticker, e.g. NVDAc"
+          },
+          {
+            name: "contract",
+            in: "query",
+            schema: {
+              type: "string",
+              pattern: "^0x[0-9a-fA-F]{40}$"
+            }
+          },
+          {
+            name: "days",
+            in: "query",
+            schema: {
+              type: "integer",
+              minimum: 1,
+              maximum: 90,
+              default: 30
+            },
+            description: "episodes open now or ended within this many days"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Disagreement episodes",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          symbol: {
+                            type: "string"
+                          },
+                          contract_address: {
+                            type: "string"
+                          },
+                          field: {
+                            type: "string"
+                          },
+                          sources: {
+                            type: "string",
+                            enum: [
+                              "coinbase_vs_chain",
+                              "coinbase_vs_chainlink",
+                              "keldrin_vs_chain"
+                            ]
+                          },
+                          opened_at: {
+                            type: "string",
+                            format: "date-time"
+                          },
+                          opened_block: {
+                            type: "string"
+                          },
+                          ended_at: {
+                            type: [
+                              "string",
+                              "null"
+                            ],
+                            format: "date-time"
+                          },
+                          ended_block: {
+                            type: [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          values_at_open: {
+                            type: "object"
+                          },
+                          open: {
+                            type: "boolean"
+                          },
+                          duration_min: {
+                            type: "integer"
+                          },
+                          lasting: {
+                            type: "boolean"
+                          }
+                        }
+                      }
+                    },
+                    meta: {
+                      type: "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Bad parameter"
+          },
+          "503": {
+            description: "The comparison log cannot be read right now"
           }
         }
       }
@@ -71026,6 +71254,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /contact \u2014 contact and partnership form (HTML)
 - GET /v1/status/history \u2014 the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, failing, no_recent_run)
 - GET /v1/issuance/events?kind=new_contract|first_supply|supply_to_zero&symbol=|contract=&since=ISO&limit=1..500 \u2014 when keldrin saw each tokenized stock appear on Coinbase's list, get its first supply onchain or go back to zero supply, newest first, with the block and detection time. Issuance is checked every 15 minutes (GET /health \u2192 freshness.issuance)
+- GET /v1/comparisons?state=open|ended|all&field=supply|multiplier|symbol|decimals|isin|nav|keldrin_issued|keldrin_multiplier&symbol=|contract=&days=1..90 \u2014 where Coinbase's list, the Base chain, Chainlink's verified NAV feeds and keldrin's own records disagree, checked every 15 minutes: each disagreement with every source's value, when it opened and ended, and whether it lasted over 60 minutes. Facts about the sources, not a statement that one is wrong
 - GET /status \u2014 the status history as a page (HTML; data from /v1/status/history)
 - GET /analytics \u2014 every public metric with its definition, source, last update and how to verify it (HTML; data from /v1/analytics)
 - GET /roadmap \u2014 what keldrin shipped (each with proof), is building, plans next and is exploring; plans are not promises (HTML; data from /roadmap.json)
@@ -71218,7 +71447,7 @@ async function handleRoute(db2, req, res) {
       return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");
     }
     if (p === "/mcp") return send(res, 405, err3("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/v1/comparisons", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const cp = await contractParam();
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
@@ -71387,6 +71616,12 @@ async function handleRoute(db2, req, res) {
       const cp = await contractParam();
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
       const out = await issuanceEvents(db2, { contract: cp.contract, kind: url3.searchParams.get("kind"), since: url3.searchParams.get("since"), limit: url3.searchParams.get("limit") });
+      return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=120, stale-while-revalidate=300" : "no-store");
+    }
+    if (p === "/v1/comparisons") {
+      const cp = await contractParam();
+      if (cp.error) return send(res, cp.error[0], cp.error[1]);
+      const out = await comparisons(db2, { contract: cp.contract, field: url3.searchParams.get("field"), state: url3.searchParams.get("state"), days: url3.searchParams.get("days") });
       return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=120, stale-while-revalidate=300" : "no-store");
     }
     if (p === "/v1/status/history") {
