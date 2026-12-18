@@ -63852,7 +63852,13 @@ var HISTORY_WINDOW_DAYS = 30;
 var EXPECTED_EVERY_HOURS = 6;
 var NO_RUN_HOURS = 8;
 var REPO_RUNS = "https://github.com/danbuildss/Keldrin/actions/runs/";
-var METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
+var DETAIL_CUT = 200;
+var EXT = /^unexpectedly stale: [A-Za-z0-9.]{1,20} \(extended hours\)(, [A-Za-z0-9.]{1,20} \(extended hours\))*$/;
+function failedKind(f) {
+  if (f.detail.length >= DETAIL_CUT) return "system";
+  return f.name.toLowerCase() === "no nav feed unexpectedly stale" && EXT.test(f.detail) ? "data_flag" : "system";
+}
+var METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A failed check is a data_flag (not a system failure) only when it is the NAV staleness check and every token it names is stale in US extended hours; summary.percent_system_passed counts runs whose only failures are data flags as passed, percent_all_passed does not. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
 var iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 var hours = (a, b) => Number(((Date.parse(b) - Date.parse(a)) / 36e5).toFixed(1));
 function groupRuns(rows) {
@@ -63872,8 +63878,9 @@ function groupRuns(rows) {
       run_id,
       checked_at: rs.map((r) => r.t).sort()[0],
       all_passed: results.every((r) => r.ok),
+      system_passed: results.every((r) => r.ok || failedKind(r) === "data_flag"),
       checks: results.length,
-      failed: results.filter((r) => !r.ok).map((r) => ({ name: r.name, detail: r.detail })),
+      failed: results.filter((r) => !r.ok).map((r) => ({ name: r.name, detail: r.detail, kind: failedKind(r) })),
       log_url: gh ? REPO_RUNS + gh[1] : null
     });
   }
@@ -63908,11 +63915,12 @@ async function statusHistory(db2, now = /* @__PURE__ */ new Date()) {
     return { status: 503, body: { error: { code: "UNAVAILABLE", message: "status history is unavailable right now; see /health" } } };
   }
   const { runs, partial: partial2 } = groupRuns(rows);
-  if (!runs.length) return { status: 200, body: { data: { state: "not_yet_measured", reason: "no completely stored status-check run in the window", runs: [], gaps: [], partial_runs: partial2, summary: { runs: 0, runs_all_passed: 0, percent_all_passed: null }, ...base } } };
+  if (!runs.length) return { status: 200, body: { data: { state: "not_yet_measured", reason: "no completely stored status-check run in the window", runs: [], gaps: [], partial_runs: partial2, summary: { runs: 0, runs_all_passed: 0, percent_all_passed: null, runs_system_passed: 0, percent_system_passed: null }, ...base } } };
   const last = runs[0];
   const age = hours(last.checked_at, nowIso);
   const passed = runs.filter((r) => r.all_passed).length;
-  const state = age > NO_RUN_HOURS ? "no_recent_run" : last.all_passed ? "all_passed" : "failing";
+  const sysPassed = runs.filter((r) => r.system_passed).length;
+  const state = age > NO_RUN_HOURS ? "no_recent_run" : last.all_passed ? "all_passed" : last.system_passed ? "data_flag" : "failing";
   return {
     status: 200,
     body: {
@@ -63920,7 +63928,7 @@ async function statusHistory(db2, now = /* @__PURE__ */ new Date()) {
         state,
         last_run: last,
         last_run_age_hours: age,
-        summary: { runs: runs.length, runs_all_passed: passed, percent_all_passed: Number((passed / runs.length * 100).toFixed(2)), first_run: runs[runs.length - 1].checked_at, last_run: last.checked_at },
+        summary: { runs: runs.length, runs_all_passed: passed, percent_all_passed: Number((passed / runs.length * 100).toFixed(2)), runs_system_passed: sysPassed, percent_system_passed: Number((sysPassed / runs.length * 100).toFixed(2)), first_run: runs[runs.length - 1].checked_at, last_run: last.checked_at },
         runs,
         gaps: findGaps(runs, nowIso),
         partial_runs: partial2,
@@ -65147,7 +65155,7 @@ async function issuanceEvents(db2, q, now = /* @__PURE__ */ new Date()) {
 
 // src/api/privateNotes.ts
 var NOTE_DIRS = ["founder", "growth", "strategy"];
-var EXT = /\.(md|csv)$/i;
+var EXT2 = /\.(md|csv)$/i;
 var MAX_BYTES = 4e5;
 var GH = "https://api.github.com";
 function cfg() {
@@ -65163,7 +65171,7 @@ async function listNotes(f = fetch) {
     const r = await f(`${GH}/repos/${c.repo}/git/trees/HEAD?recursive=1`, { headers: headers(c.token), signal: AbortSignal.timeout(8e3) });
     if (!r.ok) return { status: 502, body: { error: { code: "NOTES_UNAVAILABLE", message: `notes repository answered ${r.status}` } } };
     const tree = (await r.json()).tree ?? [];
-    const notes = tree.filter((t) => t.type === "blob" && t.mode !== "120000" && EXT.test(t.path) && NOTE_DIRS.some((d) => t.path.startsWith(d + "/"))).map((t) => ({ path: t.path, dir: t.path.split("/")[0], name: t.path.split("/").pop(), size: t.size ?? 0, date: /(\d{4}-\d{2}-\d{2})/.exec(t.path)?.[1] ?? null })).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.path.localeCompare(b.path));
+    const notes = tree.filter((t) => t.type === "blob" && t.mode !== "120000" && EXT2.test(t.path) && NOTE_DIRS.some((d) => t.path.startsWith(d + "/"))).map((t) => ({ path: t.path, dir: t.path.split("/")[0], name: t.path.split("/").pop(), size: t.size ?? 0, date: /(\d{4}-\d{2}-\d{2})/.exec(t.path)?.[1] ?? null })).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.path.localeCompare(b.path));
     return { status: 200, body: { data: { set_up: true, dirs: NOTE_DIRS, notes } } };
   } catch {
     return { status: 502, body: { error: { code: "NOTES_UNAVAILABLE", message: "notes repository unreachable right now" } } };
@@ -66744,7 +66752,7 @@ var keldrin_v1_default = {
     "/v1/status/history": {
       get: {
         summary: "keldrin's own status-check history, last 30 days (T049)",
-        description: "Every completely stored run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms, data-integrity checks), newest first, from keldrin.status_checks as stored: time, whether every check passed and, for a failed run, each failed check with its detail, plus a link to the public GitHub Actions log. state is all_passed, failing, no_recent_run (last stored run older than 8 hours) or not_yet_measured. gaps lists stretches longer than 8 hours with no stored run; partial_runs counts runs that were not completely stored (not counted). A run fails if any check fails, including data checks, so this is stricter than classic uptime. Cached up to about 5 min.",
+        description: "Every completely stored run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms, data-integrity checks), newest first, from keldrin.status_checks as stored: time, whether every check passed and, for a failed run, each failed check with its detail, plus a link to the public GitHub Actions log. state is all_passed, data_flag (the newest run's only failures are data flags), failing, no_recent_run (last stored run older than 8 hours) or not_yet_measured. gaps lists stretches longer than 8 hours with no stored run; partial_runs counts runs that were not completely stored (not counted). A run fails if any check fails, including data checks, so this is stricter than classic uptime. Each failed check has kind: data_flag only for the NAV staleness check when every token it names is stale in US extended hours, otherwise system; each run has system_passed, and summary has runs_system_passed and percent_system_passed beside the strict percent_all_passed. Cached up to about 5 min.",
         security: [],
         responses: {
           "200": {
@@ -66761,6 +66769,7 @@ var keldrin_v1_default = {
                           type: "string",
                           enum: [
                             "all_passed",
+                            "data_flag",
                             "failing",
                             "no_recent_run",
                             "not_yet_measured"
@@ -71303,7 +71312,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /docs \u2014 human-readable developer documentation (HTML)
 - GET /agents \u2014 agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 13 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
 - GET /contact \u2014 contact and partnership form (HTML)
-- GET /v1/status/history \u2014 the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, failing, no_recent_run)
+- GET /v1/status/history \u2014 the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, data_flag, failing, no_recent_run). A data_flag is an official NAV updating late in US extended hours only; it never counts as passed in the strict score (summary.percent_all_passed), and summary.percent_system_passed shows the score without it
 - GET /v1/issuance/events?kind=new_contract|first_supply|supply_to_zero&symbol=|contract=&since=ISO&limit=1..500 \u2014 when keldrin saw each tokenized stock appear on Coinbase's list, get its first supply onchain or go back to zero supply, newest first, with the block and detection time. Issuance is checked every 15 minutes (GET /health \u2192 freshness.issuance)
 - GET /v1/comparisons?state=open|ended|all&field=supply|multiplier|symbol|decimals|isin|nav|keldrin_issued|keldrin_multiplier&symbol=|contract=&days=1..90 \u2014 where Coinbase's list, the Base chain, Chainlink's verified NAV feeds and keldrin's own records disagree, checked every 15 minutes: each disagreement with every source's value, when it opened and ended, and whether it lasted over 60 minutes. Facts about the sources, not a statement that one is wrong
 - GET /status \u2014 the status history as a page (HTML; data from /v1/status/history)
