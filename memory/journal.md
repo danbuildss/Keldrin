@@ -135,3 +135,8 @@
 - Built /mismatches from GET /v1/comparisons; footer + sitemap + status link (menu kept at 8 links by test).
 - Review: green state now needs a recent comparison with outcome ok; wording "first seen", NAV labelled as a reference, WAD hint, identity fields listed as exact.
 - Verified: full suite 425/418/0/7; live data at phone and desktop width; mocked failed/none/open states.
+
+## 2026-12-18 (night): ETF research + type label
+- Research: no official ETF NAV feed on Base (Coinbase 14 feeds, Chainlink 202 feeds); 0 ETF corporate actions; Coinbase labels 496 common_stock, 12 etf, 21 adr.
+- Built instrument_type on /v1/assets (?type=, counts), Explorer By type, docs/llms/OpenAPI; fills on next nightly run.
+- Review: no bugs; fixed dated docs wording, other-label count, OpenAPI description. Suite 427/420/0/7; browser check at 375 px, no overflow.

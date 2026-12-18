@@ -92,7 +92,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 
 - GET /v1/events?status=predicted|verified_matched|late|confirmed_onchain&contract=0x...&symbol=NVDA — one list of applied and upcoming corporate actions (ticker, event_type, status, confidence, expected_adjustment_date, multiplier_delta, sec_filing_url, quoted_text, onchain_tx)
 - GET /v1/changes?since=2026-11-27T00:00:00Z — events added or changed since a timestamp (poll this)
-- GET /v1/assets — tokens, identity checks, current multiplier (WAD), coverage_level (full | market | identity | unverified | unknown) and capabilities per token (full = verified NAV, risk, market context, corporate actions; DEX where verified pools exist)
+- GET /v1/assets — tokens, identity checks, current multiplier (WAD), coverage_level (full | market | identity | unverified | unknown) and capabilities per token (full = verified NAV, risk, market context, corporate actions; DEX where verified pools exist). ?type=etf|common_stock|adr|unknown filters by instrument_type, Coinbase's own label for what the token represents; meta.instrument_types counts each
 - GET /v1/assets/{contract}/corporate-actions — one token's verified dividends, splits and multiplier changes (multiplier and uiMultiplier before/after in WAD, effective time, announcement txs, evidence links). Balances never change; the multiplier does
 - GET /v1/assets/{contract}/market-context — US exchange session for the underlying now (not venue availability), next open/close, latest Chainlink NAV read live with round id and age, and staleness: fresh | expected_closed | unexpectedly_stale (judged against the feed's own verified update rhythm), plus the main DEX price and its gap vs NAV (withheld when the NAV is stale or its rhythm unknown)
 - GET /v1/assets/{contract}/dex — live DEX price on Base read onchain at one pinned block: main market (deepest verified pool), price per token in USD, estimated 2% depth, every pool with venue/address; Uniswap v3, Aerodrome, Slipstream and plain (no-hook) Uniswap v4 pools, independently re-derived
@@ -570,7 +570,13 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       return send(res, 200, ok(rows.map((r) => ({ ...r.payload, review: r.review })), { count: rows.length, snapshot_as_of: snap.as_of }));
     }
     if (p === "/v1/assets") {
-      const rows = await db.query<Json>("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity->>'total_supply_raw' AS total_supply_raw FROM assets ORDER BY symbol");
+      // ?type= (ETF plan 2026-12-18): Coinbase's own label for the underlying, stored with the registry entry
+      const type = url.searchParams.get("type");
+      if (type !== null && !/^[a-z_]{1,32}$/.test(type)) return send(res, 400, err("BAD_PARAM", "type must be a Coinbase instrument type", "for example type=etf, type=common_stock, type=adr or type=unknown"));
+      const all = await db.query<Json>("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity->>'total_supply_raw' AS total_supply_raw, COALESCE(identity->>'instrument_type', 'unknown') AS instrument_type FROM assets ORDER BY symbol");
+      const types: Record<string, number> = {};
+      for (const r of all.rows) types[r.instrument_type as string] = (types[r.instrument_type as string] ?? 0) + 1;
+      const rows = { rows: type === null ? all.rows : all.rows.filter((r) => r.instrument_type === type) };
       const cov = await coverageMap(db as never);
       const data = rows.rows.map((r) => {
         const c = (cov && cov.get(String(r.contract_address).toLowerCase())) ?? UNKNOWN_COVERAGE;
@@ -584,7 +590,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       for (const d of data) levels[d.coverage_level as string] = (levels[d.coverage_level as string] ?? 0) + 1;
       const supply: Record<string, number> = {};
       for (const d of data) supply[d.supply_state] = (supply[d.supply_state] ?? 0) + 1;
-      return send(res, 200, ok(data, { count: data.length, supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...(cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }), coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read" }));
+      return send(res, 200, ok(data, { count: data.length, ...(type !== null ? { type } : {}), instrument_types: types, instrument_type_note: "Coinbase's own label for what each token represents: common_stock, etf (exchange-traded fund) or adr (a foreign company's US depositary receipt); unknown = not read yet (it is stored with the next nightly registry run). instrument_types counts every tracked token, before any type filter.", supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...(cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }), coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read" }));
     }
     const meta = (body: Json) => ({ ...body, meta: { as_of: new Date().toISOString(), schema_version: SCHEMA_VERSION, ...((body.meta as Json) ?? {}) } });
     if (p === "/v1/market/session") return send(res, 200, meta({ data: marketNow(Math.floor(Date.now() / 1000)) }), undefined, "no-store"); // time-sensitive: never CDN-cached
