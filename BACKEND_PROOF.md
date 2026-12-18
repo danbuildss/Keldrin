@@ -293,3 +293,4 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
 - Change: reads in parallel, one-token coverage, Server-Timing header (step names and ms only). Answers unchanged: a test compares the whole answer as JSON (key order included) with the DEX read delayed; it fails on the old code.
 - Independent review (separate context): no bugs; risk noted: peak DB concurrency per request 3 → 4 on a 3-connection pool.
 - Not proven yet: the production speed after deploy (same bench).
+- 2026-12-18, after merge (#134), same bench: p50 1.26 s, p95 1.41 s, max 2.65 s, 300/300 OK (before: 1.84 / 2.2 / 9.6 s). Target p50 < 0.8 s not met. Server-Timing shows the market step (NAV + DEX reads) is now the slowest (0.7–1.5 s).
