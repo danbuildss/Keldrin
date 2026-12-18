@@ -14,10 +14,24 @@ export const NO_RUN_HOURS = 8;
 const REPO_RUNS = "https://github.com/danbuildss/Keldrin/actions/runs/";
 
 type Row = { run_id: string; name: string; ok: boolean; detail: string; value: string | null; t: string };
-export type Run = { run_id: string; checked_at: string; all_passed: boolean; checks: number; failed: { name: string; detail: string }[]; log_url: string | null };
+export type Failed = { name: string; detail: string; kind: "data_flag" | "system" };
+export type Run = { run_id: string; checked_at: string; all_passed: boolean; system_passed: boolean; checks: number; failed: Failed[]; log_url: string | null };
+
+// Status wording plan (founder-approved 2026-12-18): a failed check is a "data flag" only when it is the NAV staleness
+// check and EVERY token it names is stale in US extended hours (Chainlink publishing slowly outside the main session,
+// while keldrin withholds the NAV/DEX gap). Anything else, including a stale feed in the main session or any extra
+// detail, is a system failure. Narrow on purpose: an unknown wording fails closed to "system".
+const DETAIL_CUT = 200;
+const EXT = /^unexpectedly stale: [A-Za-z0-9.]{1,20} \(extended hours\)(, [A-Za-z0-9.]{1,20} \(extended hours\))*$/;
+export function failedKind(f: { name: string; detail: string }): Failed["kind"] {
+  // status-check.mjs cuts every detail to 200 characters: a cut detail may have lost a main-session token or keldrin's
+  // own reasons after the last "(extended hours)", so it can never be a data flag (independent review, 18 Dec)
+  if (f.detail.length >= DETAIL_CUT) return "system";
+  return f.name.toLowerCase() === "no nav feed unexpectedly stale" && EXT.test(f.detail) ? "data_flag" : "system";
+}
 type Out = { status: number; body: unknown };
 
-const METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
+const METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A failed check is a data_flag (not a system failure) only when it is the NAV staleness check and every token it names is stale in US extended hours; summary.percent_system_passed counts runs whose only failures are data flags as passed, percent_all_passed does not. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
 const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 const hours = (a: string, b: string) => Number(((Date.parse(b) - Date.parse(a)) / 3_600_000).toFixed(1));
 
@@ -39,8 +53,9 @@ export function groupRuns(rows: Row[]): { runs: Run[]; partial: number } {
       run_id,
       checked_at: rs.map((r) => r.t).sort()[0],
       all_passed: results.every((r) => r.ok),
+      system_passed: results.every((r) => r.ok || failedKind(r) === "data_flag"),
       checks: results.length,
-      failed: results.filter((r) => !r.ok).map((r) => ({ name: r.name, detail: r.detail })),
+      failed: results.filter((r) => !r.ok).map((r) => ({ name: r.name, detail: r.detail, kind: failedKind(r) })),
       log_url: gh ? REPO_RUNS + gh[1] : null,
     });
   }
@@ -78,11 +93,12 @@ export async function statusHistory(db: PGlite, now = new Date()): Promise<Out> 
     return { status: 503, body: { error: { code: "UNAVAILABLE", message: "status history is unavailable right now; see /health" } } };
   }
   const { runs, partial } = groupRuns(rows);
-  if (!runs.length) return { status: 200, body: { data: { state: "not_yet_measured", reason: "no completely stored status-check run in the window", runs: [], gaps: [], partial_runs: partial, summary: { runs: 0, runs_all_passed: 0, percent_all_passed: null }, ...base } } };
+  if (!runs.length) return { status: 200, body: { data: { state: "not_yet_measured", reason: "no completely stored status-check run in the window", runs: [], gaps: [], partial_runs: partial, summary: { runs: 0, runs_all_passed: 0, percent_all_passed: null, runs_system_passed: 0, percent_system_passed: null }, ...base } } };
   const last = runs[0];
   const age = hours(last.checked_at, nowIso);
   const passed = runs.filter((r) => r.all_passed).length;
-  const state = age > NO_RUN_HOURS ? "no_recent_run" : last.all_passed ? "all_passed" : "failing";
+  const sysPassed = runs.filter((r) => r.system_passed).length;
+  const state = age > NO_RUN_HOURS ? "no_recent_run" : last.all_passed ? "all_passed" : last.system_passed ? "data_flag" : "failing";
   return {
     status: 200,
     body: {
@@ -90,7 +106,7 @@ export async function statusHistory(db: PGlite, now = new Date()): Promise<Out> 
         state,
         last_run: last,
         last_run_age_hours: age,
-        summary: { runs: runs.length, runs_all_passed: passed, percent_all_passed: Number(((passed / runs.length) * 100).toFixed(2)), first_run: runs[runs.length - 1].checked_at, last_run: last.checked_at },
+        summary: { runs: runs.length, runs_all_passed: passed, percent_all_passed: Number(((passed / runs.length) * 100).toFixed(2)), runs_system_passed: sysPassed, percent_system_passed: Number(((sysPassed / runs.length) * 100).toFixed(2)), first_run: runs[runs.length - 1].checked_at, last_run: last.checked_at },
         runs,
         gaps: findGaps(runs, nowIso),
         partial_runs: partial,

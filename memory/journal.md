@@ -140,3 +140,7 @@
 - Research: no official ETF NAV feed on Base (Coinbase 14 feeds, Chainlink 202 feeds); 0 ETF corporate actions; Coinbase labels 496 common_stock, 12 etf, 21 adr.
 - Built instrument_type on /v1/assets (?type=, counts), Explorer By type, docs/llms/OpenAPI; fills on next nightly run.
 - Review: no bugs; fixed dated docs wording, other-label count, OpenAPI description. Suite 427/420/0/7; browser check at 375 px, no overflow.
+
+## 2026-12-18 (evening): status wording + speed video
+- Re-measured Asset Check live: 150/150 OK, median 0.311 s, p95 0.71 s (vs 1.84 s before) → ~6x. Timer video with synthesized sound approved; founder posts.
+- /status data flags: classification in statusHistory.ts (narrow; cut details fail closed). Review found the cut-detail bug; fixed with a test. Suite 430/423/0/7.

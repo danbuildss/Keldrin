@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { openDb } from "../src/db/db.ts";
 import { serve } from "../src/api/server.ts";
-import { statusHistory, groupRuns, findGaps, NO_RUN_HOURS } from "../src/api/statusHistory.ts";
+import { statusHistory, groupRuns, findGaps, failedKind, NO_RUN_HOURS } from "../src/api/statusHistory.ts";
 import { judge, STATUS_MAX_HOURS, ROBOT_MAX_HOURS } from "../scripts/watchdog.mjs";
 
 const pub = (f: string) => readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8");
@@ -26,7 +26,7 @@ test("groupRuns: only completely stored runs count; failed checks keep their det
   assert.equal(partial, 2);
   assert.deepEqual(runs.map((r) => r.run_id), ["gh-11-1", "gh-10-1"]);
   assert.equal(runs[1].all_passed, false);
-  assert.deepEqual(runs[1].failed, [{ name: "nav stale", detail: "unexpectedly stale: ANTc" }]);
+  assert.deepEqual(runs[1].failed, [{ name: "nav stale", detail: "unexpectedly stale: ANTc", kind: "system" }]);
   assert.equal(runs[1].checks, 2, "the run stored row is not a check");
   assert.equal(runs[0].log_url, "https://github.com/danbuildss/Keldrin/actions/runs/11");
   assert.equal(runs[0].checked_at, "2026-12-14T11:00:10Z");
@@ -82,7 +82,7 @@ test("HTTP: /v1/status/history is served with a short public cache and listed fo
     const root = (await (await fetch(base + "/v1")).json()) as any;
     assert.ok(JSON.stringify(root).includes("/v1/status/history"));
     const openapi = JSON.parse(readFileSync(new URL("../openapi/keldrin.v1.json", import.meta.url), "utf8"));
-    assert.deepEqual(openapi.paths["/v1/status/history"].get.responses["200"].content["application/json"].schema.properties.data.properties.state.enum, ["all_passed", "failing", "no_recent_run", "not_yet_measured"]);
+    assert.deepEqual(openapi.paths["/v1/status/history"].get.responses["200"].content["application/json"].schema.properties.data.properties.state.enum, ["all_passed", "data_flag", "failing", "no_recent_run", "not_yet_measured"]);
   } finally { srv.close(); await db.close(); }
 });
 
@@ -133,4 +133,55 @@ test("watchdog: fails when the status checks or the robot stop, passes when both
   assert.match(wf, /schedule:/);
   assert.doesNotMatch(wf, /secrets\./, "no secrets");
   assert.match(wf, /node scripts\/watchdog\.mjs/);
+});
+
+// Status wording plan (founder-approved 2026-12-18): extended-hours NAV staleness alone is a data flag, never hidden
+test("failedKind: only the NAV staleness check with every token in extended hours is a data flag; anything else is system", () => {
+  const n = "no nav feed unexpectedly stale";
+  assert.equal(failedKind({ name: n, detail: "unexpectedly stale: TSLAc (extended hours)" }), "data_flag");
+  assert.equal(failedKind({ name: "no NAV feed unexpectedly stale", detail: "unexpectedly stale: TSLAc (extended hours), SPCXc (extended hours)" }), "data_flag");
+  assert.equal(failedKind({ name: n, detail: "unexpectedly stale: TSLAc" }), "system", "main-session staleness is a real failure");
+  assert.equal(failedKind({ name: n, detail: "unexpectedly stale: TSLAc (extended hours), NVDAc" }), "system", "one main-session token makes it system");
+  assert.equal(failedKind({ name: n, detail: "unexpectedly stale: TSLAc (extended hours); staleness unreadable" }), "system", "any extra detail fails closed");
+  assert.equal(failedKind({ name: n, detail: "" }), "system");
+  const cut = "unexpectedly stale: " + Array.from({ length: 7 }, (_, i) => `ABCDE${i}c (extended hours)`).join(", ");
+  assert.equal(cut.length, 200, "exactly the cut length, ending in a complete \"(extended hours)\"");
+  assert.equal(failedKind({ name: n, detail: cut.slice(0, 200) }), "system", "a detail cut at 200 characters may hide a real failure");
+  assert.equal(failedKind({ name: n, detail: "unexpectedly stale: " + Array.from({ length: 6 }, (_, i) => `ABCDE${i}c (extended hours)`).join(", ") }), "data_flag", "six tokens fit uncut");
+  assert.equal(failedKind({ name: "api freshness", detail: "unexpectedly stale: TSLAc (extended hours)" }), "system", "other checks never become flags");
+});
+
+test("statusHistory: a run whose only failure is a data flag is state data_flag; strict and system scores both served", async () => {
+  const db = await openDb();
+  try {
+    const rec = async (run: string, name: string, ok: boolean, detail: string) => db.query("SELECT status_check_record($1, 'status', $2, $3, $4, null)", [run, name, ok, detail]);
+    // older run: a real failure; newer run: only the extended-hours flag (stored a second later so order is certain)
+    await rec("gh-1-1", "api freshness", false, "data 30 h old");
+    await db.query("SELECT status_check_record('gh-1-1', 'status', 'run stored', true, '1 results stored', 1)");
+    await db.query("UPDATE status_checks SET checked_at = checked_at - interval '1 hour' WHERE run_id = 'gh-1-1'");
+    await rec("gh-2-1", "no nav feed unexpectedly stale", false, "unexpectedly stale: TSLAc (extended hours)");
+    await db.query("SELECT status_check_record('gh-2-1', 'status', 'run stored', true, '1 results stored', 1)");
+    const d = ((await statusHistory(db, new Date(Date.now() + 60_000))).body as any).data;
+    assert.equal(d.state, "data_flag");
+    assert.equal(d.last_run.system_passed, true);
+    assert.equal(d.last_run.failed[0].kind, "data_flag");
+    assert.equal(d.summary.runs_all_passed, 0, "strict score unchanged: a flagged run did not pass every check");
+    assert.equal(d.summary.runs_system_passed, 1);
+    assert.equal(d.summary.percent_system_passed, 50);
+    assert.equal(d.runs[1].system_passed, false);
+    assert.equal(d.runs[1].failed[0].kind, "system");
+    await rec("gh-3-1", "api freshness", false, "data 30 h old");
+    await rec("gh-3-1", "no nav feed unexpectedly stale", false, "unexpectedly stale: TSLAc (extended hours)");
+    await db.query("SELECT status_check_record('gh-3-1', 'status', 'run stored', true, '2 results stored', 2)");
+    await db.query("UPDATE status_checks SET checked_at = checked_at + interval '1 minute' WHERE run_id = 'gh-3-1'");
+    assert.equal(((await statusHistory(db, new Date(Date.now() + 120_000))).body as any).data.state, "failing", "a flag plus a real failure is failing");
+  } finally { await db.close(); }
+});
+
+test("status page: amber data-flag wording, red kept for failing, both scores shown", () => {
+  const page = readFileSync(new URL("../public/status.html", import.meta.url), "utf8");
+  assert.match(page, /failing: \["A check is failing", "var\(--bad\)"\]/);
+  assert.match(page, /data_flag: \["Working · data flag", "var\(--warn\)"\]/);
+  assert.match(page, /system checks passed in/);
+  assert.match(page, /x\.system_passed \? "flag" : "fail"/);
 });

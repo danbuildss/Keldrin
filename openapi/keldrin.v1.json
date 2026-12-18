@@ -1555,7 +1555,7 @@
     "/v1/status/history": {
       "get": {
         "summary": "keldrin's own status-check history, last 30 days (T049)",
-        "description": "Every completely stored run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms, data-integrity checks), newest first, from keldrin.status_checks as stored: time, whether every check passed and, for a failed run, each failed check with its detail, plus a link to the public GitHub Actions log. state is all_passed, failing, no_recent_run (last stored run older than 8 hours) or not_yet_measured. gaps lists stretches longer than 8 hours with no stored run; partial_runs counts runs that were not completely stored (not counted). A run fails if any check fails, including data checks, so this is stricter than classic uptime. Cached up to about 5 min.",
+        "description": "Every completely stored run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms, data-integrity checks), newest first, from keldrin.status_checks as stored: time, whether every check passed and, for a failed run, each failed check with its detail, plus a link to the public GitHub Actions log. state is all_passed, data_flag (the newest run's only failures are data flags), failing, no_recent_run (last stored run older than 8 hours) or not_yet_measured. gaps lists stretches longer than 8 hours with no stored run; partial_runs counts runs that were not completely stored (not counted). A run fails if any check fails, including data checks, so this is stricter than classic uptime. Each failed check has kind: data_flag only for the NAV staleness check when every token it names is stale in US extended hours, otherwise system; each run has system_passed, and summary has runs_system_passed and percent_system_passed beside the strict percent_all_passed. Cached up to about 5 min.",
         "security": [],
         "responses": {
           "200": {
@@ -1572,6 +1572,7 @@
                           "type": "string",
                           "enum": [
                             "all_passed",
+                            "data_flag",
                             "failing",
                             "no_recent_run",
                             "not_yet_measured"
