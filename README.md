@@ -139,7 +139,16 @@ Live numbers and methodology: [Analytics](https://usekeldrin.co/analytics).
 - X: https://x.com/usekeldrin
 - Telegram: https://t.me/usekeldrin
 
-keldrin has no token. Anything claiming to be a keldrin token is not ours.
+## $KELD
+
+keldrin's token is **$KELD** on Base, launched through Clanker on 8 Dec 2026.
+
+- Official contract: `0xc9aC8ABB30A5b390433DF02f285BB771fb2fCccC`. It is also published at
+  [usekeldrin.co/token](https://usekeldrin.co/token). Any other address is fake: check it character by character.
+- Creator fees help fund keldrin. The data stays free. The token is optional: holding it unlocks nothing, pays
+  nothing and is not a share in keldrin.
+- keldrin will never DM you, ask for a seed phrase or ask you to connect a wallet to claim anything.
+- Facts, not investment advice.
 
 ## Docs
 
