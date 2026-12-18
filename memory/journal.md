@@ -125,3 +125,8 @@
 - Found: x-vercel-id iad1::iad1 on every response; database in Frankfurt (founder screenshot of Supabase settings). The two-query calendar step took ~187 ms every time, ~93 ms per read.
 - Change: vercel.json regions ["fra1"]. Rollback: remove the line.
 - Not verified yet: production timing (bench after merge).
+
+2026-12-18 — Phone check and docs refresh (T115), December plan.
+- Checked: 22 public pages at 375×812 and 360×740 on production; no horizontal scroll anywhere. 24 example URLs in docs/README/skill/llms all answer on production (4 matches were cut-off templates, not examples).
+- Fixed: /docs intro said usekeldrin.co twice (a script overwrote the old address); Explorer next-open shown as raw ISO; stock chart labels rendered at ~4 px on phones (moved out of the SVG). Added the speed note and exposed Server-Timing to browsers.
+- Not changed (founder question): /status says "A check is failing" for an extended-hours NAV staleness flag.

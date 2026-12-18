@@ -304,3 +304,21 @@ test("ticker lookup: NVDAc, nvdac and NVDA work wherever an address does, only f
     await db.close();
   }
 });
+
+// speed plan (2026-12-18): Asset Check reports each step's time in Server-Timing, readable by browser apps (CORS);
+// error answers carry none
+test("asset check route: Server-Timing on a 200 (exposed to browsers), none on 400/404", async () => {
+  const { liveSupply } = await import("../src/api/assetCheck.ts");
+  const keep = liveSupply.read;
+  liveSupply.read = async () => null; // hermetic: no live chain read
+  const { db, srv } = await setup();
+  const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+  try {
+    const ok = await fetch(`${base}/v1/assets/${GOOGL}/check`);
+    assert.equal(ok.status, 200);
+    assert.match(String(ok.headers.get("server-timing")), /(^|, )total;dur=\d+\.\d/);
+    assert.match(String(ok.headers.get("access-control-expose-headers")), /server-timing/);
+    assert.equal((await fetch(`${base}/v1/assets/0x123/check`)).headers.get("server-timing"), null);
+    assert.equal((await fetch(`${base}/v1/assets/0x1111111111111111111111111111111111111111/check`)).headers.get("server-timing"), null);
+  } finally { liveSupply.read = keep; srv.close(); await db.close(); }
+});

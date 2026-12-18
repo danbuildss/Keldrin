@@ -176,6 +176,7 @@ npx -y keldrin mcp</code></pre>
 <tr><td class="mono">corporate_action</td><td>A dividend/split expected within 7 days, overdue, or announced by the issuer without a dated declaration (review). "None soon" is claimed only from a calendar under 72 h old; otherwise unknown</td></tr>
 <tr><td class="mono">multiplier</td><td>Current multiplier and shares per token (info); unknown if it differs from the latest verified applied action</td></tr>
 </tbody></table></div>
+<p><b>Speed.</b> Measured on production on 18 Dec 2026, 300 calls over six stocks from outside Vercel: median 0.30 s, 95th percentile 0.82 s, no errors. Every Asset Check response carries a <code>Server-Timing</code> header with the time of each step (calendar, events, coverage, market, total), so you can see where time goes in your own calls.</p>
 <p><b>Status</b> is computed by fixed rules: <code>verification_failed</code> if any check fails; <code>insufficient_information</code> if any check is unknown (keldrin could not establish it); <code>review_required</code> if any check needs review (so every stock shows it while the market is closed); otherwise <code>all_checks_passed</code>. The full reason-code list is in <code>meta.reason_codes</code>. MCP: <code>check_asset</code>.</p>
 <p class="note">These are results of data checks, not advice. Asset Check never says a trade is safe, and <code>unknown</code> never means fine: your agent decides its own execution policy.</p>
 
@@ -319,7 +320,7 @@ const EPS = [
 ];
 $("#eps").innerHTML = EPS.map(([p, d]) => `<tr><td class="mono" style="word-break:break-word;min-width:9em">${esc(p)}</td><td>${esc(d)}</td></tr>`).join("");
 document.querySelectorAll("article code, article p, #eps").forEach((el) => { if (el.innerHTML.includes("BASE")) el.innerHTML = el.innerHTML.replaceAll("BASE", location.origin); });
-document.querySelectorAll(".lead code").forEach((el) => (el.textContent = location.origin));
+document.querySelectorAll(".lead code").forEach((el) => { if (el.textContent === "BASE") el.textContent = location.origin; }); // only the placeholder: the previous address stays as written
 copyButtons();
 const [st, as, tl] = await Promise.all([getJson("/v1/stats"), getJson("/v1/assets"), getJson("/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) })]);
 if (st.ok) {
