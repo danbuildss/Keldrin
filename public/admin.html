@@ -36,6 +36,7 @@
 </main>
 <script type="module">
 import { W, H, drawDeskCard } from "/cards.js";
+import { grokPrompt, checkGrok } from "/desk-check.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const out = document.getElementById("out"), key = document.getElementById("key");
 try { key.value = sessionStorage.getItem("keldrin_admin") || ""; } catch {}
@@ -161,7 +162,7 @@ const SLOT = { week_ahead: "Week ahead", how_it_works: "How it works", chart: "C
 const STATUS = { draft: "draft", approved: "approved", approved_changed: "numbers changed: approve again", skipped: "skipped", posted: "posted" };
 const REASONS = [["number_wrong", "number looks wrong"], ["not_interesting", "not interesting"], ["wording", "wording is off"], ["already_posted", "already posted"], ["other", "other"]];
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-let desk = null; const pick = {}; // slot -> index of the suggestion shown
+let desk = null; const pick = {}; const grokText = {}; // pasted Grok versions survive a reload of the Desk // slot -> index of the suggestion shown
 const httpsLink = (u) => /^https:\/\/[^\s"<>]+$/.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https:\/\//, ""))}</a>` : esc(u);
 function postCard(it, extra = "") {
   const st = it.status;
@@ -176,7 +177,11 @@ function postCard(it, extra = "") {
     ${changedNote}<div class="post">${esc(shownText)}</div>
     ${it.card ? `<div class="post-card"><canvas width="${W}" height="${H}" data-card="${esc(it.id)}"></canvas><button type="button" class="copy" data-dl="${esc(it.id)}">Download image</button></div>` : ""}
     <div class="note">Sources: ${it.sources.map(httpsLink).join(" · ")} · read ${esc(day(it.as_of))}</div>
-    <div class="acts"><button type="button" class="copy" data-copy="${esc(shownText)}">Copy text</button>${acts}${extra}</div></div>`;
+    <div class="acts"><button type="button" class="copy" data-copy="${esc(shownText)}">Copy text</button><button type="button" class="copy" data-copy="${esc(grokPrompt(shownText))}">Copy for Grok</button>${acts}${extra}</div>
+    <details class="grok"><summary class="note" style="cursor:pointer;margin-top:8px">Check Grok's version</summary>
+      <p class="note">Paste what Grok wrote. keldrin checks that every number, date, ticker and link is exactly the same, nothing was added, and no word keldrin never uses slipped in. The Desk still records keldrin's approved text.</p>
+      <textarea data-grok-for="${esc(it.id)}" rows="5" style="width:100%;font:inherit;font-size:13.5px;padding:8px;border:1px solid var(--line)">${esc(grokText[it.id] ?? "")}</textarea>
+      <div class="acts"><button type="button" data-grok-check="${esc(it.id)}">Check</button></div><div data-grok-out="${esc(it.id)}"></div></details></div>`;
 }
 function drawCards() {
   document.querySelectorAll("canvas[data-card]").forEach((c) => {
@@ -235,9 +240,21 @@ document.addEventListener("click", (e) => {
   const t = e.target;
   if (t.id === "desk-reload") return loadDesk();
   if (t.dataset?.another) { pick[t.dataset.another] = (pick[t.dataset.another] ?? 0) + 1; const open = desk.items.filter((i) => i.slot === t.dataset.another && i.status === "draft").length; if (pick[t.dataset.another] >= open) pick[t.dataset.another] = 0; return renderDesk(); }
+  if (t.dataset?.grokCheck) {
+    const id = t.dataset.grokCheck, it = desk.items.find((x) => x.id === id);
+    const orig = it && (it.status === "approved" || it.status === "posted") ? (it.approved_text ?? it.text) : it?.text;
+    const ta = document.querySelector(`textarea[data-grok-for="${CSS.escape(id)}"]`), out = document.querySelector(`[data-grok-out="${CSS.escape(id)}"]`);
+    const r = checkGrok(orig, ta.value);
+    const li = (label, xs) => xs.length ? `<li>${label}: ${xs.map((x) => `<code>${esc(x)}</code>`).join(" ")}</li>` : "";
+    out.innerHTML = r.empty ? '<p class="note">Paste Grok\'s version first.</p>'
+      : r.ok ? `<p class="ok">✓ Facts match: every number, date, ticker and link is the same, in the same order. Now read the wording yourself (words like up/down or "ever" can't be checked), then you can post Grok's version.</p><button type="button" class="copy" data-copy="${esc(ta.value)}">Copy Grok's version</button>`
+      : `<p class="bad">✗ Don't post this version.</p><ul>${li("Missing or changed", r.missing)}${li("Added", r.added)}${r.order ? "<li>The same facts in a different order: a number may now sit next to the wrong stock.</li>" : ""}${li("Words keldrin never uses", r.banned)}</ul><p class="note">Ask Grok again (exact numbers, no K or M, same order), or post keldrin's text.</p>`;
+    return;
+  }
   if (t.dataset?.act) { t.disabled = true; return mark(t.dataset.id, t.dataset.act); }
   if (t.dataset?.dl) { const c = document.querySelector(`canvas[data-card="${CSS.escape(t.dataset.dl)}"]`); if (c) { const a = document.createElement("a"); a.download = "keldrin-" + t.dataset.dl.replace(/[^A-Za-z0-9-]/g, "-").slice(0, 60) + ".png"; a.href = c.toDataURL("image/png"); a.click(); } }
 });
+document.addEventListener("input", (e) => { if (e.target.dataset?.grokFor) grokText[e.target.dataset.grokFor] = e.target.value; });
 document.addEventListener("change", (e) => {
   const s = e.target; if (!s.dataset?.reasonFor || !s.value) return;
   s.disabled = true; mark(s.dataset.reasonFor, "skipped", s.value);
