@@ -5,6 +5,9 @@
 //   3. SEC: every SEC filing linked from /v1/events opens (HTTP 200 on sec.gov, with keldrin's configured contact as
 //      SEC asks) and still contains the quoted clause the event cites.
 //   4. Roadmap: every proof link in public/roadmap.json (if present) resolves.
+//   5. Watch (founder yes 2026-12-18): are any of the 8 Coinbase-named Chainlink feeds that are not on Coinbase's NAV
+//      list now on it? Information only, never a failure: a listed feed reaches keldrin through the normal NAV
+//      path (independent review first); this line just says when it happened.
 // Writes STATUS_RESULTS_FILE (stored by scripts/status-record.ts as kind "weekly"); exits 1 on any failure so
 // GitHub emails the owner. Read-only: no secrets beyond the public SEC contact, no payments, no writes.
 import { execFileSync } from "node:child_process";
@@ -32,6 +35,26 @@ export function pickWeek(symbols: string[], now = new Date()): string[] {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const week = Math.floor((d.getTime() / 864e5 + 3) / 7); // weeks since 1970-01-01 (a Thursday), stable within a week
   return [0, 1, 2].map((i) => s[(week * 3 + i) % s.length]).filter((x, i, a) => a.indexOf(x) === i);
+}
+
+/** Chainlink feeds on Base named for Coinbase but not on Coinbase's NAV list on 18 Dec 2026 (reference / 24/7 prices). */
+export const WATCHED_FEEDS: Record<string, string> = {
+  "NFLX ref": "0x47B87f45bD4b579c39384BfDEc9B22aF43946E23",
+  "NOW ref": "0x5DC18AD2c67B136f56B17352fFEC2B7685691269",
+  "ORCL ref": "0xA38eE6B67F266FdAcAcf7555226C792c75104687",
+  "PLTR ref": "0xe4A7ae370fbaed5B05F9bA1af56D2B5E10c8A0a5",
+  "AMD ref": "0xCF5fc199F6Fd382c06268Eb68205C134E533baF1",
+  "GOOGL 24/7": "0xdD9b9EC942477AA672a15adF91AC5089BD86cD85",
+  "NVDA 24/7": "0x48D9731AF6cc55b879FE76a4Bd1A6c2C0bDaf944",
+  "TSLA 24/7": "0xa5Ccd0315346b9A8A1D0AFEcD7Cc4e820e405e96",
+};
+
+/** Which watched feeds Coinbase's nav-feeds answer now lists (case-insensitive), and how many feeds it lists. */
+export function watchedListed(navFeeds: unknown, watched = WATCHED_FEEDS): { total: number; listed: string[] } {
+  const list = Array.isArray((navFeeds as any)?.nav_feeds) ? ((navFeeds as any).nav_feeds as any[]) : null;
+  if (!list) throw new Error("unexpected nav-feeds answer");
+  const have = new Set(list.map((f) => String(f?.nav_feed_address ?? "").toLowerCase()));
+  return { total: list.length, listed: Object.entries(watched).filter(([, a]) => have.has(a.toLowerCase())).map(([n]) => n) };
 }
 
 /** Every part of a quoted clause (parts joined by " … ") appears in the filing's normalised text. */
@@ -105,6 +128,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }
     }
     push("roadmap proof links", !bad.length, bad.length ? `${bad.length} of ${urls.length} broken: ${bad.slice(0, 4).join("; ")}` : `${urls.length} links resolve`);
+  }
+  // 5: watch, information only (always ok)
+  try {
+    const r = await fetch("https://api.coinbase.com/v1/tokenized-stocks/nav-feeds", { headers: { accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const w = watchedListed(await r.json());
+    push("watch: extra chainlink feeds on coinbase nav list", true, w.listed.length ? `NOW LISTED (${w.listed.length} of 8): ${w.listed.join(", ")}; Coinbase lists ${w.total} NAV feeds` : `none of the 8 watched feeds listed yet; Coinbase lists ${w.total} NAV feeds`);
+  } catch (e) {
+    push("watch: extra chainlink feeds on coinbase nav list", true, `could not read Coinbase's list this week (${(e as Error).message}); information only`);
   }
   if (process.env.STATUS_RESULTS_FILE) writeFileSync(process.env.STATUS_RESULTS_FILE, JSON.stringify({ checked_at: new Date().toISOString(), results, metrics: {} }, null, 1));
   const bad = results.filter((r) => !r.ok).length;
