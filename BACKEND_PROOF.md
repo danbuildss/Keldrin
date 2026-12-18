@@ -287,3 +287,9 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
 - 2026-12-11, proven onchain: tx 0xc46f3c4a2dab9df3dbf824ddf10d9b997a5979f820a098bf187c709a8abe566b (Base block 69069479, status success). USDC transferWithAuthorization of 0.001 USDC from the Bankr wallet 0xb98f…fa91 to the direct payout 0x0AC6…9726, sent by the facilitator. The calldata carries the ERC-8021 suffix {a: "bc_51yh7k8a", w: "cdp_facil1"}: keldrin's builder code plus Coinbase's facilitator code.
 
 - 2026-12-11: Coinbase discovery search for urlSubstring=usekeldrin.co (pasted by the founder) listed 3 of 7 routes: snapshot, events, adoption. The 4 that require a token were missing. Cause: a bare URL with no token answered 400 instead of 402. Fixed so that a request with no payment always gets 402, and a bad token is refused with 400 before any verification.
+
+## 2026-12-18 — Faster Asset Check (T113, PR)
+- Before (production, 18 Dec 07:26–07:39 UTC, 300 internal-marked calls, 6 stocks): p50 1.84 s, p95 2.2 s, max 9.6 s, 0 errors.
+- Change: reads in parallel, one-token coverage, Server-Timing header (step names and ms only). Answers unchanged: a test compares the whole answer as JSON (key order included) with the DEX read delayed; it fails on the old code.
+- Independent review (separate context): no bugs; risk noted: peak DB concurrency per request 3 → 4 on a 3-connection pool.
+- Not proven yet: the production speed after deploy (same bench).

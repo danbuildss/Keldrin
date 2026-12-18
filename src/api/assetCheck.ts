@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { marketContext, liveLatestRound, PUBLIC_RPC_URL, type DexReader, type RoundReader } from "./marketContext.ts";
 import { liveDex } from "./dex.ts";
 import { listEvents } from "./events.ts";
-import { coverageMap, MISSING_REASONS } from "./coverage.ts";
+import { coverageFor, MISSING_REASONS } from "./coverage.ts";
 
 /** totalSupply read live at one block; null when the chain could not be read. */
 export type SupplyReader = (contract: string) => Promise<{ total_supply_raw: string; block: string } | null>;
@@ -36,7 +36,8 @@ export const liveSupply: { read: SupplyReader } = {
 // The answer is the list of checks; `status` is a summary computed by fixed rules. It is NOT a recommendation and never
 // says a trade is safe: the caller owns its execution policy (for example, how much liquidity is enough).
 
-type Out = { status: number; body: unknown };
+/** server_timing: per-step times in Server-Timing syntax (names and milliseconds only, no data). */
+type Out = { status: number; body: unknown; server_timing?: string };
 export type Result = "pass" | "review" | "fail" | "unknown" | "info";
 export type Check = { id: string; result: Result; code: string; detail: string; observed_at: string | null; evidence: Record<string, unknown> | null };
 
@@ -91,16 +92,20 @@ export function checkStatus(results: Result[], navOk: boolean, dexOk: boolean): 
 }
 
 export async function assetCheck(db: PGlite, contract: string, now = new Date(), readRound: RoundReader = liveLatestRound, readDex: DexReader = liveDex, readSupply: SupplyReader = (c) => liveSupply.read(c)): Promise<Out> {
+  const started = performance.now();
   const a = (await db.query<{ contract_address: string; symbol: string; identity_state: string; multiplier_wad: string; total_supply_raw: string | null; observed_block: string; updated_at: string | null }>(
     "SELECT contract_address, symbol, identity_state, multiplier_wad::text, identity->>'total_supply_raw' AS total_supply_raw, observed_block::text, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at FROM assets WHERE lower(contract_address) = lower($1)",
     [contract],
   )).rows[0];
   if (!a) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
   const at = now.toISOString();
-  // the calendar snapshot is chosen once, so the health check and the events read the same one
-  const cal = await calendarHealth(db, a.contract_address, a.symbol).catch(() => null);
-  const [mc, cov, events] = await Promise.all([marketContext(db, a.contract_address, now, readRound, readDex), coverageMap(db).catch(() => null), listEvents(db, { contract: a.contract_address, snapshot: cal?.snapshot_id ?? null }).catch(() => null)]);
-  const c = cov?.get(a.contract_address.toLowerCase()) ?? null;
+  // speed plan (2026-12-18): the reads run side by side and each step's time goes in a Server-Timing header.
+  // The calendar snapshot is still chosen once, so the health check and the events read the same one.
+  const timing: Record<string, number> = {};
+  const timed = <T>(name: string, p: Promise<T>): Promise<T> => { const t0 = performance.now(); return p.finally(() => { timing[name] = performance.now() - t0; }); };
+  const calEvents = timed("calendar", calendarHealth(db, a.contract_address, a.symbol).catch(() => null))
+    .then(async (cal) => ({ cal, events: await timed("events", listEvents(db, { contract: a.contract_address, snapshot: cal?.snapshot_id ?? null })).catch(() => null) }));
+  const [mc, c, { cal, events }] = await Promise.all([timed("market", marketContext(db, a.contract_address, now, readRound, readDex)), timed("coverage", coverageFor(db, a.contract_address)), calEvents]);
   const m = mc.status === 200 ? (mc.body as { data: Record<string, any> }).data : null;
   const checks: Check[] = [];
   const reg = { observed_block: a.observed_block, source: "Coinbase token list cross-checked against Base chain state (GET /v1/assets)" };
@@ -115,7 +120,7 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
   // 2. issuance
   const supply = a.total_supply_raw;
   // stored as not issued: re-read live first (freshness plan 2026-12-18); the stored record is kept as evidence
-  const live = supply === "0" && a.identity_state === "verified" ? await readSupply(a.contract_address).catch(() => null) : null;
+  const live = supply === "0" && a.identity_state === "verified" ? await timed("supply", readSupply(a.contract_address).catch(() => null)) : null;
   const stored = { total_supply_raw: supply, observed_block: a.observed_block };
   checks.push(supply === null || supply === undefined ? check("issuance", "unknown", "supply_unknown", null)
     : live && BigInt(live.total_supply_raw) > 0n ? check("issuance", "pass", "issued", at, { total_supply_raw: live.total_supply_raw, observed_block: live.block, read: "live", stored }, "read live: keldrin's stored record still says not issued until its next refresh")
@@ -183,8 +188,10 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
   // summary by fixed rules (documented): fail > insufficient > review > passed
   const by = (r: Result) => checks.filter((x) => x.result === r);
   const status = checkStatus(checks.map((x) => x.result), navOk, dexOk);
+  timing.total = performance.now() - started;
   return {
     status: 200,
+    server_timing: Object.entries(timing).map(([k, v]) => `${k};dur=${v.toFixed(1)}`).join(", "),
     body: {
       data: {
         token: a.contract_address, symbol: a.symbol, status,

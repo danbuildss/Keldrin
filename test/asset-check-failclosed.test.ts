@@ -197,3 +197,32 @@ test("asset check (phase 3): a NAV inside both rhythms at night passes freshness
   assert.equal(by.nav_freshness.result, "pass");
   assert.ok(d);
 });
+
+// speed plan (2026-12-18): the reads run side by side; the answer must stay exactly the same
+test("asset check (speed): the DEX read runs alongside the NAV read and the answer is unchanged", async () => {
+  const [now, readRound, readDex] = healthy();
+  const ref = await run({}, now, readRound, readDex);
+  let roundCalled!: () => void;
+  const roundSeen = new Promise<void>((r) => { roundCalled = r; });
+  let overlapped = false;
+  // the DEX reader waits (up to 1 s) for the NAV read to start: only possible if the two run at the same time
+  const slowDex = async (...a: any[]) => { overlapped = await Promise.race([roundSeen.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 1000))]); return (readDex as any)(...a); };
+  const watchedRound = async (...a: any[]) => { roundCalled(); return (readRound as any)(...a); };
+  const got = await run({}, now, watchedRound, slowDex);
+  assert.equal(overlapped, true, "the NAV read started while the DEX read was still running");
+  assert.equal(JSON.stringify(got.d), JSON.stringify(ref.d), "the whole answer, keys in the same order");
+  assert.equal(got.d.status, "all_checks_passed");
+  assert.equal(got.d.coverage_level, "full");
+});
+
+test("asset check (speed): Server-Timing lists each step's time and nothing else", async () => {
+  at = OPEN;
+  const db = await fixture({});
+  try {
+    const out = await assetCheck(db, A, OPEN, roundAt(OPEN) as any, dexAt("150.30") as any);
+    const st = String(out.server_timing);
+    for (const k of ["calendar", "events", "market", "coverage", "total"]) assert.match(st, new RegExp(`(^|, )${k};dur=`), k);
+    assert.match(st, /^([a-z]+;dur=\d+\.\d)(, [a-z]+;dur=\d+\.\d)*$/, "names and milliseconds only");
+    assert.equal(JSON.stringify(out.body).includes("dur="), false, "timings never enter the answer");
+  } finally { await db.close(); }
+});

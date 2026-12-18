@@ -46,3 +46,29 @@ test("coverage: a failing coverage query returns null so /v1/assets can still an
   const broken = { query: async () => { throw new Error("permission denied for table nav_reviews"); } };
   assert.equal(await coverageMap(broken as never), null);
 });
+
+// speed plan (2026-12-18): Asset Check reads one token's coverage; it must equal that token's coverageMap entry
+test("coverage: coverageFor one token equals its coverageMap entry (adoption aside)", async () => {
+  const { coverageFor } = await import("../src/api/coverage.ts");
+  const db = await openDb();
+  const T = "0xb20000000000000000000078ee7ce2fE4908108C", O = "0xb200000000000000000000000000000000000001";
+  const same = async (c: string) => {
+    const one = await coverageFor(db, c), all = (await coverageMap(db))!.get(c.toLowerCase())!;
+    const strip = (x: any) => ({ coverage_level: x.coverage_level, capabilities: { ...x.capabilities, onchain_adoption: undefined }, missing: { ...x.missing, onchain_adoption: undefined } });
+    assert.deepEqual(strip(one), strip(all), c);
+  };
+  try {
+    const row = (addr: string, sym: string, state: string) => ({ chain_id: 8453, contract_address: addr, symbol_registry: sym, symbol_onchain: sym, name: sym, decimals_registry: 18, decimals_onchain: 18, isin_registry: null, isin_onchain: null, is_b20: true, multiplier_wad: "1000000000000000000", registry_multiplier_double: 1, first_mint_date: null, observed_block: "1", checks: [], identity_state: state });
+    await upsertAsset(db, row(T, "NVDAc", "verified") as never);
+    await upsertAsset(db, row(O, "OTHRc", "mismatch") as never);
+    await same(T); await same(O);
+    await db.query("INSERT INTO dex_reviews (review_id, chain_id, token_address, verdict, pools_checked, detail, checked_at) VALUES ('r1',8453,$1,'CONFIRMED',1,$2,now())", [T, JSON.stringify({ covered: ["uniswap_v3:0xp"] })]);
+    await db.query("INSERT INTO nav_feeds (chain_id, token_address, feed_address, symbol, description, decimals, source) VALUES (8453,$1,'0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2','NVDAc','x',8,'test')", [T]);
+    await same(T); await same(O);
+    assert.equal((await coverageFor(db, T))?.coverage_level, "market");
+    assert.equal((await coverageFor(db, T))?.missing.nav_history, "nav_feed_pending_verification");
+    assert.equal(await coverageFor(db, "0x1111111111111111111111111111111111111111"), null, "unknown token");
+  } finally { await db.close(); }
+  const broken = { query: async () => { throw new Error("permission denied"); } };
+  assert.equal(await coverageFor(broken as never, T), null);
+});

@@ -114,3 +114,9 @@
 - Built: compareSources inside the 15-minute job; source_disagreements (opened/ended, append-only); GET /v1/comparisons; inbox section; /health freshness.comparison; watchdog alarm.
 - Verified: tests 414 pass/0 fail after review fixes; real-data dry run 529 tokens, 3,420 values, 0 disagreements; Coinbase nav_price = Chainlink latest round for 13 tokens.
 - Not verified yet: production (needs SQL + merge). Costs: $0.
+
+2026-12-18 — Faster Asset Check (T113), founder: "Approve speed plan".
+- Cause: steps ran one after another (calendar before everything; DEX read before the NAV read) and coverage was built for all 529 tokens on every call. Public RPC round trip measured here ~60 ms, so the DB side dominated.
+- Built: parallel reads, one-token coverage (coverageFor), Server-Timing header. Skipped for now: 60 s cache (added only if the bench needs it).
+- Verified: full suite 424 tests, 417 pass, 0 fail, 7 skipped; new tests fail on the old code and pass on the new; independent review found no bugs.
+- Not verified yet: production timing (bench after merge). Costs: $0.

@@ -50,18 +50,20 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
   if (!asset) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
   const nowSec = Math.floor(now.getTime() / 1000);
   const market = marketNow(nowSec);
-  const feed = (await db.query<{ feed_address: string; decimals: number }>("SELECT feed_address, decimals FROM nav_feeds WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY discovered_at DESC LIMIT 1", [CHAIN_ID, contract])).rows[0];
-  // DEX side: the main verified pool, read live onchain (see /v1/assets/{contract}/dex for every pool)
-  let dex: Record<string, unknown> = { price_usd: null, nav_premium_pct: null, unavailable_reason: "no_verified_pools" };
-  try {
+  // DEX side: the main verified pool, read live onchain (see /v1/assets/{contract}/dex for every pool). Started now and
+  // awaited only when the answer is built, so the DEX read runs alongside the NAV reads (speed plan 2026-12-18)
+  const dexP: Promise<Record<string, unknown>> = (async () => {
+    try {
     const d = (await readDex(db, contract)).body as { data?: { main?: { venue: string; pool: string; quote: string; price_usd: string | null; depth_2pct_usd: number | null; thin_market?: boolean } | null; block?: string; unavailable_reason?: string } };
     const mn = d?.data?.main;
-    dex = mn && mn.price_usd ? { price_usd: mn.price_usd, venue: mn.venue, pool: mn.pool, quote: mn.quote, depth_2pct_usd: mn.depth_2pct_usd, thin_market: mn.thin_market ?? null, block: d.data!.block, nav_premium_pct: null } : { price_usd: null, nav_premium_pct: null, unavailable_reason: d?.data?.unavailable_reason ?? "no_verified_pools" };
+    return mn && mn.price_usd ? { price_usd: mn.price_usd, venue: mn.venue, pool: mn.pool, quote: mn.quote, depth_2pct_usd: mn.depth_2pct_usd, thin_market: mn.thin_market ?? null, block: d.data!.block, nav_premium_pct: null } : { price_usd: null, nav_premium_pct: null, unavailable_reason: d?.data?.unavailable_reason ?? "no_verified_pools" };
   } catch {
-    dex = { price_usd: null, nav_premium_pct: null, unavailable_reason: "rpc_unavailable" };
+    return { price_usd: null, nav_premium_pct: null, unavailable_reason: "rpc_unavailable" };
   }
-  const base = { token: asset.contract_address, symbol: asset.symbol, market, dex };
-  if (!feed) return { status: 200, body: { data: { ...base, feed: null, nav: null, nav_unavailable_reason: "no_nav_feed", staleness: { state: "unknown", threshold_s: null } } } };
+  })();
+  const feed = (await db.query<{ feed_address: string; decimals: number }>("SELECT feed_address, decimals FROM nav_feeds WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY discovered_at DESC LIMIT 1", [CHAIN_ID, contract])).rows[0];
+  const out = async (data: Record<string, unknown>): Promise<Out> => ({ status: 200, body: { data: { token: asset.contract_address, symbol: asset.symbol, market, dex: await dexP, ...data } } });
+  if (!feed) return out({ feed: null, nav: null, nav_unavailable_reason: "no_nav_feed", staleness: { state: "unknown", threshold_s: null } });
 
   const rev = (await db.query<{ verdict: string; checked_at: string; detail: { covered?: { phase: number }[]; stats?: { p99_in_session_gap_s?: number | null; max_in_session_gap_s?: number | null; p99_extended_gap_s?: number | null; max_extended_gap_s?: number | null } | null } }>(
     "SELECT verdict, detail, checked_at::text AS checked_at FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
@@ -70,8 +72,8 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
   const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail as unknown as string) : rev?.detail;
   // a CONFIRMED review older than the maximum record age is not trusted (the daily run re-reviews every feed)
   const revStale = !!rev && !(nowSec - Date.parse(String(rev.checked_at)) / 1000 <= NAV_REVIEW_MAX_AGE_S);
-  if (rev && rev.verdict === "CONFIRMED" && revStale) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_review_stale", staleness: { state: "unknown", threshold_s: null } } } };
-  if (!rev || rev.verdict !== "CONFIRMED") return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_not_verified", staleness: { state: "unknown", threshold_s: null } } } };
+  if (rev && rev.verdict === "CONFIRMED" && revStale) return out({ feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_review_stale", staleness: { state: "unknown", threshold_s: null } });
+  if (!rev || rev.verdict !== "CONFIRMED") return out({ feed: feed.feed_address, nav: null, nav_unavailable_reason: "feed_not_verified", staleness: { state: "unknown", threshold_s: null } });
   const p99 = detail?.stats?.p99_in_session_gap_s ?? null;
 
   let round: Round;
@@ -79,12 +81,12 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
     round = await readRound(feed.feed_address);
   } catch (e) {
     const reason = (e as Error).message === "rpc_result_invalid" ? "rpc_result_invalid" : "rpc_unavailable";
-    return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: reason, staleness: { state: "unknown", threshold_s: null } } } };
+    return out({ feed: feed.feed_address, nav: null, nav_unavailable_reason: reason, staleness: { state: "unknown", threshold_s: null } });
   }
   // implausible rounds are never served
   if (BigInt(round.answer_raw) <= 0n || round.updated_unix <= 0 || round.updated_unix > nowSec + 60) {
     cache.delete(feed.feed_address);
-    return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: "rpc_result_invalid", staleness: { state: "unknown", threshold_s: null } } } };
+    return out({ feed: feed.feed_address, nav: null, nav_unavailable_reason: "rpc_result_invalid", staleness: { state: "unknown", threshold_s: null } });
   }
   const id = BigInt(round.round_id);
   // the live round must come from a phase the CONFIRMED review covered, whose aggregator decimals match the proxy
@@ -94,10 +96,11 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
     "SELECT (aggregator_decimals IS NOT NULL AND aggregator_decimals = proxy_decimals AND proxy_decimals = $4) AS ok FROM nav_phases WHERE chain_id=$1 AND feed_address=$2 AND phase_id=$3 ORDER BY observed_block DESC LIMIT 1",
     [CHAIN_ID, feed.feed_address, livePhase, feed.decimals],
   )).rows[0];
-  if (!reviewed || !ph?.ok) return { status: 200, body: { data: { ...base, feed: feed.feed_address, nav: null, nav_unavailable_reason: !reviewed ? "phase_not_reviewed" : "aggregator_decimals_differ_from_proxy", staleness: { state: "unknown", threshold_s: null } } } };
+  if (!reviewed || !ph?.ok) return out({ feed: feed.feed_address, nav: null, nav_unavailable_reason: !reviewed ? "phase_not_reviewed" : "aggregator_decimals_differ_from_proxy", staleness: { state: "unknown", threshold_s: null } });
   const st = classifyStaleness(nowSec, round.updated_unix, p99);
   // phase 3: a second rhythm for the feed's extended update windows (undefined until the robot has measured it)
   const xs = classifyExtendedStaleness(nowSec, round.updated_unix, detail?.stats?.p99_extended_gap_s, detail?.stats?.max_extended_gap_s ?? null);
+  const dex = await dexP;
   if (dex.price_usd && st.state !== "fresh" && st.state !== "expected_closed") {
     // a gap against a NAV that should have updated (or whose rhythm is unknown) would mislead: withhold it
     dex.nav_premium_pct = null;
@@ -114,7 +117,7 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
     status: 200,
     body: {
       data: {
-        ...base,
+        token: asset.contract_address, symbol: asset.symbol, market, dex,
         feed: feed.feed_address,
         nav: {
           round_id: round.round_id, phase_id: Number(id >> 64n), answer_raw: round.answer_raw, decimals: feed.decimals, nav: formatNav(round.answer_raw, feed.decimals),
