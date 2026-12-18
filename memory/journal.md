@@ -130,3 +130,8 @@
 - Checked: 22 public pages at 375×812 and 360×740 on production; no horizontal scroll anywhere. 24 example URLs in docs/README/skill/llms all answer on production (4 matches were cut-off templates, not examples).
 - Fixed: /docs intro said usekeldrin.co twice (a script overwrote the old address); Explorer next-open shown as raw ISO; stock chart labels rendered at ~4 px on phones (moved out of the SVG). Added the speed note and exposed Server-Timing to browsers.
 - Not changed (founder question): /status says "A check is failing" for an extended-hours NAV staleness flag.
+
+2026-12-18 — Mismatch board (T116), December plan.
+- Built /mismatches from GET /v1/comparisons; footer + sitemap + status link (menu kept at 8 links by test).
+- Review: green state now needs a recent comparison with outcome ok; wording "first seen", NAV labelled as a reference, WAD hint, identity fields listed as exact.
+- Verified: full suite 425/418/0/7; live data at phone and desktop width; mocked failed/none/open states.
