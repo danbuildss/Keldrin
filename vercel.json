@@ -3,6 +3,7 @@
   "framework": null,
   "buildCommand": "",
   "outputDirectory": "public",
+  "regions": ["fra1"],
   "functions": {
     "api/index.mjs": {
       "maxDuration": 15,
