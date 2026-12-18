@@ -34,6 +34,15 @@ const main = $("#main");
 const token = new URLSearchParams(location.search).get("token");
 const SEC_URL = /^https:\/\/(www\.)?sec\.gov\//; // only SEC links are made clickable
 
+// Coinbase's own label per token (common_stock / etf / adr), from /v1/assets meta.instrument_types; hidden until the label is stored
+const TYPE_LABEL = { common_stock: "Stocks", etf: "ETFs", adr: "ADRs" };
+function typeChips(assets) {
+  const t = assets.ok ? assets.body.meta?.instrument_types : null;
+  const known = t ? Object.keys(TYPE_LABEL).filter((k) => t[k]) : [];
+  if (!known.length) return "";
+  return `<p class="note" style="margin:0 0 10px">By type (Coinbase's label): ${known.map((k) => `<button type="button" class="btn" data-type="${k}" aria-pressed="false">${TYPE_LABEL[k]} ${Number(t[k])}</button>`).join(" ")}${(() => { const other = Object.entries(t).filter(([k]) => k !== "unknown" && !TYPE_LABEL[k]).reduce((n, [, v]) => n + Number(v), 0); return other ? ` · ${other} other (see the API)` : ""; })()}${t.unknown ? ` · ${Number(t.unknown)} not labelled yet` : ""}</p><p class="note mono" id="typelist" style="margin:0 0 12px"></p>`;
+}
+
 // ── list ────────────────────────────────────────────────────────────────
 async function list() {
   const [ov, assets] = await Promise.all([getJson("/v1/overview"), getJson("/v1/assets")]);
@@ -52,12 +61,20 @@ async function list() {
     <section style="padding-top:0"><div class="scroll"><table><thead><tr><th>Stock</th><th>NAV</th><th>DEX</th><th>Gap vs NAV</th><th>Freshness</th><th>Next action</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note" style="margin-top:10px">${d.count} stocks · NAV = Chainlink's last published total-return reference, not a live equity price. Gap withheld when the NAV is stale. Company logos are trademarks of their owners, shown only to identify the company; keldrin is not affiliated with them.</p></section>
     <section class="panel"><span class="label">All ${assets.ok ? assets.body.data.length : ""} tracked tokens</span>${assets.ok && assets.body.meta?.coverage_levels ? `<div class="covbar" role="img" aria-label="coverage split">${["full", "market", "identity", "unverified", "unknown"].filter((k) => assets.body.meta.coverage_levels[k]).map((k) => `<i style="flex-grow:${Number(assets.body.meta.coverage_levels[k])};background:var(--cov-${k === "unknown" ? "identity" : k})" title="${k}: ${Number(assets.body.meta.coverage_levels[k])}"></i>`).join("")}</div><p class="note" style="margin-top:10px">Coverage: ${Object.entries(assets.body.meta.coverage_levels).sort(([x], [y]) => ["full", "market", "identity", "unverified", "unknown"].indexOf(x) - ["full", "market", "identity", "unverified", "unknown"].indexOf(y)).map(([k, v]) => covPill(k, v)).join(" ")} · full = verified NAV, risk, market context and corporate actions (DEX price where verified pools exist); market = verified DEX pools without a verified NAV; identity = identity and corporate actions</p>` : ""}<p class="note" style="margin:8px 0 12px">Corporate actions (dividends, splits, multipliers) are verified for every tracked token, not only the ${d.count} above.</p>
+    ${typeChips(assets)}
     <form id="find" style="display:flex;gap:8px;flex-wrap:wrap"><input id="q" placeholder="symbol (e.g. AEOc) or 0x address" style="flex:1" list="syms"><datalist id="syms">${assets.ok ? assets.body.data.map((a) => `<option value="${esc(a.symbol)}">`).join("") : ""}</datalist><button class="btn primary">Open</button></form></section>`;
   main.querySelectorAll("tr.click").forEach((tr) => {
     const open = () => (location.href = "/explorer?token=" + encodeURIComponent(tr.dataset.t));
     tr.addEventListener("click", open);
     tr.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
   });
+  main.querySelectorAll("button[data-type]").forEach((b) => b.addEventListener("click", () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    main.querySelectorAll("button[data-type]").forEach((x) => x.setAttribute("aria-pressed", "false"));
+    b.setAttribute("aria-pressed", String(on));
+    const out = $("#typelist");
+    out.innerHTML = on ? assets.body.data.filter((a) => a.instrument_type === b.dataset.type).map((a) => `<a href="/explorer?token=${encodeURIComponent(a.symbol)}">${esc(a.symbol)}</a>`).join(" · ") : "";
+  }));
   $("#find").addEventListener("submit", (e) => { e.preventDefault(); const q = $("#q").value.trim(); if (q) location.href = "/explorer?token=" + encodeURIComponent(q); });
 }
 

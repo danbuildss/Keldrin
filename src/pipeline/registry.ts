@@ -19,11 +19,18 @@ export type AssetIdentity = {
   multiplier_wad: string | null;
   registry_multiplier_double: number | null;
   first_mint_date: string | null;
+  instrument_type?: string | null; // Coinbase's underlying_instrument_type (common_stock, etf, adr); null if absent or malformed
   total_supply_raw?: string | null; // tokens in existence at observed_block ("0" = registered, none issued yet)
   observed_block: string;
   checks: { name: string; result: "pass" | "fail" | "unknown"; detail?: string }[];
   identity_state: "verified" | "mismatch" | "incomplete";
 };
+
+/** Coinbase's own label (common_stock, etf, adr). Kept only if it is a short lowercase word; anything else is null (unknown). */
+export function instrumentType(t: Pick<RegistryToken, "underlying_instrument_type">): string | null {
+  const v = t.underlying_instrument_type;
+  return typeof v === "string" && /^[a-z_]{1,32}$/.test(v) ? v : null;
+}
 
 /** Cross-check every registry token against chain state at one block. Fails closed: any mismatch → "mismatch". */
 export async function verifyIdentities(tokens: RegistryToken[], block: bigint): Promise<AssetIdentity[]> {
@@ -62,6 +69,7 @@ export async function verifyIdentities(tokens: RegistryToken[], block: bigint): 
       multiplier_wad: mult?.toString() ?? null,
       registry_multiplier_double: typeof t.multiplier === "number" ? t.multiplier : null,
       first_mint_date: t.first_mint_date ?? null,
+      instrument_type: instrumentType(t),
       total_supply_raw: supply === null ? null : supply.toString(),
       observed_block: block.toString(),
       checks,

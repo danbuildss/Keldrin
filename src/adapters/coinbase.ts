@@ -14,6 +14,7 @@ export type RegistryToken = {
   multiplier?: number;
   total_supply?: number;
   first_mint_date?: string;
+  underlying_instrument_type?: string; // Coinbase's own label: common_stock, etf or adr (seen 2026-12-18)
 };
 
 export type CorporateAction = {
