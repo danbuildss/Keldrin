@@ -144,3 +144,8 @@
 ## 2026-12-18 (evening): status wording + speed video
 - Re-measured Asset Check live: 150/150 OK, median 0.311 s, p95 0.71 s (vs 1.84 s before) → ~6x. Timer video with synthesized sound approved; founder posts.
 - /status data flags: classification in statusHistory.ts (narrow; cut details fail closed). Review found the cut-detail bug; fixed with a test. Suite 430/423/0/7.
+
+## 2026-12-18 (end of day)
+- Merged: #139 status data flags, #140 agent guide (Bankr-merged text + new lines), #141 weekly feed watch. Market-open recheck: 14/14 passed.
+- Chainlink extra feeds: owner 0xf0db…5b1b same as official NAV feeds; 5 reference feeds since 3 Dec within 0.3% of DEX; 24/7 feeds 2–3 weekend updates. Recommendation: watch, don't build.
+- Drafts (private, not sent): Bankr skill update, Docker/Cline/Circle listings, kit refresh.
