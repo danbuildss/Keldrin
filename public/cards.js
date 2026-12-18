@@ -11,6 +11,14 @@ export const TEMPLATES = {
   week: { title: "Dividends and splits expected in the next 7 days", kicker: "WEEK AHEAD · TOKENIZED STOCKS ON BASE", source: "usekeldrin.co/v1/events?within_days=7", live: "usekeldrin.co/cards" },
   stock: { title: "Verified snapshot", kicker: "TOKENIZED STOCK ON BASE", source: "usekeldrin.co/v1/overview", live: "usekeldrin.co/gaps" },
 };
+// Content Desk cards (founder-approved 2026-12-18): same locked rules, drawn in /admin from the Desk's live data.
+// Kept apart from TEMPLATES so the public /cards page accepts only its own three.
+export const DESK_TEMPLATES = {
+  rank: { title: "Deepest onchain liquidity: top 5", kicker: "CHART OF THE WEEK · TOKENIZED STOCKS ON BASE", source: "usekeldrin.co/v1/overview", live: "usekeldrin.co/gaps" },
+  issuance: { title: "New on Base", kicker: "VERIFIED · TOKENIZED STOCKS ON BASE", source: "usekeldrin.co/v1/issuance/events", live: "usekeldrin.co/explorer" },
+  compare: { title: "Sources compared every 15 minutes", kicker: "HOW KELDRIN WORKS", source: "usekeldrin.co/v1/comparisons", live: "usekeldrin.co/v1/comparisons" },
+};
+const tpl = (kind) => TEMPLATES[kind] ?? DESK_TEMPLATES[kind];
 
 const num = (v) => (v === null || v === undefined || v === "" || !isFinite(Number(v)) ? null : Number(v));
 export const usd = (v, d = 2) => { const n = num(v); return n === null ? "—" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); };
@@ -26,10 +34,10 @@ export function asOfLabel(iso) {
   return `${t.getUTCDate()} ${M[t.getUTCMonth()]} ${t.getUTCFullYear()}, ${p(t.getUTCHours())}:${p(t.getUTCMinutes())} UTC`;
 }
 /** The locked footer printed on every card. */
-export const footerLine = (kind, asOf) => `source: ${TEMPLATES[kind].source} · as of ${asOfLabel(asOf)} · ${FOOTER_TAIL}`;
+export const footerLine = (kind, asOf) => `source: ${tpl(kind).source} · as of ${asOfLabel(asOf)} · ${FOOTER_TAIL}`;
 /** The citation line people paste under the image ("Copy source"). */
 export const sourceReply = (kind, asOf, symbol) =>
-  `Source: ${TEMPLATES[kind].source}${symbol ? ` (${symbol})` : ""} · as of ${asOfLabel(asOf)} · live: ${TEMPLATES[kind].live} · ${FOOTER_TAIL}`;
+  `Source: ${tpl(kind).source}${symbol ? ` (${symbol})` : ""} · as of ${asOfLabel(asOf)} · live: ${tpl(kind).live} · ${FOOTER_TAIL}`;
 
 /** One row of the gap table. The gap is withheld whenever the NAV is stale or missing, even if a value was sent. */
 export const OFF_HOURS = "outside regular hours";
@@ -91,6 +99,14 @@ export function stockCard(overview, symbol) {
   return { ...r, session: sessionLabel(overview?.data?.market), navUpdated: s?.nav?.updated_at ?? null, block: s?.dex?.block ?? null };
 }
 
+/** Content Desk rows (pure, tested). Values come only from the Desk's live data; nothing is typed in. */
+export const rankRows = (d) => (d?.rows ?? []).slice(0, 5).map((r, i) => ({ rank: String(i + 1), symbol: String(r?.symbol ?? "?"), depth: usd0(r?.depth_usd), dex: usd(r?.dex_price_usd) }));
+export const issuanceRows = (d) => (d?.rows ?? []).slice(0, 8).map((r) => ({ symbol: String(r?.symbol ?? "?"), what: String(r?.what ?? ""), when: asOfLabel(r?.detected_at) }));
+export function compareTiles(d) {
+  const n = (v) => (v === null || v === undefined || !isFinite(Number(v)) ? "—" : Number(v).toLocaleString("en-US"));
+  return [["disagreements, 7 days", n(d?.episodes)], ["lasting over 1 hour", n(d?.lasting)], ["open now", n(d?.open_now)], ["tokens per run", n(d?.tokens)]];
+}
+
 /** Only known template names and known symbols are accepted from the URL; anything else is ignored. */
 export function parseQuery(search, symbols) {
   const q = new URLSearchParams(search || "");
@@ -115,7 +131,7 @@ function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); 
 function fit(ctx, text, max) { let t = String(text); while (t.length > 1 && ctx.measureText(t).width > max) t = t.slice(0, -2) + "…"; return t; }
 
 function frame(ctx, kind, asOf, extra) {
-  const t = TEMPLATES[kind];
+  const t = tpl(kind);
   ctx.fillStyle = COLORS.white; ctx.fillRect(0, 0, W, H);
   // faint watermark
   ctx.save(); ctx.translate(W / 2, H / 2 + 30); ctx.rotate(-0.18); ctx.fillStyle = "rgba(0,0,255,0.035)";
@@ -207,4 +223,48 @@ export function drawStock(ctx, overview, symbol) {
   ctx.fillStyle = COLORS.mute; ctx.font = "500 22px Inter, system-ui, sans-serif";
   ctx.fillText(`NAV round updated ${asOfLabel(c.navUpdated)}${c.block ? ` · DEX read at Base block ${c.block}` : ""}`, 64, 620);
   ctx.fillText("NAV is the last official total-return reference, not a live equity price.", 64, 662);
+}
+
+export function drawRank(ctx, card) {
+  const rows = rankRows(card?.data);
+  frame(ctx, "rank", card?.as_of, { right: "money to move the main DEX price 2%" });
+  table(ctx, [
+    { label: "#", x: 64, get: (r) => r.rank, font: "700 26px Inter, system-ui, sans-serif", color: () => COLORS.blue, max: 60 },
+    { label: "stock", x: 140, get: (r) => r.symbol, font: "700 30px Inter, system-ui, sans-serif", max: 300 },
+    { label: "2% depth", x: 900, align: "right", get: (r) => r.depth, font: "700 30px Inter, system-ui, sans-serif", color: () => COLORS.blue },
+    { label: "main DEX price", x: 1300, align: "right", get: (r) => r.dex },
+  ], rows, 230, 92);
+}
+
+export function drawIssuance(ctx, card) {
+  const rows = issuanceRows(card?.data);
+  frame(ctx, "issuance", card?.as_of, { right: "identity checked: Coinbase's list + chain" });
+  if (!rows.length) { ctx.fillStyle = COLORS.mute; ctx.font = "500 32px Inter, system-ui, sans-serif"; ctx.textBaseline = "middle"; ctx.fillText("Nothing new in this window.", 64, 420); return; }
+  table(ctx, [
+    { label: "token", x: 64, get: (r) => r.symbol, font: "700 30px Inter, system-ui, sans-serif", max: 320 },
+    { label: "what happened", x: 420, get: (r) => r.what, max: 520 },
+    { label: "seen by keldrin", x: 1536, align: "right", get: (r) => r.when, font: "500 22px 'JetBrains Mono', ui-monospace, monospace", color: () => COLORS.mute, max: 520 },
+  ], rows, 230, Math.min(80, (H - 84 - 242) / rows.length));
+}
+
+export function drawCompare(ctx, card) {
+  frame(ctx, "compare", card?.as_of, { right: "Coinbase · Base chain · Chainlink · keldrin" });
+  compareTiles(card?.data).forEach(([label, v], i) => {
+    const x = 64 + i * 374, y = 240, w = 350, h = 250;
+    ctx.fillStyle = i === 0 ? COLORS.blue : COLORS.tint; roundRect(ctx, x, y, w, h, 22); ctx.fill();
+    ctx.fillStyle = i === 0 ? COLORS.white : COLORS.mute; ctx.font = "600 19px 'JetBrains Mono', ui-monospace, monospace"; ctx.textBaseline = "alphabetic";
+    ctx.fillText(label.toUpperCase(), x + 30, y + 56);
+    ctx.fillStyle = i === 0 ? COLORS.white : COLORS.ink; ctx.font = "800 64px Inter, system-ui, sans-serif";
+    ctx.fillText(fit(ctx, v, w - 60), x + 30, y + 170);
+  });
+  ctx.fillStyle = COLORS.mute; ctx.font = "500 24px Inter, system-ui, sans-serif"; ctx.textBaseline = "middle";
+  ctx.fillText("A disagreement is a fact about the sources, not a verdict on either one.", 64, 600);
+}
+
+/** Draw any Desk card by its template name; returns false for an unknown one. */
+export function drawDeskCard(ctx, card) {
+  if (card?.template === "week") { drawWeek(ctx, { data: card.data?.events ?? [], meta: { as_of: card.as_of } }); return true; }
+  const f = { rank: drawRank, issuance: drawIssuance, compare: drawCompare }[card?.template];
+  if (!f) return false;
+  f(ctx, card); return true;
 }

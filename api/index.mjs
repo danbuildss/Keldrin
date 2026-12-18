@@ -2595,14 +2595,14 @@ function prepareEncodeFunctionData(parameters) {
   const { abi, args, functionName } = parameters;
   let abiItem = abi[0];
   if (functionName) {
-    const item = getAbiItem({
+    const item2 = getAbiItem({
       abi,
       args,
       name: functionName
     });
-    if (!item)
+    if (!item2)
       throw new AbiFunctionNotFoundError(functionName, { docsPath });
-    abiItem = item;
+    abiItem = item2;
   }
   if (abiItem.type !== "function")
     throw new AbiFunctionNotFoundError(void 0, { docsPath });
@@ -3188,10 +3188,10 @@ function decodeFunctionResult(parameters) {
   const { abi, args, functionName, data } = parameters;
   let abiItem = abi[0];
   if (functionName) {
-    const item = getAbiItem({ abi, args, name: functionName });
-    if (!item)
+    const item2 = getAbiItem({ abi, args, name: functionName });
+    if (!item2)
       throw new AbiFunctionNotFoundError(functionName, { docsPath: docsPath2 });
-    abiItem = item;
+    abiItem = item2;
   }
   if (abiItem.type !== "function")
     throw new AbiFunctionNotFoundError(void 0, { docsPath: docsPath2 });
@@ -4835,18 +4835,18 @@ var require_utils = __commonJS({
         if (i > 0) {
           result += ",";
         }
-        let item = val[i];
-        if (item == null) {
+        let item2 = val[i];
+        if (item2 == null) {
           result += "NULL";
-        } else if (Array.isArray(item)) {
-          result += arrayString(item);
-        } else if (ArrayBuffer.isView(item)) {
-          if (!(item instanceof Buffer)) {
-            item = Buffer.from(item.buffer, item.byteOffset, item.byteLength);
+        } else if (Array.isArray(item2)) {
+          result += arrayString(item2);
+        } else if (ArrayBuffer.isView(item2)) {
+          if (!(item2 instanceof Buffer)) {
+            item2 = Buffer.from(item2.buffer, item2.byteOffset, item2.byteLength);
           }
-          result += "\\\\x" + item.toString("hex");
+          result += "\\\\x" + item2.toString("hex");
         } else {
-          result += escapeElement(prepareValue(item));
+          result += escapeElement(prepareValue(item2));
         }
       }
       result += "}";
@@ -8255,8 +8255,8 @@ var require_pg_pool = __commonJS({
         if (this.ending) {
           this.log("pulse queue on ending");
           if (this._idle.length) {
-            this._idle.slice().map((item) => {
-              this._remove(item.client);
+            this._idle.slice().map((item2) => {
+              this._remove(item2.client);
             });
           }
           if (!this._clients.length) {
@@ -8287,7 +8287,7 @@ var require_pg_pool = __commonJS({
         throw new Error("unexpected condition");
       }
       _remove(client, callback) {
-        const removed = removeWhere(this._idle, (item) => item.client === client);
+        const removed = removeWhere(this._idle, (item2) => item2.client === client);
         if (removed !== void 0) {
           clearTimeout(removed.timeoutId);
         }
@@ -9161,8 +9161,8 @@ var require_code = __commonJS({
       emptyStr() {
         if (this._items.length > 1)
           return false;
-        const item = this._items[0];
-        return item === "" || item === '""';
+        const item2 = this._items[0];
+        return item2 === "" || item2 === '""';
       }
       get str() {
         var _a3;
@@ -10151,8 +10151,8 @@ var require_util = __commonJS({
     var code_1 = require_code();
     function toHash(arr) {
       const hash3 = {};
-      for (const item of arr)
-        hash3[item] = true;
+      for (const item2 of arr)
+        hash3[item2] = true;
       return hash3;
     }
     exports.toHash = toHash;
@@ -14491,19 +14491,19 @@ var require_uniqueItems = __commonJS({
           return itemTypes.length > 0 && !itemTypes.some((t) => t === "object" || t === "array");
         }
         function loopN(i, j) {
-          const item = gen2.name("item");
-          const wrongType = (0, dataType_1.checkDataTypes)(itemTypes, item, it.opts.strictNumbers, dataType_1.DataType.Wrong);
+          const item2 = gen2.name("item");
+          const wrongType = (0, dataType_1.checkDataTypes)(itemTypes, item2, it.opts.strictNumbers, dataType_1.DataType.Wrong);
           const indices = gen2.const("indices", (0, codegen_1._)`{}`);
           gen2.for((0, codegen_1._)`;${i}--;`, () => {
-            gen2.let(item, (0, codegen_1._)`${data}[${i}]`);
+            gen2.let(item2, (0, codegen_1._)`${data}[${i}]`);
             gen2.if(wrongType, (0, codegen_1._)`continue`);
             if (itemTypes.length > 1)
-              gen2.if((0, codegen_1._)`typeof ${item} == "string"`, (0, codegen_1._)`${item} += "_"`);
-            gen2.if((0, codegen_1._)`typeof ${indices}[${item}] == "number"`, () => {
-              gen2.assign(j, (0, codegen_1._)`${indices}[${item}]`);
+              gen2.if((0, codegen_1._)`typeof ${item2} == "string"`, (0, codegen_1._)`${item2} += "_"`);
+            gen2.if((0, codegen_1._)`typeof ${indices}[${item2}] == "number"`, () => {
+              gen2.assign(j, (0, codegen_1._)`${indices}[${item2}]`);
               cxt.error();
               gen2.assign(valid, false).break();
-            }).code((0, codegen_1._)`${indices}[${item}] = ${i}`);
+            }).code((0, codegen_1._)`${indices}[${item2}] = ${i}`);
           });
         }
         function loopN2(i, j) {
@@ -19985,9 +19985,9 @@ var init_schemas = __esm({
         const proms = [];
         const abortEarly = ctx?.abortEarly;
         for (let i = 0; i < input2.length; i++) {
-          const item = input2[i];
+          const item2 = input2[i];
           const result = def.element._zod.run({
-            value: item,
+            value: item2,
             issues: []
           }, ctx);
           if (result instanceof Promise) {
@@ -20663,13 +20663,13 @@ var init_schemas = __esm({
         payload.value = memo2 ? memo2.alloc(inst, payload, /* @__PURE__ */ new Set(), ctx) : /* @__PURE__ */ new Set();
         const abortEarly = ctx?.abortEarly;
         let seen = payload.issues.length;
-        for (const item of input2) {
+        for (const item2 of input2) {
           if (abortEarly && payload.issues.length !== seen) {
             if (aborted(payload, seen))
               break;
             seen = payload.issues.length;
           }
-          const result = def.valueType._zod.run({ value: item, issues: [] }, ctx);
+          const result = def.valueType._zod.run({ value: item2, issues: [] }, ctx);
           if (result instanceof Promise) {
             proms.push(result.then((result2) => handleSetResult(result2, payload)));
           } else
@@ -32671,8 +32671,8 @@ function isTransforming(_schema, _ctx) {
     return false;
   }
   if (def.type === "tuple") {
-    for (const item of def.items) {
-      if (isTransforming(item, ctx))
+    for (const item2 of def.items) {
+      if (isTransforming(item2, ctx))
         return true;
     }
     if (def.rest && isTransforming(def.rest, ctx))
@@ -33240,8 +33240,8 @@ var init_json_schema_processors = __esm({
       }) : null;
       let minItems = def.items.length;
       while (minItems > 0) {
-        const item = def.items[minItems - 1];
-        const optional2 = ctx.io === "input" ? inputOptin(item) !== void 0 : item._zod.optout === "optional";
+        const item2 = def.items[minItems - 1];
+        const optional2 = ctx.io === "input" ? inputOptin(item2) !== void 0 : item2._zod.optout === "optional";
         if (!optional2)
           break;
         minItems--;
@@ -34126,7 +34126,7 @@ __export(schemas_exports2, {
   httpUrl: () => httpUrl,
   iban: () => iban2,
   instanceof: () => _instanceof,
-  int: () => int,
+  int: () => int2,
   int32: () => int32,
   int64: () => int64,
   intersection: () => intersection,
@@ -34305,7 +34305,7 @@ function hash2(alg, params) {
 function number2(params) {
   return _number(ZodNumber, params);
 }
-function int(params) {
+function int2(params) {
   return _int(ZodNumberFormat, params);
 }
 function float32(params) {
@@ -35163,10 +35163,10 @@ var init_schemas2 = __esm({
           return this.check(_lte(value, params));
         },
         int(params) {
-          return this.check(int(params));
+          return this.check(int2(params));
         },
         safe(params) {
-          return this.check(int(params));
+          return this.check(int2(params));
         },
         positive(params) {
           return this.check(_gt(0, params));
@@ -35418,7 +35418,7 @@ var init_schemas2 = __esm({
           throw new Error(".partial() cannot be used on tuple schemas containing refinements");
         return this.clone({
           ...def,
-          items: def.items.map((item) => new ZodOptional({ type: "optional", innerType: item }))
+          items: def.items.map((item2) => new ZodOptional({ type: "optional", innerType: item2 }))
         });
       }
     });
@@ -35744,7 +35744,7 @@ function detectVersion(schema, defaultTarget) {
   return defaultTarget ?? "draft-2020-12";
 }
 function applyMinItems(items, minItems) {
-  return items.map((item, index) => index < minItems ? item : item.optional());
+  return items.map((item2, index) => index < minItems ? item2 : item2.optional());
 }
 function decodeJSONPointerSegment(segment) {
   return segment.replace(/~1/g, "/").replace(/~0/g, "~");
@@ -35831,8 +35831,8 @@ function canonicalKey(value, seen) {
   try {
     if (Array.isArray(value)) {
       const parts2 = [];
-      for (const item of value) {
-        const key = canonicalKey(item, seen);
+      for (const item2 of value) {
+        const key = canonicalKey(item2, seen);
         if (key === null)
           return null;
         parts2.push(key);
@@ -35899,8 +35899,8 @@ function checkArrayGuards(arraySchema, guards) {
       const minContains = guards.minContains ?? 1;
       const ceiling = guards.maxContains !== void 0 ? guards.maxContains + 1 : Number.POSITIVE_INFINITY;
       let matches = 0;
-      for (const item of items) {
-        if (guards.containsSchema.safeParse(item).success && ++matches >= ceiling)
+      for (const item2 of items) {
+        if (guards.containsSchema.safeParse(item2).success && ++matches >= ceiling)
           break;
       }
       if (matches < minContains) {
@@ -36203,7 +36203,7 @@ function convertBaseSchema(schema, ctx) {
       const items = schema.items;
       if (prefixItems && Array.isArray(prefixItems)) {
         const minItems = typeof schema.minItems === "number" ? schema.minItems : 0;
-        const tupleItems = prefixItems.map((item) => convertSchema(item, ctx));
+        const tupleItems = prefixItems.map((item2) => convertSchema(item2, ctx));
         const positionalItems = applyMinItems(tupleItems, minItems);
         const rest = !Array.isArray(items) ? getTupleRest(items, ctx) : void 0;
         const tupleSchema = z.tuple(positionalItems);
@@ -36216,7 +36216,7 @@ function convertBaseSchema(schema, ctx) {
         }
       } else if (Array.isArray(items)) {
         const minItems = typeof schema.minItems === "number" ? schema.minItems : 0;
-        const tupleItems = items.map((item) => convertSchema(item, ctx));
+        const tupleItems = items.map((item2) => convertSchema(item2, ctx));
         const positionalItems = applyMinItems(tupleItems, minItems);
         const rest = getTupleRest(schema.additionalItems, ctx);
         const tupleSchema = z.tuple(positionalItems);
@@ -36526,9 +36526,9 @@ function visit(schema, fnOrHandlers) {
         const oldItems = def.items;
         let changed = false;
         const newItems = [];
-        for (const item of oldItems) {
-          const mapped = run(item);
-          if (mapped !== item)
+        for (const item2 of oldItems) {
+          const mapped = run(item2);
+          if (mapped !== item2)
             changed = true;
           newItems.push(mapped);
         }
@@ -36870,7 +36870,7 @@ __export(external_exports, {
   includes: () => _includes,
   input: () => input,
   instanceof: () => _instanceof,
-  int: () => int,
+  int: () => int2,
   int32: () => int32,
   int64: () => int64,
   intersection: () => intersection,
@@ -37285,7 +37285,7 @@ function deepEqual(obj1, obj2) {
     if (Array.isArray(obj)) {
       return JSON.stringify(
         obj.map(
-          (item) => typeof item === "object" && item !== null ? JSON.parse(normalize(item)) : item
+          (item2) => typeof item2 === "object" && item2 !== null ? JSON.parse(normalize(item2)) : item2
         )
       );
     }
@@ -41174,7 +41174,7 @@ function sanitizeResourceServiceMetadata(resource) {
 }
 function hasExternalSchemaReference(node2) {
   if (Array.isArray(node2)) {
-    return node2.some((item) => hasExternalSchemaReference(item));
+    return node2.some((item2) => hasExternalSchemaReference(item2));
   }
   if (node2 && typeof node2 === "object") {
     for (const [key, value] of Object.entries(node2)) {
@@ -42894,7 +42894,7 @@ function trimSPorHTAB(str) {
 }
 function sanitizeValue(value, invalidChars) {
   if (utils_default.isArray(value)) {
-    return value.map((item) => sanitizeValue(item, invalidChars));
+    return value.map((item2) => sanitizeValue(item2, invalidChars));
   }
   return trimSPorHTAB(String(value).replace(invalidChars, ""));
 }
@@ -52412,12 +52412,12 @@ var require_iterate = __commonJS({
         callback(error62, state.results);
       });
     }
-    function runJob(iterator2, key, item, callback) {
+    function runJob(iterator2, key, item2, callback) {
       var aborter;
       if (iterator2.length == 2) {
-        aborter = iterator2(item, async(callback));
+        aborter = iterator2(item2, async(callback));
       } else {
-        aborter = iterator2(item, key, async(callback));
+        aborter = iterator2(item2, key, async(callback));
       }
       return aborter;
     }
@@ -63437,8 +63437,8 @@ var ADDR = /^0x[0-9a-fA-F]{40}$/;
 var BURN = /* @__PURE__ */ new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
 var short = (a) => a.slice(0, 6) + "\u2026" + a.slice(-4);
 var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var fmtDate = (iso4) => {
-  const t = new Date(iso4);
+var fmtDate = (iso5) => {
+  const t = new Date(iso5);
   return `${t.getUTCDate()} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}`;
 };
 async function stockId(db2, address, rpc = publicRpc) {
@@ -63634,8 +63634,8 @@ async function campaignPng() {
 
 // src/api/research.ts
 var MON2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var day = (iso4) => {
-  const d = new Date(iso4);
+var day = (iso5) => {
+  const d = new Date(iso5);
   return `${d.getUTCDate()} ${MON2[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
 var n = (v) => typeof v === "number" && isFinite(v) ? v.toLocaleString("en-US") : "\u2014";
@@ -63820,11 +63820,11 @@ async function episodes(db2, days, now = /* @__PURE__ */ new Date()) {
   }).filter((e2) => e2.open || Date.parse(e2.ended_at) > Date.parse(since)).sort((a, b) => Number(b.open) - Number(a.open) || Number(b.lasting) - Number(a.lasting) || Date.parse(b.opened_at) - Date.parse(a.opened_at));
 }
 async function comparisons(db2, q, now = /* @__PURE__ */ new Date()) {
-  const bad = (code, message3) => ({ status: 400, body: { error: { code, message: message3, hint: "see /openapi.json#/paths/~1v1~1comparisons" } } });
-  if (q.field !== null && !FIELDS.includes(q.field)) return bad("BAD_FIELD", `field must be one of ${FIELDS.join(", ")}`);
-  if (q.state !== null && !["open", "ended", "all"].includes(q.state)) return bad("BAD_STATE", "state must be open, ended or all");
+  const bad2 = (code, message3) => ({ status: 400, body: { error: { code, message: message3, hint: "see /openapi.json#/paths/~1v1~1comparisons" } } });
+  if (q.field !== null && !FIELDS.includes(q.field)) return bad2("BAD_FIELD", `field must be one of ${FIELDS.join(", ")}`);
+  if (q.state !== null && !["open", "ended", "all"].includes(q.state)) return bad2("BAD_STATE", "state must be open, ended or all");
   const days = q.days === null ? 30 : Number(q.days);
-  if (!(Number.isInteger(days) && days >= 1 && days <= 90)) return bad("BAD_DAYS", "days must be an integer 1..90");
+  if (!(Number.isInteger(days) && days >= 1 && days <= 90)) return bad2("BAD_DAYS", "days must be an integer 1..90");
   try {
     const last = (await db2.query(`SELECT to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at, outcome, summary FROM runs WHERE kind = 'comparison' ORDER BY started_at DESC LIMIT 1`)).rows[0];
     const sum = last ? typeof last.summary === "string" ? JSON.parse(last.summary) : last.summary : null;
@@ -63965,7 +63965,8 @@ var FEEDBACK_SQL = "SELECT feedback_submit($1, $2, $3, $4) AS result";
 var CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS result";
 var CAMPAIGN_LOG_SQL = "SELECT stockid_campaign_log($1, $2, $3, $4, $5, $6::jsonb) AS n";
 var CAMPAIGN_REVEAL_SQL = "SELECT stockid_campaign_reveal($1) AS n";
-var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL]);
+var CONTENT_DESK_MARK_SQL = "SELECT content_desk_mark($1, $2, $3, $4, $5, $6) AS result";
+var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL, CONTENT_DESK_MARK_SQL]);
 function openPg(connectionString) {
   if (!connectionString) throw new Error("DATABASE_URL is not set");
   const ssl = tls();
@@ -64369,9 +64370,9 @@ function dateRange(from, to) {
 function formatNav(answer, decimals) {
   const neg = answer.startsWith("-");
   const digits = (neg ? answer.slice(1) : answer).padStart(decimals + 1, "0");
-  const int2 = digits.slice(0, digits.length - decimals);
+  const int3 = digits.slice(0, digits.length - decimals);
   const frac = digits.slice(digits.length - decimals).replace(/0+$/, "");
-  return (neg ? "-" : "") + int2 + (frac ? "." + frac : "");
+  return (neg ? "-" : "") + int3 + (frac ? "." + frac : "");
 }
 function dailyCloses(rows, from, to, nowSec = Math.floor(Date.now() / 1e3), indexedUntilSec = null, coveredFromSec = null) {
   const byDay = /* @__PURE__ */ new Map();
@@ -64473,7 +64474,7 @@ async function navHistory(db2, contract, q, now = /* @__PURE__ */ new Date()) {
       [CHAIN_ID, feed.feed_address, lo, hi, covered2]
     )).rows;
   }
-  const item = (r, flags) => {
+  const item2 = (r, flags) => {
     const dec = r.aggregator_decimals ?? r.decimals;
     return {
       chain_id: CHAIN_ID,
@@ -64539,7 +64540,7 @@ async function navHistory(db2, contract, q, now = /* @__PURE__ */ new Date()) {
     const last = page[page.length - 1];
     meta3.next_cursor = rows.length > limit && last ? `${last.updated_unix}-${last.round_id}` : null;
     meta3.order = "updated_at, then round_id";
-    return { status: 200, body: { data: page.map((r) => item(r, include === "all")), meta: { ...meta3, count: page.length, quality } } };
+    return { status: 200, body: { data: page.map((r) => item2(r, include === "all")), meta: { ...meta3, count: page.length, quality } } };
   }
   const d = dailyCloses(rows, from, to, Math.floor(now.getTime() / 1e3), span.last ? Date.parse(span.last) / 1e3 : null, span.first ? Date.parse(span.first) / 1e3 : null);
   quality.missing_trading_days = d.missing_trading_days;
@@ -64548,7 +64549,7 @@ async function navHistory(db2, contract, q, now = /* @__PURE__ */ new Date()) {
   quality.before_coverage = d.before_coverage_days.length ? { trading_days: d.before_coverage_days.length, first: d.before_coverage_days[0], last: d.before_coverage_days[d.before_coverage_days.length - 1], note: "trading days before the feed's first official round; not missing data" } : null;
   meta3.calendar_version = CALENDAR_VERSION;
   meta3.daily_rule = "last official round inside each New York trading day's regular session (09:30 to 16:00, or 13:00 on early closes); weekends and NYSE holidays excluded; a day with no official in-session round is listed in quality.missing_trading_days; provisional=true while that session has not closed yet; limit and cursor do not apply";
-  return { status: 200, body: { data: d.closes.map((c) => ({ session_day: c.session_day, session_close: c.session_close, provisional: c.provisional, ...item(c.row, false) })), meta: { ...meta3, count: d.closes.length, quality } } };
+  return { status: 200, body: { data: d.closes.map((c) => ({ session_day: c.session_day, session_close: c.session_close, provisional: c.provisional, ...item2(c.row, false) })), meta: { ...meta3, count: d.closes.length, quality } } };
 }
 
 // src/lib/marketSession.ts
@@ -65086,20 +65087,402 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
   };
 }
 
+// src/api/contentDesk.ts
+import { createHash as createHash2 } from "node:crypto";
+var SKIP_REASONS = ["number_wrong", "not_interesting", "wording", "already_posted", "other"];
+var ACTIONS = ["approved", "skipped", "posted", "reopened"];
+var MARK_SQL = CONTENT_DESK_MARK_SQL;
+var SITE = "usekeldrin.co";
+var TEXT_MAX = 1200;
+var sha16 = (t) => createHash2("sha256").update(t, "utf8").digest("hex").slice(0, 16);
+var iso3 = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+var ymd = (d) => d.toISOString().slice(0, 10);
+var M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var dayLabel = (s) => {
+  const t = new Date(s.length === 10 ? s + "T00:00:00Z" : s);
+  return isNaN(t.getTime()) ? s : `${t.getUTCDate()} ${M[t.getUTCMonth()]}`;
+};
+var timeLabel = (s) => {
+  const t = new Date(s);
+  if (isNaN(t.getTime())) return s;
+  const p = (n2) => String(n2).padStart(2, "0");
+  return `${dayLabel(s)}, ${p(t.getUTCHours())}:${p(t.getUTCMinutes())} UTC`;
+};
+var usd0 = (n2) => "$" + Math.round(n2).toLocaleString("en-US");
+var int = (n2) => Number(n2).toLocaleString("en-US");
+function deskWeek(now) {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const wd = d.getUTCDay();
+  const shift = wd === 0 ? 1 : wd === 6 ? 2 : 1 - wd;
+  const mon = new Date(d.getTime() + shift * 864e5);
+  return { start: ymd(mon), days: [0, 1, 2, 3, 4].map((i) => ymd(new Date(mon.getTime() + i * 864e5))) };
+}
+function item(p) {
+  const text = p.text.length > TEXT_MAX ? p.text.slice(0, TEXT_MAX - 1) + "\u2026" : p.text;
+  return { ...p, text, text_sha: sha16(text) };
+}
+var evLine = (e2) => {
+  const what = e2.event_type === "dividend" ? e2.per_share ? `dividend $${e2.per_share}/share` : "dividend" : e2.event_type.replace(/_/g, " ");
+  return `${e2.ticker} ${what} (${e2.expected_adjustment_date ? dayLabel(e2.expected_adjustment_date) : "date unknown"})`;
+};
+function upcoming(events, until) {
+  return events.filter((e2) => !e2.adjusted_at && (e2.status === "late" || e2.expected_adjustment_date !== null && e2.expected_adjustment_date <= until)).sort((a, b) => String(a.expected_adjustment_date).localeCompare(String(b.expected_adjustment_date)) || a.ticker.localeCompare(b.ticker));
+}
+function weekAheadDrafts(all3, day3, asOf, today = asOf.slice(0, 10)) {
+  const from = day3 > today ? day3 : today;
+  const isOverdue = (e2) => e2.status === "late" || e2.expected_adjustment_date !== null && e2.expected_adjustment_date < from;
+  const evs = all3.filter((e2) => !isOverdue(e2)), overdue = all3.filter(isOverdue);
+  if (!evs.length) return [];
+  const overdueLine = overdue.length ? `
+
+Overdue (expected earlier, not yet applied onchain): ${overdue.slice(0, 4).map(evLine).join(", ")}${overdue.length > 4 ? ` and ${overdue.length - 4} more` : ""}.` : "";
+  const card = { template: "week", as_of: asOf, data: { events: evs } };
+  const src = [`https://${SITE}/v1/events?within_days=7`];
+  const base = { slot: "week_ahead", day: day3, pillar: "corporate_actions", account: "@usekeldrin", optional: false, sources: src, as_of: asOf, card };
+  const shown = evs.slice(0, 6);
+  const more = evs.length > shown.length ? `, and ${evs.length - shown.length} more` : "";
+  const out = [{
+    ...base,
+    id: `${day3}:week_ahead:list`,
+    text: `Week ahead for tokenized stocks on Base: ${evs.length} corporate action${evs.length === 1 ? "" : "s"} expected in the next 7 days.
+
+${shown.map((e2) => "\xB7 " + evLine(e2)).join("\n")}${more}
+
+Expected, not yet applied onchain. Dates and amounts from SEC filings and the issuer.${overdueLine}
+
+${SITE}/v1/events`
+  }];
+  const f = evs.find((e2) => e2.sec_filing_url && e2.quoted_text);
+  if (f) out.push({
+    ...base,
+    id: `${day3}:week_ahead:filing`,
+    text: `${f.ticker} on Base: ${evLine(f).replace(f.ticker + " ", "")}, expected onchain and not yet applied.
+
+The source, in the company's own filing: "${String(f.quoted_text).slice(0, 240)}${String(f.quoted_text).length > 240 ? "\u2026" : ""}"
+
+${f.sec_filing_url}`
+  });
+  return out;
+}
+function howItWorksDrafts(eps, last, day3, asOf) {
+  const open2 = eps.filter((e2) => e2.open).length, lasting = eps.filter((e2) => e2.lasting).length, nav = eps.filter((e2) => e2.field === "nav").length;
+  const card = { template: "compare", as_of: asOf, data: { episodes: eps.length, open_now: open2, lasting, nav, tokens: last?.tokens ?? null, values_compared: last?.values_compared ?? null } };
+  const base = { slot: "how_it_works", day: day3, pillar: "data_reliability", account: "@usekeldrin", optional: false, sources: [`https://${SITE}/v1/comparisons?state=all`], as_of: asOf, card };
+  const scale = last?.tokens ? ` Each run checks ${int(last.tokens)} tokens (${int(last.values_compared)} values).` : "";
+  const out = [];
+  if (!eps.length) {
+    out.push({ ...base, id: `${day3}:how_it_works:agree`, text: `How keldrin works: every 15 minutes it compares Coinbase's tokenized-stock list, the Base chain, Chainlink's NAV feeds and its own records.${scale}
+
+Last 7 days: no disagreements. Every source agreed.
+
+${SITE}/v1/comparisons` });
+  } else {
+    out.push({ ...base, id: `${day3}:how_it_works:summary`, text: `How keldrin works: every 15 minutes it compares Coinbase's tokenized-stock list, the Base chain, Chainlink's NAV feeds and its own records.${scale}
+
+Last 7 days: ${eps.length} disagreement${eps.length === 1 ? "" : "s"}, ${lasting} lasting over an hour, ${open2} open now. A disagreement is a fact about the sources, not a verdict on either one.
+
+${SITE}/v1/comparisons` });
+    const ex = eps.filter((e2) => e2.field === "nav" && !e2.open && typeof e2.values_at_open?.diff_pct === "number").sort((a, b) => Math.abs(b.values_at_open.diff_pct) - Math.abs(a.values_at_open.diff_pct))[0];
+    if (ex) {
+      const v = ex.values_at_open;
+      out.push({ ...base, id: `${day3}:how_it_works:example:${String(ex.symbol)}:${String(ex.opened_block)}`, text: `A real example from keldrin's comparison log: ${ex.symbol} NAV on ${timeLabel(ex.opened_at)}. Coinbase's list said $${Number(v.coinbase).toFixed(2)}, Chainlink's feed said $${Number(v.chainlink).toFixed(2)} (${Math.abs(v.diff_pct).toFixed(2)}% apart). They agreed again ${ex.duration_min} minutes later.
+
+Two official sources can be briefly out of step. keldrin logs it either way.
+
+${SITE}/v1/comparisons` });
+    }
+  }
+  return out;
+}
+function chartDrafts(stocks, day3, asOf) {
+  const rows = stocks.filter((s) => s?.dex?.price_usd && Number.isFinite(Number(s.dex.depth_2pct_usd)) && Number(s.dex.depth_2pct_usd) > 0).map((s) => ({ symbol: String(s.symbol), depth_usd: Number(s.dex.depth_2pct_usd), dex_price_usd: String(s.dex.price_usd) })).sort((a, b) => b.depth_usd - a.depth_usd);
+  if (rows.length < 5) return [];
+  const top = rows.slice(0, 5);
+  return [{
+    id: `${day3}:chart:depth`,
+    slot: "chart",
+    day: day3,
+    pillar: "market_intelligence",
+    account: "@usekeldrin",
+    optional: false,
+    sources: [`https://${SITE}/v1/overview`, `https://${SITE}/gaps`],
+    as_of: asOf,
+    card: { template: "rank", as_of: asOf, data: { rows: top } },
+    text: `Chart of the week: deepest onchain liquidity among Base tokenized stocks with an official NAV feed (money needed to move the main DEX price 2%).
+
+${top.map((r, i) => `${i + 1}. ${r.symbol} ${usd0(r.depth_usd)}`).join("\n")}
+
+Read from the pools at ${timeLabel(asOf)}.
+
+${SITE}/gaps`
+  }];
+}
+var KIND = { new_contract: "new on Coinbase's list", first_supply: "first supply onchain", supply_to_zero: "supply back to zero" };
+function verifiedDrafts(iss, counts, day3, asOf) {
+  const out = [];
+  const base = { slot: "verified", day: day3, pillar: "new_on_base", account: "@usekeldrin", optional: false, as_of: asOf };
+  const fresh = iss.filter((e2) => e2.kind === "first_supply" || e2.kind === "new_contract");
+  if (fresh.length) {
+    const rows = fresh.slice(0, 8).map((e2) => ({ symbol: String(e2.symbol), what: KIND[e2.kind] ?? e2.kind, detected_at: String(e2.detected_at) }));
+    out.push({
+      ...base,
+      id: `${day3}:verified:new`,
+      sources: [`https://${SITE}/v1/issuance/events`],
+      card: { template: "issuance", as_of: asOf, data: { rows } },
+      text: `Verified in the last 7 days: new tokenized stocks on Base, each checked against Coinbase's list and the chain.
+
+${rows.map((r) => `\xB7 ${r.symbol}: ${r.what} (${timeLabel(r.detected_at)})`).join("\n")}${fresh.length > rows.length ? `
+\xB7 and ${fresh.length - rows.length} more` : ""}
+
+${SITE}/v1/issuance/events`
+    });
+  }
+  if (counts && counts.tracked > 0 && counts.issued + counts.not_issued === counts.tracked) out.push({
+    ...base,
+    id: `${day3}:verified:counts`,
+    sources: [`https://${SITE}/v1/assets`],
+    card: null,
+    text: `keldrin tracks ${int(counts.tracked)} tokenized stocks on Coinbase's list for Base. ${int(counts.issued)} have supply onchain and ${int(counts.not_issued)} are registered, not yet issued. Each one's identity is checked against the list and the chain.
+
+${SITE}/explorer`
+  });
+  return out;
+}
+function weekendDrafts(market, allEvs, day3, asOf) {
+  const evs = allEvs.filter((e2) => e2.status !== "late" && e2.expected_adjustment_date !== null && e2.expected_adjustment_date > day3);
+  if (!market?.next_open || String(market.next_open).slice(0, 10) <= day3) return [];
+  const nextWeek = evs.length ? `
+
+Next week: ${evs.slice(0, 4).map(evLine).join(", ")}${evs.length > 4 ? ` and ${evs.length - 4} more` : ""}. Expected, not yet applied.` : "";
+  return [{
+    id: `${day3}:weekend:note`,
+    slot: "weekend",
+    day: day3,
+    pillar: "corporate_actions",
+    account: "@usekeldrin",
+    optional: false,
+    sources: [`https://${SITE}/v1/market/session`, `https://${SITE}/v1/events?within_days=7`],
+    as_of: asOf,
+    card: evs.length ? { template: "week", as_of: asOf, data: { events: evs } } : null,
+    text: `Weekend note: the US market reopens ${timeLabel(market.next_open)}. Until then official NAV feeds pause while onchain DEX prices keep trading, so keldrin labels any gap "outside regular hours".${nextWeek}
+
+${SITE}/gaps`
+  }];
+}
+function buildingDrafts(u, day3, asOf) {
+  if (!u || !(Number(u.requests_external) > 0) || !u.since) return [];
+  const sinceMs = Date.parse(u.since), windowStart = Date.parse(asOf) - Number(u.window_days ?? 90) * 864e5;
+  const span = sinceMs >= windowStart ? `since ${dayLabel(u.since)}` : `in the last ${Number(u.window_days)} days`;
+  return [{
+    id: `${day3}:building:usage`,
+    slot: "building",
+    day: day3,
+    pillar: "building_keldrin",
+    account: "@danbuildss",
+    optional: true,
+    sources: [`https://${SITE}/v1/stats`],
+    as_of: asOf,
+    card: null,
+    text: `Building keldrin: ${int(u.requests_external)} external API requests ${span}, from about ${int(u.external_clients_approx)} network addresses (${int(u.returning_external_clients_approx)} came back on 2+ days).
+
+Counted at the API; CDN-cached answers aren't counted, and an address isn't a person.
+
+${SITE}/analytics`
+  }];
+}
+function todayDrafts(iss, eps, evs, today, asOf) {
+  const out = [];
+  const base = { day: null, account: "@usekeldrin", optional: false, as_of: asOf };
+  for (const e2 of iss.filter((x) => x.kind === "first_supply" || x.kind === "new_contract")) {
+    const first = e2.kind === "first_supply";
+    out.push({
+      ...base,
+      slot: "today",
+      pillar: "new_on_base",
+      id: `new:${e2.kind}:${String(e2.contract_address).toLowerCase()}:${e2.observed_block}`,
+      sources: [`https://${SITE}/v1/issuance/events`, `https://basescan.org/token/${e2.contract_address}`],
+      card: { template: "issuance", as_of: asOf, data: { rows: [{ symbol: String(e2.symbol), what: KIND[e2.kind], detected_at: String(e2.detected_at) }] } },
+      text: first ? `New on Base: ${e2.symbol} now has supply onchain. keldrin saw it at ${timeLabel(e2.detected_at)} (block ${e2.observed_block}) and checked its identity against Coinbase's list: ${e2.identity_state}.
+
+${SITE}/stocks/${e2.symbol}` : `New on Coinbase's list for Base: ${e2.symbol}, seen by keldrin at ${timeLabel(e2.detected_at)}. Registered; no supply onchain yet. keldrin will log when it is issued.
+
+${SITE}/v1/issuance/events`
+    });
+  }
+  for (const e2 of eps.filter((x) => x.open && x.lasting)) {
+    out.push({
+      ...base,
+      slot: "today",
+      pillar: "data_reliability",
+      id: `open:${String(e2.contract_address).toLowerCase()}:${e2.field}:${e2.opened_block}`,
+      sources: [`https://${SITE}/v1/comparisons?state=open`],
+      card: null,
+      text: `Sources disagree on ${e2.symbol} (${e2.field === "nav" ? "NAV" : e2.field.replace(/_/g, " ")}), open since ${timeLabel(e2.opened_at)} (over an hour). keldrin logs each source's value and when they agree again. A disagreement is a fact about the sources, not a verdict on either one.
+
+${SITE}/v1/comparisons?state=open`
+    });
+  }
+  for (const e2 of evs.filter((x) => x.expected_adjustment_date === today)) {
+    out.push({
+      ...base,
+      slot: "today",
+      pillar: "corporate_actions",
+      id: `due:${e2.event_id}`.replace(/[^A-Za-z0-9:_.-]/g, "_").slice(0, 120),
+      sources: [`https://${SITE}/v1/events?within_days=0`, ...e2.sec_filing_url ? [e2.sec_filing_url] : []],
+      card: null,
+      text: `Expected today on Base: ${evLine(e2)}. Not yet applied onchain; keldrin checks the multiplier change and logs it when it lands.
+
+${SITE}/v1/events`
+    });
+  }
+  return out;
+}
+async function buildDesk(db2, deps, now = /* @__PURE__ */ new Date()) {
+  const asOf = iso3(now), today = ymd(now), wk = deskWeek(now), gaps = [];
+  const safe = async (name, f, fallback) => {
+    try {
+      return await f();
+    } catch {
+      gaps.push(name);
+      return fallback;
+    }
+  };
+  const [allEvents, eps7, iss7, counts, usage, ov] = await Promise.all([
+    safe("corporate actions", () => listEvents(db2), []),
+    safe("source comparisons", () => episodes(db2, 7, now), []),
+    safe("new on Base", async () => (await db2.query(
+      `SELECT symbol, contract_address, kind, identity_state, observed_block::text AS observed_block, to_char(detected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS detected_at
+         FROM issuance_events WHERE detected_at > $1 ORDER BY detected_at DESC, id DESC LIMIT 200`,
+      [new Date(now.getTime() - 7 * 864e5).toISOString()]
+    )).rows, []),
+    safe("token counts", async () => {
+      const r = (await db2.query(`SELECT count(*)::int AS tracked,
+          count(*) FILTER (WHERE (identity->>'total_supply_raw') ~ '^[0-9]+$' AND (identity->>'total_supply_raw')::numeric > 0)::int AS issued,
+          count(*) FILTER (WHERE identity->>'total_supply_raw' = '0')::int AS not_issued FROM assets`)).rows[0];
+      return r ? { tracked: Number(r.tracked), issued: Number(r.issued), not_issued: Number(r.not_issued) } : null;
+    }, null),
+    usageSummary(db2, 90, false),
+    safe("market overview", async () => {
+      const o = await deps.overview();
+      if (o.status !== 200 || !Number.isFinite(o.at)) throw new Error("overview " + o.status);
+      return { ...o.body, read_at: iso3(new Date(o.at)) };
+    }, null)
+  ]);
+  if (!usage) gaps.push("usage");
+  const last = await safe("last comparison", async () => {
+    const r = (await db2.query("SELECT summary FROM runs WHERE kind = 'comparison' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1")).rows[0];
+    const sm = r ? typeof r.summary === "string" ? JSON.parse(r.summary) : r.summary : null;
+    return sm && Number(sm.tokens) > 0 ? { tokens: Number(sm.tokens), values_compared: Number(sm.compared) } : null;
+  }, null);
+  const ovAsOf = ov?.read_at;
+  const [mon, tue, wed, thu, fri] = wk.days;
+  const until = (from) => ymd(new Date(Date.parse((from > today ? from : today) + "T00:00:00Z") + 7 * 864e5));
+  const drafts = [
+    ...todayDrafts(iss7.filter((e2) => Date.parse(e2.detected_at) > now.getTime() - 864e5), eps7, allEvents.filter((e2) => !e2.adjusted_at), today, asOf),
+    ...weekAheadDrafts(upcoming(allEvents, until(mon)), mon, asOf, today),
+    ...howItWorksDrafts(eps7, last, tue, asOf),
+    ...ov ? chartDrafts(ov.data?.stocks ?? [], wed, ovAsOf) : [],
+    ...verifiedDrafts(iss7, counts, thu, asOf),
+    ...ov ? weekendDrafts(ov.data?.market, upcoming(allEvents, until(fri)), fri, ovAsOf) : [],
+    ...buildingDrafts(usage, fri, asOf)
+  ];
+  return { week: wk, items: drafts.map(item), gaps, as_of: asOf };
+}
+async function contentDesk(db2, deps, now = /* @__PURE__ */ new Date()) {
+  const desk = await buildDesk(db2, deps, now);
+  let marks = null, marksReason = null, summary = null;
+  try {
+    marks = (await db2.query(`SELECT DISTINCT ON (item_id) item_id, action, reason, text_sha, text, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at
+      FROM content_desk_marks WHERE item_id = ANY($1::text[]) ORDER BY item_id, id DESC`, [desk.items.map((i) => i.id)])).rows;
+    const s = (await db2.query(
+      `SELECT pillar, reason, count(*)::int AS n FROM content_desk_marks WHERE action = 'skipped' AND created_at > $1 GROUP BY pillar, reason ORDER BY n DESC`,
+      [new Date(now.getTime() - 28 * 864e5).toISOString()]
+    )).rows;
+    summary = { days: 28, skipped: s.reduce((a, r) => a + Number(r.n), 0), by_pillar_reason: s, number_wrong: s.filter((r) => r.reason === "number_wrong").reduce((a, r) => a + Number(r.n), 0) };
+  } catch (e2) {
+    marksReason = /does not exist/i.test(String(e2?.message)) ? "not set up yet (one database step): drafts show, choices can't be saved" : "choices unavailable right now";
+  }
+  const byId = new Map((marks ?? []).map((m) => [m.item_id, m]));
+  const items = desk.items.map((i) => {
+    const m = byId.get(i.id);
+    const status = !m || m.action === "reopened" ? "draft" : m.action;
+    const changed = status === "approved" && m.text_sha !== i.text_sha;
+    return {
+      ...i,
+      status: changed ? "approved_changed" : status,
+      reason: m?.action === "skipped" ? m.reason : null,
+      decided_at: m && m.action !== "reopened" ? m.created_at : null,
+      approved_text: m && (m.action === "approved" || m.action === "posted") ? m.text : null
+    };
+  });
+  return {
+    status: 200,
+    body: {
+      data: {
+        as_of: desk.as_of,
+        week: desk.week,
+        items,
+        unavailable: desk.gaps,
+        choices_reason: marksReason,
+        skip_summary: summary,
+        rules: "Drafts are rebuilt from live data every time the Desk opens. Approve re-reads them first. keldrin never posts: copy, post by hand, then mark it posted. Adoption numbers are monthly, not on the weekly Desk."
+      },
+      meta: { as_of: desk.as_of, private: true }
+    }
+  };
+}
+var bad = (status, code, message3, extra = {}) => ({ status, body: { error: { code, message: message3, ...extra } } });
+async function markItem(db2, deps, raw, now = /* @__PURE__ */ new Date()) {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return bad(400, "BAD_REQUEST", "send a JSON object");
+  const b = raw;
+  const action = String(b.action ?? ""), id = String(b.item_id ?? ""), reason = b.reason == null ? "" : String(b.reason);
+  if (!ACTIONS.includes(action)) return bad(400, "BAD_ACTION", "action must be approved, skipped, posted or reopened");
+  if (!/^[A-Za-z0-9:_.-]{1,120}$/.test(id)) return bad(400, "BAD_ITEM", "unknown item");
+  if (action === "skipped" && !SKIP_REASONS.includes(reason)) return bad(400, "BAD_REASON", "pick a reason: " + SKIP_REASONS.join(", "));
+  let rec;
+  if (action === "posted" || action === "reopened") {
+    let last;
+    try {
+      last = (await db2.query("SELECT action, pillar, text, text_sha FROM content_desk_marks WHERE item_id = $1 ORDER BY id DESC LIMIT 1", [id])).rows[0];
+    } catch {
+      return bad(503, "UNAVAILABLE", "Your choice could not be saved right now.");
+    }
+    if (action === "posted" && last?.action !== "approved") return bad(409, "NOT_APPROVED", "Approve the post first, then mark it posted.");
+    if (action === "reopened" && (!last || last.action === "reopened")) return bad(409, "NOTHING_TO_UNDO", "There is no choice to undo.");
+    rec = { pillar: last.pillar, text: last.text, text_sha: last.text_sha };
+  } else {
+    const desk = await buildDesk(db2, deps, now);
+    const it = desk.items.find((i) => i.id === id);
+    if (!it) return bad(409, "GONE", "This post is no longer in the live data (the numbers moved on). Reload the Desk.");
+    if (action === "approved" && b.text_sha !== it.text_sha) return bad(409, "CHANGED", "The numbers changed since you opened this. Read the new text, then approve again.", { item: it });
+    rec = it;
+  }
+  try {
+    const args = [id, action, action === "skipped" ? reason : "", rec.pillar, rec.text, rec.text_sha];
+    const r = db2.writeOne ? await db2.writeOne(MARK_SQL, args) : await db2.query(MARK_SQL, args);
+    const result = r.rows[0]?.result;
+    if (result === "rate_limited") return bad(429, "RATE_LIMITED", "Too many choices today.");
+    if (result !== "ok") return bad(503, "UNAVAILABLE", "Your choice could not be saved right now.");
+    return { status: 200, body: { data: { item_id: id, action, text_sha: rec.text_sha, saved: true } } };
+  } catch (e2) {
+    return bad(503, "UNAVAILABLE", /does not exist/i.test(String(e2?.message)) ? "Not set up yet (one database step)." : "Your choice could not be saved right now.");
+  }
+}
+
 // src/api/freshness.ts
 var WATCH_MAX_MIN = 60;
 var NIGHTLY_MAX_H = 30;
 async function freshness(db2, now = /* @__PURE__ */ new Date()) {
-  const iso4 = (c) => `to_char(${c} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+  const iso5 = (c) => `to_char(${c} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
   const [nightly, watchLast, watchOk, nav, cmpLast, cmpOk] = await Promise.all([
-    db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1`),
-    db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'issuance_watch' ORDER BY started_at DESC LIMIT 1`),
-    db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'issuance_watch' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1`),
+    db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1`),
+    db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'issuance_watch' ORDER BY started_at DESC LIMIT 1`),
+    db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'issuance_watch' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1`),
     // one indexed lookup per feed (nav_rounds_feed_time), not a scan of every round
-    db2.query(`SELECT ${iso4("max(m)")} AS at FROM (SELECT (SELECT max(r.updated_at) FROM nav_rounds r WHERE r.feed_address = f.feed_address) AS m FROM nav_feeds f) x`).catch(() => ({ rows: [{ at: null }] })),
+    db2.query(`SELECT ${iso5("max(m)")} AS at FROM (SELECT (SELECT max(r.updated_at) FROM nav_rounds r WHERE r.feed_address = f.feed_address) AS m FROM nav_feeds f) x`).catch(() => ({ rows: [{ at: null }] })),
     // the source comparison (comparison plan 2026-12-18) runs inside the same 15-minute job
-    db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'comparison' ORDER BY started_at DESC LIMIT 1`),
-    db2.query(`SELECT ${iso4("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'comparison' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1`)
+    db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'comparison' ORDER BY started_at DESC LIMIT 1`),
+    db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'comparison' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1`)
   ]);
   const ageMin = (t) => t ? Math.round((now.getTime() - Date.parse(t)) / 6e4) : null;
   const n2 = nightly.rows[0], wl = watchLast.rows[0], wo = watchOk.rows[0];
@@ -65131,12 +65514,12 @@ async function freshness(db2, now = /* @__PURE__ */ new Date()) {
 var KINDS = ["new_contract", "first_supply", "supply_to_zero"];
 var ISSUANCE_NOTE = "detected_at is when keldrin saw the change (the watch runs every 15 minutes, so it can be up to about 15 minutes after the block). observed_block is the Base block the supply was read at. identity_state is the full identity check at that block: only verified tokens are confirmed to match Coinbase's registry. Facts, not trading signals.";
 async function issuanceEvents(db2, q, now = /* @__PURE__ */ new Date()) {
-  const bad = (code, message3) => ({ status: 400, body: { error: { code, message: message3, hint: "see /openapi.json#/paths/~1v1~1issuance~1events" } } });
-  if (q.kind !== null && !KINDS.includes(q.kind)) return bad("BAD_KIND", "kind must be new_contract, first_supply or supply_to_zero");
+  const bad2 = (code, message3) => ({ status: 400, body: { error: { code, message: message3, hint: "see /openapi.json#/paths/~1v1~1issuance~1events" } } });
+  if (q.kind !== null && !KINDS.includes(q.kind)) return bad2("BAD_KIND", "kind must be new_contract, first_supply or supply_to_zero");
   const since = q.since === null ? null : Date.parse(q.since);
-  if (since !== null && Number.isNaN(since)) return bad("BAD_SINCE", "since must be an ISO 8601 timestamp");
+  if (since !== null && Number.isNaN(since)) return bad2("BAD_SINCE", "since must be an ISO 8601 timestamp");
   const limit = q.limit === null ? 100 : Number(q.limit);
-  if (!(Number.isInteger(limit) && limit >= 1 && limit <= 500)) return bad("BAD_LIMIT", "limit must be an integer 1..500");
+  if (!(Number.isInteger(limit) && limit >= 1 && limit <= 500)) return bad2("BAD_LIMIT", "limit must be an integer 1..500");
   try {
     const rows = (await db2.query(
       `SELECT chain_id, contract_address, symbol, kind, total_supply_raw::text AS total_supply_raw, identity_state, observed_block::text AS observed_block, source,
@@ -69216,14 +69599,14 @@ async function assetRisk(db2, contract, now = /* @__PURE__ */ new Date()) {
 }
 
 // src/api/earnings.ts
-var iso3 = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
+var iso4 = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
 async function assetEarnings(db2, contract) {
   const a = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
   if (!a) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
   const co = (await db2.query("SELECT cik, company_name, ticker FROM sec_companies WHERE chain_id=$1 AND lower(contract_address)=lower($2) ORDER BY resolved_at DESC LIMIT 1", [CHAIN_ID, contract])).rows[0];
   const rows = (await db2.query(
-    `SELECT e.accession, e.form, e.items, to_char(e.filed_date, 'YYYY-MM-DD') AS filed_date, to_char(e.accepted_at AT TIME ZONE 'UTC', ${iso3}) AS accepted_at,
-            to_char(e.report_date, 'YYYY-MM-DD') AS report_date, e.primary_document_url, r.verdict, to_char(r.checked_at AT TIME ZONE 'UTC', ${iso3}) AS checked_at
+    `SELECT e.accession, e.form, e.items, to_char(e.filed_date, 'YYYY-MM-DD') AS filed_date, to_char(e.accepted_at AT TIME ZONE 'UTC', ${iso4}) AS accepted_at,
+            to_char(e.report_date, 'YYYY-MM-DD') AS report_date, e.primary_document_url, r.verdict, to_char(r.checked_at AT TIME ZONE 'UTC', ${iso4}) AS checked_at
      FROM earnings_releases e LEFT JOIN LATERAL (SELECT verdict, checked_at FROM earnings_reviews v WHERE v.accession = e.accession AND lower(v.contract_address) = lower(e.contract_address) ORDER BY checked_at DESC LIMIT 1) r ON true
      WHERE e.chain_id = $1 AND lower(e.contract_address) = lower($2) ORDER BY e.accepted_at DESC`,
     [CHAIN_ID, contract]
@@ -70014,11 +70397,11 @@ async function pairs(db2, q) {
   const stock = q.get("stock");
   if (stock && !/^0x[0-9a-fA-F]{40}$/.test(stock)) return { status: 400, body: { error: { code: "BAD_ADDRESS", message: "stock must be a 0x-prefixed 20-byte address" } } };
   if (platform && !Object.values(ADAPTERS).some((a) => a.platform === platform)) return { status: 400, body: { error: { code: "UNKNOWN_PLATFORM", message: `unknown platform ${platform}`, hint: `platforms: ${[...new Set(Object.values(ADAPTERS).map((a) => a.platform))].join(", ")}` } } };
-  const int2 = (v, d, lo, hi) => {
+  const int3 = (v, d, lo, hi) => {
     const n2 = v === null ? d : Number(v);
     return Number.isSafeInteger(n2) && n2 >= lo && n2 <= hi ? n2 : null;
   };
-  const limit = int2(q.get("limit"), 50, 1, 200), offset = int2(q.get("offset"), 0, 0, 1e6);
+  const limit = int3(q.get("limit"), 50, 1, 200), offset = int3(q.get("offset"), 0, 0, 1e6);
   if (limit === null || offset === null) return { status: 400, body: { error: { code: "BAD_PAGE", message: "limit must be an integer 1..200 and offset an integer 0..1000000" } } };
   const sort = q.get("sort") === "swaps" ? "swaps DESC, l.launch_block DESC, l.pool_ref" : "l.launch_block DESC, l.pool_ref";
   const vs = (await allVerified(db2, platform)).filter(Boolean);
@@ -71011,8 +71394,8 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
 // src/api/stockCard.ts
 var ADDR6 = /^0x[0-9a-fA-F]{40}$/;
 var MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var day2 = (iso4) => {
-  const d = new Date(iso4);
+var day2 = (iso5) => {
+  const d = new Date(iso5);
   return `${d.getUTCDate()} ${MON3[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 };
 var esc3 = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -71452,6 +71835,7 @@ async function handleRoute(db2, req, res) {
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
     const isReveal = p === REVEAL_PATH && req.method === "POST";
+    const isDeskMark = p === "/v1/internal/content-desk" && req.method === "POST";
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     if (p === CAMPAIGN_CHECK_PATH) {
       if (req.method !== "POST") return send(res, 405, err3("METHOD_NOT_ALLOWED", "partner campaign check", "POST, signed by the partner"), void 0, "no-store");
@@ -71475,7 +71859,7 @@ async function handleRoute(db2, req, res) {
       return send(res, 429, err3("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), void 0, "no-store");
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isDeskMark) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db2, req, res, p, url3);
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
@@ -71661,6 +72045,30 @@ async function handleRoute(db2, req, res) {
     if (p === "/v1/internal/inbox") {
       if (!adminOk(req)) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const out = await inbox(db2);
+      return send(res, out.status, out.body, void 0, "no-store");
+    }
+    if (p === "/v1/internal/content-desk") {
+      if (!adminOk(req)) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      const deskOverview = async () => {
+        if (lastOverview && Date.now() - lastOverview.at < 10 * 6e4) return { status: 200, body: lastOverview.body, at: lastOverview.at };
+        const o = await overview(db2);
+        if (o.status !== 200) return o;
+        lastOverview = { at: Date.now(), body: o.body };
+        return { ...o, at: lastOverview.at };
+      };
+      if (isDeskMark) {
+        const raw = await readBody(req, 4 * 1024);
+        if (raw === null) return send(res, 413, err3("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
+        let body;
+        try {
+          body = JSON.parse(raw);
+        } catch {
+          return send(res, 400, err3("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+        }
+        const out2 = await markItem(db2, { overview: deskOverview }, body);
+        return send(res, out2.status, out2.body, void 0, "no-store");
+      }
+      const out = await contentDesk(db2, { overview: deskOverview });
       return send(res, out.status, out.body, void 0, "no-store");
     }
     if (p === "/v1/internal/notes" || p === "/v1/internal/notes/file") {

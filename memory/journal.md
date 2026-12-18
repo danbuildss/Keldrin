@@ -149,3 +149,8 @@
 - Merged: #139 status data flags, #140 agent guide (Bankr-merged text + new lines), #141 weekly feed watch. Market-open recheck: 14/14 passed.
 - Chainlink extra feeds: owner 0xf0db…5b1b same as official NAV feeds; 5 reference feeds since 3 Dec within 0.3% of DEX; 24/7 feeds 2–3 weekend updates. Recommendation: watch, don't build.
 - Drafts (private, not sent): Bankr skill update, Docker/Cline/Circle listings, kit refresh.
+
+## 2026-12-18 (night)
+- Content Desk built (T121): live drafts in /admin, fixed templates, Approve re-reads, Skip with reason, approved text kept for "posted". Never posts.
+- Learned: the 15-minute issuance watch already reads Coinbase's list; I had told the founder it was nightly only, and corrected that.
+- Review: 8 findings, all fixed; key lesson: a draft's text must not contain anything that changes by the minute, or Approve can never match.

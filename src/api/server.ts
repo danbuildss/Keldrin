@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { inbox } from "./inbox.ts";
+import { contentDesk, markItem } from "./contentDesk.ts";
 import { freshness } from "./freshness.ts";
 import { issuanceEvents } from "./issuanceEvents.ts";
 import { comparisons } from "./comparisons.ts";
@@ -253,6 +254,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
     const isReveal = p === REVEAL_PATH && req.method === "POST";
+    const isDeskMark = p === "/v1/internal/content-desk" && req.method === "POST";
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     // Stock ID campaign check (src/api/campaignCheck.ts): a partner's API task, signed with a shared key. It has its
     // own per-IP budget (one partner server sends every participant's check), counted only for signed calls.
@@ -276,7 +278,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), undefined, "no-store");
     // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isDeskMark) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db, req, res, p, url);
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
@@ -472,6 +474,29 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (p === "/v1/internal/inbox") {
       if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
       const out = await inbox(db);
+      return send(res, out.status, out.body as Json, undefined, "no-store");
+    }
+    // Content Desk (founder-approved 2026-12-18): live post drafts for the week and "Today: new"; admin key only.
+    // GET reads; POST records the founder's choice (approved / skipped with a reason / posted / reopened). Nothing posts.
+    if (p === "/v1/internal/content-desk") {
+      if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
+      // with `at`, the time this copy was built: the chart's read time is that, never the time the Desk was opened
+      const deskOverview = async () => {
+        if (lastOverview && Date.now() - lastOverview.at < 10 * 60_000) return { status: 200, body: lastOverview.body, at: lastOverview.at };
+        const o = await overview(db);
+        if (o.status !== 200) return o;
+        lastOverview = { at: Date.now(), body: o.body as Json };
+        return { ...o, at: lastOverview.at };
+      };
+      if (isDeskMark) {
+        const raw = await readBody(req, 4 * 1024);
+        if (raw === null) return send(res, 413, err("TOO_LARGE", "request body over 4 KB"), undefined, "no-store");
+        let body: unknown;
+        try { body = JSON.parse(raw); } catch { return send(res, 400, err("BAD_REQUEST", "send a JSON object"), undefined, "no-store"); }
+        const out = await markItem(db as never, { overview: deskOverview }, body);
+        return send(res, out.status, out.body as Json, undefined, "no-store");
+      }
+      const out = await contentDesk(db, { overview: deskOverview });
       return send(res, out.status, out.body as Json, undefined, "no-store");
     }
     // Founder's private notes on /admin (2026-12-15): read live from the private notes repository; admin key only
