@@ -51,7 +51,7 @@
           }
         },
         "security": [],
-        "description": "status is ok or degraded. degraded_reasons says why: the nightly run did not end ok or is older than 30 h, or the 15-minute issuance watch has run but none ended ok in the last 60 min. freshness.issuance (state ok | stale | not_started, checked_at, age_min), freshness.nightly (finished_at, age_h, outcome) and freshness.nav_history (latest stored Chainlink round, reported only)."
+        "description": "status is ok or degraded. degraded_reasons says why: the nightly run did not end ok or is older than 30 h, or the 15-minute issuance watch (or the source comparison in the same job) has run but none ended ok in the last 60 min. freshness.issuance (state ok | stale | not_started, checked_at, age_min), freshness.comparison (same shape), freshness.nightly (finished_at, age_h, outcome) and freshness.nav_history (latest stored Chainlink round, reported only)."
       }
     },
     "/v1/assets": {
@@ -1770,6 +1770,153 @@
           },
           "503": {
             "description": "Issuance events cannot be read right now"
+          }
+        }
+      }
+    },
+    "/v1/comparisons": {
+      "get": {
+        "operationId": "getComparisons",
+        "summary": "Where Coinbase's list, the Base chain, Chainlink and keldrin disagree",
+        "description": "keldrin compares Coinbase's tokenized-stock list, the Base chain, Chainlink's verified NAV feeds and its own stored records every 15 minutes. Each item is one disagreement episode: the field, which sources, each source's value when it opened (values_at_open), opened_at/opened_block, ended_at/ended_block (null while open), duration_min and lasting (open at least 60 minutes). Fields: supply, multiplier, symbol, decimals, isin (Coinbase vs chain); nav (Coinbase nav_price vs Chainlink latest round, compared only when both updated within 1 hour; 0.5% tolerance); keldrin_issued, keldrin_multiplier (keldrin's stored record vs chain). Open items first, then lasting, then newest. meta.last_comparison says when the last pass ran and how many values it compared; meta.tolerances lists the fixed rules. A disagreement is a fact about the sources, not a statement that one is wrong, and not a trading signal. Cached up to about 2 min.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "ended",
+                "all"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "supply",
+                "multiplier",
+                "symbol",
+                "decimals",
+                "isin",
+                "nav",
+                "keldrin_issued",
+                "keldrin_multiplier"
+              ]
+            }
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "identity-verified ticker, e.g. NVDAc"
+          },
+          {
+            "name": "contract",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "default": 30
+            },
+            "description": "episodes open now or ended within this many days"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Disagreement episodes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "symbol": {
+                            "type": "string"
+                          },
+                          "contract_address": {
+                            "type": "string"
+                          },
+                          "field": {
+                            "type": "string"
+                          },
+                          "sources": {
+                            "type": "string",
+                            "enum": [
+                              "coinbase_vs_chain",
+                              "coinbase_vs_chainlink",
+                              "keldrin_vs_chain"
+                            ]
+                          },
+                          "opened_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "opened_block": {
+                            "type": "string"
+                          },
+                          "ended_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "ended_block": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "values_at_open": {
+                            "type": "object"
+                          },
+                          "open": {
+                            "type": "boolean"
+                          },
+                          "duration_min": {
+                            "type": "integer"
+                          },
+                          "lasting": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad parameter"
+          },
+          "503": {
+            "description": "The comparison log cannot be read right now"
           }
         }
       }

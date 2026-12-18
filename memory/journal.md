@@ -109,3 +109,8 @@
 - Built: issuance watch (15 min), issuance_events, Asset Check live supply re-read, /health freshness + degraded rule, status check/watchdog alarms, inbox section, GET /v1/issuance/events; upsertAsset never goes back to an older block.
 - Verified: tests 407/407; real-data dry run (local DB) 529 tokens, 283 watched, no false changes; live supply reads correct for IBITc/ETHBc.
 - Not verified yet: production run (needs the SQL, merge and the cron-job.org job). Costs: $0.
+
+2026-12-18 — Source comparison log (T112), founder: "Approve comparison plan".
+- Built: compareSources inside the 15-minute job; source_disagreements (opened/ended, append-only); GET /v1/comparisons; inbox section; /health freshness.comparison; watchdog alarm.
+- Verified: tests 414 pass/0 fail after review fixes; real-data dry run 529 tokens, 3,420 values, 0 disagreements; Coinbase nav_price = Chainlink latest round for 13 tokens.
+- Not verified yet: production (needs SQL + merge). Costs: $0.

@@ -43,7 +43,7 @@ export function diffIssuance(prior: Prior, next: AssetIdentity[]): IssuanceEvent
   for (const a of next) {
     const before = prior.get(key(a.contract_address));
     const ev = (kind: IssuanceKind): IssuanceEvent => ({
-      chain_id: a.chain_id, contract_address: a.contract_address, symbol: a.symbol_onchain ?? a.symbol_registry, kind,
+      chain_id: a.chain_id, contract_address: a.contract_address, symbol: a.symbol_onchain || a.symbol_registry || "?", kind,
       total_supply_raw: a.total_supply_raw ?? null, identity_state: a.identity_state, observed_block: a.observed_block,
     });
     // a read older than what keldrin already holds says nothing new (the upsert keeps the newer row too)

@@ -35,6 +35,8 @@ export function judge(history, health, now = Date.now()) {
   // hour without an ok pass is an outage (not_started is not, so the code can ship before its schedule exists)
   const iss = health?.data?.freshness?.issuance;
   if (iss?.state === "stale") problems.push(`issuance watch stopped: last ok check ${iss.checked_at ?? "none"} (limit ${iss.degraded_after_min ?? 60} min)`);
+  const cmp = health?.data?.freshness?.comparison;
+  if (cmp?.state === "stale") problems.push(`source comparison stopped: last ok comparison ${cmp.compared_at ?? "none"} (limit ${cmp.degraded_after_min ?? 60} min)`);
   return problems;
 }
 
