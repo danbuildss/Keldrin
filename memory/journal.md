@@ -154,3 +154,4 @@
 - Content Desk built (T121): live drafts in /admin, fixed templates, Approve re-reads, Skip with reason, approved text kept for "posted". Never posts.
 - Learned: the 15-minute issuance watch already reads Coinbase's list; I had told the founder it was nightly only, and corrected that.
 - Review: 8 findings, all fixed; key lesson: a draft's text must not contain anything that changes by the minute, or Approve can never match.
+- Late night: #143 merged + SQL run. Grok check + homepage listings row (T122). Lesson: a fact check that compares a bag of numbers misses a value moved to the wrong stock; compare in order.

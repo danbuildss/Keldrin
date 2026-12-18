@@ -245,3 +245,67 @@ test("review fixes: posted needs an approval and records the approved text, even
     await db.close();
   }
 });
+
+test("Grok check: tone may change, facts may not; list layout is not a fact; banned words flagged", async () => {
+  const { checkGrok, grokPrompt, facts } = await import("../public/desk-check.js");
+  const o = "Chart of the week:\n\n1. NVDAc $617,079\n2. AMZNc $541,045\n\nRead from the pools at 18 Dec, 17:58 UTC.\n\nusekeldrin.co/gaps";
+  assert.deepEqual(checkGrok(o, "Deepest pools this week: NVDAc leads with $617,079, then AMZNc at $541,045 (read 18 Dec, 17:58 UTC). usekeldrin.co/gaps").ok, true);
+  const bad = checkGrok(o, "NVDAc leads with $620,000, AMZNc $541,045 (18 Dec, 17:58 UTC). Keldrin is safe to trade. usekeldrin.co/gaps");
+  assert.equal(bad.ok, false);
+  assert.deepEqual(bad.missing, ["$617,079"]);
+  assert.deepEqual(bad.added, ["$620,000"]);
+  assert.deepEqual(bad.banned, ["safe to trade", "Keldrin"]);
+  assert.deepEqual(checkGrok(o, "NVDAc $617,079, AMZNc $541,045, 18 Dec, 17:58 UTC").missing, ["usekeldrin.co/gaps"], "a dropped link is caught");
+  assert.ok(checkGrok(o, "  ").empty);
+  assert.ok(facts("TLTc block 72015285").includes("number:72015285"));
+  assert.match(grokPrompt("x"), /Keep every number, date, ticker, link and @handle exactly/);
+  const admin = readFileSync("public/admin.html", "utf8");
+  assert.match(admin, /import \{ grokPrompt, checkGrok \} from "\/desk-check\.js"/);
+  assert.ok(!/api\.x\.ai|grok\.com\/api/i.test(admin), "no Grok API call: copy and paste only");
+});
+
+test("homepage listings row: plain text links, https, no logos, no partner wording", () => {
+  const html = readFileSync("public/index.html", "utf8");
+  const row = html.slice(html.indexOf('<p class="listed"'), html.indexOf("</p>", html.indexOf('<p class="listed"')));
+  assert.match(row, /Find keldrin on/);
+  assert.ok(!/<img|<svg/.test(row), "no logos");
+  assert.ok(!/partner|sponsor|official partner|integrated with/i.test(row));
+  for (const m of row.matchAll(/href="([^"]+)"/g)) assert.match(m[1], /^https:\/\//);
+  assert.match(row, /Listings checked \d{1,2} [A-Z][a-z]{2} 20\d\d/);
+});
+
+test("Grok check (review): wrong stock, unit, sign, ratio, new link and risky words fail; harmless edits pass", async () => {
+  const { checkGrok } = await import("../public/desk-check.js");
+  const o = "1. NVDAc $617,079\n2. AMZNc $541,045\n\nRead 18 Dec, 17:58 UTC. Gap +0.53%, size $1.2M, 2-for-1 split. @base\n\nusekeldrin.co/gaps";
+  const g = (t: string) => checkGrok(o, t);
+  const keep = "Gap +0.53%, size $1.2M, 2-for-1 split. @base usekeldrin.co/gaps";
+  assert.equal(g(`NVDAc leads at $617,079, AMZNc $541,045 (read 18 Dec, 17:58 UTC). ${keep}`).ok, true);
+  assert.equal(g(`AMZNc $617,079, NVDAc $541,045 (18 Dec, 17:58 UTC). ${keep}`).order, true, "a value moved to another stock");
+  assert.equal(g(`NVDAc $617,079, AMZNc $541,045 (18 Dec, 17:58 UTC). Gap +0.53%, size $1.2B, 2-for-1 split. @base usekeldrin.co/gaps`).ok, false, "unit");
+  assert.equal(g(`NVDAc $617,079, AMZNc $541,045 (18 Dec, 17:58 UTC). Gap -0.53%, size $1.2M, 2-for-1 split. @base usekeldrin.co/gaps`).ok, false, "sign");
+  assert.equal(g(`NVDAc $617,079, AMZNc $541,045 (18 Dec, 17:58 UTC). Gap +0.53%, size $1.2M, 1-for-2 split. @base usekeldrin.co/gaps`).ok, false, "ratio");
+  assert.equal(g(`NVDAc $617,079, AMZNc $541,045 (18 Dec, 17:58 UTC). ${keep} keldrin.xyz`).ok, false, "a new bare domain");
+  assert.equal(g(`NVDAc $617K, AMZNc $541,045 (18 Dec, 17:58 UTC). ${keep}`).ok, false, "a shortened number");
+  for (const w of ["risk-free", "a safe bet", "buy this", "KELDRIN says", "not financial advice"]) assert.equal(g(`NVDAc $617,079, AMZNc $541,045 (18 Dec, 17:58 UTC). ${keep} ${w}`).ok, false, w);
+  // harmless: https://, trailing slash, "Dec 18 at", @Base
+  assert.equal(g("NVDAc $617,079, AMZNc $541,045 (read Dec 18 at 17:58 UTC). Gap +0.53%, size $1.2M, 2-for-1 split. @Base https://usekeldrin.co/gaps/").ok, true);
+});
+
+test("weekly listing check: gone on 404 or not shown; a read error is information only", async () => {
+  const { checkListings } = await import("../scripts/weekly-verify.ts");
+  const list = [
+    { name: "A", check: "https://a", live: (b: string) => b === "yes" },
+    { name: "B", check: "https://b", live: (b: string) => b === "yes" },
+    { name: "C", check: "https://c", live: (b: string) => b === "yes" },
+    { name: "D", check: "https://d", live: (b: string) => b === "yes" },
+  ];
+  const stub = (async (u: string) => {
+    if (u === "https://a") return new Response("yes");
+    if (u === "https://b") return new Response("no", { status: 404 });
+    if (u === "https://c") return new Response("no");
+    throw new Error("timeout");
+  }) as unknown as typeof fetch;
+  assert.deepEqual(await checkListings(stub, list), { gone: ["B (404)", "C"], unread: ["D: timeout"] });
+  const rate = (async () => new Response("slow down", { status: 429 })) as unknown as typeof fetch;
+  assert.deepEqual((await checkListings(rate, list.slice(0, 1))).gone, [], "a rate limit never removes a listing");
+});

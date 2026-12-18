@@ -37,6 +37,30 @@ export function pickWeek(symbols: string[], now = new Date()): string[] {
   return [0, 1, 2].map((i) => s[(week * 3 + i) % s.length]).filter((x, i, a) => a.indexOf(x) === i);
 }
 
+/** The listings named on the homepage, each with the machine endpoint that proves it is live. Keep in step with public/index.html. */
+export const HOMEPAGE_LISTINGS: { name: string; check: string; live: (body: string) => boolean }[] = [
+  { name: "Bankr Skills", check: "https://raw.githubusercontent.com/BankrBot/skills/main/keldrin/SKILL.md", live: (b) => /^name:\s*["']?keldrin["']?\s*$/m.test(b) },
+  { name: "Official MCP Registry", check: "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.danbuildss/keldrin&version=latest", live: (b) => { try { return (JSON.parse(b).servers ?? []).some((x: any) => (x.server ?? x).name === "io.github.danbuildss/keldrin" && x._meta?.["io.modelcontextprotocol.registry/official"]?.status === "active"); } catch { return false; } } },
+  { name: "npm", check: "https://registry.npmjs.org/keldrin", live: (b) => { try { return typeof JSON.parse(b)["dist-tags"]?.latest === "string"; } catch { return false; } } },
+];
+
+/** Check every homepage listing. A listing that is gone (404, or the endpoint no longer shows it) is `gone`; a read that
+ *  errors (timeout, 5xx, rate limit) is `unread`, information only. */
+export async function checkListings(fetchFn: typeof fetch = fetch, list = HOMEPAGE_LISTINGS): Promise<{ gone: string[]; unread: string[] }> {
+  const gone: string[] = [], unread: string[] = [];
+  for (const l of list) {
+    try {
+      const r = await fetchFn(l.check, { signal: AbortSignal.timeout(30_000) });
+      if (r.status === 404) { gone.push(`${l.name} (404)`); continue; }
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if (!l.live(await r.text())) gone.push(l.name);
+    } catch (e) {
+      unread.push(`${l.name}: ${(e as Error).message}`);
+    }
+  }
+  return { gone, unread };
+}
+
 /** Chainlink feeds on Base named for Coinbase but not on Coinbase's NAV list on 18 Dec 2026 (reference / 24/7 prices). */
 export const WATCHED_FEEDS: Record<string, string> = {
   "NFLX ref": "0x47B87f45bD4b579c39384BfDEc9B22aF43946E23",
@@ -137,6 +161,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     push("watch: extra chainlink feeds on coinbase nav list", true, w.listed.length ? `NOW LISTED (${w.listed.length} of 8): ${w.listed.join(", ")}; Coinbase lists ${w.total} NAV feeds` : `none of the 8 watched feeds listed yet; Coinbase lists ${w.total} NAV feeds`);
   } catch (e) {
     push("watch: extra chainlink feeds on coinbase nav list", true, `could not read Coinbase's list this week (${(e as Error).message}); information only`);
+  }
+  // 6: the homepage "Find keldrin on" row (founder-approved 2026-12-18) names only live listings. Each is read from its
+  // machine endpoint; a listing that is gone fails (the homepage would be wrong), a read that errors is information only.
+  {
+    const { gone, unread } = await checkListings();
+    push("homepage listings still live", !gone.length, gone.length ? `GONE: ${gone.join(", ")}: remove from the homepage row` : `${HOMEPAGE_LISTINGS.length - unread.length} of ${HOMEPAGE_LISTINGS.length} confirmed${unread.length ? `; not read this week: ${unread.join("; ")}` : ""}`);
   }
   if (process.env.STATUS_RESULTS_FILE) writeFileSync(process.env.STATUS_RESULTS_FILE, JSON.stringify({ checked_at: new Date().toISOString(), results, metrics: {} }, null, 1));
   const bad = results.filter((r) => !r.ok).length;

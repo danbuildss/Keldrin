@@ -33,3 +33,18 @@ test("watchedListed: finds watched feeds on Coinbase's nav list case-insensitive
   assert.throws(() => watchedListed({ data: [] }), /unexpected/);
   assert.throws(() => watchedListed(null), /unexpected/);
 });
+
+test("homepage listings: every name on the homepage row has a live check, and the checks read the right shape", async () => {
+  const { HOMEPAGE_LISTINGS } = await import("../scripts/weekly-verify.ts");
+  const html = (await import("node:fs")).readFileSync("public/index.html", "utf8");
+  const row = html.slice(html.indexOf('<p class="listed"'), html.indexOf("</p>", html.indexOf('<p class="listed"')));
+  const names = [...row.matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map((m) => m[1]);
+  assert.deepEqual(names.sort(), HOMEPAGE_LISTINGS.map((l) => l.name).sort(), "homepage row and weekly check list the same places");
+  const by = Object.fromEntries(HOMEPAGE_LISTINGS.map((l) => [l.name, l.live]));
+  assert.equal(by["Bankr Skills"]("---\nname: keldrin\ndescription: x"), true);
+  assert.equal(by["Bankr Skills"]("404: Not Found"), false);
+  assert.equal(by["Official MCP Registry"](JSON.stringify({ servers: [{ server: { name: "io.github.danbuildss/keldrin" }, _meta: { "io.modelcontextprotocol.registry/official": { status: "active" } } }] })), true);
+  assert.equal(by["Official MCP Registry"](JSON.stringify({ servers: [{ server: { name: "io.github.danbuildss/keldrin" }, _meta: { "io.modelcontextprotocol.registry/official": { status: "deleted" } } }] })), false);
+  assert.equal(by["npm"](JSON.stringify({ "dist-tags": { latest: "0.7.4" } })), true);
+  assert.equal(by["npm"]("{}"), false);
+});

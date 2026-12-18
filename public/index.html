@@ -99,6 +99,7 @@ h2{font-size:clamp(32px,4.4vw,52px);font-weight:600;letter-spacing:-.035em;line-
 .door .go{margin-top:14px;font-weight:600;font-size:14px;color:var(--blue)}
 .door.hl{background:var(--blue);border-color:var(--blue);color:#fff}.door.hl p{color:rgba(255,255,255,.88)}.door.hl .label{color:rgba(255,255,255,.75)}.door.hl .go{color:#fff}.door.hl code{background:rgba(0,0,0,.35)}.door.hl .copy{background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.3)}
 .free{margin-top:18px;font-size:14px;color:var(--mute)}.free b{color:var(--ink)}
+.listed{margin-top:14px;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}.listed b{color:var(--ink)}.listed a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}.listed small{font-size:12px}
 /* proof */
 .proof{background:var(--soft)}
 .flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:center;margin-top:36px}
@@ -219,6 +220,12 @@ footer .socials .soc{display:inline-flex;line-height:1}
       <div class="cmd"><code>curl https://usekeldrin.co/v1/snapshot</code></div><a class="go" href="/docs#x402">How x402 works →</a></div>
   </div>
   <p class="free"><b>Free:</b> REST API, MCP and CLI, plus 3 snapshots or reports a day. <b>Paid:</b> $0.05 per call after that, charged only on a complete answer.</p>
+  <!-- Founder-approved 2026-12-18: only listings confirmed live on the day; plain text, no logos, "listed on" only (no partner wording). -->
+  <p class="listed" id="listed"><b>Find keldrin on</b>
+    <a href="https://github.com/BankrBot/skills/tree/main/keldrin" rel="noopener">Bankr Skills</a>
+    <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.danbuildss/keldrin" rel="noopener">Official MCP Registry</a>
+    <a href="https://www.npmjs.com/package/keldrin" rel="noopener">npm</a>
+    <small>Listings checked 18 Dec 2026.</small></p>
 </div></section>
 
 <section class="s proof" id="proof"><div class="wrap">
