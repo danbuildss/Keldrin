@@ -14,7 +14,8 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
-        ports: ["55432:5432"]
+        # Any free host port (a fixed one failed once when the runner already had it in use, 18 Dec).
+        ports: ["5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       # Actions pinned to the commits their tags pointed to on 2026-11-27 (git ls-remote).
@@ -33,7 +34,7 @@ jobs:
       # Offline: replays recorded real responses; no network secrets needed.
       - run: npm test
         env:
-          KELDRIN_TEST_PG_ADMIN: postgres://postgres@127.0.0.1:55432/postgres
+          KELDRIN_TEST_PG_ADMIN: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/postgres
       # The deployed function is the committed bundle; it must match the source.
       - run: npm run build:api && git diff --exit-code -- 'api/'
       # The published CLI (npm/cli.js) is the committed bundle; it must match src/npm/cli.ts.
