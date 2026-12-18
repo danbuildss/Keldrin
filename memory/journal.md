@@ -120,3 +120,8 @@
 - Built: parallel reads, one-token coverage (coverageFor), Server-Timing header. Skipped for now: 60 s cache (added only if the bench needs it).
 - Verified: full suite 424 tests, 417 pass, 0 fail, 7 skipped; new tests fail on the old code and pass on the new; independent review found no bugs.
 - Not verified yet: production timing (bench after merge). Costs: $0.
+
+2026-12-18 — Server region (T114), founder: "Approve speed plan 2".
+- Found: x-vercel-id iad1::iad1 on every response; database in Frankfurt (founder screenshot of Supabase settings). The two-query calendar step took ~187 ms every time, ~93 ms per read.
+- Change: vercel.json regions ["fra1"]. Rollback: remove the line.
+- Not verified yet: production timing (bench after merge).
