@@ -59,7 +59,7 @@ test("feedback: validated, stored with a hashed client (no IP), honeypot ignored
 });
 
 test("product pages: no hard-coded financial figures; every number comes from the API at load time", () => {
-  for (const f of ["explorer", "playground", "analytics", "adoption", "docs", "contact", "cards", "gaps", "status"]) {
+  for (const f of ["explorer", "playground", "analytics", "adoption", "docs", "contact", "cards", "gaps", "status", "mismatches"]) {
     const page = readFileSync(new URL(`../public/${f}.html`, import.meta.url), "utf8");
     const body = page.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/\$0\.05 USDC/g, "PRICE");
     assert.doesNotMatch(body, /\$\s?\d/, `${f}: a dollar figure is hard-coded`);
@@ -138,7 +138,7 @@ test("menu: five top-level items (Stock ID, Products, Developers, Research, Pric
   assert.equal((menu.match(/\["\//g) || []).length, 8, "eight dropdown links (All products + four, Developers three)");
   const foot = js.slice(js.indexOf("const FOOT"), js.indexOf("const MENU"));
   for (const h of ["Product", "Developers", "Trust", "Company"]) assert.match(foot, new RegExp(`<h5>${h}</h5>`), h);
-  for (const href of ["/verification", "/status", "/analytics", "/roadmap", "/contact", "/token", "/legal"]) assert.ok(foot.includes(`href="${href}"`), `footer ${href}`);
+  for (const href of ["/verification", "/status", "/mismatches", "/analytics", "/roadmap", "/contact", "/token", "/legal"]) assert.ok(foot.includes(`href="${href}"`), `footer ${href}`);
 });
 
 test("products page: five families, ticker examples, every listed endpoint and MCP tool exists", async () => {

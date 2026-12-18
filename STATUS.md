@@ -1,5 +1,7 @@
 # Status | 2026-11-28 (Clanker + Bankr adoption, launch refinements)
 
+**2026-12-18 (late): mismatch board built, PR open; #136 live; Bankr call brief saved privately.** /mismatches shows the comparison log live: today 8 brief disagreements in 7 days (7 supply, 1 NAV), all resolved within 15–30 min, 0 open. Independent review: one bug (green "agree" after a failed/absent run) fixed and tested with mocked states. Next: ETF research (week of 28 Dec), agent listing drafts.
+
 **2026-12-18 (late): server in Frankfurt (#135) live; December plan approved; phone check + docs refresh PR open.** After #135: Asset Check p50 0.30 s, p95 0.82 s, 300/300 OK (target met). Phone check: 22 pages at phone widths, none scroll sideways; three fixes (docs intro address, Explorer next-open time, chart labels). Docs: 24 example URLs pass on production. Open question for the founder: /status headline turns red for an extended-hours NAV staleness flag (a data flag, not an outage). Next: Bankr call brief (Tue 22), mismatch board.
 
 **2026-12-18 (night): server moved next to the database (founder: "Approve speed plan 2"), awaiting merge.** After #134 Asset Check was p50 1.26 s (from 1.84 s), short of 0.8 s. Responses showed the function in iad1 (Washington) while Supabase is eu-central-1 (Frankfurt, founder confirmed): ~93 ms per database read. vercel.json now sets regions ["fra1"]; no code change. Next: merge, bench, status check.

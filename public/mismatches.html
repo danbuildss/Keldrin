@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin mismatch board · when the sources disagree</title>
+<meta name="description" content="Every 15 minutes keldrin compares Coinbase's tokenized-stock list, the Base chain, Chainlink's verified NAV feeds and its own records. Every disagreement, with each source's value, when it started and when it ended. Read live.">
+<meta property="og:title" content="keldrin mismatch board · when the sources disagree">
+<meta property="og:description" content="Every 15 minutes keldrin compares Coinbase's tokenized-stock list, the Base chain, Chainlink's verified NAV feeds and its own records. Every disagreement, with each source's value, when it started and when it ended. Read live.">
+<link rel="canonical" href="https://usekeldrin.co/mismatches">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/mismatches">
+<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: Know a tokenized stock is real before you act on it. Agents and apps trade tokenized stocks on Base; keldrin checks every fact first, with proof.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+.state{font-size:28px;font-weight:700;margin:6px 0 0}
+.days{display:flex;gap:6px;margin-top:14px}
+.days button.on{background:#0B0B0F;color:#fff}
+td.vals{font-family:"JetBrains Mono",monospace;font-size:12.5px;line-height:1.5}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border:1px solid currentColor;font-family:"JetBrains Mono",monospace}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap">
+<section class="rv"><span class="label">Mismatch board</span><h1>When the sources disagree.</h1>
+<p class="lead">Every 15 minutes keldrin compares Coinbase's tokenized-stock list, the Base chain, Chainlink's verified NAV feeds and its own stored records, for every tracked token. Each row below is one disagreement: what each source said when keldrin first saw it, and when they agreed again. Nothing is hidden, including the brief ones.</p>
+<p class="note" style="margin-top:10px">A disagreement is a fact about the sources, not a statement that one of them is wrong, and not a trading signal. Brief ones are usually one source catching up with another, for example Coinbase's list taking a snapshot while tokens are being minted.</p>
+<div class="days" role="group" aria-label="Window"><button class="btn" data-d="1">24 h</button><button class="btn on" data-d="7">7 days</button><button class="btn" data-d="30">30 days</button><button class="btn" id="refresh">Refresh</button></div>
+</section>
+<section style="padding-top:0">
+  <p class="note" id="asof"></p>
+  <p class="state" id="state">loading…</p>
+  <p class="note" id="stateNote"></p>
+</section>
+<section>
+  <h2>Disagreements</h2>
+  <p class="note" id="count"></p>
+  <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Stock</th><th>What</th><th>First seen (UTC)</th><th>Agreed again</th><th>Values when first seen</th></tr></thead><tbody id="rows"><tr><td colspan="5" class="note">loading…</td></tr></tbody></table></div>
+</section>
+<section>
+  <h2>What counts as a disagreement</h2>
+  <ul class="note" id="tol" style="margin-top:8px"><li>loading…</li></ul>
+  <p class="note" style="margin-top:12px">Source: <a href="/v1/comparisons">/v1/comparisons</a> (append-only log; machine-readable, same data). How keldrin verifies each source: <a href="/verification">Verification</a>. keldrin's own uptime: <a href="/status">Status</a>.</p>
+</section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, getJson, nav, ago } from "/site.js";
+nav("Mismatch board");
+const utc = (iso) => (iso ? String(iso).replace("T", " ").replace(/(:\d\d)?(\.\d+)?Z$/, "") : "");
+const FIELD = { supply: "Total supply", nav: "NAV per token (reference, not a live price)", multiplier: "Multiplier", symbol: "Symbol", decimals: "Decimals", isin: "ISIN", keldrin_issued: "keldrin's stored issuance", keldrin_multiplier: "keldrin's stored multiplier" };
+const SOURCES = { coinbase_vs_chain: "Coinbase list vs Base chain", coinbase_vs_chainlink: "Coinbase list vs Chainlink feed", keldrin_vs_chain: "keldrin's record vs Base chain" };
+const srcLabel = (s) => SOURCES[s] ?? String(s).replace(/_/g, " ");
+const dur = (m) => (m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 6) / 10} h` : `${Math.round(m / 144) / 10} days`);
+const num = (x) => (typeof x === "number" ? x.toLocaleString("en-US", { maximumFractionDigits: 8 }) : String(x));
+function raw(v, dec) { try { const b = BigInt(v), d = 10n ** BigInt(dec); const w = b / d, f = (b % d).toString().padStart(Number(dec), "0").replace(/0+$/, ""); return w.toLocaleString("en-US") + (f ? "." + f : ""); } catch { return String(v); } }
+function values(r) {
+  const v = r.values_at_open || {};
+  if (r.field === "supply" && v.chain_raw !== undefined && v.decimals !== undefined) return `Coinbase ${esc(num(v.coinbase))}<br>chain ${esc(raw(v.chain_raw, v.decimals))}`;
+  if (r.field === "nav" && v.chainlink !== undefined && v.coinbase !== undefined) return `Coinbase ${esc(num(v.coinbase))} <span class="note">(${esc(utc(v.coinbase_updated_at))})</span><br>Chainlink ${esc(num(v.chainlink))} <span class="note">(${esc(utc(v.chainlink_updated_at))})</span>${typeof v.diff_pct === "number" ? `<br>difference ${esc(v.diff_pct)}%` : ""}`;
+  if (/multiplier/.test(r.field)) return Object.entries(v).map(([k, x]) => `${esc(k.replace(/_/g, " "))} ${esc(typeof x === "object" ? JSON.stringify(x) : num(x))}`).join("<br>") + `<br><span class="note">onchain values are WAD (1e18 = 1 share per token)</span>`;
+  return Object.entries(v).map(([k, x]) => `${esc(k.replace(/_/g, " "))} ${esc(typeof x === "object" ? JSON.stringify(x) : num(x))}`).join("<br>");
+}
+let days = 7;
+async function load() {
+  $("#state").textContent = "loading…"; $("#state").style.color = ""; $("#stateNote").textContent = ""; $("#count").textContent = "";
+  $("#rows").innerHTML = `<tr><td colspan="5" class="note">loading…</td></tr>`;
+  let r = { ok: false, status: "network error" };
+  try { r = await getJson(`/v1/comparisons?state=all&days=${days}`); } catch {}
+  if (!r.ok) {
+    $("#state").textContent = "Comparison log unavailable";
+    $("#stateNote").textContent = `HTTP ${r.status}. Nothing is shown rather than old results.`;
+    $("#rows").innerHTML = `<tr><td colspan="5" class="note">unavailable</td></tr>`;
+    return;
+  }
+  const rows = r.body.data ?? [], m = r.body.meta ?? {}, lc = m.last_comparison;
+  const open = rows.filter((x) => x.open), lasting = open.filter((x) => x.lasting);
+  $("#asof").textContent = `read ${utc(m.as_of)} UTC`;
+  // "agree right now" only after a recent comparison that actually ran (independent review 2026-12-18)
+  const ran = !!lc && lc.outcome === "ok" && typeof lc.values_compared === "number" && lc.values_compared > 0;
+  const recent = ran && Date.now() - Date.parse(lc.finished_at) < 30 * 60_000;
+  if (open.length) { $("#state").textContent = `${open.length} open disagreement${open.length > 1 ? "s" : ""}`; $("#state").style.color = lasting.length ? "var(--bad)" : "var(--warn)"; }
+  else if (recent) { $("#state").textContent = "Sources agree right now"; $("#state").style.color = "var(--good)"; }
+  else { $("#state").textContent = !lc ? "No comparison yet" : !ran ? "Last comparison did not complete" : "No recent comparison"; $("#state").style.color = "var(--mute)"; }
+  $("#stateNote").textContent = !lc ? "No comparison has finished yet." : ran
+    ? `Last comparison ${utc(lc.finished_at)} UTC (${ago(lc.finished_at)}): ${num(lc.tokens)} tokens, ${num(lc.values_compared)} values compared, ${num(lc.nav_compared ?? 0)} of them NAVs.${lasting.length ? ` ${lasting.length} open for an hour or more.` : ""}`
+    : `Last attempt ${utc(lc.finished_at)} UTC (${ago(lc.finished_at)}): outcome ${lc.outcome ?? "unknown"}, nothing compared. Rows below are from earlier comparisons.`;
+  $("#count").textContent = `${rows.length} disagreement${rows.length === 1 ? "" : "s"} in the last ${days === 1 ? "24 hours" : days + " days"}${rows.length ? `, ${rows.filter((x) => !x.open && !x.lasting).length} of them resolved within an hour` : ""}.`;
+  $("#rows").innerHTML = rows.length ? rows.map((x) => `<tr>
+    <td><a href="/explorer?token=${encodeURIComponent(x.contract_address)}">${esc(x.symbol)}</a></td>
+    <td>${esc(FIELD[x.field] ?? x.field)}<br><span class="note">${esc(srcLabel(x.sources))}</span></td>
+    <td>${esc(utc(x.opened_at))}<br><span class="note">block ${esc(x.opened_block)}</span></td>
+    <td>${x.open ? `<span class="tag" style="color:${x.lasting ? "var(--bad)" : "var(--warn)"}">still open</span><br><span class="note">${esc(dur(x.duration_min))} so far</span>` : `${esc(utc(x.ended_at))}<br><span class="note">after ${esc(dur(x.duration_min))}</span>`}</td>
+    <td class="vals">${values(x)}</td></tr>`).join("") : `<tr><td colspan="5" class="note">No disagreement in this window.</td></tr>`;
+  const t = m.tolerances ?? {};
+  $("#tol").innerHTML = Object.keys(t).length ? [...Object.entries(t)].map(([k, v]) => (k === "lasting_after_min" ? `<li><b>Lasting</b>: a disagreement still open after ${esc(v)} minutes is marked lasting (red while open)</li>` : `<li><b>${esc(FIELD[k] ?? k.replace(/_/g, " "))}</b>: ${esc(typeof v === "object" ? JSON.stringify(v) : v)}</li>`)).join("") + `<li><b>Symbol, decimals, ISIN and keldrin's own stored issuance and multiplier</b>: exact match</li>` : "<li>unavailable</li>";
+}
+for (const b of document.querySelectorAll(".days button[data-d]")) b.addEventListener("click", () => { days = Number(b.dataset.d); for (const o of document.querySelectorAll(".days button[data-d]")) o.classList.toggle("on", o === b); load(); });
+$("#refresh").addEventListener("click", load);
+load();
+</script>
+</body>
+</html>
