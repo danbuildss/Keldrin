@@ -155,3 +155,8 @@
 - Learned: the 15-minute issuance watch already reads Coinbase's list; I had told the founder it was nightly only, and corrected that.
 - Review: 8 findings, all fixed; key lesson: a draft's text must not contain anything that changes by the minute, or Approve can never match.
 - Late night: #143 merged + SQL run. Grok check + homepage listings row (T122). Lesson: a fact check that compares a bag of numbers misses a value moved to the wrong stock; compare in order.
+
+## 2026-12-18 (close)
+- #144 merged and live: Grok check in /admin, homepage listings row with brand logos (official sources only, listed in /logos/SOURCES.md; logos checked for scripts).
+- A push hung then GitHub returned 503 for a few minutes; a retry a minute later went through. Lesson: wrap pushes in a timeout and confirm the PR head sha.
+- Open for Mon/Tue: /build page PR on "ready to post"; Bankr call 22 Dec.
