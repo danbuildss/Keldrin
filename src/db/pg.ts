@@ -33,7 +33,9 @@ export const CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS
 /** Stock ID campaign check: one answer with its evidence (security definer; the reader cannot read answers back). */
 export const CAMPAIGN_LOG_SQL = "SELECT stockid_campaign_log($1, $2, $3, $4, $5, $6::jsonb) AS n";
 export const CAMPAIGN_REVEAL_SQL = "SELECT stockid_campaign_reveal($1) AS n";
-const WRITE_ALLOWED = new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL]);
+/** Content Desk: the founder's choice on a suggested post (admin key checked by the API first; supabase/042). */
+export const CONTENT_DESK_MARK_SQL = "SELECT content_desk_mark($1, $2, $3, $4, $5, $6) AS result";
+const WRITE_ALLOWED = new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL, CONTENT_DESK_MARK_SQL]);
 
 export function openPg(connectionString: string): ReadDb {
   if (!connectionString) throw new Error("DATABASE_URL is not set");

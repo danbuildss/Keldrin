@@ -19,16 +19,23 @@
 .a .md table{margin:8px 0}.a .notes button{font:inherit;font-size:13.5px;background:none;border:0;padding:4px 0;color:#0000FF;text-decoration:underline;cursor:pointer;text-align:left}
 .a .viewer{border:1px solid var(--line);padding:14px 16px;margin-top:12px;overflow-x:auto}
 .a .copy{font:inherit;font-size:12.5px;margin-top:8px;padding:4px 10px;border:1px solid #0000FF;background:#fff;color:#0000FF;cursor:pointer}
+.a .desk-day{border-top:3px solid #111;margin-top:18px;padding-top:8px}.a .desk-day h3{font-size:15px;margin:0}
+.a .post{white-space:pre-wrap;font-size:14px;line-height:1.5;margin:8px 0;padding:10px 12px;background:#F5F5F8;border-left:3px solid #0000FF}
+.a .post-card canvas{width:100%;max-width:560px;height:auto;border:1px solid var(--line);display:block;margin:8px 0}
+.a .acts button,.a .acts select{font:inherit;font-size:12.5px;padding:4px 10px;margin:4px 6px 0 0;border:1px solid #111;background:#fff;color:#111;cursor:pointer}
+.a .acts button.go{background:#111;color:#fff}.a .st{font-family:"JetBrains Mono",monospace;font-size:11px;float:right}
+.a .st.approved,.a .st.posted{color:#0A7A3D}.a .st.approved_changed,.a .st.skipped{color:#B45309}
 </style>
 </head>
 <body>
 <main class="wrap a" style="padding:40px 16px">
 <span class="label">Private</span><h1 style="font-size:32px">Founder inbox</h1>
-<p class="note">Founder only. Needs the admin key; it is kept only until this browser tab is closed. This page only shows things: nothing here publishes or changes anything. To approve, tell Claude the words shown.</p>
+<p class="note">Founder only. Needs the admin key; it is kept only until this browser tab is closed. Nothing here publishes anything. The Content Desk buttons only record your choice on a suggested post; keldrin never posts. For everything else, tell Claude the words shown.</p>
 <form id="f" style="margin-top:12px"><input id="key" type="password" placeholder="admin key" autocomplete="off"> <button class="btn primary" type="submit">Open</button> <button class="btn" type="button" id="forget">Forget key</button></form>
 <div id="out" style="margin-top:20px"></div>
 </main>
 <script type="module">
+import { W, H, drawDeskCard } from "/cards.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const out = document.getElementById("out"), key = document.getElementById("key");
 try { key.value = sessionStorage.getItem("keldrin_admin") || ""; } catch {}
@@ -120,6 +127,7 @@ function render(d) {
   document.title = (d.waiting_count ? `(${Number(d.waiting_count)}) ` : "") + "Founder inbox (private) · keldrin";
   out.innerHTML = `<p class="note">As of ${esc(day(d.as_of))}</p>
   <h2>Your to-do (kept by Claude)</h2><div id="todo" class="viewer"><p class="note">Loading…</p></div>
+  <h2>Content Desk</h2><div id="desk"><p class="note">Reading live data…</p></div>
   <h2>Waiting for you (${Number(d.waiting_count) || 0})</h2>${waitingHtml}
   <h2>New on Base (48 h)</h2>${issHtml}
   <h2>Sources disagree (48 h)</h2>${disHtml}
@@ -129,6 +137,7 @@ function render(d) {
   <h2>Report editions</h2>${edHtml}
   <h2>Notes and plans</h2><p class="note">Private notes Claude keeps for you: growth lists, draft messages, strategy. Read-only here.</p><div id="notes"><p class="note">Loading…</p></div>`;
   loadNotes();
+  loadDesk();
 }
 async function show() {
   try { sessionStorage.setItem("keldrin_admin", key.value); } catch {}
@@ -141,9 +150,97 @@ async function show() {
   } catch { out.textContent = "Could not reach keldrin. Try again in a minute."; }
 }
 document.addEventListener("click", async (e) => {
-  const b = e.target.closest && e.target.closest("button.copy"); if (!b) return;
+  const b = e.target.closest && e.target.closest("button.copy[data-copy]"); if (!b) return;
+  const label = b.textContent;
   try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied ✓"; } catch { b.textContent = "Select the text and copy it"; }
-  setTimeout(() => { b.textContent = "Copy message"; }, 2000);
+  setTimeout(() => { b.textContent = label; }, 2000);
+});
+// ---------------------------------------------------------------- Content Desk (founder-approved 2026-12-18)
+const PILLAR = { market_intelligence: "Market intelligence", new_on_base: "New on Base", data_reliability: "Data reliability", corporate_actions: "Corporate actions", building_keldrin: "Building keldrin" };
+const SLOT = { week_ahead: "Week ahead", how_it_works: "How it works", chart: "Chart of the week", verified: "Verified this week", weekend: "Weekend note", building: "Building keldrin (optional, your account)" };
+const STATUS = { draft: "draft", approved: "approved", approved_changed: "numbers changed: approve again", skipped: "skipped", posted: "posted" };
+const REASONS = [["number_wrong", "number looks wrong"], ["not_interesting", "not interesting"], ["wording", "wording is off"], ["already_posted", "already posted"], ["other", "other"]];
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+let desk = null; const pick = {}; // slot -> index of the suggestion shown
+const httpsLink = (u) => /^https:\/\/[^\s"<>]+$/.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https:\/\//, ""))}</a>` : esc(u);
+function postCard(it, extra = "") {
+  const st = it.status;
+  const changedNote = st === "approved_changed" && it.approved_text ? `<div class="note">You approved this earlier version. Post it as it was, or approve the new numbers below.</div><div class="post">${esc(it.approved_text)}</div><button type="button" class="copy" data-copy="${esc(it.approved_text)}">Copy approved text</button><button data-act="posted" data-id="${esc(it.id)}">I posted the approved text</button><div class="note" style="margin-top:8px">New numbers:</div>` : "";
+  const shownText = st === "approved" || st === "posted" ? (it.approved_text ?? it.text) : it.text;
+  const acts = st === "draft" || st === "approved_changed"
+    ? `<button class="go" data-act="approved" data-id="${esc(it.id)}">Approve${st === "approved_changed" ? " new numbers" : ""}</button><select data-reason-for="${esc(it.id)}"><option value="">Skip, because…</option>${REASONS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select>`
+    : st === "approved" ? `<button class="go" data-act="posted" data-id="${esc(it.id)}">I posted it</button><button data-act="reopened" data-id="${esc(it.id)}">Undo</button>`
+    : `<button data-act="reopened" data-id="${esc(it.id)}">Undo</button>`;
+  return `<div class="card${it.slot === "today" ? " hot" : ""}" data-item="${esc(it.id)}">
+    <span class="pill">${esc(PILLAR[it.pillar] || it.pillar)}</span> <span class="pill">${esc(it.account)}</span><span class="st ${esc(st)}">${esc(STATUS[st] || st)}${it.reason ? " · " + esc(it.reason.replace(/_/g, " ")) : ""}</span>
+    ${changedNote}<div class="post">${esc(shownText)}</div>
+    ${it.card ? `<div class="post-card"><canvas width="${W}" height="${H}" data-card="${esc(it.id)}"></canvas><button type="button" class="copy" data-dl="${esc(it.id)}">Download image</button></div>` : ""}
+    <div class="note">Sources: ${it.sources.map(httpsLink).join(" · ")} · read ${esc(day(it.as_of))}</div>
+    <div class="acts"><button type="button" class="copy" data-copy="${esc(shownText)}">Copy text</button>${acts}${extra}</div></div>`;
+}
+function drawCards() {
+  document.querySelectorAll("canvas[data-card]").forEach((c) => {
+    const it = desk.items.find((x) => x.id === c.dataset.card);
+    if (it?.card) { try { drawDeskCard(c.getContext("2d"), it.card); } catch { c.replaceWith(Object.assign(document.createElement("p"), { className: "note", textContent: "Image could not be drawn." })); } }
+  });
+}
+function renderDesk() {
+  const box = document.getElementById("desk"), d = desk;
+  if (d.error) { box.innerHTML = `<p class="note">${esc(d.error)}</p>`; return; }
+  const today = d.items.filter((i) => i.slot === "today");
+  const sum = d.skip_summary;
+  const days = d.week.days.map((dd) => {
+    const items = d.items.filter((i) => i.day === dd && i.slot !== "today");
+    const slots = [...new Set(items.map((i) => i.slot))];
+    const body = slots.length ? slots.map((slot) => {
+      const all = items.filter((i) => i.slot === slot);
+      const done = all.find((i) => i.status === "approved" || i.status === "posted" || i.status === "approved_changed");
+      const open = all.filter((i) => i.status === "draft");
+      const idx = Math.min(pick[slot] ?? 0, Math.max(open.length - 1, 0));
+      const show = done ?? open[idx];
+      const skipped = all.filter((i) => i.status === "skipped").length;
+      if (!show) return `<p class="note">${esc(SLOT[slot] || slot)}: you skipped ${skipped} suggestion${skipped === 1 ? "" : "s"}; nothing else for this day. An empty day is fine.</p>`;
+      const another = !done && open.length > 1 ? `<button data-another="${esc(slot)}">Suggest another (${idx + 1} of ${open.length})</button>` : "";
+      return `<div class="note" style="margin-top:8px">${esc(SLOT[slot] || slot)}${skipped ? ` · ${skipped} skipped` : ""}</div>${postCard(show, another)}`;
+    }).join("") : `<p class="note">No fresh data for this day yet. It fills in by itself when there is something new.</p>`;
+    const t = new Date(dd + "T00:00:00Z");
+    return `<div class="desk-day"><h3>${WD[t.getUTCDay()]} ${t.getUTCDate()} ${t.toUTCString().slice(8, 11)}</h3>${body}</div>`;
+  }).join("");
+  box.innerHTML = `<p class="note">${esc(d.rules)} Read ${esc(day(d.as_of))}. <button class="copy" type="button" id="desk-reload">Read again</button></p>
+    ${d.choices_reason ? `<p class="note bad">${esc(d.choices_reason)}</p>` : ""}
+    ${d.unavailable?.length ? `<p class="note">Could not read right now: ${esc(d.unavailable.join(", "))}. Those posts are left out, never guessed.</p>` : ""}
+    ${sum?.number_wrong ? `<p class="bad">You flagged ${Number(sum.number_wrong)} post${sum.number_wrong === 1 ? "" : "s"} "number looks wrong" in the last 4 weeks. Ask Claude to check the data.</p>` : ""}
+    <h3 style="margin-top:16px">Today: new</h3>${today.length ? today.map((i) => postCard(i)).join("") : `<p class="note">Nothing urgent right now. New listings, lasting source disagreements and actions due today show up here (checked every 15 minutes).</p>`}
+    <h3 style="margin-top:22px">Week of ${esc(d.week.start)}</h3>${days}
+    ${sum && sum.skipped ? `<h3 style="margin-top:22px">Why you skipped (last 4 weeks)</h3><ul>${sum.by_pillar_reason.map((r) => `<li>${esc(PILLAR[r.pillar] || r.pillar)}: ${esc(String(r.reason).replace(/_/g, " "))} × ${Number(r.n)}</li>`).join("")}</ul><p class="note">Nothing changes by itself. Ask Claude to suggest template changes from this.</p>` : ""}`;
+  drawCards();
+}
+async function loadDesk() {
+  let d;
+  try { d = await api("/v1/internal/content-desk"); } catch { d = { error: "Could not reach keldrin. Press Open again in a minute." }; }
+  desk = d.error ? { error: d.error } : d;
+  renderDesk();
+}
+async function mark(id, action, reason) {
+  const it = desk.items.find((x) => x.id === id);
+  let r;
+  try { r = await fetch("/v1/internal/content-desk", { method: "POST", headers: { authorization: "Bearer " + key.value, "x-keldrin-internal": "1", "content-type": "application/json" }, cache: "no-store",
+    body: JSON.stringify({ item_id: id, action, reason: reason || null, text_sha: it?.text_sha }) }); }
+  catch { alert("Could not reach keldrin. Your choice was not saved."); return loadDesk(); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) alert(j.error?.message || "Could not save (" + r.status + ")."); // the Desk is re-read either way
+  await loadDesk();
+}
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  if (t.id === "desk-reload") return loadDesk();
+  if (t.dataset?.another) { pick[t.dataset.another] = (pick[t.dataset.another] ?? 0) + 1; const open = desk.items.filter((i) => i.slot === t.dataset.another && i.status === "draft").length; if (pick[t.dataset.another] >= open) pick[t.dataset.another] = 0; return renderDesk(); }
+  if (t.dataset?.act) { t.disabled = true; return mark(t.dataset.id, t.dataset.act); }
+  if (t.dataset?.dl) { const c = document.querySelector(`canvas[data-card="${CSS.escape(t.dataset.dl)}"]`); if (c) { const a = document.createElement("a"); a.download = "keldrin-" + t.dataset.dl.replace(/[^A-Za-z0-9-]/g, "-").slice(0, 60) + ".png"; a.href = c.toDataURL("image/png"); a.click(); } }
+});
+document.addEventListener("change", (e) => {
+  const s = e.target; if (!s.dataset?.reasonFor || !s.value) return;
+  s.disabled = true; mark(s.dataset.reasonFor, "skipped", s.value);
 });
 document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); show(); });
 document.getElementById("forget").addEventListener("click", () => { try { sessionStorage.removeItem("keldrin_admin"); } catch {} key.value = ""; out.textContent = ""; });
