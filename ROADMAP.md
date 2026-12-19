@@ -1,5 +1,7 @@
 # keldrin roadmap (approved by the founder 2026-11-28: "approve roadmap"; each build step still needs its own approval)
 
+> **Direction updated 2026-12-19 (roadmap v4, founder-approved):** one roadmap in four capabilities (Verification, Monitoring, Intelligence, Agent infrastructure), in quarters, "priorities, not promises". Reliability and real developer demand first. See /roadmap and DECISIONS.md (2026-12-19).
+
 > **Direction updated 2026-12-18 (roadmap v3, founder-approved):** keldrin is the verified data layer for tokenized stocks that apps and agents check first. Instinct is paused. The live public roadmap is /roadmap (public/roadmap.json); this file keeps the earlier phase plan for history.
 
 **Direction:** keldrin becomes the verified NAV and corporate-action record for tokenized equities across issuers.
