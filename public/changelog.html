@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API changelog · keldrin</title>
+<meta name="description" content="Every change to the keldrin API, with the compatibility promise: within v1 keldrin only adds; nothing is removed or renamed without 90 days' notice.">
+<meta property="og:title" content="API changelog · keldrin">
+<meta property="og:description" content="Every change to the keldrin API and the compatibility promise.">
+<link rel="canonical" href="https://usekeldrin.co/changelog">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/changelog">
+<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+.promise{margin-top:24px;border:1px solid var(--line);border-left:4px solid var(--blue);padding:16px 18px;font-size:15px;line-height:1.6}
+.log{margin-top:30px;border-top:1px solid var(--line)}
+.en{display:grid;grid-template-columns:140px minmax(0,1fr);gap:20px;padding:18px 0;border-bottom:1px solid var(--line)}
+.en .date{font-family:var(--mono);font-size:13px;color:var(--mute);padding-top:4px}
+.en h3{font-size:18px;letter-spacing:-.02em;line-height:1.3}
+.en p{color:#555;font-size:14.5px;margin-top:6px;line-height:1.55}
+.tag{font-family:var(--mono);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;border:1px solid var(--line);padding:2px 6px;margin-right:6px;color:var(--mute)}
+.tag.added{color:var(--blue);border-color:var(--blue)}.tag.deprecated,.tag.removed{color:#B45309;border-color:#B45309}
+.how{margin-top:30px;font-size:13.5px;color:#555;line-height:1.6}
+@media(max-width:700px){.en{grid-template-columns:minmax(0,1fr);gap:6px}}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap">
+<section class="rv"><span class="label">Developers</span><h1>API changelog.</h1>
+<p class="lead">Every change to what the keldrin API answers. Apps and agents depend on the shape of these answers, so changes are announced here first.</p>
+<div class="promise" id="promise">Loading…</div>
+<div id="dep"></div>
+<div class="log" id="log"><p class="note" style="padding:20px 0">Loading changes…</p></div>
+<p class="how">For agents: <a href="/changelog.json">changelog.json</a> · every reason code and its meaning: <a href="/v1/reason-codes">/v1/reason-codes</a> · JSON answers carry the <code>x-keldrin-api-version</code> header (and <code>meta.api_version</code> when they have a meta object); anything going away carries <code>Deprecation</code> and <code>Sunset</code> headers. Entries without a version predate the promise (19 Dec 2026).</p>
+</section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, getJson, nav } from "/site.js";
+nav("Changelog");
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const day = (s) => { const d = new Date(s + "T00:00:00Z"); return isNaN(d) ? s : `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+const link = (s) => (/^https:\/\/github\.com\/danbuildss\/Keldrin\/pull\/\d+$/.test(s) ? ` · <a href="${esc(s)}">PR ${esc(s.split("/").pop())}</a>` : "");
+const r = await getJson("/changelog.json");
+if (!r.ok) { $("#log").innerHTML = `<p class="note" style="padding:20px 0">The changelog is unavailable right now. Try again in a minute.</p>`; $("#promise").textContent = ""; }
+else {
+  const c = r.body;
+  $("#promise").innerHTML = `<b>Current API version ${esc(c.api_version)}.</b> ${esc(c.promise)}`;
+  $("#dep").innerHTML = c.deprecations.length ? `<h2 style="margin-top:28px;font-size:20px">Going away</h2>` + c.deprecations.map((d) => `<div class="en"><span class="date">until ${esc(day(d.sunset))}</span><div><h3><span class="tag deprecated">deprecated</span>${esc(d.what)}</h3><p>Announced ${esc(day(d.deprecated_on))}.${d.replacement ? " Use instead: " + esc(d.replacement) + "." : ""}</p></div></div>`).join("") : `<p class="note" style="margin-top:16px">Nothing is deprecated right now.</p>`;
+  $("#log").innerHTML = c.entries.map((e) => `<div class="en"><span class="date">${esc(day(e.date))}${e.version ? "<br>v" + esc(e.version) : ""}</span><div><h3><span class="tag ${esc(e.type)}">${esc(e.type)}</span>${esc(e.title)}</h3><p>${esc(e.details)}</p><p style="font-family:var(--mono);font-size:12.5px">${e.endpoints.map(esc).join(" · ")}${link(e.source)}</p></div></div>`).join("");
+}
+</script>
+</body>
+</html>

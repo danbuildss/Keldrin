@@ -13,6 +13,12 @@ Errors: 400 invalid request; 404 unknown asset/event; 409 ambiguous ticker; 429 
 
 v0.2: schemas/event-record.schema.json is an illustrative proposed contract, not an approved OpenAPI implementation. Keep schema, database projection and API response aligned. Payment is optional if blocked; no paid serving without rights and a tested settlement flow.
 
+## Versioning and compatibility (approved 2026-12-19, live from API version 1.0.0)
+- Within /v1 keldrin only adds (fields, reason codes, endpoints). Nothing is removed, renamed, or changed in type or meaning without at least 90 days' notice: an entry in public/changelog.json (/changelog) plus Deprecation (RFC 9745) and Sunset (RFC 8594) headers on every affected answer. A breaking change is /v2; /v1 keeps working at least 6 months after /v2 ships.
+- API_VERSION (src/api/versioning.ts) is semver of the contract: minor = additions, patch = fixes, major = a new /vN. It is sent in the x-keldrin-api-version header on JSON answers and as meta.api_version when the answer has a meta object (not on images or redirects). The promise covers the OpenAPI description, the MCP tool list and /v1/reason-codes; undocumented fields may change. meta.schema_version ("0.2") and the npm package version are separate and unchanged.
+- GET /v1/reason-codes lists every reason code. Codes are never reused or renamed; clients treat an unknown code as "review".
+- test/contract.test.ts compares the live surface (routes, parameters, reason codes, Asset Check fields and check ids, coverage capabilities, MCP tools) with test/contract/v1.json. A disappearance fails unless deprecated with 90+ days that have passed; an addition fails until `node scripts/contract-snapshot.ts` is run with API_VERSION raised and a changelog entry added.
+
 ## Proposed endpoints (CD-003, 2026-11-27): NOT approved
 Priority order by developer value ÷ effort:
 1. `GET /v1/assets/{chain_id}/{contract}/nav/history?from&to&interval=round|daily`
