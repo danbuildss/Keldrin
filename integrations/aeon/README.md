@@ -19,3 +19,5 @@ bin/install-skill-pack danbuildss/Keldrin --path integrations/aeon
 Skills install disabled. Enable the ones you want and set `var` to your tickers, for example `NVDAc,AAPLc`. For keldrin-price-gap, add a threshold such as `NVDAc,AAPLc@2`.
 
 What the skills report are facts from keldrin with their sources, not investment advice. "unknown" stays unknown. Docs: https://usekeldrin.co/docs
+
+Licence: MIT, for this folder only (see LICENSE). The rest of the repository is not covered.
