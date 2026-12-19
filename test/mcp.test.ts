@@ -146,3 +146,16 @@ test("every tool carries its name in annotations.title too, and is marked read-o
     assert.equal((t.annotations as any).readOnlyHint, true, t.name);
   }
 });
+
+test("MCP: arguments a tool's schema does not allow are refused with -32602, allowed ones still work", async () => {
+  const { db, srv, rpc } = await setup();
+  try {
+    const bad = await rpc({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_assets", arguments: { query: "GOOGL", admin: true } } });
+    assert.equal(bad.body.error.code, -32602);
+    assert.match(bad.body.error.message, /unknown argument "admin"/);
+    const ok = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_assets", arguments: { query: "GOOGL" } } });
+    assert.equal(ok.body.error, undefined);
+    assert.equal(ok.body.result.isError, false);
+    for (const t of TOOLS) assert.equal((t.inputSchema as { additionalProperties?: boolean }).additionalProperties, false, `${t.name} keeps a closed schema`);
+  } finally { srv.close(); await db.close(); }
+});

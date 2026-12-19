@@ -211,7 +211,14 @@ export async function handleMcp(db: PGlite, raw: unknown, client = "mcp"): Promi
         return reply({ tools: TOOLS });
       case "tools/call": {
         const p = isObj(msg.params) ? msg.params : {};
-        return reply(await callTool(db, p.name, isObj(p.arguments) ? p.arguments : {}, client));
+        const args = isObj(p.arguments) ? p.arguments : {};
+        // Arguments the tool's schema does not allow (additionalProperties: false) are refused, not silently ignored.
+        const schema = TOOLS.find((t) => t.name === p.name)?.inputSchema as { properties?: Record<string, unknown>; additionalProperties?: boolean } | undefined;
+        if (schema?.additionalProperties === false) {
+          const extra = Object.keys(args).filter((k) => !Object.prototype.hasOwnProperty.call(schema.properties ?? {}, k));
+          if (extra.length) return error(-32602, `Invalid params: unknown argument${extra.length > 1 ? "s" : ""} ${extra.slice(0, 5).map((k) => JSON.stringify(k.slice(0, 40))).join(", ")}`);
+        }
+        return reply(await callTool(db, p.name, args, client));
       }
       default:
         if (!isRequest) return { status: 202, body: null };

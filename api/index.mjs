@@ -63963,8 +63963,15 @@ var defaults = import_lib.default.defaults;
 var esm_default = import_lib.default;
 
 // src/db/pg.ts
-function tls() {
-  return process.env.PGSSL_NO_VERIFY === "1" ? { rejectUnauthorized: false } : { rejectUnauthorized: true, ...process.env.DATABASE_CA_CERT ? { ca: process.env.DATABASE_CA_CERT } : {} };
+var isProduction = (env = process.env) => env.VERCEL_ENV === "production" || env.NODE_ENV === "production";
+function tls(env = process.env) {
+  const verify = { rejectUnauthorized: true, ...env.DATABASE_CA_CERT ? { ca: env.DATABASE_CA_CERT } : {} };
+  if (env.PGSSL_NO_VERIFY !== "1") return verify;
+  if (isProduction(env)) {
+    console.warn("pg: PGSSL_NO_VERIFY is ignored in production; certificate verification stays on");
+    return verify;
+  }
+  return { rejectUnauthorized: false };
 }
 var TRIAL_CONSUME_SQL = "SELECT trial_consume($1, $2::date) AS n";
 var REQUEST_LOG_SQL = "SELECT request_log($1, $2, $3, $4, $5, $6, $7, $8, $9) AS n";
@@ -71324,7 +71331,13 @@ async function handleMcp(db2, raw, client = "mcp") {
         return reply({ tools: TOOLS });
       case "tools/call": {
         const p = isObj(msg.params) ? msg.params : {};
-        return reply(await callTool(db2, p.name, isObj(p.arguments) ? p.arguments : {}, client));
+        const args = isObj(p.arguments) ? p.arguments : {};
+        const schema = TOOLS.find((t) => t.name === p.name)?.inputSchema;
+        if (schema?.additionalProperties === false) {
+          const extra = Object.keys(args).filter((k) => !Object.prototype.hasOwnProperty.call(schema.properties ?? {}, k));
+          if (extra.length) return error62(-32602, `Invalid params: unknown argument${extra.length > 1 ? "s" : ""} ${extra.slice(0, 5).map((k) => JSON.stringify(k.slice(0, 40))).join(", ")}`);
+        }
+        return reply(await callTool(db2, p.name, args, client));
       }
       default:
         if (!isRequest2) return { status: 202, body: null };

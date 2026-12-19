@@ -3,7 +3,7 @@ import pg from "pg";
 // Read-only Postgres access for the deployed API (Supabase `keldrin_reader` login via the pooler).
 // Defence in depth: the role has SELECT-only grants AND every session is forced read-only.
 // TLS certificate verification is ON; set DATABASE_CA_CERT (PEM, from the Supabase dashboard) if the
-// default trust store does not cover it. PGSSL_NO_VERIFY=1 disables verification (explicit opt-in only).
+// default trust store does not cover it. PGSSL_NO_VERIFY=1 disables verification for local development only; it is ignored in production.
 
 export type ReadDb = {
   query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
@@ -14,8 +14,14 @@ export type ReadDb = {
   writeOne?<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
 };
 
-function tls() {
-  return process.env.PGSSL_NO_VERIFY === "1" ? { rejectUnauthorized: false } : { rejectUnauthorized: true, ...(process.env.DATABASE_CA_CERT ? { ca: process.env.DATABASE_CA_CERT } : {}) };
+/** True on the live deployment. There, certificate verification can never be switched off. */
+export const isProduction = (env: NodeJS.ProcessEnv = process.env) => env.VERCEL_ENV === "production" || env.NODE_ENV === "production";
+
+export function tls(env: NodeJS.ProcessEnv = process.env) {
+  const verify = { rejectUnauthorized: true, ...(env.DATABASE_CA_CERT ? { ca: env.DATABASE_CA_CERT } : {}) };
+  if (env.PGSSL_NO_VERIFY !== "1") return verify;
+  if (isProduction(env)) { console.warn("pg: PGSSL_NO_VERIFY is ignored in production; certificate verification stays on"); return verify; }
+  return { rejectUnauthorized: false };
 }
 
 /** The only statement writeOne will run (the free-try counter). Shared with src/api/trial.ts so they cannot drift. */
