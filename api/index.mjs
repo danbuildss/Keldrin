@@ -65483,7 +65483,7 @@ var WATCH_MAX_MIN = 60;
 var NIGHTLY_MAX_H = 30;
 async function freshness(db2, now = /* @__PURE__ */ new Date()) {
   const iso5 = (c) => `to_char(${c} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-  const [nightly, watchLast, watchOk, nav, cmpLast, cmpOk] = await Promise.all([
+  const [nightly, watchLast, watchOk, nav, cmpLast, cmpOk, dexLast, dexOk] = await Promise.all([
     db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1`),
     db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'issuance_watch' ORDER BY started_at DESC LIMIT 1`),
     db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'issuance_watch' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1`),
@@ -65491,7 +65491,9 @@ async function freshness(db2, now = /* @__PURE__ */ new Date()) {
     db2.query(`SELECT ${iso5("max(m)")} AS at FROM (SELECT (SELECT max(r.updated_at) FROM nav_rounds r WHERE r.feed_address = f.feed_address) AS m FROM nav_feeds f) x`).catch(() => ({ rows: [{ at: null }] })),
     // the source comparison (comparison plan 2026-12-18) runs inside the same 15-minute job
     db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'comparison' ORDER BY started_at DESC LIMIT 1`),
-    db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'comparison' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1`)
+    db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'comparison' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1`),
+    db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'dex_scan' ORDER BY started_at DESC LIMIT 1`),
+    db2.query(`SELECT ${iso5("finished_at")} AS finished_at, outcome FROM runs WHERE kind = 'dex_scan' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1`)
   ]);
   const ageMin = (t) => t ? Math.round((now.getTime() - Date.parse(t)) / 6e4) : null;
   const n2 = nightly.rows[0], wl = watchLast.rows[0], wo = watchOk.rows[0];
@@ -65507,12 +65509,17 @@ async function freshness(db2, now = /* @__PURE__ */ new Date()) {
   const cAge = ageMin(co?.finished_at);
   const cmpState = !cl ? "not_started" : cAge !== null && cAge <= WATCH_MAX_MIN ? "ok" : "stale";
   if (cmpState === "stale") reasons.push(`sources not compared for over ${WATCH_MAX_MIN} min (last ok comparison: ${co?.finished_at ?? "none"}; last attempt ${cl.finished_at ?? "unfinished"}, ${cl.outcome ?? "no outcome"})`);
+  const dl = dexLast.rows[0], dk = dexOk.rows[0];
+  const dAge = ageMin(dk?.finished_at);
+  const dexState = !dl ? "not_started" : dAge !== null && dAge <= WATCH_MAX_MIN ? "ok" : "stale";
+  if (dexState === "stale") reasons.push(`DEX prices not checked for over ${WATCH_MAX_MIN} min; usable-price flags go unknown after 2 h (last ok check: ${dk?.finished_at ?? "none"}; last attempt ${dl.finished_at ?? "unfinished"}, ${dl.outcome ?? "no outcome"})`);
   return {
     status: reasons.length ? "degraded" : "ok",
     degraded_reasons: reasons,
     freshness: {
       issuance: { state: watchState, checked_at: wo?.finished_at ?? null, age_min: wAge, last_attempt_outcome: wl?.outcome ?? null, every_min: 15, degraded_after_min: WATCH_MAX_MIN },
       comparison: { state: cmpState, compared_at: co?.finished_at ?? null, age_min: cAge, last_attempt_outcome: cl?.outcome ?? null, every_min: 15, degraded_after_min: WATCH_MAX_MIN },
+      dex_price_check: { state: dexState, checked_at: dk?.finished_at ?? null, age_min: dAge, last_attempt_outcome: dl?.outcome ?? null, every_min: 15, degraded_after_min: WATCH_MAX_MIN },
       nightly: { finished_at: n2?.finished_at ?? null, age_h: nAge === null ? null : Math.round(nAge / 6) / 10, outcome: n2?.outcome ?? null, degraded_after_h: NIGHTLY_MAX_H },
       nav_history: { latest_round_at: nav.rows[0]?.at ?? null, age_h: ageMin(nav.rows[0]?.at) === null ? null : Math.round(ageMin(nav.rows[0]?.at) / 6) / 10, note: "reported only: Chainlink publishes NAV on its own rhythm; live NAV is read per request (market-context)" }
     }
@@ -65640,7 +65647,7 @@ var keldrin_v1_default = {
           }
         },
         security: [],
-        description: "status is ok or degraded. degraded_reasons says why: the nightly run did not end ok or is older than 30 h, or the 15-minute issuance watch (or the source comparison in the same job) has run but none ended ok in the last 60 min. freshness.issuance (state ok | stale | not_started, checked_at, age_min), freshness.comparison (same shape), freshness.nightly (finished_at, age_h, outcome) and freshness.nav_history (latest stored Chainlink round, reported only)."
+        description: "status is ok or degraded. degraded_reasons says why: the nightly run did not end ok or is older than 30 h, or the 15-minute issuance watch (or the source comparison or the usable DEX price check in the same job) has run but none ended ok in the last 60 min. freshness.issuance (state ok | stale | not_started, checked_at, age_min), freshness.comparison (same shape), freshness.dex_price_check (same shape), freshness.nightly (finished_at, age_h, outcome) and freshness.nav_history (latest stored Chainlink round, reported only)."
       }
     },
     "/v1/assets": {
