@@ -472,7 +472,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "$ref": "#/components/schemas/CalendarEntry"
                       }
                     },
                     "meta": {
@@ -1048,7 +1048,22 @@
         ],
         "responses": {
           "200": {
-            "description": "Market context staleness.extended (added 2026-12, phase 3) is a second check beside staleness.state, which is unchanged: seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) against threshold = max(2 × the feed's p99 gap inside one window, the longest such gap observed but at most 16 h, 4.5 h for the 16:00-20:00 ET after-close quiet spell): fresh | expected_quiet | unexpectedly_stale | unknown (reason extended_rhythm_not_measured_yet or too_few_extended_rounds) | calendar_not_covered. These feeds are quiet for hours on their own (up to ~14 h inside a window for the slowest), so only silence longer than any normal quiet spell is flagged."
+            "description": "Market context staleness.extended (added 2026-12, phase 3) is a second check beside staleness.state, which is unchanged: seconds inside the feed's observed update windows (20:00 ET the evening before each trading day to 20:00 ET on it; to close + 2 h on early-close days; none on weekends and holidays) against threshold = max(2 × the feed's p99 gap inside one window, the longest such gap observed but at most 16 h, 4.5 h for the 16:00-20:00 ET after-close quiet spell): fresh | expected_quiet | unexpectedly_stale | unknown (reason extended_rhythm_not_measured_yet or too_few_extended_rounds) | calendar_not_covered. These feeds are quiet for hours on their own (up to ~14 h inside a window for the slowest), so only silence longer than any normal quiet spell is flagged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MarketContext"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad address",
@@ -2680,7 +2695,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AssetCheck"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
                 }
               }
             }
@@ -3956,6 +3979,291 @@
           "decimals_ok": {
             "type": "boolean",
             "description": "include=all only: the aggregator's decimals equal the proxy's"
+          }
+        }
+      },
+      "AssetCheck": {
+        "type": "object",
+        "description": "Asset Check answer (data of GET /v1/assets/{contract}/check).",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token contract address"
+          },
+          "symbol": {
+            "type": "string",
+            "description": "Ticker, e.g. NVDAc"
+          },
+          "status": {
+            "type": "string",
+            "description": "all_checks_passed | review_required | insufficient_information | verification_failed (never a statement that a trade is safe)"
+          },
+          "status_rule": {
+            "type": "string",
+            "description": "How status follows from the checks"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetCheckItem"
+            }
+          },
+          "coverage_level": {
+            "type": "string",
+            "description": "full | market | identity | unverified | unknown"
+          },
+          "checked_at": {
+            "type": "string",
+            "description": "ISO time of the check"
+          }
+        }
+      },
+      "AssetCheckItem": {
+        "type": "object",
+        "description": "One documented check. Codes and meanings: GET /v1/reason-codes.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Check id, e.g. identity, nav_freshness, nav_dex_gap"
+          },
+          "result": {
+            "type": "string",
+            "description": "pass | review | fail | unknown | info"
+          },
+          "code": {
+            "type": "string",
+            "description": "Reason code (see /v1/reason-codes)"
+          },
+          "detail": {
+            "type": "string",
+            "description": "Plain-language meaning"
+          },
+          "observed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO time"
+          },
+          "evidence": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Values the check used, with sources"
+          }
+        }
+      },
+      "MarketContext": {
+        "type": "object",
+        "description": "data of GET /v1/assets/{contract}/market-context.",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token contract address"
+          },
+          "symbol": {
+            "type": "string",
+            "description": "Ticker"
+          },
+          "market": {
+            "type": "object",
+            "description": "US market session (see /v1/market/session)"
+          },
+          "dex": {
+            "$ref": "#/components/schemas/MarketContextDex"
+          },
+          "feed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Chainlink NAV proxy address"
+          },
+          "nav": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketContextNav"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no NAV is served; nav_unavailable_reason says why"
+          },
+          "nav_unavailable_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why nav is null (see /v1/reason-codes)"
+          },
+          "staleness": {
+            "$ref": "#/components/schemas/NavStaleness"
+          }
+        }
+      },
+      "MarketContextNav": {
+        "type": "object",
+        "description": "Latest official Chainlink NAV, read live. Null when not available.",
+        "properties": {
+          "round_id": {
+            "type": "string",
+            "description": "Chainlink round id"
+          },
+          "nav": {
+            "type": "string",
+            "description": "NAV as a decimal string; a total-return reference, not a live equity price"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "ISO time the round was published"
+          },
+          "age_s": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Seconds since updated_at"
+          },
+          "label": {
+            "type": "string",
+            "description": "What the number means"
+          }
+        }
+      },
+      "MarketContextDex": {
+        "type": "object",
+        "description": "Main onchain DEX price and its gap to the NAV. When no main price is chosen, price_usd is null, unavailable_reason says why, and venue, pool, depth_2pct_usd, thin_market, block and the gap fields are absent.",
+        "properties": {
+          "price_usd": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Price in USD from the verified main pool"
+          },
+          "venue": {
+            "type": "string",
+            "description": "DEX, e.g. aerodrome_cl"
+          },
+          "pool": {
+            "type": "string",
+            "description": "Pool address"
+          },
+          "depth_2pct_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "USD needed to move the price 2%"
+          },
+          "thin_market": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Depth below keldrin's floor"
+          },
+          "block": {
+            "type": "string",
+            "description": "Base block read"
+          },
+          "nav_premium_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "DEX price vs NAV in percent; null when withheld"
+          },
+          "premium_unavailable_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why nav_premium_pct is withheld (nav_<staleness state>)"
+          },
+          "unavailable_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why no main price was chosen (see /v1/reason-codes)"
+          },
+          "gap_reflects_market_closure": {
+            "type": "boolean",
+            "description": "The gap is measured outside the regular session"
+          },
+          "premium_note": {
+            "type": "string",
+            "description": "Caveat to show with the gap"
+          }
+        }
+      },
+      "NavStaleness": {
+        "type": "object",
+        "description": "Whether the NAV is as fresh as its feed's rhythm allows.",
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "fresh | expected_closed | unexpectedly_stale | unknown | calendar_not_covered"
+          },
+          "threshold_s": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Trading seconds allowed since the last round"
+          },
+          "trading_seconds_since_round": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Trading seconds since the last round"
+          }
+        }
+      },
+      "CalendarEntry": {
+        "type": "object",
+        "description": "One declared dividend in GET /v1/calendar.",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "description": "Stable id"
+          },
+          "state": {
+            "type": "string",
+            "description": "upcoming | applied | not_observed | announced"
+          },
+          "token": {
+            "type": "object",
+            "description": "symbol, chain_id, contract_address"
+          },
+          "company": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "cik and name"
+          },
+          "declaration": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "SEC filing: form, filed, per_share, currency, record_date, payable_date, document_url, quote"
+          },
+          "expected_adjustment_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date keldrin expects the token to adjust (YYYY-MM-DD); null for applied and announced entries"
+          },
+          "basis": {
+            "type": "string",
+            "description": "Why that date; not a guarantee"
           }
         }
       }
