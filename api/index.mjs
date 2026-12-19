@@ -63176,10 +63176,10 @@ var ABI = parseAbi([
 ]);
 var firstWord = (hex4) => BigInt("0x" + hex4.slice(2, 66));
 var publicRpc = (method, params) => retryOnce(() => rpcOnce(method, params));
-var rpcAt = (url3) => (method, params) => retryOnce(() => rpcOnceAt(url3, method, params));
+var rpcAt = (url3, headers2 = {}, timeoutMs = 6e3) => (method, params) => retryOnce(() => rpcOnceAt(url3, method, params, headers2, timeoutMs));
 var rpcOnce = (method, params) => rpcOnceAt(DEX_RPC_URL, method, params);
-var rpcOnceAt = async (url3, method, params) => {
-  const r = await fetch(url3, { method: "POST", signal: AbortSignal.timeout(6e3), headers: { "content-type": "application/json", "user-agent": "Keldrin-API/0.6" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+var rpcOnceAt = async (url3, method, params, headers2 = {}, timeoutMs = 6e3) => {
+  const r = await fetch(url3, { method: "POST", signal: AbortSignal.timeout(timeoutMs), headers: { ...headers2, "content-type": "application/json", "user-agent": "Keldrin-API/0.6" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
   const j = await r.json();
   if (j.error || j.result === void 0) throw new Error("rpc_unavailable");
   return j.result;
