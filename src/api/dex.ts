@@ -249,6 +249,7 @@ export function finishDex(prep: Exclude<DexPrep, { done: DexOut }>, raw: (string
         eth_usd: ethUsd,
         pools: out.slice(0, 10),
         pools_total: out.length,
+        pool_status_counts: out.reduce((m: Record<string, number>, x) => ((m[x.status] = (m[x.status] ?? 0) + 1), m), {}),
         method: `Read onchain at block ${block} (Base public RPC). Price per token from slot0/getReserves; depth_2pct_usd = estimated quote needed to move the price up 2% (assumes constant active liquidity over the move), capped by the pool's real stock balance where readable (not Uniswap v4, whose pools share one balance). Pools above 1% fee are excluded. Main market = deepest pool with depth >= $${MIN_DEPTH_USD}, within ±${BAND_PCT}% of the median of balance-capped pools, and, if its depth is uncapped, corroborated by another pool within ±${AGREE_PCT}%. Pools come from canonical factories and plain (no-hook) Uniswap v4 pools, independently re-derived (review ${rev.checked_at}).`,
       },
     },

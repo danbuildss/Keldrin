@@ -9,6 +9,7 @@ import { buildIssuerActionRecord, hashRecord, type IssuerActionRecord } from "./
 import { hashReconciliation, reconcileAction } from "./pipeline/reconcile.ts";
 import { verifyIdentities } from "./pipeline/registry.ts";
 import { diffIssuance, insertIssuanceEvents, issuanceWatch, loadPrior } from "./pipeline/issuance.ts";
+import { dexScan } from "./pipeline/dexScan.ts";
 import { compareSources } from "./pipeline/compare.ts";
 import { verifyDeclaration, verifyIssuerAction, verifyIssuerAnnouncement, verifyReconciliation } from "./verify/verify.ts";
 import { buildCalendar, mergeIssuerAnnounced, deriveState, type CalendarEntry } from "./pipeline/calendar.ts";
@@ -607,6 +608,15 @@ async function issuanceWatchCmd() {
       return null;
     });
     if (c) console.log(`comparison: ${c.outcome}; tokens ${c.tokens}, compared ${c.compared} (nav ${c.nav_compared}), disagree now ${c.disagreements_now}, opened ${c.opened}, ended ${c.ended}, open ${c.open}${c.error ? "; " + c.error : ""}`);
+    // DEX price scan (market label plan 2026-12-19): which tokens a verified pool can price right now. Like the
+    // comparison, a failure is stored as a failed dex_scan run and never fails the watch; coverage then says unknown.
+    const d = await dexScan(db).catch(async (e) => {
+      const msg = String((e as Error)?.message ?? e).slice(0, 300);
+      console.error(`dex scan failed: ${msg}`);
+      await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ($1,'dex_scan',now(),now(),'failed',$2)", [`dexscan-failed-${Date.now()}`, JSON.stringify({ error: msg })]);
+      return null;
+    });
+    if (d) console.log(`dex scan: ${d.outcome}; tokens ${d.tokens}, usable ${d.usable}, block ${d.block ?? "-"}${d.error ? "; " + d.error : ""}`);
   } finally { await db.close(); }
 }
 

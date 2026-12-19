@@ -11,7 +11,7 @@ test("coverage: levels follow identity, a CONFIRMED NAV review and CONFIRMED poo
   const bad = coverageOf({ id_ok: false, nav_ok: true, dex_ok: true });
   assert.equal(bad.coverage_level, "unverified");
   assert.equal(bad.capabilities.nav_history, false, "a failed identity check never unlocks NAV");
-  assert.deepEqual(coverageOf({ id_ok: true, nav_ok: false, dex_ok: true }).capabilities, { identity: true, corporate_actions: true, nav_history: false, risk: false, market_context: false, dex_price: true, earnings: false, onchain_adoption: false });
+  assert.deepEqual(coverageOf({ id_ok: true, nav_ok: false, dex_ok: true, dex_usable: true }).capabilities, { identity: true, corporate_actions: true, nav_history: false, risk: false, market_context: false, dex_price: true, dex_pools_verified: true, dex_price_usable: true, earnings: false, onchain_adoption: false });
 });
 
 test("coverage: every missing capability names its reason", () => {
@@ -24,7 +24,7 @@ test("coverage: every missing capability names its reason", () => {
   assert.equal(coverageOf({ id_ok: true, nav_ok: false, dex_ok: false, nav_feed: true, dex_pools: true, dex_reviewed: true }).missing.nav_history, "nav_feed_pending_verification");
   assert.equal(coverageOf({ id_ok: true, nav_ok: false, dex_ok: false, dex_pools: true, dex_reviewed: true }).missing.dex_price, "no_verified_pool");
   assert.equal(coverageOf({ id_ok: true, nav_ok: false, dex_ok: false }).missing.earnings, "no_sec_company_match");
-  const full = coverageOf({ id_ok: true, nav_ok: true, dex_ok: true, earn_ok: true, adoption_ok: true });
+  const full = coverageOf({ id_ok: true, nav_ok: true, dex_ok: true, dex_usable: true, earn_ok: true, adoption_ok: true });
   assert.deepEqual(full.missing, {}, "nothing missing, no reasons");
   assert.equal(coverageOf({ id_ok: false, nav_ok: true, dex_ok: true }).missing.identity, "identity_not_verified");
 });

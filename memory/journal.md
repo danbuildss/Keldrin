@@ -164,3 +164,8 @@
 ## 2026-12-18 (late)
 - Roadmap v3 (founder "Yes"): Instinct off; keldrin positioned as the data layer others build on, not a competitor to launchpads. Monitoring is next, but only after the founder hears from teams already using keldrin.
 - Lesson: the old roadmap had drifted 9 days behind what shipped; each roadmap PR should add shipped items with their merged PRs.
+
+## 2026-12-19
+- Coverage audit: the gap is real and specific: busy tokens (AMD, MU, ORCL, HOOD) with no official NAV. Underlying stock prices need a licence that allows public serving; Financial Datasets terms forbid it via API without a written agreement.
+- Our own label overstated: capabilities.dex_price meant "pools verified", not "price available". Fixed by splitting it, keeping the level. Lesson: a capability flag must mean what a reader would assume from its name.
+- Correction to my own plan: I said the 15-minute robot already checked prices; it did not. The scan was added to it.
