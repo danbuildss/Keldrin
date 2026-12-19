@@ -26,6 +26,7 @@ jobs:
       - run: node scripts/weekly-verify.ts
         env:
           NODE_OPTIONS: --import ./scripts/internal-preload.mjs  # keldrin's own check: excluded from usage counts
+          KELDRIN_INTERNAL_KEY: ${{ secrets.KELDRIN_INTERNAL_KEY }} # marks keldrin's own requests; only affects usage counts
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
           STATUS_RESULTS_FILE: weekly-results.json
       - id: out

@@ -59,6 +59,22 @@ function send(res: ServerResponse, status: number, body: Json | string, type = "
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
 
+/** keldrin's own checks mark themselves internal (kept out of external usage counts). Once KELDRIN_INTERNAL_KEY (24+
+ *  characters) is set on the server, only that exact value counts, compared in constant time; until then "1" does,
+ *  as before (security review 2026-12-19: anyone could send "1"). It never bypasses a rate limit or the admin check. */
+export function internalOk(v: unknown, key = process.env.KELDRIN_INTERNAL_KEY ?? ""): boolean {
+  if (typeof v !== "string") return false;
+  if (key.length < 24) return v === "1";
+  // compare bytes, not characters: a non-ASCII header can have the right length in characters and a different one in
+  // bytes, which would make timingSafeEqual throw (independent review 2026-12-19)
+  const a = Buffer.from(v), b = Buffer.from(key);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+/** Image and share-page routes draw a picture or read the chain per request: a second, tighter budget per client, and
+ *  a query string never makes a new cache entry (it redirects to the plain address, like /v1/overview). */
+export const HEAVY_LIMIT = Number(process.env.RATE_LIMIT_HEAVY_PER_MIN ?? 30);
+export const isHeavyPath = (p: string) => /^\/stocks\/[^/]+$/.test(p) || /^\/stockid\/0x[0-9a-fA-F]{40}(\.png)?$/.test(p) || /^\/research\/[^/]+\.png$/.test(p);
+
 /** This instance's last complete /v1/overview, served (labelled) if a rebuild fails within 30 minutes. */
 let lastOverview: { at: number; body: Json } | null = null;
 
@@ -207,7 +223,7 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
     void logRequest(db as never, {
       route: routeTemplate(path, res.statusCode), method: req.method ?? "GET", status: res.statusCode, ms: Date.now() - started,
       kind: clientKind(req, path), name: clientName(req), tool: (req as unknown as { keldrinTool?: string }).keldrinTool ?? null,
-      client: fwd || req.socket?.remoteAddress || "unknown", internal: req.headers["x-keldrin-internal"] === "1",
+      client: fwd || req.socket?.remoteAddress || "unknown", internal: internalOk(req.headers["x-keldrin-internal"]),
     }).finally(() => end(...args));
     return res;
   };
@@ -275,6 +291,11 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (retry !== null) {
       res.setHeader("retry-after", String(retry));
       return send(res, 429, err("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
+    }
+    if (isHeavyPath(p) && (req.method === "GET" || req.method === "HEAD")) {
+      if (url.search) { res.writeHead(308, { location: p, "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" }); return res.end(); }
+      const wait = rateLimited("heavy:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), HEAVY_LIMIT);
+      if (wait !== null) { res.setHeader("retry-after", String(wait)); return send(res, 429, err("RATE_LIMITED", `more than ${HEAVY_LIMIT} image or share-page requests per minute`, `retry after ${wait} s`)); }
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), undefined, "no-store");
     // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work

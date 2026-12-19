@@ -28,11 +28,14 @@ jobs:
         env:
           NODE_OPTIONS: --import ./scripts/internal-preload.mjs  # keldrin's own check: excluded from usage counts
           STATUS_RESULTS_FILE: status-results.json
+          KELDRIN_INTERNAL_KEY: ${{ secrets.KELDRIN_INTERNAL_KEY }} # marks keldrin's own requests; only affects usage counts
       - id: out
         if: always() && hashFiles('status-results.json') != ''
         run: echo "results=$(base64 -w0 status-results.json)" >> "$GITHUB_OUTPUT"
       # every example on the docs page, run as a developer would paste it (curl, npx, Node fetch, Python stdlib)
       - run: node scripts/docs-examples.mjs
+        env:
+          KELDRIN_INTERNAL_KEY: ${{ secrets.KELDRIN_INTERNAL_KEY }} # marks keldrin's own requests; only affects usage counts
   store:
     needs: check
     if: always() && needs.check.outputs.results != ''

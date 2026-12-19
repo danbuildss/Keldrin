@@ -67,8 +67,9 @@ test("today: ONE new-listings post, lasting open disagreement and actions due to
   const t = todayDrafts(iss, eps, [ev({ ticker: "NEMc", expected_adjustment_date: "2026-12-18" }), ev({})], "2026-12-18", NOW.toISOString());
   assert.equal(t.length, 3, "two listings make one post, not two");
   assert.equal(t[0].id, "new:batch:11", "the post is named after its oldest listing");
-  assert.match(t[0].text, /^New on Base in the last 24 hours: 2 tokenized stocks/);
-  assert.match(t[0].text, /· NEWc: added to Coinbase's list, not issued yet \(18 Dec, 11:00 UTC\)\n· TLTc: now has supply onchain \(18 Dec, 11:30 UTC\)/);
+  // tickers only: times and checks are on the image (founder, 19 Dec)
+  assert.equal(t[0].text, "New tokenized stocks on Base in the last 24 hours:\n\nNow onchain: TLTc\nOn Coinbase's list, not issued yet: NEWc\n\nEach verified against Coinbase's list and the Base chain. Details: usekeldrin.co/explorer");
+  assert.equal(t[0].card!.data.rows[0].detected_at, "2026-12-18T11:00:00Z", "the image keeps the details");
   assert.equal(t[0].card!.data.rows.length, 2);
   assert.equal(t[0].card!.data.hours, 24);
   assert.match(t[1].text, /Sources disagree on MRNAc.*open since 18 Dec, 16:50 UTC \(over an hour\)/s);
@@ -83,13 +84,13 @@ test("new listings: 24 h, or 48 h while an older one is unposted; posted or skip
   const e = (id: number, symbol: string, h: number, kind = "first_supply", identity_state = "verified") => ({ id: String(id), symbol, contract_address: A, kind, identity_state, observed_block: "1", detected_at: at(h) });
   assert.deepEqual(newListingsDraft([e(1, "OLDc", 60)], new Set(), NOW.toISOString()), [], "older than 48 h is not news");
   const two = newListingsDraft([e(2, "AAc", 30), e(3, "BBc", 2)], new Set(), NOW.toISOString())[0];
-  assert.match(two.text, /in the last 48 hours: 2 tokenized stocks/);
+  assert.match(two.text, /in the last 48 hours:\n\nNow onchain: AAc, BBc\n/);
   assert.equal(two.card!.data.hours, 48);
   // AAc was posted (its line is in the posted text): the post is only BBc now, over 24 h, under a new name
-  const covered = coveredListings([two.text.split("\n").filter((l) => !l.includes("BBc")).join("\n")]);
+  const covered = coveredListings([two.text.replace(", BBc", "")]);
   const next = newListingsDraft([e(2, "AAc", 30), e(3, "BBc", 2)], covered, NOW.toISOString())[0];
   assert.equal(next.id, "new:batch:3");
-  assert.match(next.text, /in the last 24 hours: 1 tokenized stock\./);
+  assert.match(next.text, /in the last 24 hours:\n\nNow onchain: BBc\n/);
   assert.ok(!next.text.includes("AAc"));
   // posts written before the rolling post count as posted too
   assert.deepEqual([...coveredListings(["New on Base: AAc now has supply onchain. keldrin saw it at …", "New on Coinbase's list for Base: BBc, seen by keldrin at …"])],
@@ -97,9 +98,9 @@ test("new listings: 24 h, or 48 h while an older one is unposted; posted or skip
   // listed and issued in the same window: one stock, one row (review 19 Dec)
   const both = newListingsDraft([e(4, "CCc", 5, "new_contract"), e(5, "CCc", 1)], new Set(), NOW.toISOString())[0];
   assert.equal(both.card!.data.rows.length, 1);
-  assert.match(both.text, /1 tokenized stock\./);
+  assert.match(both.text, /Now onchain: CCc\n\n/);
   assert.ok(!both.text.includes("not issued yet"), "never both 'not issued' and 'has supply' for one stock");
-  assert.match(both.text, /Each identity matches Coinbase's list and the Base chain\./);
+  assert.match(both.text, /Each verified against Coinbase's list and the Base chain\./);
   // a symbol with a space is still read back as posted
   const sp = newListingsDraft([e(7, "BRK B", 2)], new Set(), NOW.toISOString())[0];
   assert.deepEqual(newListingsDraft([e(7, "BRK B", 2)], coveredListings([sp.text]), NOW.toISOString()), []);
@@ -107,13 +108,12 @@ test("new listings: 24 h, or 48 h while an older one is unposted; posted or skip
   assert.equal(todayDrafts([e(8, "EEc", 1)], [], [], "2026-12-18", NOW.toISOString(), null).length, 0);
   // identity not verified: said on the line, never hidden
   const flagged = newListingsDraft([e(6, "DDc", 1, "first_supply", "symbol_mismatch")], new Set(), NOW.toISOString())[0].text;
-  assert.match(flagged, /· DDc: now has supply onchain \(.*\) · identity symbol mismatch/);
-  assert.match(flagged, /a flag is shown where it does not match/);
-  assert.ok(!/Each identity matches/.test(flagged));
+  assert.match(flagged, /identity flag on DDc\./);
+  assert.ok(!/Each verified/.test(flagged));
   // more than 8: the oldest 8 are shown, the rest wait for the next post
   const many = newListingsDraft(Array.from({ length: 10 }, (_, i) => e(10 + i, `S${i}c`, 10 - i / 2)), new Set(), NOW.toISOString())[0];
   assert.equal(many.id, "new:batch:10");
-  assert.match(many.text, /10 tokenized stocks.*· and 2 more/s);
+  assert.match(many.text, /\n\+ 2 more\n/);
   assert.ok(many.text.includes("S0c") && !many.text.includes("S9c"));
 });
 

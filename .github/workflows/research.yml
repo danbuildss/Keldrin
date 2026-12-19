@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - run: npm ci
+      - run: npm ci --ignore-scripts # no package install scripts run on the machine that holds the database logins (security review 2026-12-19)
       - run: npm test
       - name: Discover and store (writer role); independent review (verifier role)
         run: node src/cli.ts discover --db=pg ${SYMBOLS:+--symbols=$SYMBOLS}
