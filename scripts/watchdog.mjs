@@ -37,6 +37,9 @@ export function judge(history, health, now = Date.now()) {
   if (iss?.state === "stale") problems.push(`issuance watch stopped: last ok check ${iss.checked_at ?? "none"} (limit ${iss.degraded_after_min ?? 60} min)`);
   const cmp = health?.data?.freshness?.comparison;
   if (cmp?.state === "stale") problems.push(`source comparison stopped: last ok comparison ${cmp.compared_at ?? "none"} (limit ${cmp.degraded_after_min ?? 60} min)`);
+  // usable DEX price check (roadmap v4 price-check alarm, 2026-12-19): same job, same one-hour rule
+  const dex = health?.data?.freshness?.dex_price_check;
+  if (dex?.state === "stale") problems.push(`DEX price check stopped: last ok check ${dex.checked_at ?? "none"} (limit ${dex.degraded_after_min ?? 60} min); usable-price flags go unknown after 2 h`);
   return problems;
 }
 

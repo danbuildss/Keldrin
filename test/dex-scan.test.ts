@@ -130,3 +130,25 @@ test("dex scan: batchRead never runs more than 3 database reads at once (one-con
     assert.ok(peak >= 1 && peak <= 3, `peak ${peak}`);
   } finally { await db.close(); }
 });
+
+test("price-check alarm: /health degrades and the watchdog alarms after an hour without an ok check; not started is quiet", async () => {
+  const { freshness } = await import("../src/api/freshness.ts");
+  const { judge } = await import("../scripts/watchdog.mjs");
+  const db = await openDb();
+  const now = new Date("2026-12-19T14:00:00Z");
+  try {
+    await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome) VALUES ('n', 'discover', '2026-12-18T21:30:00Z', '2026-12-18T21:30:00Z', 'ok')");
+    let f = await freshness(db, now);
+    assert.deepEqual([f.status, f.freshness.dex_price_check.state], ["ok", "not_started"]);
+    assert.deepEqual(judge({ data: { state: "all_passed", last_run: { checked_at: "2026-12-19T13:00:00Z" } } }, { data: { last_run: { finished_at: "2026-12-18T21:30:00Z", outcome: "ok" }, freshness: { dex_price_check: f.freshness.dex_price_check } } }, now.getTime()).filter((x: string) => /DEX/.test(x)), [], "quiet before the first run");
+    await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome) VALUES ('d1', 'dex_scan', '2026-12-19T13:30:00Z', '2026-12-19T13:30:00Z', 'ok')");
+    await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome) VALUES ('d2', 'dex_scan', '2026-12-19T13:45:00Z', '2026-12-19T13:45:00Z', 'source_unavailable')");
+    f = await freshness(db, now);
+    assert.deepEqual([f.status, f.freshness.dex_price_check.state], ["ok", "ok"], "one failed run inside the hour is not an outage");
+    f = await freshness(db, new Date("2026-12-19T14:45:00Z"));
+    assert.deepEqual([f.status, f.freshness.dex_price_check.state], ["degraded", "stale"]);
+    assert.match(f.degraded_reasons.join(";"), /DEX prices not checked for over 60 min/);
+    const history = { data: { state: "all_passed", last_run: { checked_at: "2026-12-19T14:00:00Z" } } };
+    assert.match(judge(history, { data: { last_run: { finished_at: "2026-12-18T21:30:00Z", outcome: "ok" }, freshness: { dex_price_check: f.freshness.dex_price_check } } }, Date.parse("2026-12-19T14:45:00Z")).join(";"), /DEX price check stopped/);
+  } finally { await db.close(); }
+});
