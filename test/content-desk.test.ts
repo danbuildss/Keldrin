@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { readFileSync } from "node:fs";
 import { openDb } from "../src/db/db.ts";
 import { handle } from "../src/api/server.ts";
-import { deskWeek, weekendDrafts, weekAheadDrafts, howItWorksDrafts, chartDrafts, todayDrafts, verifiedDrafts, buildingDrafts, contentDesk, markItem, buildDesk, upcoming, sha16 } from "../src/api/contentDesk.ts";
+import { deskWeek, weekendDrafts, weekAheadDrafts, howItWorksDrafts, chartDrafts, todayDrafts, newListingsDraft, coveredListings, verifiedDrafts, buildingDrafts, contentDesk, markItem, buildDesk, upcoming, sha16 } from "../src/api/contentDesk.ts";
 import { TEMPLATES, DESK_TEMPLATES, rankRows, issuanceRows, compareTiles, parseQuery, footerLine } from "../public/cards.js";
 
 const KEY = "k".repeat(32);
@@ -59,20 +59,100 @@ test("how it works: a real ended NAV example with its own numbers; all agree whe
   assert.match(howItWorksDrafts([], null, "2026-12-22", NOW.toISOString())[0].text, /no disagreements/);
 });
 
-test("today: new listing, first supply, lasting open disagreement and actions due today; brief ones are left out", () => {
-  const iss = [{ symbol: "TLTc", contract_address: A, kind: "first_supply", identity_state: "verified", observed_block: "72015285", detected_at: "2026-12-18T11:30:37Z" },
-    { symbol: "NEWc", contract_address: A, kind: "new_contract", identity_state: "verified", observed_block: "72015000", detected_at: "2026-12-18T11:00:00Z" }];
+test("today: ONE new-listings post, lasting open disagreement and actions due today; brief ones are left out", () => {
+  const iss = [{ id: "12", symbol: "TLTc", contract_address: A, kind: "first_supply", identity_state: "verified", observed_block: "72015285", detected_at: "2026-12-18T11:30:37Z" },
+    { id: "11", symbol: "NEWc", contract_address: A, kind: "new_contract", identity_state: "verified", observed_block: "72015000", detected_at: "2026-12-18T11:00:00Z" }];
   const eps = [{ symbol: "MRNAc", contract_address: A, field: "supply", open: true, lasting: true, duration_min: 75, opened_at: "2026-12-18T16:50:00Z", opened_block: "9" },
     { symbol: "INTCc", contract_address: A, field: "supply", open: true, lasting: false, duration_min: 15, opened_at: "2026-12-18T17:50:00Z", opened_block: "10" }];
   const t = todayDrafts(iss, eps, [ev({ ticker: "NEMc", expected_adjustment_date: "2026-12-18" }), ev({})], "2026-12-18", NOW.toISOString());
-  assert.equal(t.length, 4);
-  assert.match(t[0].text, /TLTc now has supply onchain.*11:30 UTC.*verified/s);
-  assert.match(t[1].text, /New on Coinbase's list for Base: NEWc.*no supply onchain yet/s);
-  assert.match(t[2].text, /Sources disagree on MRNAc.*open since 18 Dec, 16:50 UTC \(over an hour\)/s);
-  assert.ok(!/\d+ minutes/.test(t[2].text), "no running minute count: the text (and its hash) stays still while the episode is open");
+  assert.equal(t.length, 3, "two listings make one post, not two");
+  assert.equal(t[0].id, "new:batch:11", "the post is named after its oldest listing");
+  assert.match(t[0].text, /^New on Base in the last 24 hours: 2 tokenized stocks/);
+  assert.match(t[0].text, /· NEWc: added to Coinbase's list, not issued yet \(18 Dec, 11:00 UTC\)\n· TLTc: now has supply onchain \(18 Dec, 11:30 UTC\)/);
+  assert.equal(t[0].card!.data.rows.length, 2);
+  assert.equal(t[0].card!.data.hours, 24);
+  assert.match(t[1].text, /Sources disagree on MRNAc.*open since 18 Dec, 16:50 UTC \(over an hour\)/s);
+  assert.ok(!/\d+ minutes/.test(t[1].text), "no running minute count: the text (and its hash) stays still while the episode is open");
   assert.ok(!t.some((x) => x.text.includes("INTCc")), "a brief disagreement is not news");
-  assert.match(t[3].text, /Expected today on Base: NEMc/);
+  assert.match(t[2].text, /Expected today on Base: NEMc/);
   assert.ok(t.every((x) => /^[A-Za-z0-9:_.-]{1,120}$/.test(x.id)), "ids fit the stored format");
+});
+
+test("new listings: 24 h, or 48 h while an older one is unposted; posted or skipped listings drop out; an identity that is not verified is said", () => {
+  const at = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const e = (id: number, symbol: string, h: number, kind = "first_supply", identity_state = "verified") => ({ id: String(id), symbol, contract_address: A, kind, identity_state, observed_block: "1", detected_at: at(h) });
+  assert.deepEqual(newListingsDraft([e(1, "OLDc", 60)], new Set(), NOW.toISOString()), [], "older than 48 h is not news");
+  const two = newListingsDraft([e(2, "AAc", 30), e(3, "BBc", 2)], new Set(), NOW.toISOString())[0];
+  assert.match(two.text, /in the last 48 hours: 2 tokenized stocks/);
+  assert.equal(two.card!.data.hours, 48);
+  // AAc was posted (its line is in the posted text): the post is only BBc now, over 24 h, under a new name
+  const covered = coveredListings([two.text.split("\n").filter((l) => !l.includes("BBc")).join("\n")]);
+  const next = newListingsDraft([e(2, "AAc", 30), e(3, "BBc", 2)], covered, NOW.toISOString())[0];
+  assert.equal(next.id, "new:batch:3");
+  assert.match(next.text, /in the last 24 hours: 1 tokenized stock\./);
+  assert.ok(!next.text.includes("AAc"));
+  // posts written before the rolling post count as posted too
+  assert.deepEqual([...coveredListings(["New on Base: AAc now has supply onchain. keldrin saw it at …", "New on Coinbase's list for Base: BBc, seen by keldrin at …"])],
+    ["AAc|now has supply onchain", "BBc|added to Coinbase's list, not issued yet"]);
+  // listed and issued in the same window: one stock, one row (review 19 Dec)
+  const both = newListingsDraft([e(4, "CCc", 5, "new_contract"), e(5, "CCc", 1)], new Set(), NOW.toISOString())[0];
+  assert.equal(both.card!.data.rows.length, 1);
+  assert.match(both.text, /1 tokenized stock\./);
+  assert.ok(!both.text.includes("not issued yet"), "never both 'not issued' and 'has supply' for one stock");
+  assert.match(both.text, /Each identity matches Coinbase's list and the Base chain\./);
+  // a symbol with a space is still read back as posted
+  const sp = newListingsDraft([e(7, "BRK B", 2)], new Set(), NOW.toISOString())[0];
+  assert.deepEqual(newListingsDraft([e(7, "BRK B", 2)], coveredListings([sp.text]), NOW.toISOString()), []);
+  // what was posted can't be read: no new-listings post at all, rather than repeating posted ones
+  assert.equal(todayDrafts([e(8, "EEc", 1)], [], [], "2026-12-18", NOW.toISOString(), null).length, 0);
+  // identity not verified: said on the line, never hidden
+  const flagged = newListingsDraft([e(6, "DDc", 1, "first_supply", "symbol_mismatch")], new Set(), NOW.toISOString())[0].text;
+  assert.match(flagged, /· DDc: now has supply onchain \(.*\) · identity symbol mismatch/);
+  assert.match(flagged, /a flag is shown where it does not match/);
+  assert.ok(!/Each identity matches/.test(flagged));
+  // more than 8: the oldest 8 are shown, the rest wait for the next post
+  const many = newListingsDraft(Array.from({ length: 10 }, (_, i) => e(10 + i, `S${i}c`, 10 - i / 2)), new Set(), NOW.toISOString())[0];
+  assert.equal(many.id, "new:batch:10");
+  assert.match(many.text, /10 tokenized stocks.*· and 2 more/s);
+  assert.ok(many.text.includes("S0c") && !many.text.includes("S9c"));
+});
+
+test("new listings on the Desk: a listing that arrives before \"posted\" joins the same post; after \"posted\" the next one starts a new post", async () => {
+  const db = await openDb();
+  try {
+    const deps = { overview: async () => OV(617079) };
+    const add = (sym: string, hoursAgo: number) => db.query(`INSERT INTO issuance_events (chain_id, contract_address, symbol, kind, total_supply_raw, identity_state, observed_block, source, run_id, detected_at)
+      VALUES (8453, $1, $2, 'first_supply', 1, 'verified', $3, 'issuance_watch', 'w', $4)`, [A.slice(0, -4) + String(1000 + hoursAgo * 7).slice(-4), sym, 72000000 + hoursAgo, new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString()]);
+    const all = async () => (((await contentDesk(db, deps, NOW)).body as any).data.items as any[]).filter((i) => i.id.startsWith("new:"));
+    const news = async () => (await all()).filter((i) => i.status !== "posted" && i.status !== "skipped");
+    await add("AAc", 5);
+    const [p1] = await news();
+    assert.equal((await markItem(db, deps, { item_id: p1.id, action: "approved", text_sha: p1.text_sha }, NOW)).status, 200);
+    await add("BBc", 3);
+    const n2 = await news();
+    assert.equal(n2.length, 1, "still one post");
+    assert.equal(n2[0].id, p1.id, "the same post");
+    assert.equal(n2[0].status, "approved_changed", "approve again: a listing was added");
+    assert.match(n2[0].text, /AAc.*BBc/s);
+    assert.equal((await markItem(db, deps, { item_id: p1.id, action: "approved", text_sha: n2[0].text_sha }, NOW)).status, 200);
+    assert.equal((await markItem(db, deps, { item_id: p1.id, action: "posted" }, NOW)).status, 200);
+    assert.deepEqual(await news(), [], "posted: nothing new left");
+    const kept = (await all()).find((i) => i.id === p1.id);
+    assert.equal(kept.status, "posted", "the posted post stays on the Desk for a day, so Undo is still there");
+    assert.match(kept.approved_text, /AAc.*BBc/s);
+    await add("CCc", 1);
+    const n3 = await news();
+    assert.equal(n3.length, 1);
+    assert.notEqual(n3[0].id, p1.id, "a new post");
+    assert.equal(n3[0].status, "draft");
+    assert.ok(n3[0].text.includes("CCc") && !/AAc|BBc/.test(n3[0].text));
+    // skipped also closes a post; undo brings it back
+    assert.equal((await markItem(db, deps, { item_id: n3[0].id, action: "skipped", reason: "not_interesting" }, NOW)).status, 200);
+    assert.deepEqual(await news(), []);
+    assert.equal((await all()).find((i) => i.id === n3[0].id).status, "skipped");
+    assert.equal((await markItem(db, deps, { item_id: n3[0].id, action: "reopened" }, NOW)).status, 200);
+    assert.equal((await news())[0].id, n3[0].id);
+  } finally { await db.close(); }
 });
 
 test("upcoming: the /v1/events?within_days rule (not applied; due by the date, or overdue)", () => {

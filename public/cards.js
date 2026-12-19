@@ -101,7 +101,12 @@ export function stockCard(overview, symbol) {
 
 /** Content Desk rows (pure, tested). Values come only from the Desk's live data; nothing is typed in. */
 export const rankRows = (d) => (d?.rows ?? []).slice(0, 5).map((r, i) => ({ rank: String(i + 1), symbol: String(r?.symbol ?? "?"), depth: usd0(r?.depth_usd), dex: usd(r?.dex_price_usd) }));
-export const issuanceRows = (d) => (d?.rows ?? []).slice(0, 8).map((r) => ({ symbol: String(r?.symbol ?? "?"), what: String(r?.what ?? ""), when: asOfLabel(r?.detected_at) }));
+export const issuanceRows = (d) => (d?.rows ?? []).slice(0, 8).map((r) => ({ symbol: String(r?.symbol ?? "?"), what: String(r?.what ?? ""), when: asOfLabel(r?.detected_at),
+  // an identity that is not "verified" is printed on the card; an old row without the field prints nothing extra
+  flag: r?.identity && r.identity !== "verified" ? "identity " + String(r.identity).replace(/_/g, " ") : null,
+  supplied: /supply onchain/.test(String(r?.what ?? "")) }));
+/** "New on Base: last 24 hours" when the draft says its window; the plain title otherwise. */
+export const issuanceTitle = (d) => (d?.hours === 24 || d?.hours === 48 ? `New on Base: last ${d.hours} hours` : DESK_TEMPLATES.issuance.title);
 export function compareTiles(d) {
   const n = (v) => (v === null || v === undefined || !isFinite(Number(v)) ? "—" : Number(v).toLocaleString("en-US"));
   return [["disagreements, 7 days", n(d?.episodes)], ["lasting over 1 hour", n(d?.lasting)], ["open now", n(d?.open_now)], ["tokens per run", n(d?.tokens)]];
@@ -144,15 +149,20 @@ function frame(ctx, kind, asOf, extra) {
   // locked footer
   ctx.fillStyle = COLORS.line; ctx.fillRect(64, H - 84, W - 128, 2);
   ctx.fillStyle = COLORS.mute; ctx.font = "500 19px 'JetBrains Mono', ui-monospace, monospace"; ctx.textBaseline = "middle";
-  { const line = footerLine(kind, asOf), room = W - 128 - (extra?.right ? 420 : 0);
-    let px = 20; while (px > 12 && ctx.measureText(line).width > room) { px -= 1; ctx.font = ctx.font.replace(/\d+px/, px + "px"); }
-    ctx.fillText(line, 64, H - 46); }
-  if (extra?.right) { ctx.textAlign = "right"; ctx.fillText(fit(ctx, extra.right, 400), W - 64, H - 46); ctx.textAlign = "left"; }
+  // both sides shrink together until they fit on one line, so neither is cut off
+  { const line = footerLine(kind, asOf), right = extra?.right ?? "";
+    let px = 20; const room = () => W - 128 - (right ? ctx.measureText(right).width + 40 : 0);
+    while (px > 12 && ctx.measureText(line).width > room()) { px -= 1; ctx.font = ctx.font.replace(/\d+px/, px + "px"); }
+    ctx.fillText(line, 64, H - 46);
+    if (right) { ctx.textAlign = "right"; ctx.fillText(fit(ctx, right, Math.max(200, W - 128 - ctx.measureText(line).width - 40)), W - 64, H - 46); ctx.textAlign = "left"; } }
 }
 
-function table(ctx, cols, rows, top, rowH) {
+/** A table; `scale` (from rowScale) enlarges the type when there are only a few rows, so a short table fills the card. */
+const scaled = (font, k) => (k === 1 ? font : font.replace(/(\d+)px/, (_, n) => Math.round(Number(n) * k) + "px"));
+export const rowScale = (rowH, base) => Math.max(1, Math.min(1.45, rowH / base));
+function table(ctx, cols, rows, top, rowH, scale = 1) {
   ctx.textBaseline = "middle";
-  ctx.font = "600 17px 'JetBrains Mono', ui-monospace, monospace"; ctx.fillStyle = COLORS.mute;
+  ctx.font = scaled("600 17px 'JetBrains Mono', ui-monospace, monospace", Math.min(scale, 1.2)); ctx.fillStyle = COLORS.mute;
   for (const c of cols) { ctx.textAlign = c.align ?? "left"; ctx.fillText(c.label.toUpperCase(), c.x, top); }
   ctx.fillStyle = COLORS.line; ctx.fillRect(64, top + 20, W - 128, 2);
   rows.forEach((r, i) => {
@@ -162,7 +172,7 @@ function table(ctx, cols, rows, top, rowH) {
       ctx.textAlign = c.align ?? "left";
       const v = c.get(r);
       ctx.fillStyle = c.color ? c.color(r) : COLORS.ink;
-      ctx.font = c.font ?? "500 24px Inter, system-ui, sans-serif";
+      ctx.font = scaled(c.font ?? "500 24px Inter, system-ui, sans-serif", scale);
       ctx.fillText(fit(ctx, v, c.max ?? 400), c.x, y);
     }
   });
@@ -193,6 +203,25 @@ export function drawWeek(ctx, events) {
     ctx.fillText("No dividends or splits are due in the next 7 days.", 64, 420);
     return;
   }
+  if (rows.length <= 3) {
+    // one to three actions: a tile each, filling the card
+    const gap = 24, top = 226, h = H - 84 - 48 - top, w = (W - 128 - gap * (rows.length - 1)) / rows.length;
+    rows.forEach((r, i) => {
+      const x = 64 + i * (w + gap), lead = i === 0;
+      ctx.fillStyle = lead ? COLORS.blue : COLORS.tint; ctx.fillRect(x, top, w, h);
+      const fg = lead ? COLORS.white : COLORS.ink, sub = lead ? "rgba(255,255,255,0.82)" : COLORS.mute;
+      ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+      ctx.fillStyle = sub; ctx.font = "600 20px 'JetBrains Mono', ui-monospace, monospace";
+      ctx.fillText(fit(ctx, `${r.action} · expected ${r.date}`.toUpperCase(), w - 72), x + 36, top + 62);
+      ctx.fillStyle = fg; ctx.font = `800 ${rows.length === 1 ? 150 : rows.length === 2 ? 120 : 96}px Inter, system-ui, sans-serif`;
+      ctx.fillText(fit(ctx, r.symbol, w - 72), x + 36, top + h * 0.56);
+      ctx.font = `500 ${rows.length === 3 ? 26 : 30}px Inter, system-ui, sans-serif`;
+      ctx.fillText(fit(ctx, r.perShare, w - 72), x + 36, top + h - 110);
+      ctx.fillStyle = sub; ctx.font = "500 21px 'JetBrains Mono', ui-monospace, monospace";
+      ctx.fillText(fit(ctx, `${r.status} · ${r.filing}`, w - 72), x + 36, top + h - 48);
+    });
+    return;
+  }
   const shown = rows.slice(0, 11);
   table(ctx, [
     { label: "stock", x: 64, get: (r) => r.symbol, font: "700 26px Inter, system-ui, sans-serif", max: 220 },
@@ -201,7 +230,7 @@ export function drawWeek(ctx, events) {
     { label: "expected onchain", x: 900, get: (r) => r.date },
     { label: "status", x: 1140, get: (r) => r.status, font: "500 20px Inter, system-ui, sans-serif", color: () => COLORS.mute, max: 220 },
     { label: "source", x: 1536, align: "right", get: (r) => r.filing, font: "500 20px Inter, system-ui, sans-serif", color: () => COLORS.blue, max: 160 },
-  ], shown, 220, Math.min(52, (H - 84 - 232 - 22) / shown.length));
+  ], shown, 220, Math.min(52 * 1.45, (H - 84 - 232 - 22) / shown.length), rowScale(Math.min(52 * 1.45, (H - 84 - 232 - 22) / shown.length), 52));
   if (rows.length > shown.length) { ctx.fillStyle = COLORS.mute; ctx.font = "500 20px Inter, system-ui, sans-serif"; ctx.fillText(`+ ${rows.length - shown.length} more at usekeldrin.co/v1/events`, 64, H - 110); }
 }
 
@@ -238,27 +267,46 @@ export function drawRank(ctx, card) {
 
 export function drawIssuance(ctx, card) {
   const rows = issuanceRows(card?.data);
-  frame(ctx, "issuance", card?.as_of, { right: "identity checked: Coinbase's list + chain" });
-  if (!rows.length) { ctx.fillStyle = COLORS.mute; ctx.font = "500 32px Inter, system-ui, sans-serif"; ctx.textBaseline = "middle"; ctx.fillText("Nothing new in this window.", 64, 420); return; }
+  frame(ctx, "issuance", card?.as_of, { title: issuanceTitle(card?.data), right: "identity checked: Coinbase's list + chain" });
+  if (!rows.length) { ctx.fillStyle = COLORS.mute; ctx.font = "500 40px Inter, system-ui, sans-serif"; ctx.textBaseline = "middle"; ctx.fillText("Nothing new in this window.", 64, 460); return; }
+  if (rows.length <= 3) {
+    // one to three listings: a tile each, filling the card. Blue = supply onchain now; tint = on Coinbase's list, not issued yet.
+    const gap = 24, top = 226, h = H - 84 - 48 - top, w = (W - 128 - gap * (rows.length - 1)) / rows.length;
+    rows.forEach((r, i) => {
+      const x = 64 + i * (w + gap), fg = r.supplied ? COLORS.white : COLORS.ink, sub = r.supplied ? "rgba(255,255,255,0.82)" : COLORS.mute;
+      ctx.fillStyle = r.supplied ? COLORS.blue : COLORS.tint; ctx.fillRect(x, top, w, h);
+      ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+      ctx.fillStyle = sub; ctx.font = "600 20px 'JetBrains Mono', ui-monospace, monospace";
+      ctx.fillText(fit(ctx, (r.supplied ? "supply onchain" : "on Coinbase's list").toUpperCase(), w - 72), x + 36, top + 62);
+      ctx.fillStyle = fg; ctx.font = `800 ${rows.length === 1 ? 150 : rows.length === 2 ? 120 : 96}px Inter, system-ui, sans-serif`;
+      ctx.fillText(fit(ctx, r.symbol, w - 72), x + 36, top + h * 0.56);
+      ctx.font = `500 ${rows.length === 3 ? 26 : 30}px Inter, system-ui, sans-serif`;
+      ctx.fillText(fit(ctx, r.supplied ? r.what : "not issued yet", w - 72), x + 36, top + h - 110);
+      ctx.fillStyle = r.flag ? (r.supplied ? COLORS.white : COLORS.warn) : sub; ctx.font = "500 21px 'JetBrains Mono', ui-monospace, monospace";
+      ctx.fillText(fit(ctx, r.flag ? `${r.flag} · ${r.when}` : `seen ${r.when}`, w - 72), x + 36, top + h - 48);
+    });
+    return;
+  }
+  const rowH = Math.min(96, (H - 84 - 48 - 250) / rows.length), k = rowScale(rowH, 66);
   table(ctx, [
-    { label: "token", x: 64, get: (r) => r.symbol, font: "700 30px Inter, system-ui, sans-serif", max: 320 },
-    { label: "what happened", x: 420, get: (r) => r.what, max: 520 },
-    { label: "seen by keldrin", x: 1536, align: "right", get: (r) => r.when, font: "500 22px 'JetBrains Mono', ui-monospace, monospace", color: () => COLORS.mute, max: 520 },
-  ], rows, 230, Math.min(80, (H - 84 - 242) / rows.length));
+    { label: "token", x: 64, get: (r) => r.symbol, font: "700 30px Inter, system-ui, sans-serif", max: 320, color: (r) => (r.supplied ? COLORS.blue : COLORS.ink) },
+    { label: "what happened", x: 420, get: (r) => (r.flag ? `${r.what} · ${r.flag}` : r.what), max: 640, color: (r) => (r.flag ? COLORS.warn : COLORS.ink) },
+    { label: "seen by keldrin", x: 1536, align: "right", get: (r) => r.when, font: "500 22px 'JetBrains Mono', ui-monospace, monospace", color: () => COLORS.mute, max: 440 },
+  ], rows, 230, rowH, k);
 }
 
 export function drawCompare(ctx, card) {
   frame(ctx, "compare", card?.as_of, { right: "Coinbase · Base chain · Chainlink · keldrin" });
   compareTiles(card?.data).forEach(([label, v], i) => {
-    const x = 64 + i * 374, y = 240, w = 350, h = 250;
-    ctx.fillStyle = i === 0 ? COLORS.blue : COLORS.tint; roundRect(ctx, x, y, w, h, 22); ctx.fill();
+    const x = 64 + i * 374, y = 236, w = 350, h = 360;
+    ctx.fillStyle = i === 0 ? COLORS.blue : COLORS.tint; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = i === 0 ? COLORS.white : COLORS.mute; ctx.font = "600 19px 'JetBrains Mono', ui-monospace, monospace"; ctx.textBaseline = "alphabetic";
     ctx.fillText(label.toUpperCase(), x + 30, y + 56);
-    ctx.fillStyle = i === 0 ? COLORS.white : COLORS.ink; ctx.font = "800 64px Inter, system-ui, sans-serif";
-    ctx.fillText(fit(ctx, v, w - 60), x + 30, y + 170);
+    ctx.fillStyle = i === 0 ? COLORS.white : COLORS.ink; ctx.font = "800 96px Inter, system-ui, sans-serif";
+    ctx.fillText(fit(ctx, v, w - 60), x + 30, y + h - 60);
   });
-  ctx.fillStyle = COLORS.mute; ctx.font = "500 24px Inter, system-ui, sans-serif"; ctx.textBaseline = "middle";
-  ctx.fillText("A disagreement is a fact about the sources, not a verdict on either one.", 64, 600);
+  ctx.fillStyle = COLORS.mute; ctx.font = "500 28px Inter, system-ui, sans-serif"; ctx.textBaseline = "middle";
+  ctx.fillText("A disagreement is a fact about the sources, not a verdict on either one.", 64, 680);
 }
 
 /** Draw any Desk card by its template name; returns false for an unknown one. */

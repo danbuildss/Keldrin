@@ -193,21 +193,56 @@ export function buildingDrafts(u: J | null, day: string, asOf: string): Omit<Ite
   }];
 }
 
-/** "Today: new": first supply / new listing in the last 24 h, lasting disagreements open now, actions expected today. */
-export function todayDrafts(iss: J[], eps: J[], evs: ConsumerEvent[], today: string, asOf: string): Omit<Item, "text_sha">[] {
-  const out: Omit<Item, "text_sha">[] = [];
-  const base = { day: null, account: "@usekeldrin" as const, optional: false, as_of: asOf };
-  for (const e of iss.filter((x) => x.kind === "first_supply" || x.kind === "new_contract")) {
-    const first = e.kind === "first_supply";
-    out.push({
-      ...base, slot: "today", pillar: "new_on_base", id: `new:${e.kind}:${String(e.contract_address).toLowerCase()}:${e.observed_block}`,
-      sources: [`https://${SITE}/v1/issuance/events`, `https://basescan.org/token/${e.contract_address}`],
-      card: { template: "issuance", as_of: asOf, data: { rows: [{ symbol: String(e.symbol), what: KIND[e.kind], detected_at: String(e.detected_at) }] } },
-      text: first
-        ? `New on Base: ${e.symbol} now has supply onchain. keldrin saw it at ${timeLabel(e.detected_at)} (block ${e.observed_block}) and checked its identity against Coinbase's list: ${e.identity_state}.\n\n${SITE}/stocks/${e.symbol}`
-        : `New on Coinbase's list for Base: ${e.symbol}, seen by keldrin at ${timeLabel(e.detected_at)}. Registered; no supply onchain yet. keldrin will log when it is issued.\n\n${SITE}/v1/issuance/events`,
-    });
+// "New on Base": ONE rolling post for every new listing not yet posted (founder, 2026-12-19). It covers the last 24 hours,
+// or the last 48 hours when something older is still unposted. A listing that arrives before the founder marks the post
+// "posted" joins the same draft (same id, so an approved post shows "approve again"). Once posted or skipped, the listings
+// that post showed are done, and the next listing starts a new post. Which listings a post showed is read back from the
+// stored text itself, so there is nothing extra to keep in step.
+const LISTING = { first_supply: "now has supply onchain", new_contract: "added to Coinbase's list, not issued yet" } as Record<string, string>;
+export const LISTING_ROWS = 8;
+const listingKey = (symbol: string, what: string) => `${symbol}|${what}`;
+/** Listing keys (symbol|what) a stored post showed: the rolling post's "· SYM: what (" lines, and the older one-per-listing posts. */
+export function coveredListings(texts: string[]): Set<string> {
+  const out = new Set<string>(), esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const row = new RegExp(`^· (.+?): (${Object.values(LISTING).map(esc).join("|")}) \\(`);
+  for (const t of texts) for (const line of String(t).split("\n")) {
+    const m = row.exec(line);
+    if (m) out.add(listingKey(m[1], m[2]));
+    const a = /^New on Base: (\S+) now has supply onchain/.exec(line);
+    if (a) out.add(listingKey(a[1], LISTING.first_supply));
+    const b = /^New on Coinbase's list for Base: (\S+), seen by keldrin/.exec(line);
+    if (b) out.add(listingKey(b[1], LISTING.new_contract));
   }
+  return out;
+}
+export function newListingsDraft(iss: J[], covered: Set<string>, asOf: string): Omit<Item, "text_sha">[] {
+  const now = Date.parse(asOf), seen = new Set<string>();
+  const open = iss
+    .filter((e) => (e.kind === "first_supply" || e.kind === "new_contract") && Date.parse(e.detected_at) > now - 48 * 3_600_000)
+    .filter((e) => !covered.has(listingKey(String(e.symbol), LISTING[e.kind])))
+    .sort((a, b) => Number(a.id) - Number(b.id))
+    .filter((e) => { const k = listingKey(String(e.symbol), LISTING[e.kind]); if (seen.has(k)) return false; seen.add(k); return true; })
+    // listed and issued in the same window: one stock, one row ("now has supply onchain")
+    .filter((e, _, all) => !(e.kind === "new_contract" && all.some((x) => x.kind === "first_supply" && x.symbol === e.symbol)));
+  if (!open.length) return [];
+  // oldest first, so the post's id (its oldest listing) is always one of the rows it shows
+  const shown = open.slice(0, LISTING_ROWS);
+  const hours = open.every((e) => Date.parse(e.detected_at) > now - 24 * 3_600_000) ? 24 : 48;
+  const rows = shown.map((e) => ({ symbol: String(e.symbol), what: LISTING[e.kind], detected_at: String(e.detected_at), identity: String(e.identity_state ?? "unknown") }));
+  const line = (r: typeof rows[number]) => `· ${r.symbol}: ${r.what} (${timeLabel(r.detected_at)})${r.identity === "verified" ? "" : ` · identity ${r.identity.replace(/_/g, " ")}`}`;
+  return [{
+    day: null, account: "@usekeldrin", optional: false, as_of: asOf, slot: "today", pillar: "new_on_base", id: `new:batch:${Number(shown[0].id)}`,
+    sources: [`https://${SITE}/v1/issuance/events`],
+    card: { template: "issuance", as_of: asOf, data: { rows, hours } },
+    text: `New on Base in the last ${hours} hours: ${open.length === 1 ? "1 tokenized stock" : `${open.length} tokenized stocks`}.\n\n${rows.map(line).join("\n")}${open.length > rows.length ? `\n· and ${open.length - rows.length} more` : ""}\n\n${rows.every((r) => r.identity === "verified") ? "Each identity matches Coinbase's list and the Base chain." : "Identity checked against Coinbase's list and the Base chain; a flag is shown where it does not match."}\n\n${SITE}/explorer`,
+  }];
+}
+
+/** "Today": the rolling new-listings post, lasting open disagreements and actions expected today. */
+export function todayDrafts(iss: J[], eps: J[], evs: ConsumerEvent[], today: string, asOf: string, covered: Set<string> | null = new Set()): Omit<Item, "text_sha">[] {
+  // covered === null: what was already posted can't be read, so no new-listings post rather than repeating posted ones
+  const out: Omit<Item, "text_sha">[] = covered ? [...newListingsDraft(iss, covered, asOf)] : [];
+  const base = { day: null, account: "@usekeldrin" as const, optional: false, as_of: asOf };
   for (const e of eps.filter((x) => x.open && x.lasting)) {
     out.push({
       ...base, slot: "today", pillar: "data_reliability", id: `open:${String(e.contract_address).toLowerCase()}:${e.field}:${e.opened_block}`,
@@ -235,7 +270,7 @@ export async function buildDesk(db: PGlite, deps: DeskDeps, now = new Date()): P
     safe("corporate actions", () => listEvents(db), [] as ConsumerEvent[]),
     safe("source comparisons", () => episodes(db, 7, now) as Promise<J[]>, [] as J[]),
     safe("new on Base", async () => (await db.query<J>(
-      `SELECT symbol, contract_address, kind, identity_state, observed_block::text AS observed_block, to_char(detected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS detected_at
+      `SELECT id::text AS id, symbol, contract_address, kind, identity_state, observed_block::text AS observed_block, to_char(detected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS detected_at
          FROM issuance_events WHERE detected_at > $1 ORDER BY detected_at DESC, id DESC LIMIT 200`, [new Date(now.getTime() - 7 * 86_400_000).toISOString()])).rows, [] as J[]),
     safe("token counts", async () => {
       const r = (await db.query<J>(`SELECT count(*)::int AS tracked,
@@ -253,12 +288,17 @@ export async function buildDesk(db: PGlite, deps: DeskDeps, now = new Date()): P
     const sm = r ? (typeof r.summary === "string" ? JSON.parse(r.summary) : r.summary) : null;
     return sm && Number(sm.tokens) > 0 ? { tokens: Number(sm.tokens), values_compared: Number(sm.compared) } : null;
   }, null as J);
+  // listings already shown in a post the founder posted or skipped (latest choice per post, last 7 days)
+  const covered = await safe("posted listings", async () => coveredListings((await db.query<J>(
+    `SELECT text FROM (SELECT DISTINCT ON (item_id) item_id, action, text FROM content_desk_marks
+       WHERE item_id LIKE 'new:%' AND created_at > $1 ORDER BY item_id, id DESC) m WHERE action IN ('posted', 'skipped')`,
+    [new Date(now.getTime() - 7 * 86_400_000).toISOString()])).rows.map((r) => String(r.text))), null as Set<string> | null);
   const ovAsOf: string = ov?.read_at;
   const [mon, tue, wed, thu, fri] = wk.days;
   // the week-ahead window counts from the later of now and the slot's day, so a Sunday read shows Monday's week
   const until = (from: string) => ymd(new Date(Date.parse((from > today ? from : today) + "T00:00:00Z") + 7 * 86_400_000));
   const drafts = [
-    ...todayDrafts(iss7.filter((e) => Date.parse(e.detected_at) > now.getTime() - 86_400_000), eps7, allEvents.filter((e) => !e.adjusted_at), today, asOf),
+    ...todayDrafts(iss7, eps7, allEvents.filter((e) => !e.adjusted_at), today, asOf, covered),
     ...weekAheadDrafts(upcoming(allEvents, until(mon)), mon, asOf, today),
     ...howItWorksDrafts(eps7, last, tue, asOf),
     ...(ov ? chartDrafts(ov.data?.stocks ?? [], wed, ovAsOf) : []),
@@ -284,6 +324,19 @@ export async function contentDesk(db: PGlite, deps: DeskDeps, now = new Date()):
   } catch (e) {
     marksReason = /does not exist/i.test(String((e as Error)?.message)) ? "not set up yet (one database step): drafts show, choices can't be saved" : "choices unavailable right now";
   }
+  // a new-listings post leaves the live drafts once it is posted or skipped; keep it on the Desk for 24 h (its stored text) so Undo works
+  if (marks) try {
+    const live = new Set(desk.items.map((i) => i.id));
+    const closed = (await db.query<Mark & { pillar: string }>(`SELECT * FROM (SELECT DISTINCT ON (item_id) item_id, action, reason, pillar, text_sha, text, created_at AS t,
+        to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at
+      FROM content_desk_marks WHERE item_id LIKE 'new:batch:%' ORDER BY item_id, id DESC) m WHERE action IN ('posted', 'skipped') AND t > $1`,
+      [new Date(now.getTime() - 86_400_000).toISOString()])).rows.filter((m) => !live.has(m.item_id));
+    for (const m of closed) {
+      desk.items.push({ id: m.item_id, slot: "today", day: null, pillar: "new_on_base", account: "@usekeldrin", optional: false, as_of: m.created_at,
+        sources: [`https://${SITE}/v1/issuance/events`], card: null, text: m.text, text_sha: m.text_sha } as Item);
+      marks.push(m);
+    }
+  } catch { /* the closed posts are a convenience; the live drafts above are unaffected */ }
   const byId = new Map((marks ?? []).map((m) => [m.item_id, m]));
   const items = desk.items.map((i) => {
     const m = byId.get(i.id);

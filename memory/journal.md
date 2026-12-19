@@ -171,3 +171,5 @@
 - Correction to my own plan: I said the 15-minute robot already checked prices; it did not. The scan was added to it.
 - PRs 148/149: I misread a pg-pool error ("timeout exceeded when trying to connect") as an RPC timeout and shipped the wrong fix first. Lesson: find where an error string comes from (grep node_modules) before fixing.
 - Roadmap v4 approved: one plan, quarters, "priorities, not promises".
+- Evening: founder saw one post and one image per new listing, and images mostly empty. Built one rolling "New on Base" post (24/48 h) and tile layouts for 1–3 items. Design choice: which listings a post covered is read back from the stored post text, so posting the approved (older) text never hides a listing that arrived later.
+- Review caught: a stock listed and issued in the same check appeared twice ("not issued yet" and "has supply") in one post; and a posted post vanished so Undo was gone. Both fixed. Security audit claimed Actions minutes would run out; wrong, the repo is public (free minutes). Lesson: check an auditor's premise before passing it on.

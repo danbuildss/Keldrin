@@ -215,7 +215,7 @@ function renderDesk() {
     ${d.choices_reason ? `<p class="note bad">${esc(d.choices_reason)}</p>` : ""}
     ${d.unavailable?.length ? `<p class="note">Could not read right now: ${esc(d.unavailable.join(", "))}. Those posts are left out, never guessed.</p>` : ""}
     ${sum?.number_wrong ? `<p class="bad">You flagged ${Number(sum.number_wrong)} post${sum.number_wrong === 1 ? "" : "s"} "number looks wrong" in the last 4 weeks. Ask Claude to check the data.</p>` : ""}
-    <h3 style="margin-top:16px">Today: new</h3>${today.length ? today.map((i) => postCard(i)).join("") : `<p class="note">Nothing urgent right now. New listings, lasting source disagreements and actions due today show up here (checked every 15 minutes).</p>`}
+    <h3 style="margin-top:16px">Today: new</h3>${today.length ? today.map((i) => postCard(i)).join("") : `<p class="note">Nothing urgent right now. New listings (one post for the last 24 hours, or 48 if one is still unposted; new ones join it until you mark it posted), lasting source disagreements and actions due today show up here (checked every 15 minutes).</p>`}
     <h3 style="margin-top:22px">Week of ${esc(d.week.start)}</h3>${days}
     ${sum && sum.skipped ? `<h3 style="margin-top:22px">Why you skipped (last 4 weeks)</h3><ul>${sum.by_pillar_reason.map((r) => `<li>${esc(PILLAR[r.pillar] || r.pillar)}: ${esc(String(r.reason).replace(/_/g, " "))} × ${Number(r.n)}</li>`).join("")}</ul><p class="note">Nothing changes by itself. Ask Claude to suggest template changes from this.</p>` : ""}`;
   drawCards();
