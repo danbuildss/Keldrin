@@ -200,6 +200,7 @@ export function buildingDrafts(u: J | null, day: string, asOf: string): Omit<Ite
 // stored text itself, so there is nothing extra to keep in step.
 const LISTING = { first_supply: "now has supply onchain", new_contract: "added to Coinbase's list, not issued yet" } as Record<string, string>;
 export const LISTING_ROWS = 8;
+const GROUP = { first_supply: "Now onchain", new_contract: "On Coinbase's list, not issued yet" } as Record<string, string>;
 const listingKey = (symbol: string, what: string) => `${symbol}|${what}`;
 /** Listing keys (symbol|what) a stored post showed: the rolling post's "· SYM: what (" lines, and the older one-per-listing posts. */
 export function coveredListings(texts: string[]): Set<string> {
@@ -212,6 +213,8 @@ export function coveredListings(texts: string[]): Set<string> {
     if (a) out.add(listingKey(a[1], LISTING.first_supply));
     const b = /^New on Coinbase's list for Base: (\S+), seen by keldrin/.exec(line);
     if (b) out.add(listingKey(b[1], LISTING.new_contract));
+    // the tickers-only post (founder, 19 Dec): "Now onchain: A, B" / "On Coinbase's list, not issued yet: C"
+    for (const [kind, label] of Object.entries(GROUP)) if (line.startsWith(label + ": ")) for (const sym of line.slice(label.length + 2).split(", ")) if (sym) out.add(listingKey(sym, LISTING[kind]));
   }
   return out;
 }
@@ -229,12 +232,14 @@ export function newListingsDraft(iss: J[], covered: Set<string>, asOf: string): 
   const shown = open.slice(0, LISTING_ROWS);
   const hours = open.every((e) => Date.parse(e.detected_at) > now - 24 * 3_600_000) ? 24 : 48;
   const rows = shown.map((e) => ({ symbol: String(e.symbol), what: LISTING[e.kind], detected_at: String(e.detected_at), identity: String(e.identity_state ?? "unknown") }));
-  const line = (r: typeof rows[number]) => `· ${r.symbol}: ${r.what} (${timeLabel(r.detected_at)})${r.identity === "verified" ? "" : ` · identity ${r.identity.replace(/_/g, " ")}`}`;
+  // the post carries only the tickers; times and checks are on the image and the site (founder, 19 Dec: don't repeat the image)
+  const groups = Object.entries(GROUP).map(([kind, label]) => [label, shown.filter((e) => e.kind === kind).map((e) => String(e.symbol))] as const).filter(([, s]) => s.length);
+  const flagged = rows.filter((r) => r.identity !== "verified").map((r) => r.symbol);
   return [{
     day: null, account: "@usekeldrin", optional: false, as_of: asOf, slot: "today", pillar: "new_on_base", id: `new:batch:${Number(shown[0].id)}`,
     sources: [`https://${SITE}/v1/issuance/events`],
     card: { template: "issuance", as_of: asOf, data: { rows, hours } },
-    text: `New on Base in the last ${hours} hours: ${open.length === 1 ? "1 tokenized stock" : `${open.length} tokenized stocks`}.\n\n${rows.map(line).join("\n")}${open.length > rows.length ? `\n· and ${open.length - rows.length} more` : ""}\n\n${rows.every((r) => r.identity === "verified") ? "Each identity matches Coinbase's list and the Base chain." : "Identity checked against Coinbase's list and the Base chain; a flag is shown where it does not match."}\n\n${SITE}/explorer`,
+    text: `New tokenized stocks on Base in the last ${hours} hours:\n\n${groups.map(([label, syms]) => `${label}: ${syms.join(", ")}`).join("\n")}${open.length > rows.length ? `\n+ ${open.length - rows.length} more` : ""}\n\n${flagged.length ? `Checked against Coinbase's list and the Base chain; identity flag on ${flagged.join(", ")}.` : "Each verified against Coinbase's list and the Base chain."} Details: ${SITE}/explorer`,
   }];
 }
 

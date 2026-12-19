@@ -117,3 +117,40 @@ test("usage segments: internal, external, recurring and self-declared names (unv
     await db.close();
   }
 });
+
+test("security review 19 Dec: the internal marker needs the key once it is set; image and share pages get a tighter budget and no cache-busting", async () => {
+  const { internalOk, isHeavyPath, HEAVY_LIMIT } = await import("../src/api/server.ts");
+  const KEY = "k".repeat(32);
+  assert.equal(internalOk("1", ""), true, "before the key is set: as before");
+  assert.equal(internalOk("1", KEY), false, "after: anyone sending 1 counts as external");
+  assert.equal(internalOk(KEY, KEY), true);
+  assert.equal(internalOk(KEY.slice(1), KEY), false);
+  assert.equal(internalOk(undefined, KEY), false);
+  assert.equal(internalOk("é" + "k".repeat(31), KEY), false, "same length in characters, not in bytes: false, never a crash");
+  assert.ok(isHeavyPath("/stocks/NVDAc.png") && isHeavyPath("/stocks/NVDAc") && isHeavyPath(`/stockid/${NV}.png`) && isHeavyPath("/research/latest.png"));
+  assert.ok(!isHeavyPath("/stockid/og.png") && !isHeavyPath("/v1/overview") && !isHeavyPath("/research/index.json"));
+  const db = await openDb();
+  const srv = createServer((q, s) => void handle(db, q, s));
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+  const prev = process.env.KELDRIN_INTERNAL_KEY;
+  try {
+    process.env.KELDRIN_INTERNAL_KEY = KEY;
+    await fetch(`${base}/health`, { headers: { "x-keldrin-internal": "1" } });
+    await fetch(`${base}/health`, { headers: { "x-keldrin-internal": KEY } });
+    await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual((await db.query<any>("SELECT internal FROM api_requests ORDER BY id")).rows.map((r) => r.internal), [false, true]);
+    // a query string on an image redirects to the plain address (one cache entry per image)
+    const r = await fetch(`${base}/stocks/NVDAc.png?x=${Math.random()}`, { redirect: "manual", headers: { "x-forwarded-for": "203.0.113.9" } });
+    assert.equal(r.status, 308);
+    assert.equal(r.headers.get("location"), "/stocks/NVDAc.png");
+    // the tighter budget: past HEAVY_LIMIT a minute, 429 with retry-after (other routes keep their own budget)
+    let last = 0;
+    for (let i = 0; i <= HEAVY_LIMIT; i++) last = (await fetch(`${base}/stocks/NOPEc.png`, { headers: { "x-forwarded-for": "203.0.113.10" } })).status;
+    assert.equal(last, 429);
+    assert.notEqual((await fetch(`${base}/health`, { headers: { "x-forwarded-for": "203.0.113.10" } })).status, 429);
+  } finally {
+    if (prev === undefined) delete process.env.KELDRIN_INTERNAL_KEY; else process.env.KELDRIN_INTERNAL_KEY = prev;
+    srv.close(); await db.close();
+  }
+});

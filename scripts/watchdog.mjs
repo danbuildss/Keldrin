@@ -46,7 +46,7 @@ export function judge(history, health, now = Date.now()) {
 async function getJson(path) {
   for (let i = 0; i < 2; i++) {
     try {
-      const res = await fetch(SITE + path, { headers: { "x-keldrin-internal": "1", "cache-control": "no-cache" }, signal: AbortSignal.timeout(20_000) });
+      const res = await fetch(SITE + path, { headers: { "x-keldrin-internal": process.env.KELDRIN_INTERNAL_KEY || "1", "cache-control": "no-cache" }, signal: AbortSignal.timeout(20_000) });
       if (res.ok) return await res.json();
       if (i) return { error: `HTTP ${res.status}` };
     } catch (e) {

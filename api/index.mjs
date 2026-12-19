@@ -65301,6 +65301,7 @@ ${SITE}/analytics`
 }
 var LISTING = { first_supply: "now has supply onchain", new_contract: "added to Coinbase's list, not issued yet" };
 var LISTING_ROWS = 8;
+var GROUP = { first_supply: "Now onchain", new_contract: "On Coinbase's list, not issued yet" };
 var listingKey = (symbol2, what) => `${symbol2}|${what}`;
 function coveredListings(texts) {
   const out = /* @__PURE__ */ new Set(), esc5 = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -65312,6 +65313,9 @@ function coveredListings(texts) {
     if (a) out.add(listingKey(a[1], LISTING.first_supply));
     const b = /^New on Coinbase's list for Base: (\S+), seen by keldrin/.exec(line);
     if (b) out.add(listingKey(b[1], LISTING.new_contract));
+    for (const [kind, label] of Object.entries(GROUP)) if (line.startsWith(label + ": ")) {
+      for (const sym of line.slice(label.length + 2).split(", ")) if (sym) out.add(listingKey(sym, LISTING[kind]));
+    }
   }
   return out;
 }
@@ -65327,7 +65331,8 @@ function newListingsDraft(iss, covered2, asOf) {
   const shown = open2.slice(0, LISTING_ROWS);
   const hours2 = open2.every((e2) => Date.parse(e2.detected_at) > now - 24 * 36e5) ? 24 : 48;
   const rows = shown.map((e2) => ({ symbol: String(e2.symbol), what: LISTING[e2.kind], detected_at: String(e2.detected_at), identity: String(e2.identity_state ?? "unknown") }));
-  const line = (r) => `\xB7 ${r.symbol}: ${r.what} (${timeLabel(r.detected_at)})${r.identity === "verified" ? "" : ` \xB7 identity ${r.identity.replace(/_/g, " ")}`}`;
+  const groups = Object.entries(GROUP).map(([kind, label]) => [label, shown.filter((e2) => e2.kind === kind).map((e2) => String(e2.symbol))]).filter(([, s]) => s.length);
+  const flagged = rows.filter((r) => r.identity !== "verified").map((r) => r.symbol);
   return [{
     day: null,
     account: "@usekeldrin",
@@ -65338,14 +65343,12 @@ function newListingsDraft(iss, covered2, asOf) {
     id: `new:batch:${Number(shown[0].id)}`,
     sources: [`https://${SITE}/v1/issuance/events`],
     card: { template: "issuance", as_of: asOf, data: { rows, hours: hours2 } },
-    text: `New on Base in the last ${hours2} hours: ${open2.length === 1 ? "1 tokenized stock" : `${open2.length} tokenized stocks`}.
+    text: `New tokenized stocks on Base in the last ${hours2} hours:
 
-${rows.map(line).join("\n")}${open2.length > rows.length ? `
-\xB7 and ${open2.length - rows.length} more` : ""}
+${groups.map(([label, syms]) => `${label}: ${syms.join(", ")}`).join("\n")}${open2.length > rows.length ? `
++ ${open2.length - rows.length} more` : ""}
 
-${rows.every((r) => r.identity === "verified") ? "Each identity matches Coinbase's list and the Base chain." : "Identity checked against Coinbase's list and the Base chain; a flag is shown where it does not match."}
-
-${SITE}/explorer`
+${flagged.length ? `Checked against Coinbase's list and the Base chain; identity flag on ${flagged.join(", ")}.` : "Each verified against Coinbase's list and the Base chain."} Details: ${SITE}/explorer`
   }];
 }
 function todayDrafts(iss, eps, evs, today, asOf, covered2 = /* @__PURE__ */ new Set()) {
@@ -71760,6 +71763,14 @@ function send(res, status, body, type = "application/json", cacheOverride) {
   res.writeHead(status, { "content-type": type, "cache-control": cache4, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
+function internalOk(v, key = process.env.KELDRIN_INTERNAL_KEY ?? "") {
+  if (typeof v !== "string") return false;
+  if (key.length < 24) return v === "1";
+  const a = Buffer.from(v), b = Buffer.from(key);
+  return a.length === b.length && timingSafeEqual2(a, b);
+}
+var HEAVY_LIMIT = Number(process.env.RATE_LIMIT_HEAVY_PER_MIN ?? 30);
+var isHeavyPath = (p) => /^\/stocks\/[^/]+$/.test(p) || /^\/stockid\/0x[0-9a-fA-F]{40}(\.png)?$/.test(p) || /^\/research\/[^/]+\.png$/.test(p);
 var lastOverview = null;
 var RATE = { limit: Number(process.env.RATE_LIMIT_PER_MIN ?? 120), windowMs: 6e4 };
 var hits = /* @__PURE__ */ new Map();
@@ -71906,7 +71917,7 @@ async function handle(db2, req, res) {
       name: clientName(req),
       tool: req.keldrinTool ?? null,
       client: fwd || req.socket?.remoteAddress || "unknown",
-      internal: req.headers["x-keldrin-internal"] === "1"
+      internal: internalOk(req.headers["x-keldrin-internal"])
     }).finally(() => end(...args));
     return res;
   };
@@ -71970,6 +71981,17 @@ async function handleRoute(db2, req, res) {
     if (retry !== null) {
       res.setHeader("retry-after", String(retry));
       return send(res, 429, err3("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
+    }
+    if (isHeavyPath(p) && (req.method === "GET" || req.method === "HEAD")) {
+      if (url3.search) {
+        res.writeHead(308, { location: p, "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" });
+        return res.end();
+      }
+      const wait = rateLimited("heavy:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), HEAVY_LIMIT);
+      if (wait !== null) {
+        res.setHeader("retry-after", String(wait));
+        return send(res, 429, err3("RATE_LIMITED", `more than ${HEAVY_LIMIT} image or share-page requests per minute`, `retry after ${wait} s`));
+      }
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), void 0, "no-store");
     if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isDeskMark) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));

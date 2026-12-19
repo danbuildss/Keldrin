@@ -1,5 +1,7 @@
 # Status | 2026-11-28 (Clanker + Bankr adoption, launch refinements)
 
+**2026-12-19 (night): #152 live; tickers-only listings post + security fixes built, PR open.** Founder asked that the post carry only tickers and a link, with details on the image, and approved all security fixes. Built: internal-usage marker key, tighter budget and no cache-busting on image/share pages, robot installs without package scripts. Waiting on founder: outside uptime monitor, Firewall paths, internal key in Vercel + GitHub, new admin key, Supabase backups check.
+
 **2026-12-19 (evening): price-check alarm live (#151); new-listings post + cleaner images built, PR open; security review done.** /health dex_price_check ok at 14:01 UTC. Founder approved: Content Desk new listings as ONE post (last 24 h, or 48 h while an older one is unposted; new listings join it until marked posted), and Desk images that fill the card (tiles for 1–3 items). Independent security and reliability review done: no leaked secrets, no critical issue; report and fix plan are private, nothing changed without a yes. Independent review of the new-listings change found 2 real bugs (listed-and-issued shown as two stocks; a posted post vanished so Undo was gone), both fixed with tests.
 
 **2026-12-19 (late afternoon): roadmap v4 live (#150); price-check alarm built, PR open.** /health now reports freshness.dex_price_check and turns degraded (and the watchdog emails) after an hour without an ok usable-price check. Live check healthy at 13:46 UTC (40 usable).
