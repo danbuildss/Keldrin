@@ -65299,25 +65299,58 @@ Counted at the API; CDN-cached answers aren't counted, and an address isn't a pe
 ${SITE}/analytics`
   }];
 }
-function todayDrafts(iss, eps, evs, today, asOf) {
-  const out = [];
-  const base = { day: null, account: "@usekeldrin", optional: false, as_of: asOf };
-  for (const e2 of iss.filter((x) => x.kind === "first_supply" || x.kind === "new_contract")) {
-    const first = e2.kind === "first_supply";
-    out.push({
-      ...base,
-      slot: "today",
-      pillar: "new_on_base",
-      id: `new:${e2.kind}:${String(e2.contract_address).toLowerCase()}:${e2.observed_block}`,
-      sources: [`https://${SITE}/v1/issuance/events`, `https://basescan.org/token/${e2.contract_address}`],
-      card: { template: "issuance", as_of: asOf, data: { rows: [{ symbol: String(e2.symbol), what: KIND[e2.kind], detected_at: String(e2.detected_at) }] } },
-      text: first ? `New on Base: ${e2.symbol} now has supply onchain. keldrin saw it at ${timeLabel(e2.detected_at)} (block ${e2.observed_block}) and checked its identity against Coinbase's list: ${e2.identity_state}.
-
-${SITE}/stocks/${e2.symbol}` : `New on Coinbase's list for Base: ${e2.symbol}, seen by keldrin at ${timeLabel(e2.detected_at)}. Registered; no supply onchain yet. keldrin will log when it is issued.
-
-${SITE}/v1/issuance/events`
-    });
+var LISTING = { first_supply: "now has supply onchain", new_contract: "added to Coinbase's list, not issued yet" };
+var LISTING_ROWS = 8;
+var listingKey = (symbol2, what) => `${symbol2}|${what}`;
+function coveredListings(texts) {
+  const out = /* @__PURE__ */ new Set(), esc5 = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const row = new RegExp(`^\xB7 (.+?): (${Object.values(LISTING).map(esc5).join("|")}) \\(`);
+  for (const t of texts) for (const line of String(t).split("\n")) {
+    const m = row.exec(line);
+    if (m) out.add(listingKey(m[1], m[2]));
+    const a = /^New on Base: (\S+) now has supply onchain/.exec(line);
+    if (a) out.add(listingKey(a[1], LISTING.first_supply));
+    const b = /^New on Coinbase's list for Base: (\S+), seen by keldrin/.exec(line);
+    if (b) out.add(listingKey(b[1], LISTING.new_contract));
   }
+  return out;
+}
+function newListingsDraft(iss, covered2, asOf) {
+  const now = Date.parse(asOf), seen = /* @__PURE__ */ new Set();
+  const open2 = iss.filter((e2) => (e2.kind === "first_supply" || e2.kind === "new_contract") && Date.parse(e2.detected_at) > now - 48 * 36e5).filter((e2) => !covered2.has(listingKey(String(e2.symbol), LISTING[e2.kind]))).sort((a, b) => Number(a.id) - Number(b.id)).filter((e2) => {
+    const k = listingKey(String(e2.symbol), LISTING[e2.kind]);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).filter((e2, _, all3) => !(e2.kind === "new_contract" && all3.some((x) => x.kind === "first_supply" && x.symbol === e2.symbol)));
+  if (!open2.length) return [];
+  const shown = open2.slice(0, LISTING_ROWS);
+  const hours2 = open2.every((e2) => Date.parse(e2.detected_at) > now - 24 * 36e5) ? 24 : 48;
+  const rows = shown.map((e2) => ({ symbol: String(e2.symbol), what: LISTING[e2.kind], detected_at: String(e2.detected_at), identity: String(e2.identity_state ?? "unknown") }));
+  const line = (r) => `\xB7 ${r.symbol}: ${r.what} (${timeLabel(r.detected_at)})${r.identity === "verified" ? "" : ` \xB7 identity ${r.identity.replace(/_/g, " ")}`}`;
+  return [{
+    day: null,
+    account: "@usekeldrin",
+    optional: false,
+    as_of: asOf,
+    slot: "today",
+    pillar: "new_on_base",
+    id: `new:batch:${Number(shown[0].id)}`,
+    sources: [`https://${SITE}/v1/issuance/events`],
+    card: { template: "issuance", as_of: asOf, data: { rows, hours: hours2 } },
+    text: `New on Base in the last ${hours2} hours: ${open2.length === 1 ? "1 tokenized stock" : `${open2.length} tokenized stocks`}.
+
+${rows.map(line).join("\n")}${open2.length > rows.length ? `
+\xB7 and ${open2.length - rows.length} more` : ""}
+
+${rows.every((r) => r.identity === "verified") ? "Each identity matches Coinbase's list and the Base chain." : "Identity checked against Coinbase's list and the Base chain; a flag is shown where it does not match."}
+
+${SITE}/explorer`
+  }];
+}
+function todayDrafts(iss, eps, evs, today, asOf, covered2 = /* @__PURE__ */ new Set()) {
+  const out = covered2 ? [...newListingsDraft(iss, covered2, asOf)] : [];
+  const base = { day: null, account: "@usekeldrin", optional: false, as_of: asOf };
   for (const e2 of eps.filter((x) => x.open && x.lasting)) {
     out.push({
       ...base,
@@ -65360,7 +65393,7 @@ async function buildDesk(db2, deps, now = /* @__PURE__ */ new Date()) {
     safe("corporate actions", () => listEvents(db2), []),
     safe("source comparisons", () => episodes(db2, 7, now), []),
     safe("new on Base", async () => (await db2.query(
-      `SELECT symbol, contract_address, kind, identity_state, observed_block::text AS observed_block, to_char(detected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS detected_at
+      `SELECT id::text AS id, symbol, contract_address, kind, identity_state, observed_block::text AS observed_block, to_char(detected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS detected_at
          FROM issuance_events WHERE detected_at > $1 ORDER BY detected_at DESC, id DESC LIMIT 200`,
       [new Date(now.getTime() - 7 * 864e5).toISOString()]
     )).rows, []),
@@ -65383,11 +65416,16 @@ async function buildDesk(db2, deps, now = /* @__PURE__ */ new Date()) {
     const sm = r ? typeof r.summary === "string" ? JSON.parse(r.summary) : r.summary : null;
     return sm && Number(sm.tokens) > 0 ? { tokens: Number(sm.tokens), values_compared: Number(sm.compared) } : null;
   }, null);
+  const covered2 = await safe("posted listings", async () => coveredListings((await db2.query(
+    `SELECT text FROM (SELECT DISTINCT ON (item_id) item_id, action, text FROM content_desk_marks
+       WHERE item_id LIKE 'new:%' AND created_at > $1 ORDER BY item_id, id DESC) m WHERE action IN ('posted', 'skipped')`,
+    [new Date(now.getTime() - 7 * 864e5).toISOString()]
+  )).rows.map((r) => String(r.text))), null);
   const ovAsOf = ov?.read_at;
   const [mon, tue, wed, thu, fri] = wk.days;
   const until = (from) => ymd(new Date(Date.parse((from > today ? from : today) + "T00:00:00Z") + 7 * 864e5));
   const drafts = [
-    ...todayDrafts(iss7.filter((e2) => Date.parse(e2.detected_at) > now.getTime() - 864e5), eps7, allEvents.filter((e2) => !e2.adjusted_at), today, asOf),
+    ...todayDrafts(iss7, eps7, allEvents.filter((e2) => !e2.adjusted_at), today, asOf, covered2),
     ...weekAheadDrafts(upcoming(allEvents, until(mon)), mon, asOf, today),
     ...howItWorksDrafts(eps7, last, tue, asOf),
     ...ov ? chartDrafts(ov.data?.stocks ?? [], wed, ovAsOf) : [],
@@ -65410,6 +65448,32 @@ async function contentDesk(db2, deps, now = /* @__PURE__ */ new Date()) {
     summary = { days: 28, skipped: s.reduce((a, r) => a + Number(r.n), 0), by_pillar_reason: s, number_wrong: s.filter((r) => r.reason === "number_wrong").reduce((a, r) => a + Number(r.n), 0) };
   } catch (e2) {
     marksReason = /does not exist/i.test(String(e2?.message)) ? "not set up yet (one database step): drafts show, choices can't be saved" : "choices unavailable right now";
+  }
+  if (marks) try {
+    const live = new Set(desk.items.map((i) => i.id));
+    const closed = (await db2.query(
+      `SELECT * FROM (SELECT DISTINCT ON (item_id) item_id, action, reason, pillar, text_sha, text, created_at AS t,
+        to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at
+      FROM content_desk_marks WHERE item_id LIKE 'new:batch:%' ORDER BY item_id, id DESC) m WHERE action IN ('posted', 'skipped') AND t > $1`,
+      [new Date(now.getTime() - 864e5).toISOString()]
+    )).rows.filter((m) => !live.has(m.item_id));
+    for (const m of closed) {
+      desk.items.push({
+        id: m.item_id,
+        slot: "today",
+        day: null,
+        pillar: "new_on_base",
+        account: "@usekeldrin",
+        optional: false,
+        as_of: m.created_at,
+        sources: [`https://${SITE}/v1/issuance/events`],
+        card: null,
+        text: m.text,
+        text_sha: m.text_sha
+      });
+      marks.push(m);
+    }
+  } catch {
   }
   const byId = new Map((marks ?? []).map((m) => [m.item_id, m]));
   const items = desk.items.map((i) => {
