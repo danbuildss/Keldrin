@@ -7,7 +7,8 @@
 // dex_price_usable true/false from the latest scan, or null (unknown) when no recent ok scan exists. Nothing here is a
 // price of record; /dex still reads live on every request.
 import type { PGlite } from "@electric-sql/pglite";
-import { batchRead } from "../api/dex.ts";
+import { batchRead, publicRpc, rpcAt } from "../api/dex.ts";
+import { RPC_AUTH_HEADERS } from "../config.ts";
 import { coverageMap, forgetDexScan } from "../api/coverage.ts";
 
 export type DexScanSummary = {
@@ -46,7 +47,10 @@ export function classify(d: DexData | undefined): true | "thin" | "disagree" | {
 
 /** One scan. Stores a runs row (kind dex_scan) whatever the outcome; throws only on a database error (the caller
  *  stores that as a failed dex_scan run; coverage then answers unknown). */
-export async function dexScan(db: PGlite, read: Read = (t) => batchRead(db, t, []), now = new Date()): Promise<DexScanSummary> {
+// The robot's keyed RPC when set (BASE_RPC_URL + optional bearer, as for its other reads); Base's public RPC timed out
+// from GitHub runners on the first live run (19 Dec 12:01 UTC). 20 s: one multicall covers every token.
+const scanRpc = () => (process.env.BASE_RPC_URL ? rpcAt(process.env.BASE_RPC_URL, RPC_AUTH_HEADERS, 20_000) : publicRpc);
+export async function dexScan(db: PGlite, read: Read = (t) => batchRead(db, t, [], scanRpc()), now = new Date()): Promise<DexScanSummary> {
   const runId = `dexscan-${now.toISOString().replace(/[:.]/g, "-")}`;
   const cov = await coverageMap(db);
   if (!cov) throw new Error("coverage unreadable");
