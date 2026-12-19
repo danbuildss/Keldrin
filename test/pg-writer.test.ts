@@ -210,3 +210,11 @@ test("status checks (phase 3): the robot stores results only through status_chec
     await admin.end();
   }
 });
+
+test("database TLS: verification can be switched off only outside production", async () => {
+  const { tls } = await import("../src/db/pg.ts");
+  assert.deepEqual(tls({}), { rejectUnauthorized: true });
+  assert.deepEqual(tls({ PGSSL_NO_VERIFY: "1" }), { rejectUnauthorized: false });
+  assert.deepEqual(tls({ PGSSL_NO_VERIFY: "1", VERCEL_ENV: "production" }), { rejectUnauthorized: true });
+  assert.deepEqual(tls({ PGSSL_NO_VERIFY: "1", NODE_ENV: "production", DATABASE_CA_CERT: "PEM" }), { rejectUnauthorized: true, ca: "PEM" });
+});
