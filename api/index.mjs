@@ -64956,7 +64956,7 @@ async function report(db2, token, now = /* @__PURE__ */ new Date(), readRound = 
 // src/api/usage.ts
 var ADDR3 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
-var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]);
+var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/v1/reason-codes", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]);
 var KNOWN_RE = [
   /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
   /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
@@ -65672,7 +65672,9 @@ var keldrin_v1_default = {
       email: "dan@usekeldrin.co"
     },
     description: "Verified corporate-action records for Coinbase tokenized stocks (B20) on Base. Read-only, informational; not an oracle or investment advice. Only independently CONFIRMED records are served. WAD values are exact integer strings scaled by 1e18. Read-only. Rate limited per client; successful reads are cached up to 60 s at the CDN.",
-    "x-guidance": "Free one-stock routes under /v1. One-call snapshot (/v1/snapshot) and report (/v1/report?token=) give 3 free complete answers per client per day, then 402 FREE_TRIES_USED with the paid links. Paid: GET /api/snapshot and /api/report (forward to Bankr x402 Cloud): x402 v2, scheme exact, network eip155:8453, USDC, amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Sign once, never re-sign automatically; only a 2xx is charged. Agent guide: https://keldrin.vercel.app/skill.md"
+    "x-guidance": "Free one-stock routes under /v1. One-call snapshot (/v1/snapshot) and report (/v1/report?token=) give 3 free complete answers per client per day, then 402 FREE_TRIES_USED with the paid links. Paid: GET /api/snapshot and /api/report (forward to Bankr x402 Cloud): x402 v2, scheme exact, network eip155:8453, USDC, amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Sign once, never re-sign automatically; only a 2xx is charged. Agent guide: https://keldrin.vercel.app/skill.md",
+    "x-api-version": "1.0.0",
+    "x-compatibility": "Within /v1 keldrin only adds. Nothing is removed, renamed or changed in meaning without at least 90 days' notice (https://usekeldrin.co/changelog, plus Deprecation and Sunset headers). Every JSON answer with a meta object carries meta.api_version. The promise covers what this document and /v1/reason-codes describe; undocumented fields may change."
   },
   servers: [
     {
@@ -69221,6 +69223,26 @@ var keldrin_v1_default = {
           }
         }
       }
+    },
+    "/v1/reason-codes": {
+      get: {
+        operationId: "reasonCodes",
+        summary: "Every reason code keldrin answers with, and its meaning",
+        description: "Grouped by where each code appears (Asset Check checks, coverage missing reasons, DEX pool statuses, DEX and NAV unavailable reasons), plus check results and statuses. Codes are never reused or renamed; treat a code you don't know as 'review'.",
+        security: [],
+        responses: {
+          "200": {
+            description: "Reason codes",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   components: {
@@ -71585,6 +71607,85 @@ ${tile(796, "NEXT ACTION", next[0], next[1])}
 }
 var stockCardPng = (c) => svgToPng(stockCardSvg(c));
 
+// src/api/versioning.ts
+var API_VERSION = "1.0.0";
+var NOTICE_DAYS = 90;
+var DEPRECATIONS = [];
+function deprecationHeaders(path, list = DEPRECATIONS) {
+  const hit = list.filter((d) => d.route.test(path));
+  if (!hit.length) return {};
+  const first = hit.map((d) => d.sunset).sort()[0];
+  const at = (day3) => "@" + Math.floor(Date.parse(day3 + "T00:00:00Z") / 1e3);
+  return {
+    deprecation: at(hit.map((d) => d.deprecated_on).sort()[0]),
+    sunset: (/* @__PURE__ */ new Date(first + "T00:00:00Z")).toUTCString(),
+    link: '<https://usekeldrin.co/changelog>; rel="deprecation"; type="text/html"',
+    "x-keldrin-deprecated": hit.map((d) => d.id).join(", ").slice(0, 500)
+  };
+}
+var POOL_STATUSES = {
+  ok: "the pool was read and passed every rule",
+  unreadable: "the pool could not be read at this block",
+  unsupported: "the pool type is not supported for pricing",
+  outlier: "the pool's price is more than 20% from the reference median (the median of balance-capped eligible pools, or of all eligible pools when none is capped)",
+  too_thin: "less than 100 USD of depth for a 2% move",
+  high_fee: "the pool's fee is above 1%: not a market price",
+  no_eth_usd: "an ETH-quoted pool could not be converted: no ETH/USD reference at this block"
+};
+var DEX_UNAVAILABLE = {
+  no_verified_pools: "no pool for this token has an independent review",
+  pools_not_verified: "the pools' independent review did not confirm them",
+  uncorroborated_uncapped_pools_only: "only pools without a depth cap remain, and no second pool agrees within 2%",
+  no_pool_with_usable_depth: "no pool passed every rule (for example all were too thin, outliers, high-fee or unreadable)",
+  rpc_unavailable: "the chain could not be read just now",
+  token_decimals_out_of_range: "the token reports decimals keldrin does not price"
+};
+var NAV_UNAVAILABLE = {
+  no_nav_feed: "no official Chainlink NAV feed is listed for this token",
+  feed_not_verified: "a feed is listed but its independent review is not CONFIRMED",
+  feed_review_stale: "the feed's independent review is older than keldrin allows",
+  phase_not_reviewed: "the feed's current aggregator phase has not had an independent review yet",
+  aggregator_decimals_differ_from_proxy: "the feed's aggregator and proxy report different decimals: the value is withheld",
+  rpc_result_invalid: "the chain returned a value keldrin could not accept",
+  rpc_unavailable: "the chain could not be read just now"
+};
+var PREMIUM_UNAVAILABLE = {
+  nav_unexpectedly_stale: "the NAV should have updated and has not, so a gap against it would mislead",
+  nav_unknown: "the NAV's update rhythm is not measured yet",
+  nav_calendar_not_covered: "the market calendar does not cover today, so NAV freshness cannot be judged"
+};
+var ADOPTION_UNAVAILABLE = {
+  identity_not_verified: "unavailable_reason: the token's identity is not verified, so no adoption data is served",
+  nav_not_available_now: "value_at_nav_unavailable_reason: the token has a NAV feed but no usable NAV right now",
+  no_verified_nav_feed: "value_at_nav_unavailable_reason: the token has no verified NAV feed"
+};
+var ACTIONS_UNAVAILABLE = {
+  legacy_event_only: "the action was announced with an older onchain event that carries no UI multiplier",
+  no_matching_ui_multiplier_event: "no matching UI multiplier event was found onchain for this action"
+};
+function reasonCodes() {
+  const list = (o) => Object.entries(o).map(([code, meaning]) => ({ code, meaning }));
+  return {
+    data: {
+      api_version: API_VERSION,
+      groups: [
+        { where: "GET /v1/assets/{contract}/check \u2192 data.checks[].code (and MCP check_asset)", codes: list(CODES) },
+        { where: "GET /v1/assets \u2192 data[].missing.{capability} (why a capability is false or unknown)", codes: list(MISSING_REASONS) },
+        { where: "GET /v1/assets/{contract}/dex \u2192 pools[].status", codes: list(POOL_STATUSES) },
+        { where: "GET /v1/assets/{contract}/dex \u2192 unavailable_reason when no main price is chosen", codes: list(DEX_UNAVAILABLE) },
+        { where: "nav_unavailable_reason (overview, market-context, snapshot, report)", codes: list(NAV_UNAVAILABLE) },
+        { where: "GET /v1/assets/{contract}/market-context \u2192 dex.premium_unavailable_reason", codes: list(PREMIUM_UNAVAILABLE) },
+        { where: "GET /v1/assets/{contract}/corporate-actions \u2192 ui_multiplier_unavailable_reason", codes: list(ACTIONS_UNAVAILABLE) },
+        { where: "adoption: unavailable_reason and value_at_nav_unavailable_reason", codes: list(ADOPTION_UNAVAILABLE) }
+      ],
+      results: { pass: "the check passed", review: "a person or agent should look before acting", fail: "the check failed", unknown: "keldrin could not tell; never read it as fine", info: "context, not a verdict" },
+      statuses: { all_checks_passed: "every documented check passed (not a statement that any trade is safe)", review_required: "at least one check needs review", insufficient_information: "key facts are unknown", verification_failed: "at least one check failed" },
+      rules: `Within /v1 keldrin only adds. Nothing is removed, renamed or changed in meaning without at least ${NOTICE_DAYS} days' notice (changelog + Deprecation/Sunset headers). Unknown codes may be added: treat an unknown code as "review".`
+    },
+    meta: { changelog: "https://usekeldrin.co/changelog.json" }
+  };
+}
+
 // src/api/x402.ts
 var X402_PAY_TO = DIRECT_PAY_TO;
 var X402_NETWORK = "eip155:8453";
@@ -71755,12 +71856,18 @@ function adminOk(req) {
   return want.length >= 24 && got.length === want.length && timingSafeEqual2(Buffer.from(got), Buffer.from(want));
 }
 function send(res, status, body, type = "application/json", cacheOverride) {
+  if (typeof body === "object" && body !== null && typeof body.meta === "object" && body.meta !== null && !Array.isArray(body.meta)) body = { ...body, meta: { ...body.meta, api_version: API_VERSION } };
+  res.setHeader("x-keldrin-api-version", API_VERSION);
+  {
+    const dep = deprecationHeaders(new URL(res.req?.url ?? "/", "http://localhost").pathname);
+    for (const [k, v] of Object.entries(dep)) res.setHeader(k, v);
+  }
   const cache4 = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
   if (status >= 400) {
     res.removeHeader("x-keldrin-resolved-symbol");
     res.removeHeader("x-keldrin-resolved-contract");
   }
-  res.writeHead(status, { "content-type": type, "cache-control": cache4, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing" });
+  res.writeHead(status, { "content-type": type, "cache-control": cache4, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing, x-keldrin-api-version, deprecation, sunset, link, x-keldrin-deprecated" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
 function internalOk(v, key = process.env.KELDRIN_INTERNAL_KEY ?? "") {
@@ -72026,7 +72133,7 @@ async function handleRoute(db2, req, res) {
       return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");
     }
     if (p === "/mcp") return send(res, 405, err3("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/v1/comparisons", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/v1/comparisons", "/v1/reason-codes", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const cp = await contractParam();
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
@@ -72323,6 +72430,7 @@ async function handleRoute(db2, req, res) {
       return send(res, 200, ok(data, { count: data.length, ...type !== null ? { type } : {}, instrument_types: types2, instrument_type_note: "Coinbase's own label for what each token represents: common_stock, etf (exchange-traded fund) or adr (a foreign company's US depositary receipt); unknown = not read yet (it is stored with the next nightly registry run). instrument_types counts every tracked token, before any type filter.", supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }, coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where a verified pool is usable); market = verified DEX pools without a verified NAV: the pools are real, but a DEX price is served only when one has at least $100 of 2% depth at a fee of 1% or less (capabilities.dex_price_usable, from the latest 15-minute check; capabilities.dex_price is the same value); identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read", dex_price_usable: usableCount, dex_scan: scan ? { checked_at: scan.checked_at, block: scan.block, max_age_hours: DEX_SCAN_MAX_AGE_MS / 36e5 } : { unavailable_reason: "no DEX price check in the last 2 hours; dex_price_usable is null (unknown) per token" } }));
     }
     const meta3 = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...body.meta ?? {} } });
+    if (p === "/v1/reason-codes") return send(res, 200, reasonCodes());
     if (p === "/v1/market/session") return send(res, 200, meta3({ data: marketNow(Math.floor(Date.now() / 1e3)) }), void 0, "no-store");
     if (p === "/v1/snapshot" || p === "/v1/report") {
       const client = fwd || req.socket?.remoteAddress || "unknown";
@@ -72503,7 +72611,7 @@ async function paidAnswer(db2, req, p, url3, path) {
 function writeOut(res, status, headers2, body) {
   const one = {};
   for (const [k, v] of Object.entries(headers2)) one[k.toLowerCase()] = v;
-  res.writeHead(status, { ...one, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, x-keldrin-resolved-symbol, x-keldrin-resolved-contract" });
+  res.writeHead(status, { ...one, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-api-version" });
   res.end(body);
 }
 async function handlePaid(db2, req, res, p, url3) {

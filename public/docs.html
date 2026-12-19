@@ -51,7 +51,7 @@
 <b>Start</b><a href="#intro">Introduction</a><a href="#start60">First request in 60 s</a><a href="#quickstart">Quickstart</a><a href="/agents">Agent integration guide</a><a href="#coverage">Data and coverage</a>
 <b>Interfaces</b><a href="#api">REST API reference</a><a href="#examples">Requests and responses</a><a href="#mcp">MCP server</a><a href="#cli">CLI</a><a href="#skill">Agent skill</a>
 <b>Data</b><a href="#asset-check">Asset Check</a><a href="#nav">Historical NAV</a><a href="#actions">Corporate actions</a><a href="#context">Market context</a><a href="#dex">DEX pricing and liquidity</a><a href="#earnings">Earnings releases</a><a href="#adoption">Onchain adoption</a>
-<b>Trust</b><a href="#research">Weekly research dataset</a><a href="#verification">Verification</a><a href="#freshness">Freshness and sessions</a><a href="#errors">Errors and unknown states</a>
+<b>Trust</b><a href="#research">Weekly research dataset</a><a href="#verification">Verification</a><a href="#freshness">Freshness and sessions</a><a href="#errors">Errors and unknown states</a><a href="#versioning">Versioning and changes</a>
 <b>Using it</b><a href="#x402">x402 payments</a><a href="#limits">Pricing and rate limits</a><a href="#usage">Usage records</a><a href="#limitations">Known limitations</a><a href="#support">Support and contact</a>
 </aside>
 <article>
@@ -245,6 +245,15 @@ curl BASE/research/index.json</code></pre>
 </tbody></table></div>
 <p>Inside successful answers, missing data is explicit: fields such as <code>unavailable_reason</code>, <code>nav_unavailable_reason</code>, <code>value_at_nav_unavailable_reason</code> and <code>missing</code> say why a value is absent. Treat <code>null</code> as unknown, never as zero.</p>
 
+<h2 id="versioning">Versioning and changes</h2>
+<p>Apps and agents depend on the shape of keldrin's answers, so the API makes a promise: <b>within /v1 keldrin only adds</b> (new fields, new reason codes, new endpoints). Nothing is removed, renamed or changed in type or meaning without at least 90 days' notice. A breaking change becomes /v2, and /v1 keeps working for at least 6 months after /v2 ships. "unknown" stays a valid answer.</p>
+<ul>
+<li>JSON answers carry the API contract version in the <code>x-keldrin-api-version</code> header, and in <code>meta.api_version</code> when the answer has a <code>meta</code> object (for example <code>1.0.0</code>). Images and redirects do not.</li>
+<li>The promise covers what the <a href="/openapi.json">OpenAPI description</a>, the MCP tool list and <code>/v1/reason-codes</code> document. An automated test compares them with a stored copy on every change. Undocumented fields may still change.</li>
+<li>Anything going away is listed on the <a href="/changelog">changelog</a> (<a href="/changelog.json">changelog.json</a> for agents) and marked on every affected answer with the standard <code>Deprecation</code> and <code>Sunset</code> headers.</li>
+<li><a href="/v1/reason-codes"><code>GET /v1/reason-codes</code></a> lists every reason code and its meaning. Codes are never reused or renamed. Treat a code you don't know as "review", never as a pass.</li>
+<li>Ignore fields you don't know: new ones can appear at any time.</li>
+</ul>
 <h2 id="x402">x402 payments</h2>
 <p>Only the one-call snapshot and report are paid, and only after the free daily tries: $0.05 USDC on Base through Bankr's x402 service. Call without payment, read the terms in the <code>payment-required</code> header of the 402 response, check them (x402 version 2, scheme <code>exact</code>, network <code>eip155:8453</code>, USDC <code>0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913</code>, amount 50000 or less, payTo <code>0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0</code>), sign one EIP-3009 authorization and resend with <code>PAYMENT-SIGNATURE</code>. Only a 2xx is charged; keldrin returns a 2xx only for a complete answer.</p>
 <pre data-copy><code>curl -i BASE/api/snapshot</code></pre>

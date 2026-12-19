@@ -135,7 +135,7 @@ test("menu: five top-level items (Stock ID, Products, Developers, Research, Pric
   // 2026-12-09: three links per dropdown; the rest live in a four-column footer on every page
   const menu = js.slice(js.indexOf("const MENU"), js.indexOf("const NAV_CSS"));
   // 2026-12-15 site cleanup: Status joins Verification under Products
-  assert.equal((menu.match(/\["\//g) || []).length, 8, "eight dropdown links (All products + four, Developers three)");
+  assert.equal((menu.match(/\["\//g) || []).length, 9, "nine dropdown links (All products + four, Developers four)");
   const foot = js.slice(js.indexOf("const FOOT"), js.indexOf("const MENU"));
   for (const h of ["Product", "Developers", "Trust", "Company"]) assert.match(foot, new RegExp(`<h5>${h}</h5>`), h);
   for (const href of ["/verification", "/status", "/mismatches", "/analytics", "/roadmap", "/contact", "/token", "/legal"]) assert.ok(foot.includes(`href="${href}"`), `footer ${href}`);
