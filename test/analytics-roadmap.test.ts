@@ -33,7 +33,7 @@ test("roadmap.json: schema, proof for every shipped item, commit links only to t
       assert.ok(i.proof.length >= 1, `${i.id} has no proof`);
     } else {
       assert.equal(i.date, null, `${i.id}: future items carry no exact date`);
-      assert.ok(i.target === null || /^[A-Z][a-z]{2} \d{4}$/.test(i.target), `${i.id} target ${i.target}`);
+      assert.ok(i.target === null || /^Q[1-4] \d{4}$/.test(i.target), `${i.id} target ${i.target}`); // quarters (roadmap v4, founder 2026-12-19)
       if (i.approval === "approved") assert.match(i.approved_on, /^2026-\d\d-\d\d$/, `${i.id}: approved needs the DECISIONS.md date`);
       else assert.equal(i.status, "proposed", `${i.id}: not approved must be proposed`);
     }
@@ -54,9 +54,11 @@ test("roadmap.json: schema, proof for every shipped item, commit links only to t
   for (const b of BANNED) assert.doesNotMatch(text, b, String(b));
   // six pillars, six months (Dec to May), live products and every item tied to a pillar
   const pillars = new Set(rm.pillars.map((p: any) => p.id));
-  // roadmap v3 (founder 2026-12-18): Instinct paused and removed; Verify, Monitor, Requests, Stock ID, Community & Research, $KELD
-  assert.deepEqual([...pillars], ["verify", "monitor", "requests", "stockid", "community", "keld"]);
-  assert.deepEqual(rm.months.map((m: any) => m.month), ["Dec 2026", "Jan 2027", "Feb 2027", "Mar 2027", "Apr 2027", "May 2027"]);
+  // roadmap v4 (founder "Approve roadmap v4", 2026-12-19): Verification, Monitoring, Intelligence, Agent infrastructure,
+  // Stock ID, Community & Research, $KELD; quarters, "priorities, not promises"
+  assert.deepEqual([...pillars], ["verify", "monitor", "intelligence", "agents", "stockid", "community", "keld"]);
+  assert.deepEqual(rm.months.map((m: any) => m.month), ["Q4 2026", "Q1 2027", "Q2 2027", "Q3 2027"]);
+  assert.match(rm.disclaimer, /^Priorities, not promises\./);
   for (const i of [...rm.items, ...rm.live]) assert.ok(pillars.has(i.pillar), `${i.id ?? i.title}: pillar`);
   for (const l of rm.live) assert.ok(l.url === null || /^https:\/\/usekeldrin\.co\//.test(l.url), l.title);
   // never promised on the public roadmap (founder 2026-12-09): token utility, stock distributions, staking, partner launch venues

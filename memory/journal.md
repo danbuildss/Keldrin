@@ -169,3 +169,5 @@
 - Coverage audit: the gap is real and specific: busy tokens (AMD, MU, ORCL, HOOD) with no official NAV. Underlying stock prices need a licence that allows public serving; Financial Datasets terms forbid it via API without a written agreement.
 - Our own label overstated: capabilities.dex_price meant "pools verified", not "price available". Fixed by splitting it, keeping the level. Lesson: a capability flag must mean what a reader would assume from its name.
 - Correction to my own plan: I said the 15-minute robot already checked prices; it did not. The scan was added to it.
+- PRs 148/149: I misread a pg-pool error ("timeout exceeded when trying to connect") as an RPC timeout and shipped the wrong fix first. Lesson: find where an error string comes from (grep node_modules) before fixing.
+- Roadmap v4 approved: one plan, quarters, "priorities, not promises".
