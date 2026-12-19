@@ -63349,6 +63349,7 @@ function finishDex(prep, raw, block) {
         eth_usd: ethUsd,
         pools: out.slice(0, 10),
         pools_total: out.length,
+        pool_status_counts: out.reduce((m, x) => (m[x.status] = (m[x.status] ?? 0) + 1, m), {}),
         method: `Read onchain at block ${block} (Base public RPC). Price per token from slot0/getReserves; depth_2pct_usd = estimated quote needed to move the price up 2% (assumes constant active liquidity over the move), capped by the pool's real stock balance where readable (not Uniswap v4, whose pools share one balance). Pools above 1% fee are excluded. Main market = deepest pool with depth >= $${MIN_DEPTH_USD}, within \xB1${BAND_PCT}% of the median of balance-capped pools, and, if its depth is uncapped, corroborated by another pool within \xB1${AGREE_PCT}%. Pools come from canonical factories and plain (no-hook) Uniswap v4 pools, independently re-derived (review ${rev.checked_at}).`
       }
     }
@@ -65675,7 +65676,7 @@ var keldrin_v1_default = {
             }
           }
         },
-        description: "Each token carries coverage_level (full = verified identity + independently CONFIRMED Chainlink NAV feed (DEX price only where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read) and a capabilities object (identity, corporate_actions, nav_history, risk, market_context, dex_price). meta.coverage_levels counts tokens per level. Each token carries supply_state (issued: totalSupply > 0; registered_not_issued: listed by Coinbase, no tokens issued yet; unknown) and missing_explained (plain-English reasons for each false capability); meta.supply_states counts them. Each token also carries instrument_type (Coinbase's own label: common_stock, etf, adr; unknown if not read yet); ?type= filters by it, meta.instrument_types counts every type before the filter, meta.type echoes the filter and meta.instrument_type_note explains the labels.",
+        description: "Each token carries coverage_level (full = verified identity + independently CONFIRMED Chainlink NAV feed (DEX price only where a verified pool is usable); market = verified DEX pools without a verified NAV (the pools are real; a price is served only when one has at least $100 of 2% depth at a fee of 1% or less); identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read) and a capabilities object (identity, corporate_actions, nav_history, risk, market_context, dex_pools_verified, dex_price_usable, dex_price, earnings, onchain_adoption). dex_price_usable comes from the latest 15-minute DEX check (null when none from the last 2 hours is stored); dex_price is the same value. meta.dex_price_usable counts tokens with a usable price and meta.dex_scan says when it was checked. meta.coverage_levels counts tokens per level. Each token carries supply_state (issued: totalSupply > 0; registered_not_issued: listed by Coinbase, no tokens issued yet; unknown) and missing_explained (plain-English reasons for each false capability); meta.supply_states counts them. Each token also carries instrument_type (Coinbase's own label: common_stock, etf, adr; unknown if not read yet); ?type= filters by it, meta.instrument_types counts every type before the filter, meta.type echoes the filter and meta.instrument_type_note explains the labels.",
         security: [],
         parameters: [
           {
@@ -66716,7 +66717,7 @@ var keldrin_v1_default = {
     "/v1/assets/{contract}/dex": {
       get: {
         summary: "Live DEX price of a tokenized stock on Base (onchain, one pinned block)",
-        description: "Reads Keldrin's independently verified pools (Uniswap v3, Aerodrome v2, Aerodrome Slipstream and plain no-hook Uniswap v4 pools against USDC, WETH or ETH) at one block from Base's public RPC. Per pool: price per token in the quote and in USD (ETH priced from the Uniswap v3 WETH/USDC 0.05% pool), estimated 2% depth in USD, status (ok, too_thin, outlier, unsupported, unreadable). main = deepest pool with depth >= $100 and price within 0.25x-4x of the median; thin_market when depth < $1,000. Never CDN-cached.",
+        description: "Reads Keldrin's independently verified pools (Uniswap v3, Aerodrome v2, Aerodrome Slipstream and plain no-hook Uniswap v4 pools against USDC, WETH or ETH) at one block from Base's public RPC. Per pool: price per token in the quote and in USD (ETH priced from the Uniswap v3 WETH/USDC 0.05% pool), estimated 2% depth in USD, status (ok, too_thin, outlier, unsupported, unreadable). main = deepest pool with depth >= $100 and price within 0.25x-4x of the median; thin_market when depth < $1,000. Never CDN-cached. pool_status_counts counts every pool by status (ok, too_thin, high_fee, outlier, unreadable, \u2026), including pools beyond the 10 listed.",
         parameters: [
           {
             name: "contract",
@@ -70456,7 +70457,7 @@ async function pairs(db2, q) {
 }
 
 // src/api/coverage.ts
-var UNKNOWN_COVERAGE = { coverage_level: "unknown", capabilities: { identity: null, corporate_actions: null, nav_history: null, risk: null, market_context: null, dex_price: null, earnings: null, onchain_adoption: null }, missing: {} };
+var UNKNOWN_COVERAGE = { coverage_level: "unknown", capabilities: { identity: null, corporate_actions: null, nav_history: null, risk: null, market_context: null, dex_price: null, dex_pools_verified: null, dex_price_usable: null, earnings: null, onchain_adoption: null }, missing: {} };
 var MISSING_REASONS = {
   identity_not_verified: "the token's identity check failed or is incomplete; nothing else is served as verified",
   no_nav_feed_published: "Coinbase lists no Chainlink NAV feed for this token",
@@ -70464,6 +70465,9 @@ var MISSING_REASONS = {
   no_compatible_pool: "no plain DEX pool (Uniswap v3/v4 without hooks, Aerodrome) vs USDC/WETH/ETH found; hooked launch pools are excluded by design",
   pools_pending_verification: "plain pools were found and await their independent review",
   no_verified_pool: "pools were found but none passed the independent review",
+  no_usable_price_now: "verified pools exist, but on the latest check (every 15 minutes) none had at least $100 of depth for a 2% move at a fee of 1% or less, so no DEX price is served",
+  no_agreeing_price_now: "verified pools exist, but on the latest check their prices disagreed or could not be cross-checked, so no DEX price is served",
+  dex_scan_unavailable: "verified pools exist, but no recent price check could read them (or none is stored); ask GET /v1/assets/{contract}/dex for a live answer",
   no_sec_company_match: "no SEC company resolved for this token",
   no_item_202_8k_since_2025: "no SEC 8-K with item 2.02 since 2025-01-01 (foreign issuers report results on Form 6-K, not covered yet)",
   earnings_pending_verification: "earnings releases found, none CONFIRMED yet",
@@ -70488,21 +70492,50 @@ var ADOPTION_SQL = `SELECT DISTINCT lower(l.stock_token) AS k FROM platform_laun
     AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'`;
 function coverageOf(r) {
   const id = Boolean(r.id_ok), nav = id && Boolean(r.nav_ok), dex = id && Boolean(r.dex_ok), earn = id && Boolean(r.earn_ok);
+  const usable = !dex ? false : typeof r.dex_usable === "boolean" ? r.dex_usable : null;
   const adopt = r.adoption_ok === null ? null : id && Boolean(r.adoption_ok);
   const missing = {};
-  if (!id) for (const k of ["identity", "corporate_actions", "nav_history", "risk", "market_context", "dex_price", "earnings", "onchain_adoption"]) missing[k] = "identity_not_verified";
+  if (!id) for (const k of ["identity", "corporate_actions", "nav_history", "risk", "market_context", "dex_price", "dex_pools_verified", "dex_price_usable", "earnings", "onchain_adoption"]) missing[k] = "identity_not_verified";
   else {
     if (!nav) for (const k of ["nav_history", "risk", "market_context"]) missing[k] = r.nav_feed ? "nav_feed_pending_verification" : "no_nav_feed_published";
-    if (!dex) missing.dex_price = !r.dex_pools ? "no_compatible_pool" : r.dex_reviewed ? "no_verified_pool" : "pools_pending_verification";
+    if (!dex) missing.dex_price = missing.dex_pools_verified = missing.dex_price_usable = !r.dex_pools ? "no_compatible_pool" : r.dex_reviewed ? "no_verified_pool" : "pools_pending_verification";
+    else if (usable !== true) missing.dex_price = missing.dex_price_usable = usable === false ? r.dex_unusable_reason === "disagree" ? "no_agreeing_price_now" : "no_usable_price_now" : "dex_scan_unavailable";
     if (!earn) missing.earnings = !r.sec_company ? "no_sec_company_match" : r.earn_found ? "earnings_pending_verification" : "no_item_202_8k_since_2025";
     if (adopt === false) missing.onchain_adoption = "no_verified_launches";
   }
   return {
     coverage_level: !id ? "unverified" : nav ? "full" : dex ? "market" : "identity",
-    capabilities: { identity: id, corporate_actions: id, nav_history: nav, risk: nav, market_context: nav, dex_price: dex, earnings: earn, onchain_adoption: adopt },
+    capabilities: { identity: id, corporate_actions: id, nav_history: nav, risk: nav, market_context: nav, dex_price: usable, dex_pools_verified: dex, dex_price_usable: usable, earnings: earn, onchain_adoption: adopt },
     missing
   };
 }
+var DEX_SCAN_MAX_AGE_MS = 2 * 36e5;
+var scanCache = /* @__PURE__ */ new WeakMap();
+async function latestDexScan(db2, now = Date.now()) {
+  const hit = scanCache.get(db2);
+  if (hit && now - hit.at < 6e4) return hit.v;
+  let v = null;
+  try {
+    const r = (await db2.query(
+      `SELECT to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at, head_block::text AS head_block, summary FROM runs WHERE kind = 'dex_scan' AND outcome = 'ok' ORDER BY started_at DESC LIMIT 1`
+    )).rows[0];
+    const summary = typeof r?.summary === "string" ? JSON.parse(r.summary) : r?.summary;
+    const set2 = (x) => new Set((Array.isArray(x) ? x : []).map((t) => String(t).toLowerCase()));
+    if (r?.at && now - Date.parse(r.at) <= DEX_SCAN_MAX_AGE_MS && Array.isArray(summary?.usable_tokens)) v = { usable: set2(summary.usable_tokens), thin: set2(summary.thin_tokens), disagree: set2(summary.disagree_tokens), checked_at: r.at, block: r.head_block };
+  } catch {
+    v = null;
+  }
+  scanCache.set(db2, { at: now, v });
+  return v;
+}
+var usableOf = (scan, k) => {
+  const t = k.toLowerCase();
+  if (!scan) return { dex_usable: null };
+  if (scan.usable.has(t)) return { dex_usable: true };
+  if (scan.thin.has(t)) return { dex_usable: false, dex_unusable_reason: "thin" };
+  if (scan.disagree.has(t)) return { dex_usable: false, dex_unusable_reason: "disagree" };
+  return { dex_usable: null };
+};
 async function coverageMap(db2) {
   try {
     return await coverageRows(db2);
@@ -70513,7 +70546,7 @@ async function coverageMap(db2) {
 async function coverageFor(db2, contract) {
   try {
     const r = (await db2.query(`${COVERAGE_SQL} WHERE lower(a.contract_address) = lower($2)`, [CHAIN_ID, contract])).rows[0];
-    return r ? coverageOf({ ...r, adoption_ok: null }) : null;
+    return r ? coverageOf({ ...r, adoption_ok: null, ...usableOf(await latestDexScan(db2), contract) }) : null;
   } catch {
     return null;
   }
@@ -70526,7 +70559,8 @@ async function coverageRows(db2) {
   } catch {
     adopted = null;
   }
-  return new Map(rows.map((r) => [r.k, coverageOf({ ...r, adoption_ok: adopted === null ? null : adopted.has(r.k) })]));
+  const scan = await latestDexScan(db2);
+  return new Map(rows.map((r) => [r.k, coverageOf({ ...r, adoption_ok: adopted === null ? null : adopted.has(r.k), ...usableOf(scan, r.k) })]));
 }
 
 // src/version.ts
@@ -70700,7 +70734,7 @@ var tokenArg = { type: "string", description: "Token contract address (0x\u2026)
 var ro = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
 var TOOL_DEFS = [
   { name: "check_asset", title: "Asset Check before acting on a token", description: "The main check, in one call, for an app or agent about to interact with a tokenized stock: documented checks on verified records, each with result (pass/review/fail/unknown/info), reason code, timestamp and evidence: identity, issuance (tokens exist), official Chainlink NAV and its freshness, US exchange session for the underlying (not venue availability), verified DEX price, NAV vs DEX gap (2% threshold), measured liquidity (2% depth; you decide what is enough), corporate actions within 7 days, multiplier. Plus a rule-based status: all_checks_passed / review_required / insufficient_information / verification_failed. Not advice and never a statement that a trade is safe; 'unknown' never means fine.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
-  { name: "list_assets", title: "List tokenized stocks", description: "Coinbase tokenized stocks on Base that keldrin tracks: symbol, contract address, current multiplier (WAD) and whether a verified Chainlink NAV feed exists. Optional `query` filters by symbol or name.", inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional case-insensitive filter on symbol or name" }, with_nav_only: { type: "boolean", description: "Only tokens with an indexed Chainlink NAV feed" } }, additionalProperties: false }, annotations: ro },
+  { name: "list_assets", title: "List tokenized stocks", description: "Coinbase tokenized stocks on Base that keldrin tracks: symbol, contract address, current multiplier (WAD) and coverage_level (full = verified Chainlink NAV feed; market = verified DEX pools, priced only when one is big enough; identity = identity and corporate actions). Optional `query` filters by symbol or name.", inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional case-insensitive filter on symbol or name" }, with_nav_only: { type: "boolean", description: "Only tokens with an indexed Chainlink NAV feed" } }, additionalProperties: false }, annotations: ro },
   { name: "get_corporate_actions", title: "Corporate actions for a token", description: "Verified dividends, splits and multiplier changes for one token, applied and upcoming: multiplier before/after (WAD), effective time, SEC filing, onchain tx and evidence links. Balances never change; the multiplier does.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
   { name: "get_nav_history", title: "Chainlink NAV history with proof", description: "Official Chainlink total-return NAV history for one token, each point with feed, phase, aggregator and round id (re-readable with getRoundData). interval=daily gives the last official in-session round per NYSE trading day; interval=round gives every official round. Missing days are listed, never filled. The NAV already includes dividends and splits.", inputSchema: { type: "object", properties: { token: tokenArg, interval: { type: "string", enum: ["daily", "round"], default: "daily" }, from: { type: "string", description: "YYYY-MM-DD" }, to: { type: "string", description: "YYYY-MM-DD" }, limit: { type: "integer", minimum: 1, maximum: 1e3, description: "round interval only" } }, required: ["token"], additionalProperties: false }, annotations: ro },
   { name: "get_risk", title: "NAV-based risk for a token", description: "Volatility (30- and 60-day, annualized), max drawdown (since the first official close and over the last 90 closes, with peak and trough round ids) and 1/5/20-day returns, computed from official Chainlink total-return NAV daily closes. Facts from history, not a forecast or advice.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
@@ -71678,7 +71712,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 
 - GET /v1/events?status=predicted|verified_matched|late|confirmed_onchain&contract=0x...&symbol=NVDA \u2014 one list of applied and upcoming corporate actions (ticker, event_type, status, confidence, expected_adjustment_date, multiplier_delta, sec_filing_url, quoted_text, onchain_tx)
 - GET /v1/changes?since=2026-11-27T00:00:00Z \u2014 events added or changed since a timestamp (poll this)
-- GET /v1/assets \u2014 tokens, identity checks, current multiplier (WAD), coverage_level (full | market | identity | unverified | unknown) and capabilities per token (full = verified NAV, risk, market context, corporate actions; DEX where verified pools exist). ?type=etf|common_stock|adr|unknown filters by instrument_type, Coinbase's own label for what the token represents; meta.instrument_types counts each
+- GET /v1/assets \u2014 tokens, identity checks, current multiplier (WAD), coverage_level (full | market | identity | unverified | unknown) and capabilities per token (full = verified NAV, risk, market context, corporate actions; market = verified DEX pools, priced only when one is usable: capabilities.dex_price_usable). ?type=etf|common_stock|adr|unknown filters by instrument_type, Coinbase's own label for what the token represents; meta.instrument_types counts each
 - GET /v1/assets/{contract}/corporate-actions \u2014 one token's verified dividends, splits and multiplier changes (multiplier and uiMultiplier before/after in WAD, effective time, announcement txs, evidence links). Balances never change; the multiplier does
 - GET /v1/assets/{contract}/market-context \u2014 US exchange session for the underlying now (not venue availability), next open/close, latest Chainlink NAV read live with round id and age, and staleness: fresh | expected_closed | unexpectedly_stale (judged against the feed's own verified update rhythm), plus the main DEX price and its gap vs NAV (withheld when the NAV is stale or its rhythm unknown)
 - GET /v1/assets/{contract}/dex \u2014 live DEX price on Base read onchain at one pinned block: main market (deepest verified pool), price per token in USD, estimated 2% depth, every pool with venue/address; Uniswap v3, Aerodrome, Slipstream and plain (no-hook) Uniswap v4 pools, independently re-derived
@@ -72183,7 +72217,9 @@ async function handleRoute(db2, req, res) {
       for (const d of data) levels[d.coverage_level] = (levels[d.coverage_level] ?? 0) + 1;
       const supply = {};
       for (const d of data) supply[d.supply_state] = (supply[d.supply_state] ?? 0) + 1;
-      return send(res, 200, ok(data, { count: data.length, ...type !== null ? { type } : {}, instrument_types: types2, instrument_type_note: "Coinbase's own label for what each token represents: common_stock, etf (exchange-traded fund) or adr (a foreign company's US depositary receipt); unknown = not read yet (it is stored with the next nightly registry run). instrument_types counts every tracked token, before any type filter.", supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }, coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where verified pools exist, see capabilities.dex_price); market = verified DEX pools without a verified NAV; identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read" }));
+      const scan = await latestDexScan(db2);
+      const usableCount = scan && cov ? data.filter((d) => d.capabilities.dex_price_usable === true).length : null;
+      return send(res, 200, ok(data, { count: data.length, ...type !== null ? { type } : {}, instrument_types: types2, instrument_type_note: "Coinbase's own label for what each token represents: common_stock, etf (exchange-traded fund) or adr (a foreign company's US depositary receipt); unknown = not read yet (it is stored with the next nightly registry run). instrument_types counts every tracked token, before any type filter.", supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }, coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where a verified pool is usable); market = verified DEX pools without a verified NAV: the pools are real, but a DEX price is served only when one has at least $100 of 2% depth at a fee of 1% or less (capabilities.dex_price_usable, from the latest 15-minute check; capabilities.dex_price is the same value); identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read", dex_price_usable: usableCount, dex_scan: scan ? { checked_at: scan.checked_at, block: scan.block, max_age_hours: DEX_SCAN_MAX_AGE_MS / 36e5 } : { unavailable_reason: "no DEX price check in the last 2 hours; dex_price_usable is null (unknown) per token" } }));
     }
     const meta3 = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...body.meta ?? {} } });
     if (p === "/v1/market/session") return send(res, 200, meta3({ data: marketNow(Math.floor(Date.now() / 1e3)) }), void 0, "no-store");

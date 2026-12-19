@@ -49,7 +49,7 @@ export async function buildWeekly(db: PGlite, now = new Date(), opts: { live?: b
   let liquidity: J = { unavailable_reason: "not measured in this run" };
   let divergence: J = { unavailable_reason: "not measured in this run" };
   if (opts.live !== false) {
-    const dexTokens = cov ? [...cov.entries()].filter(([, c]) => c.capabilities?.dex_price).map(([t]) => t) : [];
+    const dexTokens = cov ? [...cov.entries()].filter(([, c]) => c.capabilities?.dex_pools_verified).map(([t]) => t) : [];
     try {
       const b = await batchRead(db, dexTokens, []);
       const depths: { token: string; depth: number; thin: boolean }[] = [];
