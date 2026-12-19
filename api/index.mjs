@@ -63159,6 +63159,7 @@ var AGREE_PCT = 2;
 var BAND_PCT = 20;
 var MAX_DECIMALS = 36;
 var CACHE_MS = 8e3;
+var PREP_CONCURRENCY = 3;
 var SQRT_102_MINUS_1 = Math.sqrt(1.02) - 1;
 var Q96 = 2n ** 96n;
 var ABI = parseAbi([
@@ -63356,7 +63357,14 @@ function finishDex(prep, raw, block) {
   };
 }
 async function batchRead(db2, tokens, feeds, rpc = publicRpc) {
-  const preps = await Promise.all(tokens.map((c) => prepareDex(db2, c)));
+  const preps = new Array(tokens.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(PREP_CONCURRENCY, tokens.length) }, async () => {
+    while (next < tokens.length) {
+      const i = next++;
+      preps[i] = await prepareDex(db2, tokens[i]);
+    }
+  }));
   const calls = [];
   const offsets = [];
   for (const pr of preps) {

@@ -25,6 +25,7 @@ export const AGREE_PCT = 2; // an uncapped pool must be corroborated by another 
 export const BAND_PCT = 20; // eligible pools must sit within ±20% of the reference median
 const MAX_DECIMALS = 36;
 const CACHE_MS = 8_000;
+const PREP_CONCURRENCY = 3;
 const SQRT_102_MINUS_1 = Math.sqrt(1.02) - 1;
 const Q96 = 2n ** 96n;
 
@@ -263,7 +264,13 @@ export function finishDex(prep: Exclude<DexPrep, { done: DexOut }>, raw: (string
  * feed whose read fails is simply missing from `rounds` (the caller reports it as unavailable).
  */
 export async function batchRead(db: PGlite, tokens: string[], feeds: string[], rpc: Rpc = publicRpc): Promise<{ block: bigint; dex: Map<string, DexOut>; rounds: Map<string, { round_id: string; answer_raw: string; updated_unix: number; read_at: string }> }> {
-  const preps = await Promise.all(tokens.map((c) => prepareDex(db, c)));
+  // a few at a time: the robot's writer login has a one-connection pool, and 114 parallel queries waited past the pool's
+  // connect timeout (DEX scan, 19 Dec 2026: "timeout exceeded when trying to connect")
+  const preps: DexPrep[] = new Array(tokens.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(PREP_CONCURRENCY, tokens.length) }, async () => {
+    while (next < tokens.length) { const i = next++; preps[i] = await prepareDex(db, tokens[i]); }
+  }));
   const calls: Call[] = [];
   const offsets: number[] = [];
   for (const pr of preps) {
