@@ -114,3 +114,19 @@ test("dex scan: only thin or high-fee pools mean 'no usable price'; a partial re
     assert.equal((await coverageMap(db))!.get(B.toLowerCase())!.capabilities.dex_price_usable, false, "falls back to the last ok scan");
   } finally { await db.close(); }
 });
+
+test("dex scan: batchRead never runs more than 3 database reads at once (one-connection writer pool)", async () => {
+  const { batchRead } = await import("../src/api/dex.ts");
+  const db = await seeded();
+  try {
+    let live = 0, peak = 0;
+    const slow = new Proxy(db, { get(t, k) {
+      if (k === "query") return async (...a: unknown[]) => { live++; peak = Math.max(peak, live); await new Promise((r) => setTimeout(r, 5)); try { return await (t as any).query(...a); } finally { live--; } };
+      const v = (t as any)[k]; return typeof v === "function" ? v.bind(t) : v;
+    } });
+    const tokens = Array.from({ length: 20 }, (_, i) => (i % 2 ? A : B));
+    // the fake RPC returns no multicall data, so batchRead may throw after preparing; only the bound matters here
+    await batchRead(slow as never, tokens, [], async (m: string) => (m === "eth_blockNumber" ? "0x1" : "0x")).catch(() => null);
+    assert.ok(peak >= 1 && peak <= 3, `peak ${peak}`);
+  } finally { await db.close(); }
+});
