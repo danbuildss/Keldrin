@@ -1,16 +1,31 @@
 {
  "schema": "changelog-1",
- "api_version": "1.0.0",
+ "api_version": "1.1.0",
  "promise": "Within /v1 keldrin only adds: new fields, codes and endpoints. Nothing is removed, renamed or changed in type or meaning without at least 90 days' notice: an entry here, plus Deprecation and Sunset headers on every affected answer. A breaking change becomes /v2, and /v1 keeps working for at least 6 months after /v2 ships. 'unknown' stays a valid answer. Treat a reason code you don't know as 'review'.",
  "deprecations": [],
  "entries": [
+  {
+   "version": "1.1.0",
+   "date": "2026-12-19",
+   "type": "added",
+   "title": "Response fields documented for Asset Check, market context and the calendar",
+   "details": "The OpenAPI description now documents the answer fields of /v1/assets/{contract}/check, /v1/assets/{contract}/market-context and /v1/calendar (schemas AssetCheck, AssetCheckItem, MarketContext, MarketContextNav, MarketContextDex, NavStaleness, CalendarEntry). The answers themselves are unchanged; these fields are now covered by the compatibility promise and the contract test.",
+   "endpoints": [
+    "/v1/assets/{contract}/check",
+    "/v1/assets/{contract}/market-context",
+    "/v1/calendar"
+   ]
+  },
   {
    "version": "1.0.0",
    "date": "2026-12-19",
    "type": "added",
    "title": "Versioning, this changelog and the reason-code list",
    "details": "Every JSON answer with a meta object now carries meta.api_version, and JSON answers carry the x-keldrin-api-version header. GET /v1/reason-codes lists every reason code with its meaning. Deprecation and Sunset headers will mark anything going away. This is the first version covered by the compatibility promise.",
-   "endpoints": ["/v1/reason-codes", "all"],
+   "endpoints": [
+    "/v1/reason-codes",
+    "all"
+   ],
    "source": "versioning PR"
   },
   {
@@ -19,7 +34,9 @@
    "type": "added",
    "title": "/health reports the 15-minute DEX price check",
    "details": "freshness.dex_price_check {state, checked_at, age_min, last_attempt_outcome}; /health is degraded after 60 minutes without an ok check.",
-   "endpoints": ["/health"],
+   "endpoints": [
+    "/health"
+   ],
    "source": "https://github.com/danbuildss/Keldrin/pull/151"
   },
   {
@@ -28,7 +45,10 @@
    "type": "changed",
    "title": "capabilities.dex_price now means a usable price on the latest check",
    "details": "Added capabilities.dex_pools_verified (the pools passed review) and capabilities.dex_price_usable (a usable price on the latest 15-minute check). capabilities.dex_price now equals dex_price_usable (before: pools verified). New missing reasons: no_usable_price_now, no_agreeing_price_now, dex_scan_unavailable. A change in meaning, made before the compatibility promise existed.",
-   "endpoints": ["/v1/assets", "/v1/assets/{contract}"],
+   "endpoints": [
+    "/v1/assets",
+    "/v1/assets/{contract}"
+   ],
    "source": "https://github.com/danbuildss/Keldrin/pull/147"
   },
   {
@@ -37,7 +57,9 @@
    "type": "added",
    "title": "Instrument type on assets",
    "details": "instrument_type on /v1/assets (Coinbase's own label, e.g. common_stock, etf or adr), with a filter and per-type counts.",
-   "endpoints": ["/v1/assets"],
+   "endpoints": [
+    "/v1/assets"
+   ],
    "source": "https://github.com/danbuildss/Keldrin/pull/138"
   },
   {
@@ -46,7 +68,9 @@
    "type": "added",
    "title": "Source comparison log",
    "details": "GET /v1/comparisons: Coinbase's list, the Base chain, Chainlink and keldrin's own records compared every 15 minutes; each disagreement logged with when it opened and closed.",
-   "endpoints": ["/v1/comparisons"],
+   "endpoints": [
+    "/v1/comparisons"
+   ],
    "source": "https://github.com/danbuildss/Keldrin/pull/132"
   },
   {
@@ -55,7 +79,11 @@
    "type": "added",
    "title": "Issuance events every 15 minutes",
    "details": "GET /v1/issuance/events (new listings, first supply, supply back to zero), a live supply re-read in the Asset Check, and data age on /health.",
-   "endpoints": ["/v1/issuance/events", "/v1/assets/{contract}/check", "/health"],
+   "endpoints": [
+    "/v1/issuance/events",
+    "/v1/assets/{contract}/check",
+    "/health"
+   ],
    "source": "https://github.com/danbuildss/Keldrin/pull/131"
   }
  ]

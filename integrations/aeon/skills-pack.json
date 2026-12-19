@@ -1,0 +1,75 @@
+{
+  "name": "keldrin",
+  "version": "1.0",
+  "description": "Verified facts for tokenized stocks on Base: daily Asset Check changes, upcoming dividends, NAV staleness, DEX vs NAV gaps and new listings. Free, keyless, read-only.",
+  "author": "danbuildss",
+  "license": "MIT",
+  "homepage": "https://usekeldrin.co/docs",
+  "skills": [
+    {
+      "slug": "keldrin-watchlist",
+      "path": "skills/keldrin-watchlist",
+      "description": "Daily keldrin Asset Check on your tokenized stocks on Base; notifies only when a check result or the overall status changes.",
+      "category": "crypto",
+      "schedule": "30 21 * * 1-5",
+      "default_enabled": false,
+      "secrets_required": [],
+      "capabilities": [
+        "external_api",
+        "sends_notifications"
+      ]
+    },
+    {
+      "slug": "keldrin-corporate-actions",
+      "path": "skills/keldrin-corporate-actions",
+      "description": "Upcoming dividends for your tokenized stocks on Base, with the SEC filing and the date keldrin expects each token to adjust.",
+      "category": "crypto",
+      "schedule": "0 13 * * 1-5",
+      "default_enabled": false,
+      "secrets_required": [],
+      "capabilities": [
+        "external_api",
+        "sends_notifications"
+      ]
+    },
+    {
+      "slug": "keldrin-nav-watch",
+      "path": "skills/keldrin-nav-watch",
+      "description": "Hourly on US trading days: alerts when a tokenized stock's official Chainlink NAV has stopped updating when keldrin expected it to.",
+      "category": "crypto",
+      "schedule": "10 13-21 * * 1-5",
+      "default_enabled": false,
+      "secrets_required": [],
+      "capabilities": [
+        "external_api",
+        "sends_notifications"
+      ]
+    },
+    {
+      "slug": "keldrin-price-gap",
+      "path": "skills/keldrin-price-gap",
+      "description": "Flags when a tokenized stock's onchain DEX price on Base is further from its official NAV than your threshold, with keldrin's session caveats.",
+      "category": "crypto",
+      "schedule": "40 13-21 * * 1-5",
+      "default_enabled": false,
+      "secrets_required": [],
+      "capabilities": [
+        "external_api",
+        "sends_notifications"
+      ]
+    },
+    {
+      "slug": "keldrin-new-listings",
+      "path": "skills/keldrin-new-listings",
+      "description": "Daily list of new tokenized stocks on Base detected by keldrin's issuance watch, with their identity check result.",
+      "category": "crypto",
+      "schedule": "0 22 * * *",
+      "default_enabled": false,
+      "secrets_required": [],
+      "capabilities": [
+        "external_api",
+        "sends_notifications"
+      ]
+    }
+  ]
+}
