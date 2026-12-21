@@ -65679,8 +65679,8 @@ var keldrin_v1_default = {
       email: "dan@usekeldrin.co"
     },
     description: "Verified corporate-action records for Coinbase tokenized stocks (B20) on Base. Read-only, informational; not an oracle or investment advice. Only independently CONFIRMED records are served. WAD values are exact integer strings scaled by 1e18. Read-only. Rate limited per client; successful reads are cached up to 60 s at the CDN.",
-    "x-guidance": "Free one-stock routes under /v1. One-call snapshot (/v1/snapshot) and report (/v1/report?token=) give 3 free complete answers per client per day, then 402 FREE_TRIES_USED with the paid links. Paid: GET /api/snapshot and /api/report (forward to Bankr x402 Cloud): x402 v2, scheme exact, network eip155:8453, USDC, amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Sign once, never re-sign automatically; only a 2xx is charged. Agent guide: https://keldrin.vercel.app/skill.md",
-    "x-api-version": "1.0.0",
+    "x-guidance": "Free one-stock routes under /v1. One-call snapshot (/v1/snapshot) and report (/v1/report?token=) give 3 free complete answers per client per day, then 402 FREE_TRIES_USED with the paid links. Paid: GET /api/snapshot and /api/report (forward to Bankr x402 Cloud): x402 v2, scheme exact, network eip155:8453, USDC, amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Sign once, never re-sign automatically; only a 2xx is charged. Agent guide: https://usekeldrin.co/skill.md",
+    "x-api-version": "1.1.0",
     "x-compatibility": "Within /v1 keldrin only adds. Nothing is removed, renamed or changed in meaning without at least 90 days' notice (https://usekeldrin.co/changelog, plus Deprecation and Sunset headers). Every JSON answer with a meta object carries meta.api_version. The promise covers what this document and /v1/reason-codes describe; undocumented fields may change."
   },
   servers: [
@@ -66874,7 +66874,7 @@ var keldrin_v1_default = {
     "/mcp": {
       post: {
         summary: "Remote MCP server (Streamable HTTP, stateless JSON; no SSE)",
-        description: "One JSON-RPC 2.0 message per POST (max 64 KB): initialize, ping, tools/list, tools/call. 13 read-only tools: check_asset, list_assets, get_corporate_actions, get_nav_history, get_risk, get_earnings, get_adoption, list_stock_pairs, get_market_context, get_dex_price, get_snapshot, get_report, get_market_session. Tool results carry a plain lead sentence, the JSON, and structuredContent; API errors come back as isError with the same codes as the REST API. Add with: claude mcp add --transport http keldrin https://keldrin.vercel.app/mcp",
+        description: "One JSON-RPC 2.0 message per POST (max 64 KB): initialize, ping, tools/list, tools/call. 13 read-only tools: check_asset, list_assets, get_corporate_actions, get_nav_history, get_risk, get_earnings, get_adoption, list_stock_pairs, get_market_context, get_dex_price, get_snapshot, get_report, get_market_session. Tool results carry a plain lead sentence, the JSON, and structuredContent; API errors come back as isError with the same codes as the REST API. Add with: claude mcp add --transport http keldrin https://usekeldrin.co/mcp",
         requestBody: {
           required: true,
           content: {
@@ -68392,7 +68392,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Snapshot",
         summary: "keldrin Snapshot ($0.05 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin Snapshot: every Coinbase tokenized stock on Base with a verified Chainlink NAV feed in one answer: latest NAV with round id and age, freshness, main DEX price and gap vs NAV, next corporate action, and the US market session. Free alternative: GET https://usekeldrin.co/v1/snapshot (no payment, rate-limited, 3 a day). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/snapshot. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        description: "keldrin Snapshot: every Coinbase tokenized stock on Base with a verified Chainlink NAV feed in one answer: latest NAV with round id and age, freshness, main DEX price and gap vs NAV, next corporate action, and the US market session. Free alternative: GET https://usekeldrin.co/v1/snapshot (no payment, rate-limited, 3 a day). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/snapshot. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -68518,7 +68518,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Report",
         summary: "keldrin Report ($0.05 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin Report: everything keldrin verifies about one tokenized stock on Base: corporate actions with SEC and onchain evidence, market context with live Chainlink NAV, 30 daily NAV closes with round ids, and every verified DEX pool. Free alternative: GET https://usekeldrin.co/v1/report?token=NVDAc (no payment, rate-limited, 3 a day). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/report?token=. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        description: "keldrin Report: everything keldrin verifies about one tokenized stock on Base: corporate actions with SEC and onchain evidence, market context with live Chainlink NAV, 30 daily NAV closes with round ids, and every verified DEX pool. Free alternative: GET https://usekeldrin.co/v1/report?token=NVDAc (no payment, rate-limited, 3 a day). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/report?token=. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -68651,7 +68651,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Check",
         summary: "keldrin Asset Check ($0.001 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin Asset Check: every documented check on one tokenized stock on Base: identity, issuance, official Chainlink price and freshness, DEX price agreement, liquidity, market session and corporate actions. Each check is pass, review, fail or unknown, with evidence. Free alternative: GET https://usekeldrin.co/v1/assets/NVDAc/check (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/check. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        description: "keldrin Asset Check: every documented check on one tokenized stock on Base: identity, issuance, official Chainlink price and freshness, DEX price agreement, liquidity, market session and corporate actions. Each check is pass, review, fail or unknown, with evidence. Free alternative: GET https://usekeldrin.co/v1/assets/NVDAc/check (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/check. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -68780,7 +68780,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Events",
         summary: "keldrin Corporate Actions ($0.001 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin Corporate Actions: applied and upcoming dividends, splits and multiplier changes for Coinbase tokenized stocks on Base, each with its SEC filing link and the onchain multiplier before and after. Optional token filter. Free alternative: GET https://usekeldrin.co/v1/events (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/events. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        description: "keldrin Corporate Actions: applied and upcoming dividends, splits and multiplier changes for Coinbase tokenized stocks on Base, each with its SEC filing link and the onchain multiplier before and after. Optional token filter. Free alternative: GET https://usekeldrin.co/v1/events (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/events. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -68902,7 +68902,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402MarketContext",
         summary: "keldrin Market Context ($0.001 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin Market Context: for one tokenized stock on Base: whether the US market is open (NYSE calendar, extended and overnight labels), the latest official Chainlink NAV with round id and age, whether it is fresh or stale, and the DEX price gap. Free alternative: GET https://usekeldrin.co/v1/assets/NVDAc/market-context (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/market-context. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        description: "keldrin Market Context: for one tokenized stock on Base: whether the US market is open (NYSE calendar, extended and overnight labels), the latest official Chainlink NAV with round id and age, whether it is fresh or stale, and the DEX price gap. Free alternative: GET https://usekeldrin.co/v1/assets/NVDAc/market-context (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/market-context. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -69030,7 +69030,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Dex",
         summary: "keldrin DEX Price ($0.001 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin DEX Price: onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, depth within 2%, whether other pools corroborate it, and every verified pool. Thin markets are flagged. Free alternative: GET https://usekeldrin.co/v1/assets/NVDAc/dex (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/dex. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        description: "keldrin DEX Price: onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, depth within 2%, whether other pools corroborate it, and every verified pool. Thin markets are flagged. Free alternative: GET https://usekeldrin.co/v1/assets/NVDAc/dex (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/dex. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -69150,7 +69150,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Adoption",
         summary: "keldrin Adoption Intelligence ($0.001 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin Adoption Intelligence: how tokenized stocks are used as the pair asset for token launches on Base, per stock and platform (Clanker v5, Bankr, BaseStonk, Feel.cash, Sento): launches, verified pools, swaps and volume. Not a stock price. Free alternative: GET https://usekeldrin.co/v1/pairs/overview (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/pairs/overview. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).",
+        description: "keldrin Adoption Intelligence: how tokenized stocks are used as the pair asset for token launches on Base, per stock and platform (Clanker v5, Bankr, BaseStonk, Feel.cash, Sento): launches, verified pools, swaps and volume. Not a stock price. Free alternative: GET https://usekeldrin.co/v1/pairs/overview (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/pairs/overview. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },

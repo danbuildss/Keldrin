@@ -15,7 +15,7 @@ for (const [p, r] of Object.entries(X402_ROUTES)) {
     get: {
       operationId: opId(p),
       summary: `${r.name} (${r.price} USDC on Base, x402; listed on Agentic Market)`,
-      description: `${r.description} Same answer as the free route ${r.free}. Settled by Coinbase's CDP facilitator; answers 503 X402_NOT_CONFIGURED until keldrin switches it on (nothing charged).`,
+      description: `${r.description} Same answer as the free route ${r.free}. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).`,
       externalDocs: { url: X402_DOCS },
       "x-payment-info": { price: usd, currency: "USDC", network: X402_NETWORK, scheme: "exact", x402Version: 2, amount, asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", payTo: X402_PAY_TO, facilitator: "Coinbase CDP", free_alternative: r.free },
       ...(r.token === "none" ? {} : { parameters: [{ name: "token", in: "query", required: r.token === "required", schema: { type: "string" }, example: "NVDAc", description: "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address" }] }),
