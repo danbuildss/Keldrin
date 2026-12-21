@@ -76,9 +76,29 @@ nav.kn .kn-toggle{display:none;font:inherit;font-size:13px;font-weight:600;paddi
   nav.kn.open .kn-chev{display:none}
   nav.kn.open .kn-panel{display:block;position:static;transform:none;width:auto;border:0;box-shadow:none;padding:0}
   nav.kn.open .kn-panel a{padding:12px 0;border-bottom:1px solid #E3E6EC;border-radius:0}nav.kn.open .kn-panel b{font-weight:400;font-size:16px}nav.kn.open .kn-panel span{display:none}}`;
+/** Builder campaign 01 (founder-approved 2026-12-21): a thin bar above the menu on every page and a tag on the homepage,
+ *  both shown only until the submission deadline and then gone by themselves. Closing the bar is remembered in this browser. */
+export const CAMPAIGN = { ends: Date.parse("2027-01-04T23:59:59Z"), href: "/build", key: "kn-camp01-closed" };
+export const campaignLive = (now = Date.now()) => now <= CAMPAIGN.ends;
+const BAR_CSS = `.kn-camp{background:#0000FF;color:#fff;font:500 13px/1.4 Inter,system-ui,sans-serif;position:relative}
+.kn-camp .w{max-width:1200px;margin:0 auto;padding:9px 48px 9px 20px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;text-align:center}
+.kn-camp a{color:#fff;text-decoration:none}.kn-camp a b{text-decoration:underline;text-underline-offset:3px}
+.kn-camp .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;margin-right:8px;vertical-align:1px}
+.kn-camp .x{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:0;color:#fff;font-size:18px;line-height:1;cursor:pointer;padding:6px 8px}
+@media (max-width:600px){.kn-camp .extra{display:none}}`;
+function campaignBar(el) {
+  if (!campaignLive() || location.pathname.replace(/\.html$/, "").replace(/\/$/, "") === CAMPAIGN.href || document.querySelector(".kn-camp")) return;
+  try { if (localStorage.getItem(CAMPAIGN.key) === "1") return; } catch { /* storage blocked: show the bar */ }
+  const st = document.createElement("style"); st.textContent = BAR_CSS; document.head.appendChild(st);
+  const bar = document.createElement("div"); bar.className = "kn-camp"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "Builder campaign");
+  bar.innerHTML = `<div class="w"><a href="${CAMPAIGN.href}"><span class="dot" aria-hidden="true"></span>Builder campaign 01 is live<span class="extra"> · $230 for the 3 best things built on keldrin</span> · ends 4 Jan → <b>Join</b></a></div><button class="x" type="button" aria-label="Close">×</button>`;
+  bar.querySelector(".x").addEventListener("click", () => { bar.remove(); try { localStorage.setItem(CAMPAIGN.key, "1"); } catch { /* fine */ } });
+  el.parentNode.insertBefore(bar, el);
+}
 export function nav(active) {
   const el = document.querySelector("#nav");
   if (!el) return;
+  campaignBar(el);
   if (!document.getElementById("kn-css")) { const st = document.createElement("style"); st.id = "kn-css"; st.textContent = NAV_CSS; document.head.appendChild(st); }
   el.className = "kn";
   const groups = MENU.map(([g, items], i) => {

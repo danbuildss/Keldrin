@@ -65,6 +65,7 @@ code.h{font-family:var(--mono);font-size:13px;background:var(--tint);padding:2px
 .ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:22px}
 .idea{border:1px solid var(--line);padding:16px;background:#fff}
 .idea b{display:block;font-size:15px}.idea span{display:block;font-size:13px;color:#555;margin-top:4px;line-height:1.5}
+.idea i{display:block;font:500 11px/1 "JetBrains Mono",ui-monospace,monospace;color:#0000FF;font-style:normal;margin-bottom:8px}.idea.own{background:#0000FF;border-color:#0000FF}.idea.own b,.idea.own li,.idea.own i{color:#fff}.idea ul{margin:8px 0 0;padding-left:16px}.idea li{font-size:13px;color:#555;line-height:1.5}.idea.own li::marker{color:#fff}
 .judge{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);margin-top:22px}
 .judge div{padding:16px;border-right:1px solid var(--line)}.judge div:last-child{border-right:0}
 .judge b{display:block;font-size:34px;font-weight:800;letter-spacing:-.04em;color:var(--blue)}.judge span{font-size:13px;color:#444}
@@ -132,14 +133,16 @@ multiplier        <span class="g">✓ 1.000537939</span>
 
 <section aria-labelledby="id" style="padding-top:0"><div class="wrap">
   <div class="kick">What to build</div>
-  <h2 class="sh" id="id">Ideas, not limits.</h2>
+  <h2 class="sh" id="id">Seven ideas we'd love to see.</h2>
   <div class="ideas">
-    <div class="idea"><b>Agents that check first</b><span>An agent runs Asset Check before it proposes or places a trade in a tokenized stock.</span></div>
-    <div class="idea"><b>Trading tools</b><span>Pre-order checks: identity, issuance, NAV freshness, the DEX gap and liquidity.</span></div>
-    <div class="idea"><b>Research dashboards</b><span>Tokenized stock intelligence: NAV history, risk, earnings and corporate actions.</span></div>
-    <div class="idea"><b>Portfolio monitors</b><span>Alerts for upcoming dividends, splits and multiplier changes.</span></div>
-    <div class="idea"><b>Collateral checks</b><span>Lending tools that confirm what a tokenized stock is before accepting it.</span></div>
-    <div class="idea"><b>Developer tools</b><span>SDKs, plugins and integrations that make keldrin easier to use.</span></div>
+    <div class="idea"><i>01</i><b>No-act-without-proof agents</b><ul><li>Check the facts before every trade</li><li>Pause and explain if a check fails</li></ul></div>
+    <div class="idea"><i>02</i><b>Proof-carrying positions</b><ul><li>Attach keldrin evidence to each decision</li><li>Re-check it any time later</li></ul></div>
+    <div class="idea"><i>03</i><b>Programmable stock treasuries</b><ul><li>Put revenue into tokenized stocks by rules</li><li>Evidence for every allocation</li></ul></div>
+    <div class="idea"><i>04</i><b>Corporate action intelligence</b><ul><li>Model dividends and splits before they apply</li><li>Reconcile the onchain change after</li></ul></div>
+    <div class="idea"><i>05</i><b>Verified asset launches</b><ul><li>Check the stock before a launch</li><li>Show liquidity and evidence per pair</li></ul></div>
+    <div class="idea"><i>06</i><b>Portfolio passports</b><ul><li>Build on Stock ID</li><li>A portable, verifiable record</li></ul></div>
+    <div class="idea"><i>07</i><b>Financial watchdogs</b><ul><li>Agents that supervise other agents</li><li>Flag stale prices, report with evidence</li></ul></div>
+    <div class="idea own"><i>08</i><b>Your own idea</b><ul><li>New products welcome</li><li>Integrations into existing apps too</li></ul></div>
   </div>
 </div></section>
 

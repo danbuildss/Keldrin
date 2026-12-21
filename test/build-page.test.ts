@@ -25,3 +25,13 @@ test("build page: the submit button only opens a Google Form link", () => {
   if (cfg.FORM_URL) assert.match(cfg.FORM_URL, /^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)/);
   assert.match(h, /\^https:\\\/\\\/\(docs\\\.google\\\.com\\\/forms\\\/\|forms\\\.gle\\\/\)/, "the page checks the link before using it");
 });
+
+test("campaign bar and homepage tag: only until the deadline, link to /build", async () => {
+  const m = await import(new URL("../public/site.js", import.meta.url).href);
+  assert.equal(m.CAMPAIGN.href, "/build");
+  assert.equal(m.campaignLive(Date.parse("2026-12-21T15:00:00Z")), true);
+  assert.equal(m.campaignLive(Date.parse("2027-01-04T23:59:59Z")), true);
+  assert.equal(m.campaignLive(Date.parse("2027-01-05T00:00:00Z")), false);
+  const home = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(home, /if \(campaignLive\(\)\)/, "the homepage tag is shown only while the campaign is live");
+});
