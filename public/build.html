@@ -22,8 +22,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
 <script defer src="/_vercel/insights/script.js"></script>
-<!-- Campaign settings (founder-approved 2026-12-18). FORM_URL is the Google Form; empty until the founder sends it. -->
-<script type="application/json" id="cfg">{ "FORM_URL": "https://forms.gle/Jbq19NDVyjRRLRpp7" }</script>
+<!-- Campaign settings (founder-approved 2026-12-18). FORM_URL is the submission form; JOIN_URL the short "I'm building"
+     form (founder, 21 Dec: count who is building, with Join as the main button and Submit as a small link until near 4 Jan). -->
+<script type="application/json" id="cfg">{ "FORM_URL": "https://forms.gle/Jbq19NDVyjRRLRpp7", "JOIN_URL": "https://forms.gle/TDmLXHTjMAW5gzv37" }</script>
 </head>
 <body>
 <nav id="nav"></nav>
@@ -80,6 +81,8 @@ ol.rules{margin:18px 0 0 20px;line-height:1.65;font-size:15px;max-width:820px}ol
 .endcta .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
 .endcta h2{font-size:clamp(28px,4vw,44px);font-weight:800;letter-spacing:-.04em}
 .endcta .btn{background:#fff;color:var(--ink);border-color:#fff}
+.sub{margin-top:12px;font-size:14px;color:var(--mute)}.sub a{color:var(--blue)}
+.endcta .sub{color:#fff}.endcta .sub a{color:#fff;text-decoration:underline}
 .note{font-size:12.5px;color:var(--mute);margin-top:14px;line-height:1.6;max-width:820px}
 @media(max-width:900px){.hero .wrap{grid-template-columns:minmax(0,1fr);gap:36px}.facts{width:auto}.flow{grid-template-columns:1fr 1fr}.judge{grid-template-columns:1fr 1fr}.judge div:nth-child(2){border-right:0}.judge div:nth-child(-n+2){border-bottom:1px solid var(--line)}}
 @media(max-width:600px){.prizes{grid-template-columns:1fr}.prize{border-right:0;border-bottom:1px solid var(--ink)}.prize:last-child{border-bottom:0}.flow{grid-template-columns:1fr}.step{min-height:0;gap:14px}.facts div{flex:1 1 45%;border-bottom:1px solid var(--ink)}.term pre{font-size:12px}.hero{padding-top:40px}}
@@ -91,7 +94,8 @@ ol.rules{margin:18px 0 0 20px;line-height:1.65;font-size:15px;max-width:820px}ol
     <h1 id="t">build with <em>keldrin.</em></h1>
     <p class="lead">$230 in cash and Bankr LLM credits for the 3 best things built on keldrin's tokenized stock data. Build an agent, a new app, or add keldrin to something you already run.</p>
     <div class="facts"><div><b class="blue">$230</b><span>3 winners</span></div><div><b>21 Dec</b><span>opens</span></div><div><b>4 Jan</b><span>submissions close</span></div><div><b>8 Jan</b><span>winners</span></div></div>
-    <div class="ctas"><a class="btn primary big" id="submit" href="#rules" aria-disabled="true">Submission form opens 21 Dec</a><a class="btn big" href="/docs">Read the docs</a></div>
+    <div class="ctas"><a class="btn primary big" id="join" href="#rules" aria-disabled="true">Join the campaign</a><a class="btn big" href="/docs">Read the docs</a></div>
+    <p class="sub">Already built it? <a id="submit" href="#rules" aria-disabled="true">Submit your project</a></p>
   </div>
   <div class="term" aria-label="Example: an agent checks NVDAc with keldrin"><div class="bar"><i></i><i></i><i></i><b>your-agent.ts</b></div>
 <pre><span class="m">// before your agent touches a stock</span>
@@ -124,7 +128,7 @@ multiplier        <span class="g">✓ 1.000537939</span>
   <div class="kick">How it works</div>
   <h2 class="sh" id="hw">Four steps.</h2>
   <div class="flow">
-    <div class="step"><div class="n">01</div><div><h3>Use the API or MCP</h3><p>Start at <a href="/docs">/docs</a> or connect an agent at <a href="/agents">/agents</a>. The core API and MCP are free to use, with no key.</p></div></div>
+    <div class="step"><div class="n">01</div><div><h3>Join, then use the API or MCP</h3><p><a href="#t" class="joinlink">Join the campaign</a> (5 quick questions) so we can send updates. Start at <a href="/docs">/docs</a> or connect an agent at <a href="/agents">/agents</a>. The core API and MCP are free to use, with no key.</p></div></div>
     <div class="step k"><div class="n">02</div><div><h3>Tag your calls</h3><p>Send <code class="h">x-keldrin-client: your-project</code> (or <code class="h">?client=</code>) so your integration shows up.</p></div></div>
     <div class="step"><div class="n">03</div><div><h3>Ship it</h3><p>Something that works: a live link or a demo video, and the repo if you have one.</p></div></div>
     <div class="step"><div class="n">04</div><div><h3>Submit by 4 Jan</h3><p>Tell us what it does and how keldrin powers it. 23:59 UTC.</p></div></div>
@@ -197,21 +201,19 @@ multiplier        <span class="g">✓ 1.000537939</span>
   <details><summary>Where do I ask for help?</summary><p>In the <a href="https://t.me/usekeldrin" target="_blank" rel="noopener">keldrin Telegram</a> with other builders, on <a href="https://x.com/usekeldrin" target="_blank" rel="noopener">X</a> or the <a href="/contact">contact page</a>.</p></details>
 </div></section>
 
-<section class="endcta"><div class="wrap"><h2>Ship something by 4 Jan.</h2><a class="btn big" id="submit2" href="#rules" aria-disabled="true">Submission form opens 21 Dec</a></div></section>
+<section class="endcta"><div class="wrap"><h2>Ship something by 4 Jan.</h2><div><a class="btn big" id="join2" href="#rules" aria-disabled="true">Join the campaign</a><p class="sub">Already built it? <a id="submit2" href="#rules" aria-disabled="true">Submit your project</a></p></div></div></section>
 <div class="wrap"><p class="note" style="margin:18px 0 30px">keldrin reports facts with evidence about tokenized stocks. It is not investment advice. Not affiliated with Base, Coinbase, Chainlink or Bankr.</p></div>
 </main>
 <footer id="foot"></footer>
 <script type="module">
 import { nav } from "/site.js";
 nav("Build");
-let url = "";
-try { url = String(JSON.parse(document.getElementById("cfg").textContent).FORM_URL || ""); } catch { /* no form yet */ }
-if (/^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)/.test(url)) {
-  for (const id of ["submit", "submit2"]) {
-    const a = document.getElementById(id);
-    a.href = url; a.target = "_blank"; a.rel = "noopener"; a.removeAttribute("aria-disabled"); a.textContent = "Submit your project";
-  }
-}
+let cfg = {};
+try { cfg = JSON.parse(document.getElementById("cfg").textContent) || {}; } catch { /* no forms yet */ }
+const ok = (u) => /^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)/.test(String(u || ""));
+const link = (a, u) => { a.href = u; a.target = "_blank"; a.rel = "noopener"; a.removeAttribute("aria-disabled"); };
+if (ok(cfg.JOIN_URL)) for (const a of [document.getElementById("join"), document.getElementById("join2"), ...document.querySelectorAll(".joinlink")]) link(a, cfg.JOIN_URL);
+if (ok(cfg.FORM_URL)) for (const id of ["submit", "submit2"]) link(document.getElementById(id), cfg.FORM_URL);
 </script>
 </body>
 </html>

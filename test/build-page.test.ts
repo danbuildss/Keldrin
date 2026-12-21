@@ -23,6 +23,9 @@ test("build page: the submit button only opens a Google Form link", () => {
   const cfg = JSON.parse(h.match(/<script type="application\/json" id="cfg">([\s\S]*?)<\/script>/)![1]);
   assert.equal(typeof cfg.FORM_URL, "string");
   if (cfg.FORM_URL) assert.match(cfg.FORM_URL, /^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)/);
+  assert.match(cfg.JOIN_URL, /^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)/, "the join form is set");
+  assert.notEqual(cfg.JOIN_URL, cfg.FORM_URL, "join and submit are different forms");
+  for (const id of ["join", "join2", "submit", "submit2"]) assert.ok(h.includes(`id="${id}"`), id);
   assert.match(h, /\^https:\\\/\\\/\(docs\\\.google\\\.com\\\/forms\\\/\|forms\\\.gle\\\/\)/, "the page checks the link before using it");
 });
 
