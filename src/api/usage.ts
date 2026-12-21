@@ -157,6 +157,17 @@ export async function usageSummary(db: LogDb, days: number, detail: boolean): Pr
   }
 }
 
+/** All-time counts from the permanent daily totals (usage_all_time in 038_usage_retention.sql); null if unavailable. */
+export async function usageAllTime(db: LogDb): Promise<Record<string, unknown> | null> {
+  try {
+    const r = await db.query<{ u: Record<string, unknown> }>("SELECT usage_all_time() AS u");
+    const u = r.rows[0]?.u;
+    return typeof u === "string" ? JSON.parse(u) : (u ?? null);
+  } catch {
+    return null;
+  }
+}
+
 /** Stock ID campaign counter: kind + identity label + hashed client; never the looked-up address. Never throws. */
 export async function stockIdEvent(db: LogDb, kind: string, label: string | null, client: string): Promise<void> {
   try {
