@@ -226,3 +226,45 @@ test("usage channels: logging falls back to the old writer before the founder's 
   await logRequest(db as never, { route: "/health", method: "GET", status: 200, ms: 1, kind: "script", name: null, tool: null, client: "1.2.3.4", internal: false, app: "curl" });
   assert.deepEqual(seen, [REQUEST_LOG_SQL, REQUEST_LOG_V1_SQL]);
 });
+
+test("usage retention: finished days become permanent daily totals; all-time adds them up; old details go only once stored", async () => {
+  const db = await openDb();
+  try {
+    const add = (at: string, kind: string, hash: string, extra: Record<string, string | null> = {}) => db.query("INSERT INTO api_requests (at, route, method, status, ms, client_kind, client_hash, internal, tool, app, mcp_client, ref, referrer_host) VALUES ($1, '/mcp', 'POST', 200, 5, $2, $3, false, $4, $5, $6, $7, $8)", [at, kind, hash.repeat(32).slice(0, 32), extra.tool ?? null, extra.app ?? null, extra.mcp ?? null, extra.ref ?? null, extra.referrer ?? null]);
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    await add(ago(400), "script", "a", { app: "python" }); // older than a year
+    await add(ago(3), "mcp", "b", { tool: "check_asset", mcp: "cursor", ref: "mcp-registry" });
+    await add(ago(3), "mcp", "b", { tool: "get_risk" });
+    await add(ago(2), "mcp", "b", { tool: "check_asset" }); // returning user: not new again
+    await add(ago(2), "browser", "c", { app: "web-browser", referrer: "bankr.bot" });
+    await add(new Date().toISOString(), "script", "d", { app: "python" }); // today: live, not stored yet
+    const live = (await db.query<{ u: any }>("SELECT usage_all_time() AS u")).rows[0].u;
+    assert.equal((typeof live === "string" ? JSON.parse(live) : live).requests_external, 6, "before any day is stored, all-time is computed live: no dip at midnight");
+    assert.equal((await db.query<{ n: number }>("SELECT usage_rollup(2) AS n")).rows[0].n, 2, "a logging call stores at most 2 days");
+    const stored = (await db.query<{ n: number }>("SELECT usage_rollup(100000) AS n")).rows[0].n;
+    assert.ok(stored >= 3, "the backfill stores every finished day since the first row");
+    assert.equal((await db.query<{ n: number }>("SELECT usage_rollup(100000) AS n")).rows[0].n, 0, "running again stores nothing twice");
+    assert.equal((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM usage_daily WHERE day = current_date")).rows[0].n, 0, "today is never stored early");
+    const day3 = (await db.query<any>("SELECT * FROM usage_daily WHERE day = $1::date", [ago(3).slice(0, 10)])).rows[0];
+    assert.equal(day3.requests_external, 2);
+    assert.equal(day3.new_users_approx, 1);
+    assert.deepEqual(day3.new_by_channel, { "tag: mcp-registry": 1 });
+    assert.deepEqual(day3.new_by_app, { cursor: 1 });
+    assert.equal((await db.query<any>("SELECT * FROM usage_daily WHERE day = $1::date", [ago(2).slice(0, 10)])).rows[0].new_users_approx, 1, "b returned, only c is new");
+    const r = (await db.query<{ u: any }>("SELECT usage_all_time() AS u")).rows[0].u;
+    const a = typeof r === "string" ? JSON.parse(r) : r;
+    assert.equal(a.requests_external, 6, "stored days plus today so far");
+    assert.equal(a.users_approx, 4, "a, b, c and d, each once");
+    assert.equal(a.mcp_tool_calls, 3);
+    assert.equal(a.users_by_audience.ai_agents_mcp, 1);
+    assert.equal(a.users_by_channel["link from bankr.bot"], 1);
+    assert.equal(a.tool_calls.check_asset, 2);
+    // the cleanup inside request_log: the 400-day-old row goes (its day is stored), everything else stays
+    await db.query("DELETE FROM api_requests a WHERE a.at < now() - interval '365 days' AND EXISTS (SELECT 1 FROM usage_daily u WHERE u.day = a.at::date)");
+    assert.equal((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM api_requests")).rows[0].n, 5);
+    const again = (await db.query<{ u: any }>("SELECT usage_all_time() AS u")).rows[0].u;
+    assert.equal((typeof again === "string" ? JSON.parse(again) : again).requests_external, 6, "all-time totals do not go down when old details are removed");
+  } finally {
+    await db.close();
+  }
+});

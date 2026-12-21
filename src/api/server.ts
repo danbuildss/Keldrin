@@ -20,7 +20,7 @@ import { assetCheck } from "./assetCheck.ts";
 import { campaignPng, cardPng, stockId } from "./stockid.ts";
 import { campaignCheck, recordReveal, signedByPartner } from "./campaignCheck.ts";
 import { stockIdEvent } from "./usage.ts";
-import { agentApp, clientKind, clientName, logRequest, mcpClientName, referrerHost, refTag, routeTemplate, usageSummary } from "./usage.ts";
+import { agentApp, clientKind, clientName, logRequest, mcpClientName, referrerHost, refTag, routeTemplate, usageAllTime, usageSummary } from "./usage.ts";
 import { badAddress, isMcpGuess, lookupTicker, mcpWrongPath } from "./helpErrors.ts";
 import { submitContact, submitFeedback } from "./feedback.ts";
 import { overview, stats } from "./stats.ts";
@@ -495,7 +495,9 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (p === "/v1/internal/usage") {
       if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
       const days = Math.min(90, Math.max(1, Number(url.searchParams.get("days")) || 7));
-      const u = await usageSummary(db as never, days, true);
+      const u0 = await usageSummary(db as never, days, true);
+      // all-time totals (migration 038): null until the founder's SQL step has run; the window summary still answers
+      const u = u0 ? { ...u0, all_time: await usageAllTime(db as never) } : null;
       return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: new Date().toISOString() } } : err("UNAVAILABLE", "usage log unavailable"), undefined, "no-store");
     }
     // Founder inbox (2026-12-15, founder: "build"): drafts waiting for approval and private totals; admin key only, show-only
