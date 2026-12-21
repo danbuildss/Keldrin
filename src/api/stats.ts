@@ -12,6 +12,9 @@ type Out = { status: number; body: unknown };
 export const CONFIRMED_INTEGRATIONS: { name: string; since: string; evidence: string }[] = [
   { name: "NAVigator", since: "2026-12-07", evidence: "Confirmed in writing by NAVigator's founder on 2026-12-07; its public repo calls keldrin's /v1/assets/{token}/check, /v1/events and /v1/overview, tagged x-keldrin-client: navigator (https://github.com/DeepFriedDog/NAVigator#readme)" },
   { name: "Sotano", since: "2026-12-10", evidence: "Confirmed in writing by Sotano to keldrin's founder (relayed 2026-12-10); its live coin pages show keldrin stock facts (US market hours, NAV freshness, token identity, next dividend) with a visible \"Source: keldrin\" link, every field matched keldrin on 2026-12-10 (e.g. https://sotano.xyz/coin/0xb8ce0c99c702ce328f556972a8ecba8f3d7b2222)" },
+  { name: "Metraxia", since: "2026-12-21", evidence: "Confirmed in writing by Metraxia to keldrin's founder on 2026-12-21; its agent runs keldrin's Asset Check before each tokenized-stock buy and keeps keldrin's result in its signed decision receipts. The Chainlink NAV round, value, time, feed and pool in its first receipt matched keldrin's records on 2026-12-21" },
+  { name: "agentSTAQ", since: "2026-12-21", evidence: "Confirmed in writing by agentSTAQ to keldrin's founder (relayed 2026-12-21); agentSTAQ also said publicly on X that it plugged keldrin into its /dozen product" },
+  { name: "ZEUS", since: "2026-12-21", evidence: "Confirmed in writing by ZEUS to keldrin's founder (relayed 2026-12-21)" },
 ];
 import { DIRECT_PAY_TO, DIRECT_ROUTER, PAYOUT } from "../pipeline/payments.ts";
 import { usageSummary } from "./usage.ts";
