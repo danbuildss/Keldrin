@@ -1,5 +1,7 @@
 # Status | 2026-11-28 (Clanker + Bankr adoption, launch refinements)
 
+**2026-12-21 (late night, later): confirmed integrations 2 → 5, PR open.** Metraxia sent its first signed decision receipt with keldrin evidence; keldrin re-checked the NAV round, value, time, feed and pool: all match. Founder: Metraxia, agentSTAQ and ZEUS each confirmed by DM that they use keldrin. Tests 470/0/7. **Next:** founder merges; ask each team they are happy to be named before any X post.
+
 **2026-12-21 (late night): #164 live (founder ran the SQL and merged); research edition 2026-12-20 published (founder's SQL; page live, 200).**
 
 **2026-12-21 (night): weekly returning users built, PR open.** Founder approved a private number for "users who come back" each week. The private /usage page now opens with it: active, came back (2+ of the last 4 weeks), regulars (3+ of 4) and new, per UTC week, with crawlers and keldrin's own traffic left out; counts only, admin key only. Independent review: 1 real problem (the count would get slow as users grow; now a join) plus wording, a too-low warning on the headline, an early "full history" flag and missing tests; all fixed. Tests 470/0/7 (usage tests re-run after the fixes: 11/0). **Next:** founder runs the SQL step (private repo founder/sql/2026-12-21-usage-weekly.sql), then merges.
