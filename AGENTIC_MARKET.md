@@ -1,7 +1,7 @@
 # Agentic Market listing: keldrin's own x402 routes
 
 Approved by the founder 2026-12-11 (DECISIONS.md). Nothing is live until the founder merges the PR and adds the
-Coinbase CDP key in Vercel. Until then every `/x402/*` route answers `503 X402_NOT_CONFIGURED` and charges nothing.
+Coinbase CDP key in Vercel. The routes are live (checked 21 Dec 2026: /x402/dex answers 402). Without the key every `/x402/*` route answers `503 X402_NOT_CONFIGURED` and charges nothing.
 
 ## Services (each listed on its own, under the keldrin brand)
 
