@@ -27,7 +27,9 @@ export function tls(env: NodeJS.ProcessEnv = process.env) {
 /** The only statement writeOne will run (the free-try counter). Shared with src/api/trial.ts so they cannot drift. */
 export const TRIAL_CONSUME_SQL = "SELECT trial_consume($1, $2::date) AS n";
 /** Private request log (strategy v2 Phase 3): route template, status, latency, client type, hashed address. */
-export const REQUEST_LOG_SQL = "SELECT request_log($1, $2, $3, $4, $5, $6, $7, $8, $9) AS n";
+export const REQUEST_LOG_SQL = "SELECT request_log($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) AS n";
+/** The 9-argument writer from before migration 037 (usage channels): the fallback until the founder's SQL step has run. */
+export const REQUEST_LOG_V1_SQL = "SELECT request_log($1, $2, $3, $4, $5, $6, $7, $8, $9) AS n";
 /** Stock ID campaign counter (kind, label, hashed client): no address. */
 export const STOCKID_EVENT_SQL = "SELECT stockid_event($1, $2, $3) AS n";
 /** Give back a reserved free try when the answer could not be completed. */
@@ -41,7 +43,7 @@ export const CAMPAIGN_LOG_SQL = "SELECT stockid_campaign_log($1, $2, $3, $4, $5,
 export const CAMPAIGN_REVEAL_SQL = "SELECT stockid_campaign_reveal($1) AS n";
 /** Content Desk: the founder's choice on a suggested post (admin key checked by the API first; supabase/042). */
 export const CONTENT_DESK_MARK_SQL = "SELECT content_desk_mark($1, $2, $3, $4, $5, $6) AS result";
-const WRITE_ALLOWED = new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL, CONTENT_DESK_MARK_SQL]);
+const WRITE_ALLOWED = new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, REQUEST_LOG_V1_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL, CONTENT_DESK_MARK_SQL]);
 
 export function openPg(connectionString: string): ReadDb {
   if (!connectionString) throw new Error("DATABASE_URL is not set");

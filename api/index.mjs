@@ -63974,7 +63974,8 @@ function tls(env = process.env) {
   return { rejectUnauthorized: false };
 }
 var TRIAL_CONSUME_SQL = "SELECT trial_consume($1, $2::date) AS n";
-var REQUEST_LOG_SQL = "SELECT request_log($1, $2, $3, $4, $5, $6, $7, $8, $9) AS n";
+var REQUEST_LOG_SQL = "SELECT request_log($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) AS n";
+var REQUEST_LOG_V1_SQL = "SELECT request_log($1, $2, $3, $4, $5, $6, $7, $8, $9) AS n";
 var STOCKID_EVENT_SQL = "SELECT stockid_event($1, $2, $3) AS n";
 var TRIAL_REFUND_SQL = "SELECT trial_refund($1, $2::date) AS n";
 var FEEDBACK_SQL = "SELECT feedback_submit($1, $2, $3, $4) AS result";
@@ -63982,7 +63983,7 @@ var CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS result";
 var CAMPAIGN_LOG_SQL = "SELECT stockid_campaign_log($1, $2, $3, $4, $5, $6::jsonb) AS n";
 var CAMPAIGN_REVEAL_SQL = "SELECT stockid_campaign_reveal($1) AS n";
 var CONTENT_DESK_MARK_SQL = "SELECT content_desk_mark($1, $2, $3, $4, $5, $6) AS result";
-var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL, CONTENT_DESK_MARK_SQL]);
+var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, REQUEST_LOG_V1_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL, CONTENT_DESK_MARK_SQL]);
 function openPg(connectionString) {
   if (!connectionString) throw new Error("DATABASE_URL is not set");
   const ssl = tls();
@@ -64993,10 +64994,77 @@ function clientName(req) {
   const v = String(req.headers["x-keldrin-client"] ?? q).trim();
   return /^[A-Za-z0-9._/-]{1,40}$/.test(v) ? v : null;
 }
+var APPS = [
+  [/googlebot|bingbot|bingpreview|duckduckbot|yandexbot|baiduspider|applebot|gptbot|oai-searchbot|claudebot|claude-searchbot|perplexitybot|ccbot|bytespider|amazonbot|meta-externalagent|facebookexternalhit|twitterbot|slurp|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|\bcrawler\b|\bspider\b/i, "crawler"],
+  [/^keldrin-cli\//, "keldrin-cli"],
+  [/claude-code/i, "claude-code"],
+  [/claude/i, "claude"],
+  [/chatgpt|openai/i, "openai"],
+  [/cursor/i, "cursor"],
+  [/windsurf|codeium/i, "windsurf"],
+  [/\bcline\b/i, "cline"],
+  [/vscode|visual studio code/i, "vscode"],
+  [/goose/i, "goose"],
+  [/bankr/i, "bankr"],
+  [/n8n/i, "n8n"],
+  [/langchain|langgraph/i, "langchain"],
+  [/eliza/i, "eliza"],
+  [/x402/i, "x402-client"],
+  [/python|aiohttp|httpx|requests\//i, "python"],
+  [/\bnode\b|undici|axios|node-fetch|\bgot\b|deno|\bbun\//i, "javascript"],
+  [/curl|wget/i, "curl"],
+  [/go-http/i, "go"],
+  [/java|okhttp/i, "java"],
+  [/postman|insomnia/i, "api-tool"],
+  [/Mozilla\//, "web-browser"]
+];
+function slugLabel(v, max, dots = true) {
+  if (typeof v !== "string") return null;
+  let t = v.slice(0, max * 2).toLowerCase().replace(dots ? /[^a-z0-9._-]+/g : /[^a-z0-9-]+/g, "-");
+  const sep = (c) => c === "-" || c === ".";
+  let a = 0;
+  while (a < t.length && sep(t[a])) a++;
+  t = t.slice(a, a + max);
+  let b = t.length;
+  while (b > 0 && sep(t[b - 1])) b--;
+  t = t.slice(0, b);
+  return t ? t : null;
+}
+function agentApp(req) {
+  const ua = String(req.headers["user-agent"] ?? "");
+  if (!ua) return null;
+  for (const [re, name] of APPS) if (re.test(ua)) return name;
+  return "other";
+}
+function mcpClientName(msg) {
+  const m = msg;
+  return m && m.method === "initialize" ? slugLabel(m.params?.clientInfo?.name, 40) : null;
+}
+function refTag(req) {
+  let q = null;
+  try {
+    q = new URL(req.url ?? "/", "http://localhost").searchParams.get("ref");
+  } catch {
+  }
+  return slugLabel(req.headers["x-keldrin-ref"] ?? q, 30, false);
+}
+function referrerHost(req) {
+  const from = String(req.headers["referer"] ?? req.headers["origin"] ?? "");
+  if (!from || SITES.test(from)) return null;
+  try {
+    const h = new URL(from).hostname.toLowerCase().replace(/^www\./, "");
+    if (/^\d+(\.\d+){3}$/.test(h)) return null;
+    if (/^keldrin[a-z0-9-]*\.vercel\.app$/.test(h)) return null;
+    return /^[a-z0-9.-]{1,80}$/.test(h) && h.includes(".") ? h : null;
+  } catch {
+    return null;
+  }
+}
 async function logRequest(db2, row, ms = 250) {
   try {
     const args = [row.route, ["GET", "HEAD", "POST"].includes(row.method) ? row.method : "GET", row.status, Math.max(0, Math.round(row.ms)), row.kind, row.name ?? "", row.tool ?? "", clientHash(row.client), row.internal];
-    const write = db2.writeOne ? db2.writeOne(REQUEST_LOG_SQL, args) : db2.query(REQUEST_LOG_SQL, args);
+    const run = (sql, a) => db2.writeOne ? db2.writeOne(sql, a) : db2.query(sql, a);
+    const write = run(REQUEST_LOG_SQL, [...args, row.app ?? "", row.mcpClient ?? "", row.ref ?? "", row.referrer ?? ""]).catch(() => run(REQUEST_LOG_V1_SQL, args));
     let t;
     await Promise.race([write, new Promise((r) => t = setTimeout(r, ms))]).finally(() => clearTimeout(t));
   } catch {
@@ -72345,7 +72413,11 @@ async function handle(db2, req, res) {
       name: clientName(req),
       tool: req.keldrinTool ?? null,
       client: fwd || req.socket?.remoteAddress || "unknown",
-      internal: internalOk(req.headers["x-keldrin-internal"])
+      internal: internalOk(req.headers["x-keldrin-internal"]),
+      app: agentApp(req),
+      mcpClient: req.keldrinMcpClient ?? null,
+      ref: refTag(req),
+      referrer: referrerHost(req)
     }).finally(() => end(...args));
     return res;
   };
@@ -72449,6 +72521,7 @@ async function handleRoute(db2, req, res) {
       }
       const m = msg;
       if (m && m.method === "tools/call" && typeof m.params?.name === "string" && /^[a-z_]{1,40}$/.test(m.params.name)) req.keldrinTool = m.params.name;
+      req.keldrinMcpClient = mcpClientName(msg);
       const out = await handleMcp(db2, msg, fwd || req.socket?.remoteAddress || "unknown");
       if (out.body === null) return send(res, 202, "", "text/plain", "no-store");
       return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");

@@ -154,3 +154,75 @@ test("security review 19 Dec: the internal marker needs the key once it is set; 
     srv.close(); await db.close();
   }
 });
+
+test("usage channels: app family, MCP client name, ref tag and linking host are short labels only", async () => {
+  const { agentApp, mcpClientName, refTag, referrerHost, slugLabel } = await import("../src/api/usage.ts");
+  const r = (h: Record<string, string>, url = "/v1/assets") => ({ headers: h, method: "GET", url }) as never;
+  assert.equal(agentApp(r({ "user-agent": "claude-code/1.0.3" })), "claude-code");
+  assert.equal(agentApp(r({ "user-agent": "Claude-User (+https://support.anthropic.com/)" })), "claude");
+  assert.equal(agentApp(r({ "user-agent": "Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)" })), "crawler");
+  assert.equal(agentApp(r({ "user-agent": "python-requests/2.32" })), "python");
+  assert.equal(agentApp(r({ "user-agent": "node" })), "javascript");
+  assert.equal(agentApp(r({ "user-agent": "keldrin-cli/0.7.4" })), "keldrin-cli");
+  assert.equal(agentApp(r({ "user-agent": "Mozilla/5.0 (Macintosh)" })), "web-browser");
+  assert.equal(agentApp(r({ "user-agent": "SomethingNew/1" })), "other");
+  assert.equal(agentApp(r({})), null);
+  assert.equal(mcpClientName({ method: "initialize", params: { clientInfo: { name: "Claude Desktop" } } }), "claude-desktop");
+  assert.equal(mcpClientName({ method: "initialize", params: { clientInfo: { name: "<script>" } } }), "script");
+  assert.equal(mcpClientName({ method: "tools/list", params: { clientInfo: { name: "x" } } }), null);
+  assert.equal(mcpClientName({ method: "initialize", params: { clientInfo: { name: 42 } } }), null);
+  assert.equal(slugLabel("x".repeat(80), 40)?.length, 40);
+  assert.equal(refTag(r({}, "/mcp?ref=MCP-Registry")), "mcp-registry");
+  assert.equal(refTag(r({ "x-keldrin-ref": "bankr skills" })), "bankr-skills");
+  assert.equal(refTag(r({}, "/mcp?ref=%20")), null);
+  assert.equal(referrerHost(r({ referer: "https://www.bankr.bot/skills/keldrin?secret=1" })), "bankr.bot", "host only, never the path or query");
+  assert.equal(referrerHost(r({ referer: "https://usekeldrin.co/docs" })), null, "keldrin's own pages are not a channel");
+  assert.equal(referrerHost(r({ referer: "not a url" })), null);
+  assert.equal(referrerHost(r({ referer: "http://203.0.113.5:8080/app" })), null, "an IP address is never stored");
+  assert.equal(referrerHost(r({ referer: "https://keldrin-git-main-dan.vercel.app/" })), null, "keldrin's own previews");
+  assert.equal(agentApp(r({ "user-agent": "bankrbot/1.0" })), "bankr", "an agent with 'bot' in its name is not a crawler");
+  assert.equal(agentApp(r({ "user-agent": "MyTradingBot/2" })), "other");
+  assert.equal(agentApp(r({ "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)" })), "crawler");
+  const t0 = Date.now();
+  assert.equal(mcpClientName({ method: "initialize", params: { clientInfo: { name: "a" + "-".repeat(65000) + "a" } } }), "a");
+  assert.equal(slugLabel("--" + "é".repeat(60000), 40), null);
+  assert.ok(Date.now() - t0 < 50, "a 64 KB label is cut before any pattern runs");
+});
+
+test("usage channels: stored per request and summarised as audiences, agent apps and channels", async () => {
+  const db = await openDb();
+  const srv = createServer((q, s) => void handle(db, q, s));
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+  const prev = process.env.KELDRIN_ADMIN_TOKEN;
+  try {
+    const mcp = (body: unknown) => fetch(`${base}/mcp?ref=mcp-registry`, { method: "POST", headers: { "content-type": "application/json", "user-agent": "node" }, body: JSON.stringify(body) });
+    await mcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "Cursor", version: "1" } } });
+    await mcp({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_market_session", arguments: {} } });
+    await fetch(`${base}/v1/stats`, { headers: { "user-agent": "Mozilla/5.0", referer: "https://bankr.bot/skills/x" } });
+    const rows = (await db.query<any>("SELECT route, app, mcp_client, ref, referrer_host FROM api_requests ORDER BY id")).rows;
+    assert.deepEqual(rows.map((x) => [x.app, x.mcp_client, x.ref, x.referrer_host]), [["javascript", "cursor", "mcp-registry", null], ["javascript", null, "mcp-registry", null], ["web-browser", null, null, "bankr.bot"]]);
+    process.env.KELDRIN_ADMIN_TOKEN = "t".repeat(32);
+    const d = (await (await fetch(`${base}/v1/internal/usage?days=7`, { headers: { authorization: "Bearer " + "t".repeat(32) } })).json()).data;
+    // all three requests come from one address (127.0.0.1), so one approximate user; its first channel is the ref tag
+    assert.deepEqual(d.channels, [{ channel: "tag: mcp-registry", users_approx: 1, requests: 3 }]);
+    assert.deepEqual(d.agent_apps, [{ app: "cursor", users_approx: 1, requests: 3, announced_over_mcp: true }]);
+    assert.deepEqual(d.who, [{ audience: "ai_agents_mcp", users_approx: 1, requests: 3 }], "one user is one row: an AI agent if it ever used MCP");
+    assert.equal(d.new_external_clients_approx, null, "logging started inside the window, so new cannot be told from old");
+    assert.equal(d.external_clients_without_crawlers_approx, 1);
+    assert.ok(d.channels_since);
+  } finally {
+    if (prev === undefined) delete process.env.KELDRIN_ADMIN_TOKEN; else process.env.KELDRIN_ADMIN_TOKEN = prev;
+    srv.close();
+    await db.close();
+  }
+});
+
+test("usage channels: logging falls back to the old writer before the founder's SQL step has run", async () => {
+  const { logRequest } = await import("../src/api/usage.ts");
+  const { REQUEST_LOG_SQL, REQUEST_LOG_V1_SQL } = await import("../src/db/pg.ts");
+  const seen: string[] = [];
+  const db = { query: async () => ({ rows: [] }), writeOne: async (sql: string) => { seen.push(sql); if (sql === REQUEST_LOG_SQL) throw new Error("function request_log(13 args) does not exist"); return { rows: [] }; } };
+  await logRequest(db as never, { route: "/health", method: "GET", status: 200, ms: 1, kind: "script", name: null, tool: null, client: "1.2.3.4", internal: false, app: "curl" });
+  assert.deepEqual(seen, [REQUEST_LOG_SQL, REQUEST_LOG_V1_SQL]);
+});
