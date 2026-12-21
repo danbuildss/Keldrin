@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { readFileSync } from "node:fs";
 import { openDb } from "../src/db/db.ts";
 import { handle } from "../src/api/server.ts";
 import { clientKind, routeTemplate } from "../src/api/usage.ts";
@@ -211,6 +212,7 @@ test("usage channels: stored per request and summarised as audiences, agent apps
     assert.equal(d.new_external_clients_approx, null, "logging started inside the window, so new cannot be told from old");
     assert.equal(d.external_clients_without_crawlers_approx, 1);
     assert.ok(d.channels_since);
+    assert.equal(d.weekly.weeks[0].active, 1, "the private summary carries the weekly block");
   } finally {
     if (prev === undefined) delete process.env.KELDRIN_ADMIN_TOKEN; else process.env.KELDRIN_ADMIN_TOKEN = prev;
     srv.close();
@@ -267,4 +269,57 @@ test("usage retention: finished days become permanent daily totals; all-time add
   } finally {
     await db.close();
   }
+});
+
+test("usage weekly: users who come back, by UTC week; crawlers left out; new only after logging began", async () => {
+  const db = await openDb();
+  try {
+    const add = (at: Date, kind: string, hash: string, app: string | null = null) => db.query("INSERT INTO api_requests (at, route, method, status, ms, client_kind, client_hash, internal, app) VALUES ($1, '/v1/assets', 'GET', 200, 5, $2, $3, false, $4)", [at.toISOString(), kind, hash.repeat(32).slice(0, 32), app]);
+    const monday = new Date((await db.query<{ w: string }>("SELECT date_trunc('week', now() AT TIME ZONE 'UTC')::date::text AS w")).rows[0].w + "T12:00:00Z");
+    const wk = (k: number) => new Date(monday.getTime() - k * 7 * 86_400_000);
+    // a: weeks -3, -2, -1 (regular last full week); b: weeks -2 and -1 (returning); c: only week -1 (new); e: a crawler
+    for (const k of [3, 2, 1]) await add(wk(k), "script", "a", "python");
+    for (const k of [2, 1]) await add(wk(k), "mcp", "b");
+    await add(wk(1), "browser", "c", "web-browser");
+    for (const k of [2, 1]) await add(wk(k), "script", "e", "crawler");
+    await add(monday, "script", "a", "python"); // this week, not finished
+    await db.query("INSERT INTO api_requests (at, route, method, status, ms, client_kind, client_hash, internal) VALUES ($1, '/health', 'GET', 200, 5, 'script', $2, true)", [wk(1).toISOString(), "f".repeat(32)]);
+    const r = (await db.query<{ u: any }>("SELECT usage_weekly(8) AS u")).rows[0].u;
+    const u = typeof r === "string" ? JSON.parse(r) : r;
+    assert.equal(u.weeks.length, 8);
+    assert.equal(u.weeks[0].in_progress, true);
+    assert.equal(u.weeks[0].active, 1);
+    const last = u.weeks[1];
+    assert.equal(last.in_progress, false);
+    assert.deepEqual([last.active, last.returning, last.regular, last.new], [3, 2, 1, 1], "a regular, b returning, c new; crawler e and the internal check left out");
+    assert.equal(last.full_history, false, "logging began 3 weeks ago, so the look-back is short");
+    assert.equal(u.weeks[2].new, 1, "b was new in week -2 (a was already seen)");
+    assert.equal(u.weeks[3].active, 1);
+    assert.equal(u.weeks[3].new, null, "logging began inside that week, so new cannot be told from old");
+    assert.equal(u.weeks[4].active, 0);
+    // more edge cases: a visit exactly 4 weeks back does not count; an address that used MCP is never a crawler;
+    // the week count is clamped
+    await add(wk(5), "script", "d", "python");
+    await add(wk(1), "script", "d", "python");
+    await add(wk(1), "script", "1", "crawler");
+    await add(wk(1), "script", "1", "crawler");
+    await add(wk(1), "mcp", "1");
+    const r2 = (await db.query<{ u: any }>("SELECT usage_weekly(8) AS u")).rows[0].u;
+    const u2 = typeof r2 === "string" ? JSON.parse(r2) : r2;
+    assert.deepEqual([u2.weeks[1].active, u2.weeks[1].returning], [5, 2], "d's visit 4 weeks earlier is outside the look-back; MCP user 1 counts, not as a crawler");
+    for (const [arg, len] of [[null, 8], [0, 1], [99, 26]] as const) {
+      const x = (await db.query<{ u: any }>("SELECT usage_weekly($1) AS u", [arg])).rows[0].u;
+      assert.equal((typeof x === "string" ? JSON.parse(x) : x).weeks.length, len);
+    }
+  } finally {
+    await db.close();
+  }
+});
+
+test("usage page shows the weekly block and the grants file lets only the reader call it", () => {
+  const h = readFileSync("public/usage.html", "utf8");
+  assert.ok(h.includes("Users who come back") && h.includes("d.weekly"));
+  const g = readFileSync("src/db/migrations/supabase/045_usage_weekly_grants.sql", "utf8");
+  assert.match(g, /SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC'/);
+  assert.match(g, /GRANT EXECUTE ON FUNCTION keldrin\.usage_weekly\(integer\) TO keldrin_reader/);
 });

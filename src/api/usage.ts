@@ -168,6 +168,17 @@ export async function usageAllTime(db: LogDb): Promise<Record<string, unknown> |
   }
 }
 
+/** Weekly returning users (usage_weekly in 039_usage_weekly.sql); null until the founder's SQL step has run. */
+export async function usageWeekly(db: LogDb, weeks = 8): Promise<Record<string, unknown> | null> {
+  try {
+    const r = await db.query<{ u: Record<string, unknown> }>("SELECT usage_weekly($1) AS u", [weeks]);
+    const u = r.rows[0]?.u;
+    return typeof u === "string" ? JSON.parse(u) : (u ?? null);
+  } catch {
+    return null;
+  }
+}
+
 /** Stock ID campaign counter: kind + identity label + hashed client; never the looked-up address. Never throws. */
 export async function stockIdEvent(db: LogDb, kind: string, label: string | null, client: string): Promise<void> {
   try {
