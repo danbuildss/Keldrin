@@ -65088,6 +65088,15 @@ async function usageAllTime(db2) {
     return null;
   }
 }
+async function usageWeekly(db2, weeks = 8) {
+  try {
+    const r = await db2.query("SELECT usage_weekly($1) AS u", [weeks]);
+    const u = r.rows[0]?.u;
+    return typeof u === "string" ? JSON.parse(u) : u ?? null;
+  } catch {
+    return null;
+  }
+}
 async function stockIdEvent(db2, kind, label, client) {
   try {
     const args = [kind, label && /^[a-z_]{1,40}$/.test(label) ? label : "", clientHash(client)];
@@ -72685,7 +72694,7 @@ async function handleRoute(db2, req, res) {
       if (!adminOk(req)) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const days = Math.min(90, Math.max(1, Number(url3.searchParams.get("days")) || 7));
       const u0 = await usageSummary(db2, days, true);
-      const u = u0 ? { ...u0, all_time: await usageAllTime(db2) } : null;
+      const u = u0 ? { ...u0, all_time: await usageAllTime(db2), weekly: await usageWeekly(db2, 8) } : null;
       return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } : err3("UNAVAILABLE", "usage log unavailable"), void 0, "no-store");
     }
     if (p === "/v1/internal/inbox") {
