@@ -20,7 +20,7 @@ import { assetCheck } from "./assetCheck.ts";
 import { campaignPng, cardPng, stockId } from "./stockid.ts";
 import { campaignCheck, recordReveal, signedByPartner } from "./campaignCheck.ts";
 import { stockIdEvent } from "./usage.ts";
-import { clientKind, clientName, logRequest, routeTemplate, usageSummary } from "./usage.ts";
+import { agentApp, clientKind, clientName, logRequest, mcpClientName, referrerHost, refTag, routeTemplate, usageSummary } from "./usage.ts";
 import { badAddress, isMcpGuess, lookupTicker, mcpWrongPath } from "./helpErrors.ts";
 import { submitContact, submitFeedback } from "./feedback.ts";
 import { overview, stats } from "./stats.ts";
@@ -229,6 +229,7 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
       route: routeTemplate(path, res.statusCode), method: req.method ?? "GET", status: res.statusCode, ms: Date.now() - started,
       kind: clientKind(req, path), name: clientName(req), tool: (req as unknown as { keldrinTool?: string }).keldrinTool ?? null,
       client: fwd || req.socket?.remoteAddress || "unknown", internal: internalOk(req.headers["x-keldrin-internal"]),
+      app: agentApp(req), mcpClient: (req as unknown as { keldrinMcpClient?: string | null }).keldrinMcpClient ?? null, ref: refTag(req), referrer: referrerHost(req),
     }).finally(() => end(...args));
     return res;
   };
@@ -331,6 +332,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       }
       const m = msg as { method?: unknown; params?: { name?: unknown } } | null;
       if (m && m.method === "tools/call" && typeof m.params?.name === "string" && /^[a-z_]{1,40}$/.test(m.params.name)) (req as unknown as { keldrinTool?: string }).keldrinTool = m.params.name;
+      (req as unknown as { keldrinMcpClient?: string | null }).keldrinMcpClient = mcpClientName(msg);
       const out = await handleMcp(db, msg, fwd || req.socket?.remoteAddress || "unknown");
       if (out.body === null) return send(res, 202, "", "text/plain", "no-store");
       // compact, single-line JSON: the stdio bridge (`npx keldrin mcp`) forwards it as one line, as MCP's stdio transport requires

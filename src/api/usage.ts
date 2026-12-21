@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 import type { PGlite } from "@electric-sql/pglite";
-import { REQUEST_LOG_SQL, STOCKID_EVENT_SQL } from "../db/pg.ts";
+import { REQUEST_LOG_SQL, REQUEST_LOG_V1_SQL, STOCKID_EVENT_SQL } from "../db/pg.ts";
 import { clientHash } from "./trial.ts";
 import { notFoundKind } from "./helpErrors.ts";
 
@@ -53,13 +53,92 @@ export function clientName(req: IncomingMessage): string | null {
   return /^[A-Za-z0-9._/-]{1,40}$/.test(v) ? v : null;
 }
 
+// Usage channels (migration 037, founder yes 2026-12-21): which app, which listing, which linking site. Each value is
+// a short label from a fixed shape; the User-Agent, the referrer path and the MCP message are never stored.
+/** Software family from the User-Agent, checked in order against a fixed list (first match wins). */
+const APPS: [RegExp, string][] = [
+  [/googlebot|bingbot|bingpreview|duckduckbot|yandexbot|baiduspider|applebot|gptbot|oai-searchbot|claudebot|claude-searchbot|perplexitybot|ccbot|bytespider|amazonbot|meta-externalagent|facebookexternalhit|twitterbot|slurp|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|\bcrawler\b|\bspider\b/i, "crawler"],
+  [/^keldrin-cli\//, "keldrin-cli"],
+  [/claude-code/i, "claude-code"],
+  [/claude/i, "claude"],
+  [/chatgpt|openai/i, "openai"],
+  [/cursor/i, "cursor"],
+  [/windsurf|codeium/i, "windsurf"],
+  [/\bcline\b/i, "cline"],
+  [/vscode|visual studio code/i, "vscode"],
+  [/goose/i, "goose"],
+  [/bankr/i, "bankr"],
+  [/n8n/i, "n8n"],
+  [/langchain|langgraph/i, "langchain"],
+  [/eliza/i, "eliza"],
+  [/x402/i, "x402-client"],
+  [/python|aiohttp|httpx|requests\//i, "python"],
+  [/\bnode\b|undici|axios|node-fetch|\bgot\b|deno|\bbun\//i, "javascript"],
+  [/curl|wget/i, "curl"],
+  [/go-http/i, "go"],
+  [/java|okhttp/i, "java"],
+  [/postman|insomnia/i, "api-tool"],
+  [/Mozilla\//, "web-browser"],
+];
+
+/** A label from an untrusted string: lowercase, other characters become "-", cut to `max`; null when nothing is left. */
+export function slugLabel(v: unknown, max: number, dots = true): string | null {
+  if (typeof v !== "string") return null;
+  // cut first (an untrusted string can be 64 KB), then trim separators with a loop rather than an anchored regex
+  let t = v.slice(0, max * 2).toLowerCase().replace(dots ? /[^a-z0-9._-]+/g : /[^a-z0-9-]+/g, "-");
+  const sep = (c: string) => c === "-" || c === ".";
+  let a = 0;
+  while (a < t.length && sep(t[a])) a++;
+  t = t.slice(a, a + max);
+  let b = t.length;
+  while (b > 0 && sep(t[b - 1])) b--;
+  t = t.slice(0, b);
+  return t ? t : null;
+}
+
+export function agentApp(req: IncomingMessage): string | null {
+  const ua = String(req.headers["user-agent"] ?? "");
+  if (!ua) return null;
+  for (const [re, name] of APPS) if (re.test(ua)) return name;
+  return "other";
+}
+
+/** The client name an MCP app announces in initialize (params.clientInfo.name), as a label. Self-declared. */
+export function mcpClientName(msg: unknown): string | null {
+  const m = msg as { method?: unknown; params?: { clientInfo?: { name?: unknown } } } | null;
+  return m && m.method === "initialize" ? slugLabel(m.params?.clientInfo?.name, 40) : null;
+}
+
+/** The ?ref= tag (or x-keldrin-ref header) that each listing's link carries, e.g. /mcp?ref=mcp-registry. */
+export function refTag(req: IncomingMessage): string | null {
+  let q: string | null = null;
+  try { q = new URL(req.url ?? "/", "http://localhost").searchParams.get("ref"); } catch { /* malformed URL */ }
+  return slugLabel(req.headers["x-keldrin-ref"] ?? q, 30, false);
+}
+
+/** Host of the page that linked to this request (never its path); keldrin's own sites are skipped. */
+export function referrerHost(req: IncomingMessage): string | null {
+  const from = String(req.headers["referer"] ?? req.headers["origin"] ?? "");
+  if (!from || SITES.test(from)) return null;
+  try {
+    const h = new URL(from).hostname.toLowerCase().replace(/^www\./, "");
+    if (/^\d+(\.\d+){3}$/.test(h)) return null; // an IP address could be the caller's own machine: never stored
+    if (/^keldrin[a-z0-9-]*\.vercel\.app$/.test(h)) return null; // keldrin's own preview deployments
+    return /^[a-z0-9.-]{1,80}$/.test(h) && h.includes(".") ? h : null;
+  } catch {
+    return null;
+  }
+}
+
 type LogDb = { query: PGlite["query"]; writeOne?: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 
 /** Append one row; never throws and never takes longer than `ms`. */
-export async function logRequest(db: LogDb, row: { route: string; method: string; status: number; ms: number; kind: string; name: string | null; tool: string | null; client: string; internal: boolean }, ms = 250): Promise<void> {
+export async function logRequest(db: LogDb, row: { route: string; method: string; status: number; ms: number; kind: string; name: string | null; tool: string | null; client: string; internal: boolean; app?: string | null; mcpClient?: string | null; ref?: string | null; referrer?: string | null }, ms = 250): Promise<void> {
   try {
     const args = [row.route, ["GET", "HEAD", "POST"].includes(row.method) ? row.method : "GET", row.status, Math.max(0, Math.round(row.ms)), row.kind, row.name ?? "", row.tool ?? "", clientHash(row.client), row.internal];
-    const write = db.writeOne ? db.writeOne(REQUEST_LOG_SQL, args) : db.query(REQUEST_LOG_SQL, args);
+    const run = (sql: string, a: unknown[]) => (db.writeOne ? db.writeOne(sql, a) : db.query(sql, a));
+    // the 13-argument writer needs migration 037; until the founder's SQL step has run, fall back to the old one
+    const write = run(REQUEST_LOG_SQL, [...args, row.app ?? "", row.mcpClient ?? "", row.ref ?? "", row.referrer ?? ""]).catch(() => run(REQUEST_LOG_V1_SQL, args));
     let t: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([write, new Promise((r) => (t = setTimeout(r, ms)))]).finally(() => clearTimeout(t));
   } catch {
