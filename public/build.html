@@ -65,7 +65,7 @@ code.h{font-family:var(--mono);font-size:13px;background:var(--tint);padding:2px
 .ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:22px}
 .idea{border:1px solid var(--line);padding:16px;background:#fff}
 .idea b{display:block;font-size:15px}.idea span{display:block;font-size:13px;color:#555;margin-top:4px;line-height:1.5}
-.idea i{display:block;font:500 11px/1 "JetBrains Mono",ui-monospace,monospace;color:#0000FF;font-style:normal;margin-bottom:8px}.idea.own{background:#0000FF;border-color:#0000FF}.idea.own b,.idea.own span,.idea.own i{color:#fff}
+.idea i{display:block;font:500 11px/1 "JetBrains Mono",ui-monospace,monospace;color:#0000FF;font-style:normal;margin-bottom:8px}.idea.own{background:#0000FF;border-color:#0000FF}.idea.own b,.idea.own li,.idea.own i{color:#fff}.idea ul{margin:8px 0 0;padding-left:16px}.idea li{font-size:13px;color:#555;line-height:1.5}.idea.own li::marker{color:#fff}
 .judge{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);margin-top:22px}
 .judge div{padding:16px;border-right:1px solid var(--line)}.judge div:last-child{border-right:0}
 .judge b{display:block;font-size:34px;font-weight:800;letter-spacing:-.04em;color:var(--blue)}.judge span{font-size:13px;color:#444}
@@ -135,14 +135,14 @@ multiplier        <span class="g">✓ 1.000537939</span>
   <div class="kick">What to build</div>
   <h2 class="sh" id="id">Seven ideas we'd love to see.</h2>
   <div class="ideas">
-    <div class="idea"><i>01</i><b>No-act-without-proof agents</b><span>Every proposed transaction passes an evidence-based policy check: asset identity, price freshness, liquidity and corporate actions. If a check fails, the agent pauses and explains why.</span></div>
-    <div class="idea"><i>02</i><b>Proof-carrying positions</b><span>Attach timestamped keldrin evidence to each decision: verification status, NAV, liquidity and corporate actions, so anyone can re-check later what the agent relied on.</span></div>
-    <div class="idea"><i>03</i><b>Programmable stock treasuries</b><span>Communities, protocols or agents put part of their revenue into tokenized stocks under rules they define, with an evidence trail for every allocation and ongoing monitoring.</span></div>
-    <div class="idea"><i>04</i><b>Corporate action intelligence</b><span>Model how upcoming dividends, splits and multiplier changes affect portfolios, collateral or vaults before they apply, then reconcile the actual onchain change afterwards.</span></div>
-    <div class="idea"><i>05</i><b>Verified asset launch infrastructure</b><span>Launchpad integrations that check the underlying stock first: registered or issued, available liquidity and verification evidence on every stock pair.</span></div>
-    <div class="idea"><i>06</i><b>Portfolio passports</b><span>Building on Stock ID: a portable, verifiable record of onchain participation, holdings and the evidence behind an agent-managed strategy. Not a credit score.</span></div>
-    <div class="idea"><i>07</i><b>Autonomous financial watchdogs</b><span>Independent agents that supervise other agents: spot stale reference prices and discrepancies, check the mandate was followed, and write an incident report with evidence.</span></div>
-    <div class="idea own"><i>08</i><b>Your own idea</b><span>New products and meaningful integrations into existing apps are both welcome.</span></div>
+    <div class="idea"><i>01</i><b>No-act-without-proof agents</b><ul><li>Check the facts before every trade</li><li>Pause and explain if a check fails</li></ul></div>
+    <div class="idea"><i>02</i><b>Proof-carrying positions</b><ul><li>Attach keldrin evidence to each decision</li><li>Re-check it any time later</li></ul></div>
+    <div class="idea"><i>03</i><b>Programmable stock treasuries</b><ul><li>Put revenue into tokenized stocks by rules</li><li>Evidence for every allocation</li></ul></div>
+    <div class="idea"><i>04</i><b>Corporate action intelligence</b><ul><li>Model dividends and splits before they apply</li><li>Reconcile the onchain change after</li></ul></div>
+    <div class="idea"><i>05</i><b>Verified asset launches</b><ul><li>Check the stock before a launch</li><li>Show liquidity and evidence per pair</li></ul></div>
+    <div class="idea"><i>06</i><b>Portfolio passports</b><ul><li>Build on Stock ID</li><li>A portable, verifiable record</li></ul></div>
+    <div class="idea"><i>07</i><b>Financial watchdogs</b><ul><li>Agents that supervise other agents</li><li>Flag stale prices, report with evidence</li></ul></div>
+    <div class="idea own"><i>08</i><b>Your own idea</b><ul><li>New products welcome</li><li>Integrations into existing apps too</li></ul></div>
   </div>
 </div></section>
 
