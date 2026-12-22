@@ -15,6 +15,7 @@ export const CONFIRMED_INTEGRATIONS: { name: string; since: string; evidence: st
   { name: "Metraxia", since: "2026-12-21", evidence: "Confirmed in writing by Metraxia to keldrin's founder on 2026-12-21; its agent runs keldrin's Asset Check before each tokenized-stock buy and keeps keldrin's result in its signed decision receipts. The Chainlink NAV round, value, time, feed and pool in its first receipt matched keldrin's records on 2026-12-21" },
   { name: "agentSTAQ", since: "2026-12-21", evidence: "Confirmed in writing by agentSTAQ to keldrin's founder (relayed 2026-12-21); agentSTAQ also said publicly on X that it plugged keldrin into its /dozen product" },
   { name: "ZEUS", since: "2026-12-21", evidence: "Confirmed in writing by ZEUS to keldrin's founder (relayed 2026-12-21)" },
+  { name: "Agent Launchpad", since: "2026-12-22", evidence: "Confirmed in writing by Agent Launchpad (agentlpad.xyz) to keldrin's founder on 2026-12-22 as live in production: Asset Check in its agent's launch preview for stock-paired launches, a stock card on token pages, and popular stock pairs from keldrin's /v1/pairs/overview" },
 ];
 import { DIRECT_PAY_TO, DIRECT_ROUTER, PAYOUT } from "../pipeline/payments.ts";
 import { usageSummary } from "./usage.ts";
