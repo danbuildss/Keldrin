@@ -63863,11 +63863,15 @@ var NO_RUN_HOURS = 8;
 var REPO_RUNS = "https://github.com/danbuildss/Keldrin/actions/runs/";
 var DETAIL_CUT = 200;
 var EXT = /^unexpectedly stale: [A-Za-z0-9.]{1,20} \(extended hours\)(, [A-Za-z0-9.]{1,20} \(extended hours\))*$/;
+var ONE_OVERDUE = String.raw`[A-Za-z0-9.]{1,15} [a-z_]{1,30} payable \d{4}-\d{2}-\d{2}`;
+var OVERDUE = new RegExp(`^${ONE_OVERDUE}(?:; ${ONE_OVERDUE})* not applied onchain$`);
 function failedKind(f) {
   if (f.detail.length >= DETAIL_CUT) return "system";
-  return f.name.toLowerCase() === "no nav feed unexpectedly stale" && EXT.test(f.detail) ? "data_flag" : "system";
+  if (f.name.toLowerCase() === "no nav feed unexpectedly stale" && EXT.test(f.detail)) return "data_flag";
+  if (f.name.toLowerCase() === "no corporate action overdue" && OVERDUE.test(f.detail)) return "data_flag";
+  return "system";
 }
-var METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A failed check is a data_flag (not a system failure) only when it is the NAV staleness check and every token it names is stale in US extended hours; summary.percent_system_passed counts runs whose only failures are data flags as passed, percent_all_passed does not. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
+var METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A failed check is a data_flag (not a system failure) only when it is the NAV staleness check and every token it names is stale in US extended hours, or the corporate-action check and every item it names is a dated action the issuer has not yet applied onchain (an issuer delay that keldrin reports); summary.percent_system_passed counts runs whose only failures are data flags as passed, percent_all_passed does not. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
 var iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 var hours = (a, b) => Number(((Date.parse(b) - Date.parse(a)) / 36e5).toFixed(1));
 function groupRuns(rows) {
@@ -72336,7 +72340,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /docs \u2014 human-readable developer documentation (HTML)
 - GET /agents \u2014 agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 13 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
 - GET /contact \u2014 contact and partnership form (HTML)
-- GET /v1/status/history \u2014 the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, data_flag, failing, no_recent_run). A data_flag is an official NAV updating late in US extended hours only; it never counts as passed in the strict score (summary.percent_all_passed), and summary.percent_system_passed shows the score without it
+- GET /v1/status/history \u2014 the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, data_flag, failing, no_recent_run). A data_flag is an official NAV updating late in US extended hours, or an issuer not yet applying a declared corporate action onchain (keldrin reports it; keldrin is not failing); it never counts as passed in the strict score (summary.percent_all_passed), and summary.percent_system_passed shows the score without it
 - GET /v1/issuance/events?kind=new_contract|first_supply|supply_to_zero&symbol=|contract=&since=ISO&limit=1..500 \u2014 when keldrin saw each tokenized stock appear on Coinbase's list, get its first supply onchain or go back to zero supply, newest first, with the block and detection time. Issuance is checked every 15 minutes (GET /health \u2192 freshness.issuance)
 - GET /v1/comparisons?state=open|ended|all&field=supply|multiplier|symbol|decimals|isin|nav|keldrin_issued|keldrin_multiplier&symbol=|contract=&days=1..90 \u2014 where Coinbase's list, the Base chain, Chainlink's verified NAV feeds and keldrin's own records disagree, checked every 15 minutes: each disagreement with every source's value, when it opened and ended, and whether it lasted over 60 minutes. Facts about the sources, not a statement that one is wrong
 - GET /status \u2014 the status history as a page (HTML; data from /v1/status/history)

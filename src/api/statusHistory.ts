@@ -23,15 +23,21 @@ export type Run = { run_id: string; checked_at: string; all_passed: boolean; sys
 // detail, is a system failure. Narrow on purpose: an unknown wording fails closed to "system".
 const DETAIL_CUT = 200;
 const EXT = /^unexpectedly stale: [A-Za-z0-9.]{1,20} \(extended hours\)(, [A-Za-z0-9.]{1,20} \(extended hours\))*$/;
+const ONE_OVERDUE = String.raw`[A-Za-z0-9.]{1,15} [a-z_]{1,30} payable \d{4}-\d{2}-\d{2}`;
+const OVERDUE = new RegExp(`^${ONE_OVERDUE}(?:; ${ONE_OVERDUE})* not applied onchain$`);
 export function failedKind(f: { name: string; detail: string }): Failed["kind"] {
   // status-check.mjs cuts every detail to 200 characters: a cut detail may have lost a main-session token or keldrin's
   // own reasons after the last "(extended hours)", so it can never be a data flag (independent review, 18 Dec)
   if (f.detail.length >= DETAIL_CUT) return "system";
-  return f.name.toLowerCase() === "no nav feed unexpectedly stale" && EXT.test(f.detail) ? "data_flag" : "system";
+  if (f.name.toLowerCase() === "no nav feed unexpectedly stale" && EXT.test(f.detail)) return "data_flag";
+  // An issuer that has not yet applied a declared corporate action onchain is an issuer delay, not keldrin failing:
+  // keldrin is reporting it (Asset Check says corporate_action_overdue). Strict match: any other text fails closed.
+  if (f.name.toLowerCase() === "no corporate action overdue" && OVERDUE.test(f.detail)) return "data_flag";
+  return "system";
 }
 type Out = { status: number; body: unknown };
 
-const METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A failed check is a data_flag (not a system failure) only when it is the NAV staleness check and every token it names is stale in US extended hours; summary.percent_system_passed counts runs whose only failures are data flags as passed, percent_all_passed does not. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
+const METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A failed check is a data_flag (not a system failure) only when it is the NAV staleness check and every token it names is stale in US extended hours, or the corporate-action check and every item it names is a dated action the issuer has not yet applied onchain (an issuer delay that keldrin reports); summary.percent_system_passed counts runs whose only failures are data flags as passed, percent_all_passed does not. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
 const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 const hours = (a: string, b: string) => Number(((Date.parse(b) - Date.parse(a)) / 3_600_000).toFixed(1));
 

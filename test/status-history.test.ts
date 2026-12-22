@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { openDb } from "../src/db/db.ts";
 import { serve } from "../src/api/server.ts";
+import { RUN_STORED } from "../src/ops/statusRecord.ts";
 import { statusHistory, groupRuns, findGaps, failedKind, NO_RUN_HOURS } from "../src/api/statusHistory.ts";
 import { judge, STATUS_MAX_HOURS, ROBOT_MAX_HOURS } from "../scripts/watchdog.mjs";
 
@@ -133,6 +134,26 @@ test("watchdog: fails when the status checks or the robot stop, passes when both
   assert.match(wf, /schedule:/);
   assert.doesNotMatch(wf, /secrets\./, "no secrets");
   assert.match(wf, /node scripts\/watchdog\.mjs/);
+});
+
+// Founder-approved 2026-12-22: an issuer not yet applying a declared corporate action is a data flag, not keldrin failing
+test("failedKind: an issuer-delayed corporate action is a data flag; anything else on that check fails closed", () => {
+  const n = "no corporate action overdue";
+  assert.equal(failedKind({ name: n, detail: "NEMc dividend payable 2026-12-21 not applied onchain" }), "data_flag");
+  assert.equal(failedKind({ name: n, detail: "NEMc dividend payable 2026-12-21; MRVLc stock_split payable 2026-10-29 not applied onchain" }), "data_flag");
+  assert.equal(failedKind({ name: n, detail: "NEMc dividend payable null not applied onchain" }), "system", "undated fails closed");
+  assert.equal(failedKind({ name: n, detail: "HTTP 500 from /v1/events" }), "system", "a fetch error is keldrin's problem");
+  assert.equal(failedKind({ name: n, detail: "NEMc dividend payable 2026-12-21 not applied onchain; extra" }), "system");
+  assert.equal(failedKind({ name: n, detail: "" }), "system");
+  assert.equal(failedKind({ name: n, detail: "NEMc dividend payable 2026-12-21 not applied onchain (+3 more)" }), "system", "hidden items may be undated: fail closed");
+  assert.equal(failedKind({ name: "corporate-action timing adds up", detail: "NEMc dividend payable 2026-12-21 not applied onchain" }), "system", "only that check");
+  const runs = groupRuns([
+    { run_id: "gh-1-1", t: "2026-12-21T23:21:00Z", name: "website", ok: true, detail: "200", value: null },
+    { run_id: "gh-1-1", t: "2026-12-21T23:21:00Z", name: n, ok: false, detail: "NEMc dividend payable 2026-12-21 not applied onchain", value: null },
+    { run_id: "gh-1-1", t: "2026-12-21T23:21:01Z", name: RUN_STORED, ok: true, detail: "", value: "2" },
+  ] as never).runs;
+  assert.equal(runs[0].all_passed, false, "never hidden: the strict score still counts it");
+  assert.equal(runs[0].system_passed, true);
 });
 
 // Status wording plan (founder-approved 2026-12-18): extended-hours NAV staleness alone is a data flag, never hidden
