@@ -132,8 +132,11 @@ await check("corporate-action timing adds up", async () => {
 await check("no corporate action overdue", async () => {
   if (events.err) throw events.err;
   const cut = new Date(Date.now() - OVERDUE_GRACE_DAYS * 864e5).toISOString().slice(0, 10);
-  const overdue = events.data.filter((e) => !e.adjusted_at && (e.status === "late" || (e.payable_date && e.payable_date < cut)));
-  must(!overdue.length, overdue.slice(0, 5).map((e) => `${e.ticker} ${e.event_type} payable ${e.payable_date}`).join("; ") + " not applied onchain");
+  // Overdue only after the payable (or expected) date + OVERDUE_GRACE_DAYS, so a same-day evening run does not flag an
+  // action the issuer applies that night (NEMc, 21 Dec). An undated "late" event still counts (fail closed).
+  const due = (e) => e.payable_date ?? e.expected_adjustment_date ?? null;
+  const overdue = events.data.filter((e) => !e.adjusted_at && (due(e) ? due(e) < cut : e.status === "late"));
+  must(!overdue.length, overdue.slice(0, 5).map((e) => `${e.ticker} ${e.event_type} payable ${due(e)}`).join("; ") + " not applied onchain" + (overdue.length > 5 ? ` (+${overdue.length - 5} more)` : ""));
   return `${events.data.filter((e) => !e.adjusted_at).length} upcoming, none past payable date + ${OVERDUE_GRACE_DAYS} day`;
 });
 await check("no NAV feed unexpectedly stale", async () => {

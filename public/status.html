@@ -83,17 +83,23 @@ async function load() {
   }
   const d = r.body.data;
   let [label, color] = STATE[d.state] ?? [d.state, "var(--mute)"];
-  if (d.state === "data_flag") { const n = d.last_run.failed.reduce((k, f) => k + (String(f.detail).match(/\(extended hours\)/g) ?? []).length, 0) || 1; label = `Working · ${n} data flag${n === 1 ? "" : "s"}`; }
+  const isNav = (f) => /stale/i.test(f.name), isCa = (f) => /corporate action/i.test(f.name);
+  if (d.state === "data_flag") { const n = d.last_run.failed.reduce((k, f) => k + (isCa(f) ? String(f.detail).split("; ").length : (String(f.detail).match(/\(extended hours\)/g) ?? []).length), 0) || 1; label = `Working · ${n} data flag${n === 1 ? "" : "s"}`; }
   $("#state").textContent = label; $("#state").style.color = color;
   $("#asof").textContent = `read ${utc(d.as_of)} UTC`;
   if (d.last_run) $("#stateNote").innerHTML = `Last run ${esc(utc(d.last_run.checked_at))} UTC (${esc(ago(d.last_run.checked_at))}), ${esc(d.last_run.checks)} checks${d.last_run.failed.length ? `, failed: ${d.last_run.failed.map((f) => esc(f.name)).join(", ")}` : ", all passed"}.`;
   else $("#stateNote").textContent = d.reason ?? "";
-  if (d.state === "data_flag") $("#stateNote").innerHTML += ` <br>A data flag is not keldrin failing: official Chainlink NAV updates are later than their usual extended-hours rhythm (${d.last_run.failed.map((f) => esc(f.detail.replace(/^unexpectedly stale: /, "").replace(/ \(extended hours\)/g, ""))).join(", ")}), and keldrin marks it stale. Every other check passed.`;
+  if (d.state === "data_flag") {
+    const nav = d.last_run.failed.filter(isNav), ca = d.last_run.failed.filter(isCa), why = [];
+    if (nav.length) why.push(`official Chainlink NAV updates are later than their usual extended-hours rhythm (${nav.map((f) => esc(f.detail.replace(/^unexpectedly stale: /, "").replace(/ \(extended hours\)/g, ""))).join(", ")}), and keldrin marks it stale`);
+    if (ca.length) why.push(`the issuer has not yet applied a declared corporate action onchain (${ca.map((f) => esc(f.detail.replace(/ not applied onchain$/, ""))).join("; ")}), and keldrin flags it in Asset Check`);
+    $("#stateNote").innerHTML += ` <br>A data flag is not keldrin failing: ${why.join("; ")}. Every other check passed.`;
+  }
   const runs = [...(d.runs ?? [])].reverse();
   const gapAfter = new Set((d.gaps ?? []).filter((g) => g.to).map((g) => g.from));
   $("#strip").innerHTML = runs.map((x) => `<a href="${esc(safeUrl(x.log_url) ?? "#")}" class="${x.all_passed ? "" : x.system_passed ? "flag" : "fail"}" title="${esc(utc(x.checked_at))} UTC · ${x.all_passed ? "all passed" : esc(x.failed.map((f) => f.name).join(", "))}" target="_blank" rel="noopener"></a>${gapAfter.has(x.checked_at) ? `<span class="gap" title="no run for more than 8 hours"></span>` : ""}`).join("");
   const s = d.summary;
-  if (s?.runs) $("#summary").textContent = `${s.runs_all_passed} of ${s.runs} runs passed every check (${s.percent_all_passed}%) between ${utc(s.first_run)} and ${utc(s.last_run)} UTC.${typeof s.percent_system_passed === "number" && s.runs_system_passed !== s.runs_all_passed ? ` Counting extended-hours NAV data flags as flags, not failures: system checks passed in ${s.runs_system_passed} of ${s.runs} runs (${s.percent_system_passed}%).` : ""}${d.partial_runs ? ` ${d.partial_runs} run(s) were only partly stored and are not counted.` : ""}`;
+  if (s?.runs) $("#summary").textContent = `${s.runs_all_passed} of ${s.runs} runs passed every check (${s.percent_all_passed}%) between ${utc(s.first_run)} and ${utc(s.last_run)} UTC.${typeof s.percent_system_passed === "number" && s.runs_system_passed !== s.runs_all_passed ? ` Counting data flags (late extended-hours NAV, issuer-delayed corporate actions) as flags, not failures: system checks passed in ${s.runs_system_passed} of ${s.runs} runs (${s.percent_system_passed}%).` : ""}${d.partial_runs ? ` ${d.partial_runs} run(s) were only partly stored and are not counted.` : ""}`;
   // back-to-back runs that failed in exactly the same way are one row: newest and oldest run, how many runs
   const groups = [];
   for (const x of d.runs ?? []) {
