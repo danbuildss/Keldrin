@@ -9,6 +9,9 @@
 const SITE = process.env.KELDRIN_SITE || "https://usekeldrin.co";
 const BANKR = "https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91";
 const TERMS = { x402Version: 2, scheme: "exact", network: "eip155:8453", amount: "50000", asset: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", payTo: "0x8aee621035d93deb3c0c1177fac252dc2dd501a0" };
+// Longest payment window accepted on the Bankr-hosted paid routes (the payer's authorization lifetime). Bankr's terms changed from 60 s to
+// 120 s (first seen in the 2026-12-22 23:00 UTC run); 300 s is the x402 reference default and must match public/skill.md (drift test).
+const MAX_PAYMENT_WINDOW_S = 300;
 const MAX_RUN_AGE_H = 30; // the research run is once a day (cron-job.org, ~21:23 UTC, ~25 min) plus room for one late start
 const MAX_5XX_SHARE = 0.005; // external server errors over external requests, in the usage window /v1/stats reports
 const OVERDUE_GRACE_DAYS = 1; // the robot runs once a day (~21:23 UTC); an action applied on its payable date is seen that night
@@ -83,7 +86,7 @@ for (const [name, url] of [["paid snapshot terms", `${BANKR}/keldrin-snapshot`],
     must(req.x402Version === TERMS.x402Version, `x402Version ${req.x402Version}`);
     for (const k of ["scheme", "network", "amount"]) must(String(a[k]) === TERMS[k], `${k} ${a[k]}`);
     for (const k of ["asset", "payTo"]) must(String(a[k]).toLowerCase() === TERMS[k], `${k} ${a[k]}`);
-    must(Number(a.maxTimeoutSeconds) > 0 && Number(a.maxTimeoutSeconds) <= 60, `maxTimeoutSeconds ${a.maxTimeoutSeconds}`);
+    must(Number(a.maxTimeoutSeconds) > 0 && Number(a.maxTimeoutSeconds) <= MAX_PAYMENT_WINDOW_S, `maxTimeoutSeconds ${a.maxTimeoutSeconds} (over ${MAX_PAYMENT_WINDOW_S})`);
     return `402 · $0.05 USDC · payTo Bankr router`;
   });
 }
