@@ -65128,6 +65128,8 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
        FROM weekly_reports w LEFT JOIN report_publications p ON p.report_id = w.report_id LEFT JOIN report_previews v ON v.report_id = w.report_id
       ORDER BY w.report_id DESC LIMIT ${EDITIONS}`
   )).rows);
+  const sk = await part(async () => new Map((await db2.query(`SELECT report_id, ${ts("skipped_at")} AS skipped_at FROM report_skips`)).rows.map((r) => [r.report_id, r.skipped_at])));
+  const skipped = sk.ok ? sk.v : /* @__PURE__ */ new Map();
   const st = await part(async () => statusHistory(db2, now));
   const cs = await part(async () => {
     const r = (await db2.query("SELECT stockid_campaign_summary() AS s")).rows[0]?.s;
@@ -65149,6 +65151,7 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
         options = [];
       }
     }
+    const skipped_at = r.published_at === null ? skipped.get(r.report_id) ?? null : null;
     return {
       report_id: r.report_id,
       period_start: r.period_start,
@@ -65156,16 +65159,19 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
       generated_at: r.generated_at,
       published: r.published_at !== null,
       published_at: r.published_at,
+      skipped: skipped_at !== null,
+      skipped_at,
       title: r.title ?? null,
       title_options: options,
       preview_path: r.published_at === null && r.token ? `/research/preview/${r.token}` : null,
       public_path: r.published_at !== null ? `/research/${r.report_id}` : null,
-      approve_with: r.published_at === null ? `publish edition ${r.report_id}` : null
+      approve_with: r.published_at === null ? `publish edition ${r.report_id}` : null,
+      skip_with: r.published_at === null && skipped_at === null ? `skip edition ${r.report_id}` : null
     };
   }) : null;
   const sd2 = st.ok && st.v.status === 200 ? st.v.body.data : null;
   const status = sd2 ? { state: sd2.state, last_run: sd2.last_run?.checked_at ?? null, last_run_age_hours: sd2.last_run_age_hours ?? null, failed: sd2.last_run?.failed ?? [], log_url: sd2.last_run?.log_url ?? null, percent_all_passed_30d: sd2.summary?.percent_all_passed ?? null } : null;
-  const waiting = editions ? editions.filter((e2) => !e2.published) : [];
+  const waiting = editions ? editions.filter((e2) => !e2.published && !e2.skipped) : [];
   return {
     status: 200,
     body: {

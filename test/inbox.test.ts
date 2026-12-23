@@ -121,3 +121,43 @@ test("inbox: a malformed stored payload never blanks the inbox; the key is not k
   }
   for (const f of ["public/admin.html", "public/usage.html"]) assert.ok(!readFileSync(f, "utf8").includes("localStorage"), `${f}: key in sessionStorage only`);
 });
+
+test("inbox: a skipped draft leaves 'Waiting for you' but stays listed as skipped; publishing wins over a skip", async () => {
+  const db = await openDb();
+  try {
+    await seed(db);
+    let d = (await inbox(db)).body as any;
+    assert.equal(d.data.waiting[0].skip_with, "skip edition 2026-12-13");
+    const before = d.data.waiting_count;
+    await db.query("INSERT INTO report_skips (report_id, approval) VALUES ('2026-12-13', 'Founder: test skip')");
+    d = ((await inbox(db)).body as any).data;
+    assert.deepEqual(d.waiting, [], "a skipped draft is no longer waiting");
+    assert.equal(d.waiting_count, before - 1, "the count drops the skipped draft");
+    const e = d.editions.find((x: any) => x.report_id === "2026-12-13");
+    assert.equal(e.skipped, true);
+    assert.equal(e.published, false);
+    assert.equal(e.skip_with, null);
+    assert.ok(e.skipped_at);
+    await db.query("INSERT INTO report_skips (report_id, approval) VALUES ('2026-12-06', 'Founder: skip a published one')");
+    const again = ((await inbox(db)).body as any).data.editions.find((x: any) => x.report_id === "2026-12-06");
+    assert.equal(again.published, true);
+    assert.equal(again.skipped, false, "a published edition is never shown as skipped");
+  } finally {
+    await db.close();
+  }
+});
+
+test("inbox: without the report_skips table (database step not run yet) every edition still shows", async () => {
+  const db = await openDb();
+  try {
+    await seed(db);
+    await db.query("DROP TABLE report_skips");
+    const d = ((await inbox(db)).body as any).data;
+    assert.deepEqual(d.waiting.map((e: any) => e.report_id), ["2026-12-13"]);
+    assert.equal(d.waiting[0].skipped, false);
+    assert.equal(d.waiting[0].skip_with, "skip edition 2026-12-13");
+    assert.equal(d.editions_reason, null);
+  } finally {
+    await db.close();
+  }
+});
