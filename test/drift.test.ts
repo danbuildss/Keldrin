@@ -101,3 +101,14 @@ test("the OpenAPI /mcp description names exactly the MCP server's tools (directo
   const d = openapi.paths["/mcp"].post.description as string;
   assert.ok(d.includes(`${TOOLS.length} read-only tools: ${TOOLS.map((t) => t.name).join(", ")}.`), d);
 });
+
+test("payment window: skill.md and the status check accept the same maximum, and it covers Bankr's current 120 s", () => {
+  const m = read("scripts/status-check.mjs").match(/const MAX_PAYMENT_WINDOW_S = (\d+);/);
+  assert.ok(m, "status-check.mjs must define MAX_PAYMENT_WINDOW_S");
+  const max = Number(m[1]);
+  assert.ok(max >= 120 && max <= 300, `window ${max} must cover Bankr's 120 s and stay short (<= 300 s)`);
+  const row = skill.match(/\| `maxTimeoutSeconds` \| `(\d+)` or less/);
+  assert.ok(row, "skill.md must state the maxTimeoutSeconds bound");
+  assert.equal(Number(row[1]), max, "skill.md and the status check must agree on the payment window");
+  assert.ok(!/`maxTimeoutSeconds` \| `60` or less/.test(skill), "the old 60 s rule would make agents refuse Bankr's 120 s terms");
+});
