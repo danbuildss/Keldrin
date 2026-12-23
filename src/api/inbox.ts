@@ -31,6 +31,9 @@ export async function inbox(db: PGlite, now = new Date()): Promise<{ status: num
             w.payload, p.title, ${ts("p.published_at")} AS published_at, v.token
        FROM weekly_reports w LEFT JOIN report_publications p ON p.report_id = w.report_id LEFT JOIN report_previews v ON v.report_id = w.report_id
       ORDER BY w.report_id DESC LIMIT ${EDITIONS}`)).rows);
+  // skipped drafts (founder 2026-12-23): read apart, so a database without the table yet still shows every edition
+  const sk = await part(async () => new Map((await db.query<J>(`SELECT report_id, ${ts("skipped_at")} AS skipped_at FROM report_skips`)).rows.map((r: J) => [r.report_id, r.skipped_at])));
+  const skipped = sk.ok ? sk.v : new Map();
   const st = await part(async () => statusHistory(db, now));
   const cs = await part(async () => {
     const r = (await db.query<{ s: J }>("SELECT stockid_campaign_summary() AS s")).rows[0]?.s;
@@ -49,18 +52,20 @@ export async function inbox(db: PGlite, now = new Date()): Promise<{ status: num
     if (r.published_at === null) {
       try { options = hookTitles((typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload) ?? {}); } catch { options = []; } // one bad payload never blanks the inbox
     }
+    const skipped_at = r.published_at === null ? (skipped.get(r.report_id) ?? null) : null; // publishing wins over a skip
     return {
       report_id: r.report_id, period_start: r.period_start, period_end: r.period_end, generated_at: r.generated_at,
-      published: r.published_at !== null, published_at: r.published_at, title: r.title ?? null,
+      published: r.published_at !== null, published_at: r.published_at, skipped: skipped_at !== null, skipped_at, title: r.title ?? null,
       title_options: options,
       preview_path: r.published_at === null && r.token ? `/research/preview/${r.token}` : null,
       public_path: r.published_at !== null ? `/research/${r.report_id}` : null,
       approve_with: r.published_at === null ? `publish edition ${r.report_id}` : null,
+      skip_with: r.published_at === null && skipped_at === null ? `skip edition ${r.report_id}` : null,
     };
   }) : null;
   const sd = st.ok && st.v.status === 200 ? (st.v.body as J).data : null;
   const status = sd ? { state: sd.state, last_run: sd.last_run?.checked_at ?? null, last_run_age_hours: sd.last_run_age_hours ?? null, failed: sd.last_run?.failed ?? [], log_url: sd.last_run?.log_url ?? null, percent_all_passed_30d: sd.summary?.percent_all_passed ?? null } : null;
-  const waiting = editions ? editions.filter((e: J) => !e.published) : [];
+  const waiting = editions ? editions.filter((e: J) => !e.published && !e.skipped) : [];
   return {
     status: 200,
     body: {
