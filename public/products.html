@@ -86,11 +86,12 @@ curl "BASE/v1/events?symbol=NVDA"</code></pre></section>
 <p class="q">Is this token what it claims to be, before I act on it?</p>
 <p>Asset Check: every documented check on one token in one call, each with a result, reason and evidence. Never a statement that a trade is safe.</p>
 <div class="meta"><span class="tag free">Free</span><span class="tag">REST · MCP</span></div>
-<a class="try" href="/playground?endpoint=check&amp;token=NVDAc">Try it in the playground →</a> · <a class="try" href="/verification">How we verify →</a></div>
+<a class="try" href="/playground?endpoint=check&amp;token=NVDAc">Try it in the playground →</a> · <a class="try" href="/verification">How we verify →</a> · <a class="try" href="/investigations">Report what looks wrong →</a></div>
 <ul>
 <li><code>GET /v1/assets/NVDA/check</code><small>Asset Check: every documented check, with evidence</small></li>
 <li><code>GET /v1/assets/NVDA</code><small>One token's identity record</small></li>
 <li><code>GET /health</code><small>Service status, last research run, verified counts</small></li>
+<li><code>GET /v1/investigations</code><small>Investigations: reports of what looks wrong, reviewed by keldrin, with a public timeline</small></li>
 <li>MCP: <code>check_asset</code></li>
 </ul></div></section>
 

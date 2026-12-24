@@ -69,6 +69,16 @@ await check("agent guide", async () => {
   must(r.status === 200 && r.text.includes("50000") && r.text.toLowerCase().includes(TERMS.payTo), `HTTP ${r.status}`);
   return "200";
 });
+// keldrin Investigations (2026-12-24): the public queue answers, its counts add up, and it serves only approved reports
+await check("investigations", async () => {
+  const d = await json("/v1/investigations?limit=200");
+  const c = d.meta?.counts_by_status ?? {};
+  must(Object.keys(c).length === 7, `statuses ${Object.keys(c).join(",")}`);
+  const sum = Object.values(c).reduce((x, y) => x + Number(y), 0);
+  must(sum === d.meta.total, `counts ${sum} != total ${d.meta.total}`);
+  must(d.data.every((i) => i.public === true && !["submitted", "rejected"].includes(i.status)), "a private or rejected report is listed publicly");
+  return `${d.meta.total} total, ${c.submitted} waiting`;
+});
 await check("market context (live chain read)", async () => {
   const r = await get(SITE + "/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C/market-context");
   must(r.status === 200, `HTTP ${r.status}`);

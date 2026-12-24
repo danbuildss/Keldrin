@@ -65129,7 +65129,7 @@ function failedKind(f) {
   if (f.name.toLowerCase() === "no corporate action overdue" && OVERDUE.test(f.detail)) return "data_flag";
   return "system";
 }
-var METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A failed check is a data_flag (not a system failure) only when it is the NAV staleness check and every token it names is stale in US extended hours, or the corporate-action check and every item it names is a dated action the issuer has not yet applied onchain (an issuer delay that keldrin reports); summary.percent_system_passed counts runs whose only failures are data flags as passed, percent_all_passed does not. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
+var METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, Investigations queue, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A failed check is a data_flag (not a system failure) only when it is the NAV staleness check and every token it names is stale in US extended hours, or the corporate-action check and every item it names is a dated action the issuer has not yet applied onchain (an issuer delay that keldrin reports); summary.percent_system_passed counts runs whose only failures are data flags as passed, percent_all_passed does not. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
 var iso2 = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 var hours = (a, b) => Number(((Date.parse(b) - Date.parse(a)) / 36e5).toFixed(1));
 function groupRuns(rows) {
@@ -65374,6 +65374,8 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
   )).rows);
   const sk = await part(async () => new Map((await db2.query(`SELECT report_id, ${ts2("skipped_at")} AS skipped_at FROM report_skips`)).rows.map((r) => [r.report_id, r.skipped_at])));
   const skipped = sk.ok ? sk.v : /* @__PURE__ */ new Map();
+  const iv = await part(async () => Number((await db2.query("SELECT count(*)::int AS n FROM investigations i WHERE (SELECT status FROM investigation_events e WHERE e.investigation_id = i.id AND e.status IS NOT NULL ORDER BY e.id DESC LIMIT 1) = 'submitted'")).rows[0]?.n ?? 0));
+  const investigationsWaiting = iv.ok ? iv.v : 0;
   const st = await part(async () => statusHistory(db2, now));
   const cs = await part(async () => {
     const r = (await db2.query("SELECT stockid_campaign_summary() AS s")).rows[0]?.s;
@@ -65420,7 +65422,8 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
     status: 200,
     body: {
       data: {
-        waiting_count: waiting.length + (status && status.state !== "all_passed" ? 1 : 0),
+        waiting_count: waiting.length + (status && status.state !== "all_passed" ? 1 : 0) + (investigationsWaiting > 0 ? 1 : 0),
+        investigations_waiting: investigationsWaiting,
         waiting,
         editions,
         editions_reason: eds.ok ? null : eds.reason,

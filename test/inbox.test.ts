@@ -162,3 +162,22 @@ test("inbox: without the report_skips table (database step not run yet) every ed
     await db.close();
   }
 });
+
+test("inbox: new Investigations reports waiting for review raise the count and show as one card", async () => {
+  const db = await openDb();
+  try {
+    await seed(db);
+    const before = ((await inbox(db)).body as any).data;
+    assert.equal(before.investigations_waiting, 0);
+    await db.query("SELECT investigation_submit('missing_stock', '', 'PLTRc', 'Palantir seems to be missing from the list.', '', '', '', false, 'missing_stock:ticker:PLTRC', '0123456789abcdef', $1)", ["a".repeat(32)]);
+    await db.query("SELECT investigation_submit('nav_dex_gap', '', 'TSLAc', 'TSLAc DEX price far above its NAV this morning.', '', '', '', false, 'nav_dex_gap:ticker:TSLAC', '0123456789abcdee', $1)", ["b".repeat(32)]);
+    const after = ((await inbox(db)).body as any).data;
+    assert.equal(after.investigations_waiting, 2);
+    assert.equal(after.waiting_count, before.waiting_count + 1, "one card for all waiting reports");
+    await db.query("SELECT investigation_moderate('KI-0001', 'status', 'under_review', '', 'ok', '')");
+    assert.equal(((await inbox(db)).body as any).data.investigations_waiting, 1);
+    assert.match(readFileSync("public/admin.html", "utf8"), /new report\$\{ivN === 1 \? "" : "s"\} to review/);
+  } finally {
+    await db.close();
+  }
+});

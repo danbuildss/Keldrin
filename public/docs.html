@@ -51,7 +51,7 @@
 <b>Start</b><a href="#intro">Introduction</a><a href="#start60">First request in 60 s</a><a href="#quickstart">Quickstart</a><a href="/agents">Agent integration guide</a><a href="#coverage">Data and coverage</a>
 <b>Interfaces</b><a href="#api">REST API reference</a><a href="#examples">Requests and responses</a><a href="#mcp">MCP server</a><a href="#cli">CLI</a><a href="#skill">Agent skill</a>
 <b>Data</b><a href="#asset-check">Asset Check</a><a href="#nav">Historical NAV</a><a href="#actions">Corporate actions</a><a href="#context">Market context</a><a href="#dex">DEX pricing and liquidity</a><a href="#earnings">Earnings releases</a><a href="#adoption">Onchain adoption</a>
-<b>Trust</b><a href="#research">Weekly research dataset</a><a href="#verification">Verification</a><a href="#freshness">Freshness and sessions</a><a href="#errors">Errors and unknown states</a><a href="#versioning">Versioning and changes</a>
+<b>Trust</b><a href="#research">Weekly research dataset</a><a href="#investigations">Investigations</a><a href="#verification">Verification</a><a href="#freshness">Freshness and sessions</a><a href="#errors">Errors and unknown states</a><a href="#versioning">Versioning and changes</a>
 <b>Using it</b><a href="#x402">x402 payments</a><a href="#limits">Pricing and rate limits</a><a href="#usage">Usage records</a><a href="#limitations">Known limitations</a><a href="#support">Support and contact</a>
 </aside>
 <article>
@@ -214,6 +214,14 @@ npx -y keldrin mcp</code></pre>
 curl BASE/research/latest.md
 curl BASE/research/index.json</code></pre>
 
+<h2 id="investigations">Investigations</h2>
+<p>Anyone can ask keldrin to look into a tokenized stock or a data issue at <a href="/investigations">/investigations</a> and follow it by its ID (<code>KI-0001</code>). A report is a question, not a fact: keldrin's own checks establish the facts, and a report never changes a record by itself. Reports stay private until reviewed; then the status and timeline are public. Links are shown as checked only when they point to a primary source (sec.gov, basescan.org, coinbase.com, chain.link, usekeldrin.co).</p>
+<pre data-copy><code>curl BASE/v1/investigations
+curl BASE/v1/investigations/KI-0001
+curl -X POST BASE/v1/investigations -H 'content-type: application/json' \
+  -d '{"category":"missing_corporate_action","asset":"NVDAc","description":"What looks wrong, where and when."}'</code></pre>
+<p>Statuses: <code>submitted</code> (private), <code>under_review</code>, <code>investigating</code>, <code>awaiting_evidence</code>, <code>resolved</code>, <code>unable_to_verify</code>, <code>rejected</code>. No email, wallet or IP address is stored.</p>
+
 <h2 id="verification">Verification methodology</h2>
 <ul>
 <li><b>Two code paths.</b> The research robot indexes; a separate verifier, with its own code, its own database login (it can only add reviews), re-derives each fact. Pool and NAV checks and receipt spot checks use a different data provider (Base's public RPC); large log recounts use the robot's provider with independent decoding. Only CONFIRMED facts are served.</li>
@@ -326,6 +334,8 @@ const EPS = [
   ["/v1/adoption/leaderboard", "Stocks ranked by builder activity in the last 7 days (sort=all for all time)"],
   ["/v1/overview", "Every verified stock's NAV, freshness, DEX price and next corporate action (cached)"],
   ["/v1/snapshot, /v1/report?token=", "One-call answers: 3 free a day, then $0.05 via x402 (/api/snapshot, /api/report)"],
+  ["/v1/investigations, /v1/investigations/{id}", "keldrin Investigations: community reports reviewed by keldrin, with status and a public timeline (approved ones only)"],
+  ["POST /v1/investigations", "Report a tokenized stock or a data issue; private until reviewed; 3 a day"],
   ["/v1/stats, /health", "Transparency counts and the last research run"],
   ["POST /mcp", "Remote MCP server (JSON-RPC)"],
 ];
