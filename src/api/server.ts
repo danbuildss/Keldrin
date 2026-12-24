@@ -18,7 +18,7 @@ import { marketNow } from "../lib/marketSession.ts";
 import { liveDex, rpcAt } from "./dex.ts";
 import { handleMcp } from "./mcp.ts";
 import { assetCheck } from "./assetCheck.ts";
-import { campaignPng, cardPng, stockId } from "./stockid.ts";
+import { campaignLink, campaignPng, cardPng, stockId } from "./stockid.ts";
 import { campaignCheck, recordReveal, signedByPartner } from "./campaignCheck.ts";
 import { stockIdEvent } from "./usage.ts";
 import { agentApp, clientKind, clientName, logRequest, mcpClientName, referrerHost, refTag, routeTemplate, usageAllTime, usageSummary, usageWeekly } from "./usage.ts";
@@ -421,7 +421,12 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
           count(*) FILTER (WHERE NOT is_contract AND stocks_now = 0)::int former,
           (SELECT count(DISTINCT lower(l.creator))::int FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk', 'sento') AND l.creator <> '' AND EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started) AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') builders
         FROM holder_index`).catch(() => ({ rows: [] }))).rows[0] ?? null;
-      return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, series: typeof se === "string" ? JSON.parse(se) : se, holder_index: idx, genesis_snapshot: snap }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude app contracts (smart wallets count). series: cards revealed per UTC hour (last 24) and per UTC day (last 30), zero-filled. genesis_snapshot applies the identity rules to every indexed wallet at the index block (pioneers: first held in the first 7 days; holdings-based groups overlap with pioneers). An address is not a person." } }, undefined, "public, max-age=60, s-maxage=120");
+      // a live partner campaign with a known link: the page shows a banner pointing to the partner's claim page
+      const lc = (await db.query<{ code: string; title: string; ends_at: string }>(`SELECT code, title, to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') ends_at FROM stockid_campaigns
+          WHERE status = 'live' AND now() >= starts_at AND now() < ends_at ORDER BY starts_at DESC LIMIT 1`).catch(() => ({ rows: [] }))).rows[0];
+      const lcUrl = lc ? campaignLink(lc.code) : null;
+      const liveCampaign = lc && lcUrl ? { title: lc.title, ends_at: lc.ends_at, url: lcUrl, partner: "GiftedStock" } : null;
+      return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, series: typeof se === "string" ? JSON.parse(se) : se, holder_index: idx, genesis_snapshot: snap, live_campaign: liveCampaign }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude app contracts (smart wallets count). series: cards revealed per UTC hour (last 24) and per UTC day (last 30), zero-filled. genesis_snapshot applies the identity rules to every indexed wallet at the index block (pioneers: first held in the first 7 days; holdings-based groups overlap with pioneers). An address is not a person." } }, undefined, "public, max-age=60, s-maxage=120");
     }
     const sj = p.match(/^\/v1\/stockid\/(0x[0-9a-fA-F]{40})$/);
     if (sj) {
