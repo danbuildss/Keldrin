@@ -35,6 +35,8 @@ header .wrap{display:flex;justify-content:space-between;align-items:center;heigh
 .pw{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;opacity:.85}
 .pw:hover{opacity:1}
 /* hero */
+.xb{display:none;max-width:640px;margin:0 auto 22px;border:1px solid rgba(255,255,255,.35);background:#0000FF;padding:12px 16px;font-size:14.5px;line-height:1.45;text-align:left}.xb.on{display:block}.xb b{font-weight:700}.xb a{color:#fff;font-weight:600;white-space:nowrap}.xb small{display:block;font-family:var(--mono);font-size:11px;opacity:.8;margin-top:4px;letter-spacing:.03em}
+.xn{display:none;border:1px solid rgba(255,255,255,.35);background:#0000FF;padding:12px 16px;margin:14px 0;font-size:14.5px;line-height:1.45}.xn.on{display:block}.xn a{color:#fff;font-weight:600}
 .hero{background:#08042E;min-height:100svh;display:flex;align-items:center;position:relative;overflow:hidden;padding:96px 0 56px}
 .hero .wrap{position:relative;z-index:2;width:100%;text-align:center}
 .edition{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
@@ -152,6 +154,7 @@ footer nav a{text-decoration:none;color:var(--dim)}footer nav a:hover{color:#fff
 <section class="hero">
   <canvas class="px" id="px" aria-hidden="true"></canvas>
   <div class="wrap">
+    <div class="xb" id="xb" role="note"></div>
     <div class="edition">Base mainnet · Genesis Edition · 2026</div>
     <div style="height:clamp(28px,6vh,64px)"></div>
     <div class="big"><span id="hundred">100,000</span><span id="plus">+</span> addresses.</div>
@@ -233,6 +236,7 @@ footer nav a{text-decoration:none;color:var(--dim)}footer nav a:hover{color:#fff
         <a class="btn g" id="again" href="#">Reveal another</a>
         <a class="btn g" id="verify" target="_blank" rel="noopener">Verify onchain ↗</a>
       </div>
+      <div class="xn" id="xn" role="note"></div>
       <div style="overflow-x:auto"><table class="facts"><tbody id="facts"></tbody></table></div>
       <p class="note" id="asof"></p>
       <p class="community">Want to talk tokenized stocks? Join the keldrin community <a class="soc" href="https://t.me/usekeldrin" target="_blank" rel="noopener" aria-label="keldrin community on Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg> Telegram</a> <a class="soc" href="https://github.com/danbuildss/Keldrin" target="_blank" rel="noopener" aria-label="keldrin code on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg> GitHub</a> <a class="soc" href="https://x.com/usekeldrin" target="_blank" rel="noopener" aria-label="keldrin on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>@usekeldrin</a> <span>Optional. Your Stock ID never depends on it.</span></p>
@@ -370,6 +374,14 @@ fetch("/v1/stockid/stats").then((r) => r.json()).then((j) => {
   if (h) $("#nums").insertAdjacentHTML("beforeend", `<tr><td><b>${fmt(h.wallets_ever)}</b></td><td>keldrin, block ${fmt(Number(h.to_block))}</td><td>Wallets that have ever received a Coinbase tokenized stock on Base (app contracts excluded).</td></tr>
     <tr><td><b>${fmt(h.wallets_now)}</b></td><td>keldrin, same block</td><td>Wallets holding at least one Coinbase tokenized stock at that block.</td></tr>
     <tr><td><b>${fmt(h.addresses)}</b></td><td>keldrin</td><td>All addresses that have ever received one, including ${fmt(h.contracts)} app contracts. Still below 100,000, so Base's figure likely covers more than Coinbase's tokenized stocks or counts differently.</td></tr>`);
+  const lc = j.data?.live_campaign;
+  if (lc && /^https:\/\//.test(lc.url)) {
+    const end = new Date(Date.parse(lc.ends_at) - 1); const endTxt = isNaN(end) ? "" : ` · until ${end.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`;
+    $("#xb").innerHTML = `🎁 <b>Christmas: reveal your Stock ID, get a stock.</b> Reveal yours below, then claim a box on ${esc(lc.partner)}. <a href="${esc(lc.url)}" target="_blank" rel="noopener">Claim on ${esc(lc.partner)} →</a><small>First come, first served${esc(endTxt)} · opening a box needs a little ETH on Base</small>`;
+    $("#xb").classList.add("on");
+    $("#xn").innerHTML = `🎁 Done. Now go back to ${esc(lc.partner)} and complete the task to claim your box. <a href="${esc(lc.url)}" target="_blank" rel="noopener">Back to ${esc(lc.partner)} →</a><br><span style="opacity:.8">Optional: share your Stock ID on X.</span>`;
+    $("#xn").classList.add("on");
+  }
   if (c && c.cards_generated >= 50) $("#community").textContent = `${fmt(c.cards_generated)} Stock IDs revealed so far. Counted on keldrin's server, no addresses kept.`;
 }).catch(() => {});
 

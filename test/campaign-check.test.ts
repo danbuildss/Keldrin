@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { encodeFunctionResult, parseAbi } from "viem";
 import { openDb, upsertAsset } from "../src/db/db.ts";
@@ -322,5 +323,30 @@ test("reveal route: 400 for a bad address, 200 otherwise, never in the public us
     assert.deepEqual(stored, [W(7)]);
     const logged = (await db.query<{ n: number }>("SELECT count(*)::int n FROM api_requests WHERE route LIKE '%reveal%'")).rows[0].n;
     assert.equal(logged, 0, "kept out of the public usage log");
+  } finally { srv.close(); await db.close(); }
+});
+
+test("Christmas banner: /v1/stockid/stats shows a live campaign only with a known GiftedStock https link", async () => {
+  const { CAMPAIGN_LINKS, campaignLink } = await import("../src/api/stockid.ts");
+  assert.equal(campaignLink("xmas26"), null, "no link, no banner");
+  CAMPAIGN_LINKS.xmas26 = "http://giftedstock.app/c/x";
+  assert.equal(campaignLink("xmas26"), null, "http refused");
+  CAMPAIGN_LINKS.xmas26 = "https://evil.example/c/x";
+  assert.equal(campaignLink("xmas26"), null, "other hosts refused");
+  CAMPAIGN_LINKS.xmas26 = "https://giftedstock.app/c/x";
+  assert.equal(campaignLink("xmas26"), "https://giftedstock.app/c/x");
+  delete CAMPAIGN_LINKS.xmas26;
+  const db = await seeded();
+  const handler = createHandler(db);
+  const srv = createServer((req, res) => void handler(req, res));
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  try {
+    await db.query("UPDATE stockid_campaigns SET starts_at = now() - interval '1 hour', ends_at = now() + interval '1 hour'");
+    const j = await (await fetch(`http://127.0.0.1:${(srv.address() as AddressInfo).port}/v1/stockid/stats`)).json();
+    assert.ok("live_campaign" in j.data);
+    assert.equal(j.data.live_campaign, null, "live but no link configured: no banner");
+    const html = readFileSync(new URL("../public/stockid.html", import.meta.url), "utf8");
+    assert.match(html, /id="xb"/); assert.match(html, /id="xn"/);
+    assert.match(html, /lc && \/\^https:/, "the page only links https");
   } finally { srv.close(); await db.close(); }
 });

@@ -210,3 +210,12 @@ export async function campaignPng(): Promise<Uint8Array> {
   const { Resvg, fonts } = await assets();
   return new Resvg(campaignSvg(), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
 }
+
+/** Partner campaign links shown on /stockid while a campaign is live (founder-approved Christmas banner, 2026-12-24).
+ *  Keyed by stockid_campaigns.code. A live campaign with no link here shows no banner. Only https links on giftedstock. */
+export const CAMPAIGN_LINKS: Record<string, string> = {};
+export function campaignLink(code: string): string | null {
+  const u = CAMPAIGN_LINKS[code];
+  if (!u) return null;
+  try { const x = new URL(u); return x.protocol === "https:" && /(^|\.)giftedstock\.[a-z]+$/.test(x.hostname) ? x.href : null; } catch { return null; }
+}
