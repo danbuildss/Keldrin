@@ -34,6 +34,9 @@ export async function inbox(db: PGlite, now = new Date()): Promise<{ status: num
   // skipped drafts (founder 2026-12-23): read apart, so a database without the table yet still shows every edition
   const sk = await part(async () => new Map((await db.query<J>(`SELECT report_id, ${ts("skipped_at")} AS skipped_at FROM report_skips`)).rows.map((r: J) => [r.report_id, r.skipped_at])));
   const skipped = sk.ok ? sk.v : new Map();
+  // keldrin Investigations (2026-12-24): reports waiting for the founder's review (count only; the queue is its own section)
+  const iv = await part(async () => Number((await db.query<J>("SELECT count(*)::int AS n FROM investigations i WHERE (SELECT status FROM investigation_events e WHERE e.investigation_id = i.id AND e.status IS NOT NULL ORDER BY e.id DESC LIMIT 1) = 'submitted'")).rows[0]?.n ?? 0));
+  const investigationsWaiting = iv.ok ? iv.v : 0;
   const st = await part(async () => statusHistory(db, now));
   const cs = await part(async () => {
     const r = (await db.query<{ s: J }>("SELECT stockid_campaign_summary() AS s")).rows[0]?.s;
@@ -70,7 +73,8 @@ export async function inbox(db: PGlite, now = new Date()): Promise<{ status: num
     status: 200,
     body: {
       data: {
-        waiting_count: waiting.length + (status && status.state !== "all_passed" ? 1 : 0),
+        waiting_count: waiting.length + (status && status.state !== "all_passed" ? 1 : 0) + (investigationsWaiting > 0 ? 1 : 0),
+        investigations_waiting: investigationsWaiting,
         waiting,
         editions,
         editions_reason: eds.ok ? null : eds.reason,

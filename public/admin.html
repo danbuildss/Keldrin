@@ -102,7 +102,9 @@ function render(d) {
   const st = d.status;
   const stState = String(st?.state ?? "unknown");
   const stHot = st && stState !== "all_passed";
-  const waitingHtml = (w.length || stHot) ? [
+  const ivN = Number(d.investigations_waiting) || 0;
+  const waitingHtml = (w.length || stHot || ivN) ? [
+    ...(ivN ? [`<div class="card hot"><b>Investigations: ${ivN} new report${ivN === 1 ? "" : "s"} to review</b><div class="note">Private until you move them out of Submitted. <a href="#inv">Open the queue ↓</a></div></div>`] : []),
     ...w.map((e) => `<div class="card hot"><b>Report edition ${esc(e.report_id)}</b> <span class="pill">draft</span>
       <div class="note">Week ${esc(short(e.period_start))} to ${esc(short(e.period_end))} · written ${esc(day(e.generated_at))}</div>
       ${e.preview_path ? `<p style="margin-top:8px"><a href="${esc(e.preview_path)}" target="_blank" rel="noopener noreferrer">Read the private preview →</a></p>` : `<p class="note">No preview link stored.</p>`}

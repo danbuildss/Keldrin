@@ -1,6 +1,6 @@
 {
  "schema_version": "roadmap-1",
- "updated_at": "2026-12-19T00:00:00Z",
+ "updated_at": "2026-12-24T00:00:00Z",
  "disclaimer": "Priorities, not promises. Items that are In progress, Planned or Exploring are plans: target quarters, not release dates. Exploring items are not committed. Progress depends on demand, resources, technical feasibility, data rights and the rules that apply.",
  "source": "https://github.com/danbuildss/Keldrin/blob/main/public/roadmap.json",
  "items": [
@@ -1215,9 +1215,63 @@
    "proof": [],
    "order": 51,
    "pillar": "intelligence"
+  },
+  {
+   "id": "rm-investigations",
+   "title": "keldrin Investigations: report what looks wrong",
+   "column": "shipped",
+   "status": "shipped",
+   "approval": "approved",
+   "date": "2026-12-24",
+   "target": null,
+   "why": "Anyone, holder or not, can report a missing stock, a wrong value or an edge case, get an ID and follow the evidence on a public timeline. keldrin's own checks establish the facts; a report never changes a record by itself.",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Merged PR #170 (c533868)",
+     "url": "https://github.com/danbuildss/Keldrin/commit/c533868"
+    },
+    {
+     "type": "commit",
+     "label": "Merged PR #171 (41174a7)",
+     "url": "https://github.com/danbuildss/Keldrin/commit/41174a7"
+    },
+    {
+     "type": "endpoint",
+     "label": "Live: /v1/investigations",
+     "url": "https://usekeldrin.co/v1/investigations"
+    }
+   ],
+   "order": 52,
+   "pillar": "community"
   }
  ],
  "changelog": [
+  {
+   "id": "cl-2026-12-24-investigations",
+   "date": "2026-12-24",
+   "title": "keldrin Investigations",
+   "summary": "Report a tokenized stock or a data issue at /investigations; private until reviewed, then a public timeline. Read-only API: /v1/investigations.",
+   "type": "feature",
+   "roadmap_item_id": "rm-investigations",
+   "proof": [
+    {
+     "type": "commit",
+     "label": "Merged PR #170 (c533868)",
+     "url": "https://github.com/danbuildss/Keldrin/commit/c533868"
+    },
+    {
+     "type": "commit",
+     "label": "Merged PR #171 (41174a7)",
+     "url": "https://github.com/danbuildss/Keldrin/commit/41174a7"
+    },
+    {
+     "type": "endpoint",
+     "label": "Live: /v1/investigations",
+     "url": "https://usekeldrin.co/v1/investigations"
+    }
+   ]
+  },
   {
    "id": "cl-2026-12-19-dex-usable",
    "date": "2026-12-19",
