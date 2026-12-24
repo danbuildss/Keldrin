@@ -42,6 +42,24 @@ section.bw{padding:56px 0 0}
 .feat .r small{grid-column:1/-1;font-family:var(--mono);font-size:11px;opacity:.75}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
 .b{display:inline-block;font-size:14px;font-weight:600;padding:10px 16px;text-decoration:none;border:1px solid var(--ink)}.b.p{background:var(--ink);color:#fff}
+.sl{border:1px solid var(--ink);margin-top:22px;overflow:hidden;background:#fff;position:relative}
+.sl-track{display:flex;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.slide{flex:0 0 100%;display:grid;grid-template-columns:1.15fr 1fr;min-height:330px}
+.slide .l{padding:32px;border-right:1px solid var(--ink);display:flex;flex-direction:column}
+.slide .r{padding:32px;background:var(--blue);color:#fff;display:flex;flex-direction:column;justify-content:center}
+.slide .who{display:flex;align-items:center;gap:12px}.slide .logo{width:44px;height:44px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:19px;overflow:hidden}.slide .logo img{width:100%;height:100%;object-fit:cover}
+.slide .tag{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--blue)}
+.slide h3{font-size:26px;font-weight:700;letter-spacing:-.03em;margin-top:18px;line-height:1.15}
+.slide p{font-size:14.5px;color:#333;margin-top:12px;line-height:1.55;max-width:470px;flex:1}
+.slide .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.slide .nums b{display:block;font-size:34px;font-weight:700;letter-spacing:-.04em}.slide .nums span{font-size:12.5px;opacity:.85;line-height:1.35;display:block;margin-top:4px}
+.slide .r small{font-family:var(--mono);font-size:11px;opacity:.75;margin-top:16px}
+.slide .uses{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.75}.slide .ul{list-style:none;margin-top:12px}.slide .ul li{font-size:19px;font-weight:600;letter-spacing:-.01em;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.25)}
+.sl-nav{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ink);padding:10px 14px}
+.sl-arr{font:inherit;font-size:16px;width:38px;height:34px;border:1px solid var(--ink);background:#fff;cursor:pointer}.sl-arr:hover{background:var(--ink);color:#fff}
+.sl-dots{display:flex;gap:6px}.sl-dots button{width:22px;height:4px;border:0;background:var(--line);cursor:pointer;padding:0}.sl-dots button.on{background:var(--blue);width:38px}
+@media(max-width:1000px){.slide{grid-template-columns:1fr}.slide .l{border-right:0;border-bottom:1px solid var(--ink)}}
+@media(max-width:600px){.sl-dots{gap:4px}.sl-dots button{width:12px}.sl-dots button.on{width:22px}.slide .l,.slide .r{padding:22px}.slide .nums b{font-size:26px}}
+@media (prefers-reduced-motion:reduce){.sl-track{transition:none}}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-left:1px solid var(--line);margin-top:22px}
 .card{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px;display:flex;flex-direction:column;min-height:228px;background:#fff}
 .card .top{display:flex;align-items:center;gap:10px}
@@ -64,15 +82,10 @@ section.bw{padding:56px 0 0}
 </div></header>
 <main class="wrap">
 <section class="bw">
-  <h2>Case study</h2><p class="sub">How a team uses keldrin, with numbers keldrin checked itself.</p>
-  <div class="feat">
-    <div class="l">
-      <div class="tag">ChipWorks · getchipped.xyz</div>
-      <h3>Automated stock buys, with a receipt for every price</h3>
-      <p>ChipWorks' keeper buys tokenized stocks for its CHIPX index and $CHIPS stream. Before buying it checks keldrin for market session, price age, deepest pool and upcoming dividends. Every receipt shows price paid against keldrin's record of the official Chainlink NAV.</p>
-      <div class="btns"><a class="b p" href="/built-with/chipworks">Read the case study →</a><a class="b" href="https://getchipped.xyz" target="_blank" rel="noopener">Visit ChipWorks ↗</a></div>
-    </div>
-    <div class="r"><div><b>27</b><span>buys checked, all confirmed onchain</span></div><div><b>0.17%</b><span>average gap to reference</span></div><div><b>0.41%</b><span>largest gap</span></div><small>Checked by keldrin on 24 Dec 2026 from ChipWorks' public receipts.</small></div>
+  <h2>Featured</h2><p class="sub">How teams use keldrin in production. Numbers are checked by keldrin itself.</p>
+  <div class="sl" id="sl" aria-roledescription="carousel" aria-label="Featured teams">
+    <div class="sl-track" id="track"></div>
+    <div class="sl-nav"><button type="button" class="sl-arr" id="prev" aria-label="Previous">←</button><div class="sl-dots" id="dots"></div><button type="button" class="sl-arr" id="next" aria-label="Next">→</button></div>
   </div>
 </section>
 <section class="bw">
@@ -99,6 +112,24 @@ const TEAMS = [
 ];
 document.getElementById("grid").innerHTML = TEAMS.map(([n, since, what, tags, url, host, cs]) => `<div class="card"><div class="top"><div class="mono">${esc(n[0].toUpperCase())}</div><div><h4>${esc(n)}</h4><div class="since">Live since ${esc(since)}</div></div></div><p>${esc(what)}</p><div class="chips">${tags.map((t) => `<i>${esc(t)}</i>`).join("")}</div><div class="lk">${cs ? `<a href="${cs}">Case study →</a>` : ""}${url ? `<a href="${url}" target="_blank" rel="noopener">${esc(host)} ↗</a>` : `<em>Site link coming</em>`}</div></div>`).join("");
 document.getElementById("n").textContent = String(TEAMS.length);
+// featured slider: one slide per team, the case study first; moves every 6 s, stops on hover/focus, still for reduced motion
+const FEAT = { ChipWorks: { h: "Automated stock buys, with a receipt for every price", nums: [["27", "buys checked, all confirmed onchain"], ["0.17%", "average gap to reference"], ["0.41%", "largest gap"]], note: "Checked by keldrin on 24 Dec 2026 from ChipWorks' public receipts." } };
+const order = [...TEAMS.filter((t) => FEAT[t[0]]), ...TEAMS.filter((t) => !FEAT[t[0]]).reverse()];
+const logo = (n) => `<div class="logo">${esc(n[0].toUpperCase())}</div>`;
+document.getElementById("track").innerHTML = order.map(([n, since, what, tags, url, host, cs], i) => { const f = FEAT[n];
+  return `<div class="slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${order.length}: ${esc(n)}"${i ? ' aria-hidden="true"' : ""}><div class="l"><div class="who">${logo(n)}<div><div class="tag">${f ? "Case study · " : ""}Live since ${esc(since)}</div><b style="font-size:17px">${esc(n)}</b></div></div><h3>${esc(f ? f.h : what)}</h3><p>${f ? esc(what) : ""}</p><div class="btns">${cs ? `<a class="b p" href="${cs}">Read the case study →</a>` : ""}${url ? `<a class="b${cs ? "" : " p"}" href="${url}" target="_blank" rel="noopener">Visit ${esc(n)} ↗</a>` : ""}</div></div><div class="r">${f ? `<div class="nums">${f.nums.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div><small>${esc(f.note)}</small>` : `<div class="uses">Uses from keldrin</div><ul class="ul">${tags.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`}</div></div>`; }).join("");
+const track = document.getElementById("track"), dots = document.getElementById("dots"), sl = document.getElementById("sl");
+dots.innerHTML = order.map((t, i) => `<button type="button" aria-label="Show ${esc(t[0])}"></button>`).join("");
+let at = 0, timer;
+const go = (i) => { at = (i + order.length) % order.length; track.style.transform = `translateX(-${at * 100}%)`; [...dots.children].forEach((d, k) => d.classList.toggle("on", k === at)); [...track.children].forEach((s, k) => s.setAttribute("aria-hidden", String(k !== at))); };
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const play = () => { clearInterval(timer); if (!still) timer = setInterval(() => go(at + 1), 6000); };
+document.getElementById("prev").onclick = () => { go(at - 1); play(); }; document.getElementById("next").onclick = () => { go(at + 1); play(); };
+[...dots.children].forEach((d, k) => (d.onclick = () => { go(k); play(); }));
+sl.addEventListener("mouseenter", () => clearInterval(timer)); sl.addEventListener("mouseleave", play); sl.addEventListener("focusin", () => clearInterval(timer));
+let x0 = null; sl.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true }); sl.addEventListener("touchend", (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) { go(at + (dx < 0 ? 1 : -1)); play(); } x0 = null; });
+go(0); play();
+
 </script>
 </body>
 </html>
