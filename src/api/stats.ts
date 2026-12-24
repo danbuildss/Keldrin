@@ -16,6 +16,7 @@ export const CONFIRMED_INTEGRATIONS: { name: string; since: string; evidence: st
   { name: "agentSTAQ", since: "2026-12-21", evidence: "Confirmed in writing by agentSTAQ to keldrin's founder (relayed 2026-12-21); agentSTAQ also said publicly on X that it plugged keldrin into its /dozen product" },
   { name: "ZEUS", since: "2026-12-21", evidence: "Confirmed in writing by ZEUS to keldrin's founder (relayed 2026-12-21)" },
   { name: "Agent Launchpad", since: "2026-12-22", evidence: "Confirmed in writing by Agent Launchpad (agentlpad.xyz) to keldrin's founder on 2026-12-22 as live in production: Asset Check in its agent's launch preview for stock-paired launches, a stock card on token pages, and popular stock pairs from keldrin's /v1/pairs/overview" },
+  { name: "ChipWorks", since: "2026-12-24", evidence: "Confirmed in writing by ChipWorks (getchipped.xyz) in its public announcement on X, relayed by keldrin's founder on 2026-12-24; checked by keldrin the same day: its live site credits \"data: keldrin\" for market session, price age, deepest pool and the dividends and splits of the eight stocks in its CHIPX index, and its public purchase receipt of 2026-12-23 (one Base transaction, nine stock buys) uses reference prices that match keldrin's Chainlink NAV records (AAPLc 342.31521 at 13:24:47 UTC)" },
 ];
 import { DIRECT_PAY_TO, DIRECT_ROUTER, PAYOUT } from "../pipeline/payments.ts";
 import { usageSummary } from "./usage.ts";
