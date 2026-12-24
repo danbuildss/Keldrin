@@ -73198,7 +73198,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /v1/report?token=<symbol or address> \u2014 everything about one token in one answer: corporate actions, market context, 30 daily NAV closes, DEX pools. Same 3 free tries, then $0.05 via x402: https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-report
 - Paid via x402 on our origin (forward to Bankr x402 Cloud, same terms): GET /api/snapshot and GET /api/report?token= \u2014 x402 v2, scheme exact, eip155:8453, USDC amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Only a 2xx is charged; sign once, never re-sign automatically.
 - Paid via x402 directly on usekeldrin.co (Coinbase CDP facilitator; live and listed on Agentic Market. If the payment setup is ever switched off, they answer 503 X402_NOT_CONFIGURED and charge nothing): GET /x402/snapshot and /x402/report?token= ($0.05 each), and GET /x402/check?token=, /x402/events[?token=], /x402/market-context?token=, /x402/dex?token=, /x402/adoption ($0.001 each; listed as keldrin Asset Check, Corporate Actions, Market Context, DEX Price, Adoption Intelligence). x402 v2, scheme exact, eip155:8453, USDC, payTo 0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726. The same answers as the free routes; only a complete 200 answer is settled.
-- GET /v1/overview \u2014 every verified stock's NAV, freshness, DEX price and gap, next corporate action (free, CDN-cached and refreshed in the background, normally a few minutes old and at most about 30 min; the paid snapshot is live)
+- GET /v1/overview \u2014 every verified stock's NAV, freshness, DEX price and gap, next corporate action (free, CDN-cached and refreshed in the background, normally a few minutes old and at most about 30 min; the paid snapshot is live). Pollers: add ?client=yourname (the only query string it accepts) so your calls show in usage
 - GET /v1/analytics \u2014 every public metric in one dated object (coverage, verified data, corporate-action timing, NAV freshness, uptime from stored status checks, usage as requests and hashed addresses, Stock ID counters) with sources and consistency checks; a failed source is null with unavailable_reason
 - GET /roadmap.json \u2014 the public roadmap (shipped with proof, building, next, exploring) and changelog
 - GET /v1/stats \u2014 transparency counts from keldrin's records (assets, feeds, NAV rounds, confirmed records, pools, research runs) and x402 payments counted onchain
@@ -73684,10 +73684,15 @@ async function handleRoute(db2, req, res) {
       return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=60, s-maxage=600, stale-while-revalidate=600" : "no-store");
     }
     if (p === "/v1/overview") {
-      if (url3.search) {
-        res.writeHead(308, { location: "/v1/overview", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" });
+      const qs = [...url3.searchParams.keys()];
+      const tag2 = url3.searchParams.get("client") ?? "";
+      const tagOk = /^[A-Za-z0-9._/-]{1,40}$/.test(tag2);
+      const tagged = tagOk && qs.length === 1 && qs[0] === "client";
+      if (url3.search && !tagged) {
+        res.writeHead(308, { location: "/v1/overview" + (tagOk ? "?client=" + encodeURIComponent(tag2) : ""), "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" });
         return res.end();
       }
+      if (tagged && lastOverview && Date.now() - lastOverview.at < 6e4) return send(res, 200, withMeta(lastOverview.body), void 0, "public, max-age=60, s-maxage=60");
       let out = await overview(db2);
       if (out.status === 200) lastOverview = { at: Date.now(), body: out.body };
       else if (lastOverview && Date.now() - lastOverview.at < 30 * 6e4) {
