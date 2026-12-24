@@ -259,8 +259,14 @@ document.addEventListener("click", (e) => {
 // ---------------------------------------------------------------- Investigations (founder-approved 2026-12-24)
 async function loadInv() {
   const box = document.getElementById("inv"); if (!box) return;
-  let d; try { d = await api("/v1/internal/investigations"); } catch { d = { error: "Could not reach keldrin." }; }
-  if (d.error || !Array.isArray(d.data)) { box.innerHTML = `<p class="note">${esc(d.error?.message || d.error || "Not set up yet (one database step).")}</p>`; return; }
+  // the whole answer (list + status labels), not api(), which returns only the list
+  let d;
+  try {
+    const r = await fetch("/v1/internal/investigations", { headers: { authorization: "Bearer " + key.value, "x-keldrin-internal": "1" }, cache: "no-store" });
+    d = await r.json().catch(() => ({}));
+    if (!r.ok) d = { error: d.error?.message || "unavailable (" + r.status + ")" };
+  } catch { d = { error: "Could not reach keldrin." }; }
+  if (d.error || !Array.isArray(d.data) || !d.meta) { box.innerHTML = `<p class="note">${esc(d.error || "Unexpected answer from keldrin.")}</p>`; return; }
   if (!d.data.length) { box.innerHTML = '<p class="note">No reports yet.</p>'; return; }
   const st = d.meta.statuses, opts = Object.entries(st).filter(([k]) => k !== "submitted").map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
   box.innerHTML = d.data.map((c) => `<div class="item" style="border-top:1px solid #ddd;padding:12px 0">

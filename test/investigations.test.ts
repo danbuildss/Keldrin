@@ -120,3 +120,18 @@ test("investigations: cleaning and link rules; page escapes and never links unch
   assert.doesNotMatch(page, /\$KELD|holders? only|airdrop|reward/i, "no token angle on the page");
   assert.match(readFileSync(new URL("../public/legal.html", import.meta.url), "utf8"), /Investigations form/);
 });
+
+test("investigations: /admin reads the whole answer (list and status labels) from the admin route", async () => {
+  const { db, srv, base, post } = await boot();
+  try {
+    await post(good);
+    const r = await fetch(base + "/v1/internal/investigations", { headers: { authorization: "Bearer " + KEY } });
+    const j = await r.json();
+    assert.equal(r.status, 200);
+    assert.ok(Array.isArray(j.data) && j.data.length === 1 && j.meta?.statuses?.under_review, "admin needs data and meta.statuses");
+    const html = readFileSync(new URL("../public/admin.html", import.meta.url), "utf8");
+    const fn = html.slice(html.indexOf("async function loadInv"), html.indexOf("document.addEventListener(\"click\", async (e) => {\n  const id = e.target.dataset?.invSave"));
+    assert.doesNotMatch(fn, /await api\(/, "api() returns only data and drops meta");
+    assert.match(fn, /fetch\("\/v1\/internal\/investigations"/);
+  } finally { srv.close(); await db.close(); }
+});
