@@ -64898,7 +64898,10 @@ async function campaignPng() {
   const { Resvg: Resvg3, fonts } = await assets();
   return new Resvg3(campaignSvg(), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
 }
-var CAMPAIGN_LINKS = {};
+var CAMPAIGN_LINKS = {
+  khot3: "https://www.giftedstock.com/campaign/keldrin/khot3"
+  // founder, 2026-12-24
+};
 function campaignLink(code) {
   const u = CAMPAIGN_LINKS[code];
   if (!u) return null;

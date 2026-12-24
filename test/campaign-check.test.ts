@@ -350,3 +350,8 @@ test("Christmas banner: /v1/stockid/stats shows a live campaign only with a know
     assert.match(html, /lc && \/\^https:/, "the page only links https");
   } finally { srv.close(); await db.close(); }
 });
+
+test("Christmas banner: the live khot3 campaign links to its GiftedStock page", async () => {
+  const { campaignLink } = await import("../src/api/stockid.ts");
+  assert.equal(campaignLink("khot3"), "https://www.giftedstock.com/campaign/keldrin/khot3");
+});
