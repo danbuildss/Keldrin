@@ -9,7 +9,7 @@ import { CODES } from "./assetCheck.ts";
 import { MISSING_REASONS } from "./coverage.ts";
 
 /** The API contract version (semver): minor = additions, patch = fixes, major = breaking (a new /vN). */
-export const API_VERSION = "1.1.0";
+export const API_VERSION = "1.2.0";
 export const NOTICE_DAYS = 90;
 
 /** A field, code or route that is going away. Empty today: nothing is deprecated. */

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin Investigations · ask keldrin to check a tokenized stock</title>
+<meta name="description" content="Report a missing tokenized stock, a wrong value or an edge case. keldrin checks it with its own independent verification and you follow the evidence by its ID.">
+<meta property="og:title" content="keldrin Investigations">
+<meta property="og:description" content="Report a missing tokenized stock, a wrong value or an edge case. keldrin checks it with its own independent verification and you follow the evidence by its ID.">
+<link rel="canonical" href="https://usekeldrin.co/investigations">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/investigations">
+<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: Know a tokenized stock is real before you act on it. Agents and apps trade tokenized stocks on Base; keldrin checks every fact first, with proof.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+.iv .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}
+.iv .steps .panel h3{font-size:16px;margin:6px 0 6px}.iv .steps .panel p{font-size:13px;line-height:1.55;color:#444;margin:0}
+.iv form{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:820px;margin-top:16px}
+.iv form .full{grid-column:1/-1}
+.iv label{display:block;font-family:var(--mono);font-size:11px;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+.iv input,.iv select,.iv textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:11px 12px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.iv textarea{min-height:120px;resize:vertical}
+.iv .chk{display:flex;gap:8px;align-items:center;font-size:13px;text-transform:none;font-family:inherit;color:var(--ink)}.iv .chk input{width:auto}
+.iv .hp{position:absolute;left:-9999px}
+.iv .msg{font-size:13px;min-height:20px}
+.iv .counts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.iv .counts button{font:inherit;font-size:12px;font-family:var(--mono);padding:6px 10px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+.iv .counts button.on{border-color:var(--blue);color:var(--blue)}
+.iv .case{border-top:1px solid var(--line);padding:14px 0}
+.iv .case h3{font-size:15px;margin:4px 0}
+.iv .case p{font-size:14px;line-height:1.55;margin:6px 0;color:#333;overflow-wrap:anywhere}
+.iv .st{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 7px;border:1px solid var(--line);text-transform:uppercase}
+.iv .st.resolved{border-color:var(--good);color:var(--good)}.iv .st.rejected,.iv .st.unable_to_verify{color:var(--mute)}.iv .st.investigating,.iv .st.under_review{border-color:var(--blue);color:var(--blue)}
+.iv .meta{font-family:var(--mono);font-size:11px;color:var(--mute)}
+.iv .tl{list-style:none;padding:0;margin:14px 0;border-left:2px solid var(--tint)}
+.iv .tl li{padding:6px 0 10px 14px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.iv #detail h2{margin:6px 0 10px}.iv #detail p{line-height:1.6}
+.iv .lnk{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
+@media(max-width:860px){.iv .steps{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.iv .steps,.iv form{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap iv">
+<section class="rv" id="intro"><span class="label">keldrin Investigations</span><h1>You find the question. keldrin finds the answer.</h1>
+<p class="lead">Spotted a missing tokenized stock, a wrong value or a strange edge case? Report it here and follow the evidence by its ID. Open to anyone: no account, no wallet, no email.</p>
+<div class="steps">
+  <div class="panel"><span class="label">1 · Report</span><h3>Tell keldrin what looks wrong</h3><p>A stock, what you noticed and up to 2 links. You get an ID like KI-0001.</p></div>
+  <div class="panel"><span class="label">2 · Review</span><h3>keldrin reviews it</h3><p>Reports stay private until reviewed. Duplicates are merged, so one issue is one investigation.</p></div>
+  <div class="panel"><span class="label">3 · Check</span><h3>keldrin's own checks</h3><p>The same independent verification behind every keldrin record. A report is a question, not a fact.</p></div>
+  <div class="panel"><span class="label">4 · Findings</span><h3>Evidence, in public</h3><p>Every step goes on the timeline. A correction only lands after it passes keldrin's normal verification.</p></div>
+</div></section>
+
+<section id="detail" class="panel" style="margin-top:28px;margin-bottom:28px" hidden></section>
+
+<section style="padding-top:0" id="report"><span class="label">Open an investigation</span>
+<form id="iv" novalidate>
+  <div><label for="category">What kind of issue?</label><select id="category" name="category" required><option value="">Choose one</option></select></div>
+  <div><label for="asset">Stock (contract or ticker)</label><input id="asset" name="asset" required maxlength="42" placeholder="NVDAc or 0x…" autocomplete="off"></div>
+  <div class="full"><label for="description">What did you notice?</label><textarea id="description" name="description" required minlength="20" maxlength="600" placeholder="What looks wrong, where you saw it and when."></textarea></div>
+  <div><label for="link1">Evidence link (optional)</label><input id="link1" name="link1" maxlength="300" placeholder="https://…"></div>
+  <div><label for="link2">Second link (optional)</label><input id="link2" name="link2" maxlength="300" placeholder="https://…"></div>
+  <div><label for="x">Your X handle (optional)</label><input id="x" name="x" maxlength="16" placeholder="@handle"></div>
+  <div style="align-self:end"><label class="chk"><input type="checkbox" id="credit" name="credit"> Show my handle on the investigation</label></div>
+  <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <div class="full" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button class="btn primary" type="submit">Send for review ▸</button><span class="msg" id="ivmsg" role="status"></span></div>
+  <p class="note full" style="margin:0">Your report is public once reviewed, so leave out personal details. keldrin never opens your links automatically; they are marked unchecked unless they point to a primary source. Up to 3 a day. <a href="/legal#privacy">Privacy</a></p>
+</form></section>
+
+<section style="padding-top:0" id="list"><span class="label">Investigations</span>
+<div class="counts" id="counts"><span class="note">Loading…</span></div>
+<div id="cases"></div>
+<p class="note" id="ivnote"></p>
+<p class="note">Machine-readable: <a href="/v1/investigations">/v1/investigations</a> · <a href="/docs">docs</a></p>
+</section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, nav, getJson } from "/site.js";
+nav("Investigations");
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const day = (iso) => (iso ? new Date(iso).toUTCString().slice(5, 22) + " UTC" : "");
+const link = (l) => l.trusted ? `<a class="lnk" href="${esc(l.url)}" target="_blank" rel="noopener nofollow ugc">${esc(l.url)}</a>` : `<span class="lnk">${esc(l.url)}</span> <span class="meta">(unchecked link)</span>`;
+const asset = (a) => a ? esc(a.symbol || a.ticker || "") + (a.contract ? ` <span class="meta">${esc(a.contract)}</span>` : "") : "";
+let meta = null, filter = "";
+const CATS = ["missing_stock", "wrong_asset_info", "nav_dex_gap", "missing_corporate_action", "stale_price_feed", "suspected_fake_token", "other_data_issue"];
+
+function caseHtml(c) {
+  return `<div class="case"><span class="st ${esc(c.status)}">${esc(c.status_label)}</span> <span class="meta">${esc(c.id)} · ${esc(c.category_label)} · opened ${esc(day(c.opened_at))}</span>
+    <h3><a href="/investigations?id=${esc(c.id)}">${asset(c.asset) || esc(c.id)}</a></h3><p>${esc(c.description)}</p>
+    ${c.also_reported ? `<span class="meta">also reported by ${Number(c.also_reported)} more</span>` : ""}${c.resolution ? `<p><b>Outcome:</b> ${esc(c.resolution)}</p>` : ""}</div>`;
+}
+async function loadList() {
+  const r = await getJson("/v1/investigations" + (filter ? "?status=" + encodeURIComponent(filter) : ""));
+  if (!r.ok) { $("#counts").innerHTML = `<span class="note">${r.status === 503 ? "Investigations open soon." : "Could not load right now."}</span>`; $("#cases").innerHTML = ""; return; }
+  meta = r.body.meta;
+  const c = meta.counts_by_status;
+  $("#counts").innerHTML = `<button type="button" data-f="" class="${filter ? "" : "on"}">All public</button>` + Object.entries(meta.statuses).map(([k, v]) => `<button type="button" data-f="${esc(k)}" class="${filter === k ? "on" : ""}" ${k === "submitted" ? "disabled title=\"private until reviewed\"" : ""}>${esc(v)} · ${Number(c[k] || 0)}</button>`).join("");
+  $("#cases").innerHTML = r.body.data.length ? r.body.data.map(caseHtml).join("") : `<p class="note">No public investigations${filter ? " with this status" : ""} yet.${c.submitted ? ` ${Number(c.submitted)} waiting for review.` : ""}</p>`;
+  $("#ivnote").textContent = meta.note;
+}
+$("#counts").addEventListener("click", (e) => { const b = e.target.closest("button[data-f]"); if (!b || b.disabled) return; filter = b.dataset.f; loadList(); });
+
+async function loadDetail(id) {
+  const box = $("#detail"); box.hidden = false;
+  box.innerHTML = `<p class="note">Loading ${esc(id)}…</p>`;
+  const r = await getJson("/v1/investigations/" + encodeURIComponent(id));
+  if (!r.ok) { box.innerHTML = `<span class="label">${esc(id)}</span><p>${r.status === 404 ? "No investigation with this ID." : "Could not load right now."}</p><p><a href="/investigations">All investigations</a></p>`; return; }
+  const c = r.body.data;
+  if (!c.public) {
+    box.innerHTML = `<span class="label">${esc(c.id)}</span><h2>${esc(c.status_label)}</h2><p>${c.status === "rejected" ? (c.reason ? esc(c.reason) : "This report was closed.") : "Received and waiting for review. It stays private until keldrin reviews it. Bookmark this page to follow it."}</p><p><a href="/investigations">All investigations</a></p>`;
+    return;
+  }
+  box.innerHTML = `<span class="label">${esc(c.id)} · ${esc(c.category_label)}</span><h2>${asset(c.asset) || esc(c.id)}</h2>
+    <p><span class="st ${esc(c.status)}">${esc(c.status_label)}</span> <span class="meta">opened ${esc(day(c.opened_at))}${c.updated_at ? " · updated " + esc(day(c.updated_at)) : ""}${c.reported_by ? " · reported by @" + esc(c.reported_by) : ""}${c.also_reported ? " · also reported by " + Number(c.also_reported) + " more" : ""}</span></p>
+    <p>${esc(c.description)}</p>
+    ${c.links.length ? `<p class="meta">Links from the report</p>${c.links.map((l) => `<div>${link(l)}</div>`).join("")}` : ""}
+    ${c.asset && c.asset.keldrin_check ? `<p><a href="${esc(c.asset.keldrin_check)}">keldrin's Asset Check for this token ▸</a></p>` : ""}
+    <span class="label" style="margin-top:18px;display:block">Timeline</span>
+    <ul class="tl">${(c.timeline || []).map((e) => `<li><span class="meta">${esc(day(e.at))}</span><br>${e.status_label ? `<b>${esc(e.status_label)}</b>` : e.kind === "evidence" ? "<b>Evidence</b>" : "<b>Finding</b>"}${e.text ? " · " + esc(e.text) : ""}${e.evidence ? `<div>${link(e.evidence)}</div>` : ""}</li>`).join("")}</ul>
+    ${c.resolution ? `<p><b>Outcome:</b> ${esc(c.resolution)}</p>` : ""}
+    <p class="note">${esc(r.body.meta.note)}</p><p><a href="/investigations">All investigations</a></p>`;
+}
+
+const labels = { missing_stock: "Missing tokenized stock", wrong_asset_info: "Incorrect asset information", nav_dex_gap: "Unusual NAV and DEX price difference", missing_corporate_action: "Missing dividend or stock split", stale_price_feed: "Stale price feed", suspected_fake_token: "Suspected fake stock token", other_data_issue: "Other data issue or edge case" };
+$("#category").insertAdjacentHTML("beforeend", CATS.map((k) => `<option value="${k}">${esc(labels[k])}</option>`).join(""));
+$("#iv").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, msg = $("#ivmsg"), d = Object.fromEntries(new FormData(f));
+  if (!d.category) return (msg.textContent = "Please choose what kind of issue it is.");
+  if (!d.asset.trim()) return (msg.textContent = "Please enter the stock's ticker or contract.");
+  if (d.description.trim().length < 20) return (msg.textContent = "Please describe the issue in at least 20 characters.");
+  msg.textContent = "Sending…";
+  const body = { category: d.category, asset: d.asset.trim(), description: d.description, links: [d.link1, d.link2].filter((l) => l && l.trim()), x: d.x, credit: !!d.credit, website: d.website };
+  try {
+    const r = await getJson("/v1/investigations", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (r.ok && r.body.data && r.body.data.id) { msg.innerHTML = `${esc(r.body.data.message)} Your ID: <a href="/investigations?id=${esc(r.body.data.id)}">${esc(r.body.data.id)}</a>`; f.reset(); loadList(); }
+    else if (r.ok) { msg.textContent = "Thanks."; f.reset(); }
+    else msg.textContent = (r.body && r.body.error && r.body.error.message) || "Could not send right now.";
+  } catch { msg.textContent = "Could not send right now. Please try again later."; }
+});
+
+const id = new URLSearchParams(location.search).get("id");
+if (id && /^KI-[0-9]{4,8}$/.test(id)) { loadDetail(id); $("#intro").hidden = true; }
+loadList();
+</script>
+</body>
+</html>
