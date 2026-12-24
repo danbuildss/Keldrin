@@ -1,9 +1,20 @@
 {
  "schema": "changelog-1",
- "api_version": "1.1.0",
+ "api_version": "1.2.0",
  "promise": "Within /v1 keldrin only adds: new fields, codes and endpoints. Nothing is removed, renamed or changed in type or meaning without at least 90 days' notice: an entry here, plus Deprecation and Sunset headers on every affected answer. A breaking change becomes /v2, and /v1 keeps working for at least 6 months after /v2 ships. 'unknown' stays a valid answer. Treat a reason code you don't know as 'review'.",
  "deprecations": [],
  "entries": [
+  {
+   "version": "1.2.0",
+   "date": "2026-12-24",
+   "type": "added",
+   "title": "keldrin Investigations",
+   "details": "New endpoints: GET /v1/investigations, GET /v1/investigations/{id} and POST /v1/investigations (schemas Investigation, InvestigationLink). Community reports about a tokenized stock or a data issue, reviewed by keldrin. Nothing existing changed.",
+   "endpoints": [
+    "/v1/investigations",
+    "/v1/investigations/{id}"
+   ]
+  },
   {
    "version": "1.1.0",
    "date": "2026-12-19",

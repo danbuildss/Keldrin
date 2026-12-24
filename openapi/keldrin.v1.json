@@ -3603,6 +3603,423 @@
           }
         }
       }
+    },
+    "/v1/investigations": {
+      "get": {
+        "operationId": "listInvestigations",
+        "summary": "keldrin Investigations: community reports reviewed by keldrin",
+        "description": "Approved investigations, newest first. meta.counts_by_status counts all of them, private ones (waiting for review) included. Cached up to about 1 min.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "submitted",
+                "under_review",
+                "investigating",
+                "awaiting_evidence",
+                "resolved",
+                "unable_to_verify",
+                "rejected"
+              ]
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "missing_stock",
+                "wrong_asset_info",
+                "nav_dex_gap",
+                "missing_corporate_action",
+                "stale_price_feed",
+                "suspected_fake_token",
+                "other_data_issue"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Investigations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Investigation"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "as_of": {
+                          "type": "string"
+                        },
+                        "counts_by_status": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer"
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "private_waiting_review": {
+                          "type": "integer"
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not open yet or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "submitInvestigation",
+        "summary": "Open an investigation",
+        "description": "Ask keldrin to look into a tokenized stock or a data issue. Private until reviewed by keldrin. No email, wallet or IP is stored. 3 per client per day. If the same stock and category is already open, the report is added to it (result already_open).",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "category",
+                  "asset",
+                  "description"
+                ],
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "missing_stock",
+                      "wrong_asset_info",
+                      "nav_dex_gap",
+                      "missing_corporate_action",
+                      "stale_price_feed",
+                      "suspected_fake_token",
+                      "other_data_issue"
+                    ]
+                  },
+                  "asset": {
+                    "type": "string",
+                    "description": "token contract (0x…) or ticker"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 600,
+                    "description": "plain text; no email addresses or phone numbers"
+                  },
+                  "links": {
+                    "type": "array",
+                    "maxItems": 2,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^https://"
+                    }
+                  },
+                  "x": {
+                    "type": "string",
+                    "description": "optional X handle"
+                  },
+                  "credit": {
+                    "type": "boolean",
+                    "description": "show the X handle on the investigation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Opened",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "result": {
+                          "type": "string",
+                          "enum": [
+                            "new",
+                            "already_open",
+                            "already_sent"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Already open or already sent (same shape)"
+          },
+          "400": {
+            "description": "Invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Daily limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/investigations/{id}": {
+      "get": {
+        "operationId": "getInvestigation",
+        "summary": "One investigation with its public timeline",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^KI-[0-9]{4,8}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Investigation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Investigation"
+                    },
+                    "meta": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not open yet or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4264,6 +4681,187 @@
           "basis": {
             "type": "string",
             "description": "Why that date; not a guarantee"
+          }
+        }
+      },
+      "InvestigationLink": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "trusted": {
+            "type": "boolean",
+            "description": "true only for primary evidence sources (sec.gov, basescan.org, coinbase.com, chain.link, usekeldrin.co); other links were not checked by keldrin"
+          }
+        }
+      },
+      "Investigation": {
+        "type": "object",
+        "description": "A community report reviewed by keldrin. A report is a question, not a fact: keldrin's own checks establish the facts and an investigation never changes a record by itself. When public is false only id, status, category, dates and (if rejected) reason are present.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^KI-[0-9]{4,8}$"
+          },
+          "public": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "under_review",
+              "investigating",
+              "awaiting_evidence",
+              "resolved",
+              "unable_to_verify",
+              "rejected"
+            ]
+          },
+          "status_label": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "missing_stock",
+              "wrong_asset_info",
+              "nav_dex_gap",
+              "missing_corporate_action",
+              "stale_price_feed",
+              "suspected_fake_token",
+              "other_data_issue"
+            ]
+          },
+          "category_label": {
+            "type": "string"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string"
+          },
+          "asset": {
+            "type": "object",
+            "properties": {
+              "contract": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ticker": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "symbol": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "keldrin_check": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "keldrin's Asset Check for a tracked token"
+              }
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvestigationLink"
+            }
+          },
+          "also_reported": {
+            "type": "integer",
+            "description": "other people who reported the same stock and issue"
+          },
+          "reported_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "X handle, only if the reporter asked for credit"
+          },
+          "resolution": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "public reason when rejected"
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "submitted",
+                    "status",
+                    "finding",
+                    "evidence"
+                  ]
+                },
+                "status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "text": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "evidence": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/InvestigationLink"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }

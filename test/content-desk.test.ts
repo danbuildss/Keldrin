@@ -270,7 +270,7 @@ test("desk cards: locked templates, source footer, kept off the public /cards pa
 test("desk storage: one allow-listed write, granted only to the API through the function", () => {
   const pg = readFileSync("src/db/pg.ts", "utf8");
   assert.match(pg, /CONTENT_DESK_MARK_SQL = "SELECT content_desk_mark\(\$1, \$2, \$3, \$4, \$5, \$6\) AS result"/);
-  assert.match(pg, /WRITE_ALLOWED = new Set\(\[[^\]]*CONTENT_DESK_MARK_SQL\]\)/);
+  assert.match(pg, /WRITE_ALLOWED = new Set\(\[[^\]]*CONTENT_DESK_MARK_SQL[,\]]/);
   const g = readFileSync("src/db/migrations/supabase/042_content_desk_grants.sql", "utf8");
   assert.match(g, /SECURITY DEFINER/);
   assert.match(g, /GRANT EXECUTE ON FUNCTION keldrin\.content_desk_mark\(text, text, text, text, text, text\) TO keldrin_reader/);

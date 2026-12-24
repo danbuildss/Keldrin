@@ -11,12 +11,12 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
   if (typeof require !== "undefined") return require.apply(this, arguments);
   throw Error('Dynamic require of "' + x + '" is not supported');
 });
-var __esm = (fn, res, err4) => function __init() {
-  if (err4) throw err4[0];
+var __esm = (fn, res, err5) => function __init() {
+  if (err5) throw err5[0];
   try {
     return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
   } catch (e2) {
-    throw err4 = [e2], e2;
+    throw err5 = [e2], e2;
   }
 };
 var __commonJS = (cb, mod) => function __require2() {
@@ -46,6 +46,5317 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
   mod
 ));
+
+// node_modules/postgres-array/index.js
+var require_postgres_array = __commonJS({
+  "node_modules/postgres-array/index.js"(exports) {
+    "use strict";
+    exports.parse = function(source, transform2) {
+      return new ArrayParser(source, transform2).parse();
+    };
+    var ArrayParser = class _ArrayParser {
+      constructor(source, transform2) {
+        this.source = source;
+        this.transform = transform2 || identity;
+        this.position = 0;
+        this.entries = [];
+        this.recorded = [];
+        this.dimension = 0;
+      }
+      isEof() {
+        return this.position >= this.source.length;
+      }
+      nextCharacter() {
+        var character = this.source[this.position++];
+        if (character === "\\") {
+          return {
+            value: this.source[this.position++],
+            escaped: true
+          };
+        }
+        return {
+          value: character,
+          escaped: false
+        };
+      }
+      record(character) {
+        this.recorded.push(character);
+      }
+      newEntry(includeEmpty) {
+        var entry;
+        if (this.recorded.length > 0 || includeEmpty) {
+          entry = this.recorded.join("");
+          if (entry === "NULL" && !includeEmpty) {
+            entry = null;
+          }
+          if (entry !== null) entry = this.transform(entry);
+          this.entries.push(entry);
+          this.recorded = [];
+        }
+      }
+      consumeDimensions() {
+        if (this.source[0] === "[") {
+          while (!this.isEof()) {
+            var char = this.nextCharacter();
+            if (char.value === "=") break;
+          }
+        }
+      }
+      parse(nested) {
+        var character, parser, quote;
+        this.consumeDimensions();
+        while (!this.isEof()) {
+          character = this.nextCharacter();
+          if (character.value === "{" && !quote) {
+            this.dimension++;
+            if (this.dimension > 1) {
+              parser = new _ArrayParser(this.source.substr(this.position - 1), this.transform);
+              this.entries.push(parser.parse(true));
+              this.position += parser.position - 2;
+            }
+          } else if (character.value === "}" && !quote) {
+            this.dimension--;
+            if (!this.dimension) {
+              this.newEntry();
+              if (nested) return this.entries;
+            }
+          } else if (character.value === '"' && !character.escaped) {
+            if (quote) this.newEntry(true);
+            quote = !quote;
+          } else if (character.value === "," && !quote) {
+            this.newEntry();
+          } else {
+            this.record(character.value);
+          }
+        }
+        if (this.dimension !== 0) {
+          throw new Error("array dimension not balanced");
+        }
+        return this.entries;
+      }
+    };
+    function identity(value) {
+      return value;
+    }
+  }
+});
+
+// node_modules/pg-types/lib/arrayParser.js
+var require_arrayParser = __commonJS({
+  "node_modules/pg-types/lib/arrayParser.js"(exports, module) {
+    var array2 = require_postgres_array();
+    module.exports = {
+      create: function(source, transform2) {
+        return {
+          parse: function() {
+            return array2.parse(source, transform2);
+          }
+        };
+      }
+    };
+  }
+});
+
+// node_modules/postgres-date/index.js
+var require_postgres_date = __commonJS({
+  "node_modules/postgres-date/index.js"(exports, module) {
+    "use strict";
+    var DATE_TIME = /(\d{1,})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(\.\d{1,})?.*?( BC)?$/;
+    var DATE = /^(\d{1,})-(\d{2})-(\d{2})( BC)?$/;
+    var TIME_ZONE = /([Z+-])(\d{2})?:?(\d{2})?:?(\d{2})?/;
+    var INFINITY = /^-?infinity$/;
+    module.exports = function parseDate(isoDate) {
+      if (INFINITY.test(isoDate)) {
+        return Number(isoDate.replace("i", "I"));
+      }
+      var matches = DATE_TIME.exec(isoDate);
+      if (!matches) {
+        return getDate(isoDate) || null;
+      }
+      var isBC = !!matches[8];
+      var year = parseInt(matches[1], 10);
+      if (isBC) {
+        year = bcYearToNegativeYear(year);
+      }
+      var month = parseInt(matches[2], 10) - 1;
+      var day3 = matches[3];
+      var hour = parseInt(matches[4], 10);
+      var minute = parseInt(matches[5], 10);
+      var second = parseInt(matches[6], 10);
+      var ms = matches[7];
+      ms = ms ? 1e3 * parseFloat(ms) : 0;
+      var date5;
+      var offset = timeZoneOffset(isoDate);
+      if (offset != null) {
+        date5 = new Date(Date.UTC(year, month, day3, hour, minute, second, ms));
+        if (is0To99(year)) {
+          date5.setUTCFullYear(year);
+        }
+        if (offset !== 0) {
+          date5.setTime(date5.getTime() - offset);
+        }
+      } else {
+        date5 = new Date(year, month, day3, hour, minute, second, ms);
+        if (is0To99(year)) {
+          date5.setFullYear(year);
+        }
+      }
+      return date5;
+    };
+    function getDate(isoDate) {
+      var matches = DATE.exec(isoDate);
+      if (!matches) {
+        return;
+      }
+      var year = parseInt(matches[1], 10);
+      var isBC = !!matches[4];
+      if (isBC) {
+        year = bcYearToNegativeYear(year);
+      }
+      var month = parseInt(matches[2], 10) - 1;
+      var day3 = matches[3];
+      var date5 = new Date(year, month, day3);
+      if (is0To99(year)) {
+        date5.setFullYear(year);
+      }
+      return date5;
+    }
+    function timeZoneOffset(isoDate) {
+      if (isoDate.endsWith("+00")) {
+        return 0;
+      }
+      var zone = TIME_ZONE.exec(isoDate.split(" ")[1]);
+      if (!zone) return;
+      var type = zone[1];
+      if (type === "Z") {
+        return 0;
+      }
+      var sign = type === "-" ? -1 : 1;
+      var offset = parseInt(zone[2], 10) * 3600 + parseInt(zone[3] || 0, 10) * 60 + parseInt(zone[4] || 0, 10);
+      return offset * sign * 1e3;
+    }
+    function bcYearToNegativeYear(year) {
+      return -(year - 1);
+    }
+    function is0To99(num) {
+      return num >= 0 && num < 100;
+    }
+  }
+});
+
+// node_modules/xtend/mutable.js
+var require_mutable = __commonJS({
+  "node_modules/xtend/mutable.js"(exports, module) {
+    module.exports = extend3;
+    var hasOwnProperty3 = Object.prototype.hasOwnProperty;
+    function extend3(target) {
+      for (var i = 1; i < arguments.length; i++) {
+        var source = arguments[i];
+        for (var key in source) {
+          if (hasOwnProperty3.call(source, key)) {
+            target[key] = source[key];
+          }
+        }
+      }
+      return target;
+    }
+  }
+});
+
+// node_modules/postgres-interval/index.js
+var require_postgres_interval = __commonJS({
+  "node_modules/postgres-interval/index.js"(exports, module) {
+    "use strict";
+    var extend3 = require_mutable();
+    module.exports = PostgresInterval;
+    function PostgresInterval(raw) {
+      if (!(this instanceof PostgresInterval)) {
+        return new PostgresInterval(raw);
+      }
+      extend3(this, parse3(raw));
+    }
+    var properties = ["seconds", "minutes", "hours", "days", "months", "years"];
+    PostgresInterval.prototype.toPostgres = function() {
+      var filtered = properties.filter(this.hasOwnProperty, this);
+      if (this.milliseconds && filtered.indexOf("seconds") < 0) {
+        filtered.push("seconds");
+      }
+      if (filtered.length === 0) return "0";
+      return filtered.map(function(property) {
+        var value = this[property] || 0;
+        if (property === "seconds" && this.milliseconds) {
+          value = (value + this.milliseconds / 1e3).toFixed(6).replace(/\.?0+$/, "");
+        }
+        return value + " " + property;
+      }, this).join(" ");
+    };
+    var propertiesISOEquivalent = {
+      years: "Y",
+      months: "M",
+      days: "D",
+      hours: "H",
+      minutes: "M",
+      seconds: "S"
+    };
+    var dateProperties = ["years", "months", "days"];
+    var timeProperties = ["hours", "minutes", "seconds"];
+    PostgresInterval.prototype.toISOString = PostgresInterval.prototype.toISO = function() {
+      var datePart = dateProperties.map(buildProperty, this).join("");
+      var timePart = timeProperties.map(buildProperty, this).join("");
+      return "P" + datePart + "T" + timePart;
+      function buildProperty(property) {
+        var value = this[property] || 0;
+        if (property === "seconds" && this.milliseconds) {
+          value = (value + this.milliseconds / 1e3).toFixed(6).replace(/0+$/, "");
+        }
+        return value + propertiesISOEquivalent[property];
+      }
+    };
+    var NUMBER = "([+-]?\\d+)";
+    var YEAR = NUMBER + "\\s+years?";
+    var MONTH = NUMBER + "\\s+mons?";
+    var DAY3 = NUMBER + "\\s+days?";
+    var TIME = "([+-])?([\\d]*):(\\d\\d):(\\d\\d)\\.?(\\d{1,6})?";
+    var INTERVAL = new RegExp([YEAR, MONTH, DAY3, TIME].map(function(regexString) {
+      return "(" + regexString + ")?";
+    }).join("\\s*"));
+    var positions = {
+      years: 2,
+      months: 4,
+      days: 6,
+      hours: 9,
+      minutes: 10,
+      seconds: 11,
+      milliseconds: 12
+    };
+    var negatives = ["hours", "minutes", "seconds", "milliseconds"];
+    function parseMilliseconds(fraction) {
+      var microseconds = fraction + "000000".slice(fraction.length);
+      return parseInt(microseconds, 10) / 1e3;
+    }
+    function parse3(interval) {
+      if (!interval) return {};
+      var matches = INTERVAL.exec(interval);
+      var isNegative = matches[8] === "-";
+      return Object.keys(positions).reduce(function(parsed, property) {
+        var position = positions[property];
+        var value = matches[position];
+        if (!value) return parsed;
+        value = property === "milliseconds" ? parseMilliseconds(value) : parseInt(value, 10);
+        if (!value) return parsed;
+        if (isNegative && ~negatives.indexOf(property)) {
+          value *= -1;
+        }
+        parsed[property] = value;
+        return parsed;
+      }, {});
+    }
+  }
+});
+
+// node_modules/postgres-bytea/index.js
+var require_postgres_bytea = __commonJS({
+  "node_modules/postgres-bytea/index.js"(exports, module) {
+    "use strict";
+    var bufferFrom = Buffer.from || Buffer;
+    module.exports = function parseBytea(input2) {
+      if (/^\\x/.test(input2)) {
+        return bufferFrom(input2.substr(2), "hex");
+      }
+      var output2 = "";
+      var i = 0;
+      while (i < input2.length) {
+        if (input2[i] !== "\\") {
+          output2 += input2[i];
+          ++i;
+        } else {
+          if (/[0-7]{3}/.test(input2.substr(i + 1, 3))) {
+            output2 += String.fromCharCode(parseInt(input2.substr(i + 1, 3), 8));
+            i += 4;
+          } else {
+            var backslashes = 1;
+            while (i + backslashes < input2.length && input2[i + backslashes] === "\\") {
+              backslashes++;
+            }
+            for (var k = 0; k < Math.floor(backslashes / 2); ++k) {
+              output2 += "\\";
+            }
+            i += Math.floor(backslashes / 2) * 2;
+          }
+        }
+      }
+      return bufferFrom(output2, "binary");
+    };
+  }
+});
+
+// node_modules/pg-types/lib/textParsers.js
+var require_textParsers = __commonJS({
+  "node_modules/pg-types/lib/textParsers.js"(exports, module) {
+    var array2 = require_postgres_array();
+    var arrayParser = require_arrayParser();
+    var parseDate = require_postgres_date();
+    var parseInterval = require_postgres_interval();
+    var parseByteA = require_postgres_bytea();
+    function allowNull(fn) {
+      return function nullAllowed(value) {
+        if (value === null) return value;
+        return fn(value);
+      };
+    }
+    function parseBool(value) {
+      if (value === null) return value;
+      return value === "TRUE" || value === "t" || value === "true" || value === "y" || value === "yes" || value === "on" || value === "1";
+    }
+    function parseBoolArray(value) {
+      if (!value) return null;
+      return array2.parse(value, parseBool);
+    }
+    function parseBaseTenInt(string4) {
+      return parseInt(string4, 10);
+    }
+    function parseIntegerArray(value) {
+      if (!value) return null;
+      return array2.parse(value, allowNull(parseBaseTenInt));
+    }
+    function parseBigIntegerArray(value) {
+      if (!value) return null;
+      return array2.parse(value, allowNull(function(entry) {
+        return parseBigInteger(entry).trim();
+      }));
+    }
+    var parsePointArray = function(value) {
+      if (!value) {
+        return null;
+      }
+      var p = arrayParser.create(value, function(entry) {
+        if (entry !== null) {
+          entry = parsePoint(entry);
+        }
+        return entry;
+      });
+      return p.parse();
+    };
+    var parseFloatArray = function(value) {
+      if (!value) {
+        return null;
+      }
+      var p = arrayParser.create(value, function(entry) {
+        if (entry !== null) {
+          entry = parseFloat(entry);
+        }
+        return entry;
+      });
+      return p.parse();
+    };
+    var parseStringArray = function(value) {
+      if (!value) {
+        return null;
+      }
+      var p = arrayParser.create(value);
+      return p.parse();
+    };
+    var parseDateArray = function(value) {
+      if (!value) {
+        return null;
+      }
+      var p = arrayParser.create(value, function(entry) {
+        if (entry !== null) {
+          entry = parseDate(entry);
+        }
+        return entry;
+      });
+      return p.parse();
+    };
+    var parseIntervalArray = function(value) {
+      if (!value) {
+        return null;
+      }
+      var p = arrayParser.create(value, function(entry) {
+        if (entry !== null) {
+          entry = parseInterval(entry);
+        }
+        return entry;
+      });
+      return p.parse();
+    };
+    var parseByteAArray = function(value) {
+      if (!value) {
+        return null;
+      }
+      return array2.parse(value, allowNull(parseByteA));
+    };
+    var parseInteger = function(value) {
+      return parseInt(value, 10);
+    };
+    var parseBigInteger = function(value) {
+      var valStr = String(value);
+      if (/^\d+$/.test(valStr)) {
+        return valStr;
+      }
+      return value;
+    };
+    var parseJsonArray = function(value) {
+      if (!value) {
+        return null;
+      }
+      return array2.parse(value, allowNull(JSON.parse));
+    };
+    var parsePoint = function(value) {
+      if (value[0] !== "(") {
+        return null;
+      }
+      value = value.substring(1, value.length - 1).split(",");
+      return {
+        x: parseFloat(value[0]),
+        y: parseFloat(value[1])
+      };
+    };
+    var parseCircle = function(value) {
+      if (value[0] !== "<" && value[1] !== "(") {
+        return null;
+      }
+      var point = "(";
+      var radius = "";
+      var pointParsed = false;
+      for (var i = 2; i < value.length - 1; i++) {
+        if (!pointParsed) {
+          point += value[i];
+        }
+        if (value[i] === ")") {
+          pointParsed = true;
+          continue;
+        } else if (!pointParsed) {
+          continue;
+        }
+        if (value[i] === ",") {
+          continue;
+        }
+        radius += value[i];
+      }
+      var result = parsePoint(point);
+      result.radius = parseFloat(radius);
+      return result;
+    };
+    var init = function(register) {
+      register(20, parseBigInteger);
+      register(21, parseInteger);
+      register(23, parseInteger);
+      register(26, parseInteger);
+      register(700, parseFloat);
+      register(701, parseFloat);
+      register(16, parseBool);
+      register(1082, parseDate);
+      register(1114, parseDate);
+      register(1184, parseDate);
+      register(600, parsePoint);
+      register(651, parseStringArray);
+      register(718, parseCircle);
+      register(1e3, parseBoolArray);
+      register(1001, parseByteAArray);
+      register(1005, parseIntegerArray);
+      register(1007, parseIntegerArray);
+      register(1028, parseIntegerArray);
+      register(1016, parseBigIntegerArray);
+      register(1017, parsePointArray);
+      register(1021, parseFloatArray);
+      register(1022, parseFloatArray);
+      register(1231, parseFloatArray);
+      register(1014, parseStringArray);
+      register(1015, parseStringArray);
+      register(1008, parseStringArray);
+      register(1009, parseStringArray);
+      register(1040, parseStringArray);
+      register(1041, parseStringArray);
+      register(1115, parseDateArray);
+      register(1182, parseDateArray);
+      register(1185, parseDateArray);
+      register(1186, parseInterval);
+      register(1187, parseIntervalArray);
+      register(17, parseByteA);
+      register(114, JSON.parse.bind(JSON));
+      register(3802, JSON.parse.bind(JSON));
+      register(199, parseJsonArray);
+      register(3807, parseJsonArray);
+      register(3907, parseStringArray);
+      register(2951, parseStringArray);
+      register(791, parseStringArray);
+      register(1183, parseStringArray);
+      register(1270, parseStringArray);
+    };
+    module.exports = {
+      init
+    };
+  }
+});
+
+// node_modules/pg-int8/index.js
+var require_pg_int8 = __commonJS({
+  "node_modules/pg-int8/index.js"(exports, module) {
+    "use strict";
+    var BASE2 = 1e6;
+    function readInt8(buffer) {
+      var high = buffer.readInt32BE(0);
+      var low = buffer.readUInt32BE(4);
+      var sign = "";
+      if (high < 0) {
+        high = ~high + (low === 0);
+        low = ~low + 1 >>> 0;
+        sign = "-";
+      }
+      var result = "";
+      var carry;
+      var t;
+      var digits;
+      var pad2;
+      var l;
+      var i;
+      {
+        carry = high % BASE2;
+        high = high / BASE2 >>> 0;
+        t = 4294967296 * carry + low;
+        low = t / BASE2 >>> 0;
+        digits = "" + (t - BASE2 * low);
+        if (low === 0 && high === 0) {
+          return sign + digits + result;
+        }
+        pad2 = "";
+        l = 6 - digits.length;
+        for (i = 0; i < l; i++) {
+          pad2 += "0";
+        }
+        result = pad2 + digits + result;
+      }
+      {
+        carry = high % BASE2;
+        high = high / BASE2 >>> 0;
+        t = 4294967296 * carry + low;
+        low = t / BASE2 >>> 0;
+        digits = "" + (t - BASE2 * low);
+        if (low === 0 && high === 0) {
+          return sign + digits + result;
+        }
+        pad2 = "";
+        l = 6 - digits.length;
+        for (i = 0; i < l; i++) {
+          pad2 += "0";
+        }
+        result = pad2 + digits + result;
+      }
+      {
+        carry = high % BASE2;
+        high = high / BASE2 >>> 0;
+        t = 4294967296 * carry + low;
+        low = t / BASE2 >>> 0;
+        digits = "" + (t - BASE2 * low);
+        if (low === 0 && high === 0) {
+          return sign + digits + result;
+        }
+        pad2 = "";
+        l = 6 - digits.length;
+        for (i = 0; i < l; i++) {
+          pad2 += "0";
+        }
+        result = pad2 + digits + result;
+      }
+      {
+        carry = high % BASE2;
+        t = 4294967296 * carry + low;
+        digits = "" + t % BASE2;
+        return sign + digits + result;
+      }
+    }
+    module.exports = readInt8;
+  }
+});
+
+// node_modules/pg-types/lib/binaryParsers.js
+var require_binaryParsers = __commonJS({
+  "node_modules/pg-types/lib/binaryParsers.js"(exports, module) {
+    var parseInt64 = require_pg_int8();
+    var parseBits = function(data, bits, offset, invert, callback) {
+      offset = offset || 0;
+      invert = invert || false;
+      callback = callback || function(lastValue, newValue, bits2) {
+        return lastValue * Math.pow(2, bits2) + newValue;
+      };
+      var offsetBytes = offset >> 3;
+      var inv = function(value) {
+        if (invert) {
+          return ~value & 255;
+        }
+        return value;
+      };
+      var mask = 255;
+      var firstBits = 8 - offset % 8;
+      if (bits < firstBits) {
+        mask = 255 << 8 - bits & 255;
+        firstBits = bits;
+      }
+      if (offset) {
+        mask = mask >> offset % 8;
+      }
+      var result = 0;
+      if (offset % 8 + bits >= 8) {
+        result = callback(0, inv(data[offsetBytes]) & mask, firstBits);
+      }
+      var bytes = bits + offset >> 3;
+      for (var i = offsetBytes + 1; i < bytes; i++) {
+        result = callback(result, inv(data[i]), 8);
+      }
+      var lastBits = (bits + offset) % 8;
+      if (lastBits > 0) {
+        result = callback(result, inv(data[bytes]) >> 8 - lastBits, lastBits);
+      }
+      return result;
+    };
+    var parseFloatFromBits = function(data, precisionBits, exponentBits) {
+      var bias = Math.pow(2, exponentBits - 1) - 1;
+      var sign = parseBits(data, 1);
+      var exponent = parseBits(data, exponentBits, 1);
+      if (exponent === 0) {
+        return 0;
+      }
+      var precisionBitsCounter = 1;
+      var parsePrecisionBits = function(lastValue, newValue, bits) {
+        if (lastValue === 0) {
+          lastValue = 1;
+        }
+        for (var i = 1; i <= bits; i++) {
+          precisionBitsCounter /= 2;
+          if ((newValue & 1 << bits - i) > 0) {
+            lastValue += precisionBitsCounter;
+          }
+        }
+        return lastValue;
+      };
+      var mantissa = parseBits(data, precisionBits, exponentBits + 1, false, parsePrecisionBits);
+      if (exponent == Math.pow(2, exponentBits + 1) - 1) {
+        if (mantissa === 0) {
+          return sign === 0 ? Infinity : -Infinity;
+        }
+        return NaN;
+      }
+      return (sign === 0 ? 1 : -1) * Math.pow(2, exponent - bias) * mantissa;
+    };
+    var parseInt16 = function(value) {
+      if (parseBits(value, 1) == 1) {
+        return -1 * (parseBits(value, 15, 1, true) + 1);
+      }
+      return parseBits(value, 15, 1);
+    };
+    var parseInt32 = function(value) {
+      if (parseBits(value, 1) == 1) {
+        return -1 * (parseBits(value, 31, 1, true) + 1);
+      }
+      return parseBits(value, 31, 1);
+    };
+    var parseFloat32 = function(value) {
+      return parseFloatFromBits(value, 23, 8);
+    };
+    var parseFloat64 = function(value) {
+      return parseFloatFromBits(value, 52, 11);
+    };
+    var parseNumeric = function(value) {
+      var sign = parseBits(value, 16, 32);
+      if (sign == 49152) {
+        return NaN;
+      }
+      var weight = Math.pow(1e4, parseBits(value, 16, 16));
+      var result = 0;
+      var digits = [];
+      var ndigits = parseBits(value, 16);
+      for (var i = 0; i < ndigits; i++) {
+        result += parseBits(value, 16, 64 + 16 * i) * weight;
+        weight /= 1e4;
+      }
+      var scale = Math.pow(10, parseBits(value, 16, 48));
+      return (sign === 0 ? 1 : -1) * Math.round(result * scale) / scale;
+    };
+    var parseDate = function(isUTC, value) {
+      var sign = parseBits(value, 1);
+      var rawValue = parseBits(value, 63, 1);
+      var result = new Date((sign === 0 ? 1 : -1) * rawValue / 1e3 + 9466848e5);
+      if (!isUTC) {
+        result.setTime(result.getTime() + result.getTimezoneOffset() * 6e4);
+      }
+      result.usec = rawValue % 1e3;
+      result.getMicroSeconds = function() {
+        return this.usec;
+      };
+      result.setMicroSeconds = function(value2) {
+        this.usec = value2;
+      };
+      result.getUTCMicroSeconds = function() {
+        return this.usec;
+      };
+      return result;
+    };
+    var parseArray = function(value) {
+      var dim = parseBits(value, 32);
+      var flags = parseBits(value, 32, 32);
+      var elementType = parseBits(value, 32, 64);
+      var offset = 96;
+      var dims = [];
+      for (var i = 0; i < dim; i++) {
+        dims[i] = parseBits(value, 32, offset);
+        offset += 32;
+        offset += 32;
+      }
+      var parseElement = function(elementType2) {
+        var length = parseBits(value, 32, offset);
+        offset += 32;
+        if (length == 4294967295) {
+          return null;
+        }
+        var result;
+        if (elementType2 == 23 || elementType2 == 20) {
+          result = parseBits(value, length * 8, offset);
+          offset += length * 8;
+          return result;
+        } else if (elementType2 == 25) {
+          result = value.toString(this.encoding, offset >> 3, (offset += length << 3) >> 3);
+          return result;
+        } else {
+          console.log("ERROR: ElementType not implemented: " + elementType2);
+        }
+      };
+      var parse3 = function(dimension, elementType2) {
+        var array2 = [];
+        var i2;
+        if (dimension.length > 1) {
+          var count = dimension.shift();
+          for (i2 = 0; i2 < count; i2++) {
+            array2[i2] = parse3(dimension, elementType2);
+          }
+          dimension.unshift(count);
+        } else {
+          for (i2 = 0; i2 < dimension[0]; i2++) {
+            array2[i2] = parseElement(elementType2);
+          }
+        }
+        return array2;
+      };
+      return parse3(dims, elementType);
+    };
+    var parseText = function(value) {
+      return value.toString("utf8");
+    };
+    var parseBool = function(value) {
+      if (value === null) return null;
+      return parseBits(value, 8) > 0;
+    };
+    var init = function(register) {
+      register(20, parseInt64);
+      register(21, parseInt16);
+      register(23, parseInt32);
+      register(26, parseInt32);
+      register(1700, parseNumeric);
+      register(700, parseFloat32);
+      register(701, parseFloat64);
+      register(16, parseBool);
+      register(1114, parseDate.bind(null, false));
+      register(1184, parseDate.bind(null, true));
+      register(1e3, parseArray);
+      register(1007, parseArray);
+      register(1016, parseArray);
+      register(1008, parseArray);
+      register(1009, parseArray);
+      register(25, parseText);
+    };
+    module.exports = {
+      init
+    };
+  }
+});
+
+// node_modules/pg-types/lib/builtins.js
+var require_builtins = __commonJS({
+  "node_modules/pg-types/lib/builtins.js"(exports, module) {
+    module.exports = {
+      BOOL: 16,
+      BYTEA: 17,
+      CHAR: 18,
+      INT8: 20,
+      INT2: 21,
+      INT4: 23,
+      REGPROC: 24,
+      TEXT: 25,
+      OID: 26,
+      TID: 27,
+      XID: 28,
+      CID: 29,
+      JSON: 114,
+      XML: 142,
+      PG_NODE_TREE: 194,
+      SMGR: 210,
+      PATH: 602,
+      POLYGON: 604,
+      CIDR: 650,
+      FLOAT4: 700,
+      FLOAT8: 701,
+      ABSTIME: 702,
+      RELTIME: 703,
+      TINTERVAL: 704,
+      CIRCLE: 718,
+      MACADDR8: 774,
+      MONEY: 790,
+      MACADDR: 829,
+      INET: 869,
+      ACLITEM: 1033,
+      BPCHAR: 1042,
+      VARCHAR: 1043,
+      DATE: 1082,
+      TIME: 1083,
+      TIMESTAMP: 1114,
+      TIMESTAMPTZ: 1184,
+      INTERVAL: 1186,
+      TIMETZ: 1266,
+      BIT: 1560,
+      VARBIT: 1562,
+      NUMERIC: 1700,
+      REFCURSOR: 1790,
+      REGPROCEDURE: 2202,
+      REGOPER: 2203,
+      REGOPERATOR: 2204,
+      REGCLASS: 2205,
+      REGTYPE: 2206,
+      UUID: 2950,
+      TXID_SNAPSHOT: 2970,
+      PG_LSN: 3220,
+      PG_NDISTINCT: 3361,
+      PG_DEPENDENCIES: 3402,
+      TSVECTOR: 3614,
+      TSQUERY: 3615,
+      GTSVECTOR: 3642,
+      REGCONFIG: 3734,
+      REGDICTIONARY: 3769,
+      JSONB: 3802,
+      REGNAMESPACE: 4089,
+      REGROLE: 4096
+    };
+  }
+});
+
+// node_modules/pg-types/index.js
+var require_pg_types = __commonJS({
+  "node_modules/pg-types/index.js"(exports) {
+    var textParsers = require_textParsers();
+    var binaryParsers = require_binaryParsers();
+    var arrayParser = require_arrayParser();
+    var builtinTypes = require_builtins();
+    exports.getTypeParser = getTypeParser;
+    exports.setTypeParser = setTypeParser;
+    exports.arrayParser = arrayParser;
+    exports.builtins = builtinTypes;
+    var typeParsers = {
+      text: {},
+      binary: {}
+    };
+    function noParse(val) {
+      return String(val);
+    }
+    function getTypeParser(oid, format) {
+      format = format || "text";
+      if (!typeParsers[format]) {
+        return noParse;
+      }
+      return typeParsers[format][oid] || noParse;
+    }
+    function setTypeParser(oid, format, parseFn) {
+      if (typeof format == "function") {
+        parseFn = format;
+        format = "text";
+      }
+      typeParsers[format][oid] = parseFn;
+    }
+    textParsers.init(function(oid, converter) {
+      typeParsers.text[oid] = converter;
+    });
+    binaryParsers.init(function(oid, converter) {
+      typeParsers.binary[oid] = converter;
+    });
+  }
+});
+
+// node_modules/pg/lib/defaults.js
+var require_defaults = __commonJS({
+  "node_modules/pg/lib/defaults.js"(exports, module) {
+    "use strict";
+    var user;
+    try {
+      user = process.platform === "win32" ? process.env.USERNAME : process.env.USER;
+    } catch {
+    }
+    module.exports = {
+      // database host. defaults to localhost
+      host: "localhost",
+      // database user's name
+      user,
+      // name of database to connect
+      database: void 0,
+      // database user's password
+      password: null,
+      // a Postgres connection string to be used instead of setting individual connection items
+      // NOTE:  Setting this value will cause it to override any other value (such as database or user) defined
+      // in the defaults object.
+      connectionString: void 0,
+      // database port
+      port: 5432,
+      // number of rows to return at a time from a prepared statement's
+      // portal. 0 will return all rows at once
+      rows: 0,
+      // binary result mode
+      binary: false,
+      // Connection pool options - see https://github.com/brianc/node-pg-pool
+      // number of connections to use in connection pool
+      // 0 will disable connection pooling
+      max: 10,
+      // max milliseconds a client can go unused before it is removed
+      // from the pool and destroyed
+      idleTimeoutMillis: 3e4,
+      client_encoding: "",
+      ssl: false,
+      // SSL negotiation style: 'postgres' (traditional SSLRequest) or 'direct'
+      sslnegotiation: void 0,
+      application_name: void 0,
+      fallback_application_name: void 0,
+      options: void 0,
+      parseInputDatesAsUTC: false,
+      // max milliseconds any query using this connection will execute for before timing out in error.
+      // false=unlimited
+      statement_timeout: false,
+      // Abort any statement that waits longer than the specified duration in milliseconds while attempting to acquire a lock.
+      // false=unlimited
+      lock_timeout: false,
+      // Terminate any session with an open transaction that has been idle for longer than the specified duration in milliseconds
+      // false=unlimited
+      idle_in_transaction_session_timeout: false,
+      // max milliseconds to wait for query to complete (client side)
+      query_timeout: false,
+      connect_timeout: 0,
+      keepalives: 1,
+      keepalives_idle: 0
+    };
+    var pgTypes = require_pg_types();
+    var parseBigInteger = pgTypes.getTypeParser(20, "text");
+    var parseBigIntegerArray = pgTypes.getTypeParser(1016, "text");
+    module.exports.__defineSetter__("parseInt8", function(val) {
+      pgTypes.setTypeParser(20, "text", val ? pgTypes.getTypeParser(23, "text") : parseBigInteger);
+      pgTypes.setTypeParser(1016, "text", val ? pgTypes.getTypeParser(1007, "text") : parseBigIntegerArray);
+    });
+  }
+});
+
+// node_modules/pg/lib/utils.js
+var require_utils = __commonJS({
+  "node_modules/pg/lib/utils.js"(exports, module) {
+    "use strict";
+    var defaults3 = require_defaults();
+    var nodeUtils = __require("util");
+    var { isDate: isDate2 } = __require("util/types");
+    var invalidDateDeprecationNotice = nodeUtils.deprecate(
+      () => {
+      },
+      "Sending an invalid date to Postgres is deprecated and will throw an error in the next major version of pg. Ensure any Date object passed as a query parameter is valid.",
+      "PG_INVALID_DATE"
+    );
+    function escapeElement(elementRepresentation) {
+      const escaped = elementRepresentation.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      return '"' + escaped + '"';
+    }
+    function arrayString(val) {
+      let result = "{";
+      for (let i = 0; i < val.length; i++) {
+        if (i > 0) {
+          result += ",";
+        }
+        let item2 = val[i];
+        if (item2 == null) {
+          result += "NULL";
+        } else if (Array.isArray(item2)) {
+          result += arrayString(item2);
+        } else if (ArrayBuffer.isView(item2)) {
+          if (!(item2 instanceof Buffer)) {
+            item2 = Buffer.from(item2.buffer, item2.byteOffset, item2.byteLength);
+          }
+          result += "\\\\x" + item2.toString("hex");
+        } else {
+          result += escapeElement(prepareValue(item2));
+        }
+      }
+      result += "}";
+      return result;
+    }
+    var prepareValue = function(val, seen) {
+      if (val == null) {
+        return null;
+      }
+      if (typeof val === "object") {
+        if (val instanceof Buffer) {
+          return val;
+        }
+        if (ArrayBuffer.isView(val)) {
+          return Buffer.from(val.buffer, val.byteOffset, val.byteLength);
+        }
+        if (isDate2(val)) {
+          if (isNaN(val.getTime())) {
+            invalidDateDeprecationNotice();
+          }
+          if (defaults3.parseInputDatesAsUTC) {
+            return dateToStringUTC(val);
+          } else {
+            return dateToString(val);
+          }
+        }
+        if (Array.isArray(val)) {
+          return arrayString(val);
+        }
+        return prepareObject(val, seen);
+      }
+      return val.toString();
+    };
+    function prepareObject(val, seen) {
+      if (val && typeof val.toPostgres === "function") {
+        seen = seen || [];
+        if (seen.indexOf(val) !== -1) {
+          throw new Error('circular reference detected while preparing "' + val + '" for query');
+        }
+        seen.push(val);
+        return prepareValue(val.toPostgres(prepareValue), seen);
+      }
+      return JSON.stringify(val);
+    }
+    function dateToString(date5) {
+      let offset = -date5.getTimezoneOffset();
+      let year = date5.getFullYear();
+      const isBCYear = year < 1;
+      if (isBCYear) year = Math.abs(year) + 1;
+      let ret2 = String(year).padStart(4, "0") + "-" + String(date5.getMonth() + 1).padStart(2, "0") + "-" + String(date5.getDate()).padStart(2, "0") + "T" + String(date5.getHours()).padStart(2, "0") + ":" + String(date5.getMinutes()).padStart(2, "0") + ":" + String(date5.getSeconds()).padStart(2, "0") + "." + String(date5.getMilliseconds()).padStart(3, "0");
+      if (offset < 0) {
+        ret2 += "-";
+        offset *= -1;
+      } else {
+        ret2 += "+";
+      }
+      ret2 += String(Math.floor(offset / 60)).padStart(2, "0") + ":" + String(offset % 60).padStart(2, "0");
+      if (isBCYear) ret2 += " BC";
+      return ret2;
+    }
+    function dateToStringUTC(date5) {
+      let year = date5.getUTCFullYear();
+      const isBCYear = year < 1;
+      if (isBCYear) year = Math.abs(year) + 1;
+      let ret2 = String(year).padStart(4, "0") + "-" + String(date5.getUTCMonth() + 1).padStart(2, "0") + "-" + String(date5.getUTCDate()).padStart(2, "0") + "T" + String(date5.getUTCHours()).padStart(2, "0") + ":" + String(date5.getUTCMinutes()).padStart(2, "0") + ":" + String(date5.getUTCSeconds()).padStart(2, "0") + "." + String(date5.getUTCMilliseconds()).padStart(3, "0");
+      ret2 += "+00:00";
+      if (isBCYear) ret2 += " BC";
+      return ret2;
+    }
+    function normalizeQueryConfig(config2, values, callback) {
+      config2 = typeof config2 === "string" ? { text: config2 } : cloneQueryConfig(config2);
+      if (values) {
+        if (typeof values === "function") {
+          config2.callback = values;
+        } else {
+          config2.values = values;
+        }
+      }
+      if (callback) {
+        config2.callback = callback;
+      }
+      return config2;
+    }
+    function cloneQueryConfig(config2) {
+      if (config2 == null) {
+        return config2;
+      }
+      return Object.defineProperties(Object.create(Object.getPrototypeOf(config2)), Object.getOwnPropertyDescriptors(config2));
+    }
+    var escapeIdentifier2 = function(str) {
+      return '"' + str.replace(/"/g, '""') + '"';
+    };
+    var escapeLiteral2 = function(str) {
+      let hasBackslash = false;
+      let escaped = "'";
+      if (str == null) {
+        return "''";
+      }
+      if (typeof str !== "string") {
+        return "''";
+      }
+      for (let i = 0; i < str.length; i++) {
+        const c = str[i];
+        if (c === "'") {
+          escaped += c + c;
+        } else if (c === "\\") {
+          escaped += c + c;
+          hasBackslash = true;
+        } else {
+          escaped += c;
+        }
+      }
+      escaped += "'";
+      if (hasBackslash === true) {
+        escaped = " E" + escaped;
+      }
+      return escaped;
+    };
+    module.exports = {
+      prepareValue: function prepareValueWrapper(value) {
+        return prepareValue(value);
+      },
+      normalizeQueryConfig,
+      escapeIdentifier: escapeIdentifier2,
+      escapeLiteral: escapeLiteral2
+    };
+  }
+});
+
+// node_modules/pg/lib/crypto/utils.js
+var require_utils2 = __commonJS({
+  "node_modules/pg/lib/crypto/utils.js"(exports, module) {
+    var nodeCrypto2 = __require("crypto");
+    module.exports = {
+      postgresMd5PasswordHash,
+      randomBytes,
+      deriveKey,
+      sha256,
+      hashByName,
+      hmacSha256,
+      md5
+    };
+    var webCrypto = nodeCrypto2.webcrypto || globalThis.crypto;
+    var subtleCrypto = webCrypto.subtle;
+    var textEncoder2 = new TextEncoder();
+    function randomBytes(length) {
+      return webCrypto.getRandomValues(Buffer.alloc(length));
+    }
+    async function md5(string4) {
+      try {
+        return nodeCrypto2.createHash("md5").update(string4, "utf-8").digest("hex");
+      } catch (e2) {
+        const data = typeof string4 === "string" ? textEncoder2.encode(string4) : string4;
+        const hash3 = await subtleCrypto.digest("MD5", data);
+        return Array.from(new Uint8Array(hash3)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+    }
+    async function postgresMd5PasswordHash(user, password, salt2) {
+      const inner = await md5(password + user);
+      const outer = await md5(Buffer.concat([Buffer.from(inner), salt2]));
+      return "md5" + outer;
+    }
+    async function sha256(text) {
+      return await subtleCrypto.digest("SHA-256", text);
+    }
+    async function hashByName(hashName, text) {
+      return await subtleCrypto.digest(hashName, text);
+    }
+    async function hmacSha256(keyBuffer, msg) {
+      const key = await subtleCrypto.importKey("raw", keyBuffer, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      return await subtleCrypto.sign("HMAC", key, textEncoder2.encode(msg));
+    }
+    async function deriveKey(password, salt2, iterations) {
+      const key = await subtleCrypto.importKey("raw", textEncoder2.encode(password), "PBKDF2", false, ["deriveBits"]);
+      const params = { name: "PBKDF2", hash: "SHA-256", salt: salt2, iterations };
+      return await subtleCrypto.deriveBits(params, key, 32 * 8, ["deriveBits"]);
+    }
+  }
+});
+
+// node_modules/pg/lib/crypto/cert-signatures.js
+var require_cert_signatures = __commonJS({
+  "node_modules/pg/lib/crypto/cert-signatures.js"(exports, module) {
+    function x509Error(msg, cert) {
+      return new Error("SASL channel binding: " + msg + " when parsing public certificate " + cert.toString("base64"));
+    }
+    function readASN1Length(data, index) {
+      let length = data[index++];
+      if (length < 128) return { length, index };
+      const lengthBytes = length & 127;
+      if (lengthBytes > 4) throw x509Error("bad length", data);
+      length = 0;
+      for (let i = 0; i < lengthBytes; i++) {
+        length = length << 8 | data[index++];
+      }
+      return { length, index };
+    }
+    function readASN1OID(data, index) {
+      if (data[index++] !== 6) throw x509Error("non-OID data", data);
+      const { length: OIDLength, index: indexAfterOIDLength } = readASN1Length(data, index);
+      index = indexAfterOIDLength;
+      const lastIndex = index + OIDLength;
+      const byte1 = data[index++];
+      let oid = (byte1 / 40 >> 0) + "." + byte1 % 40;
+      while (index < lastIndex) {
+        let value = 0;
+        while (index < lastIndex) {
+          const nextByte = data[index++];
+          value = value << 7 | nextByte & 127;
+          if (nextByte < 128) break;
+        }
+        oid += "." + value;
+      }
+      return { oid, index };
+    }
+    function expectASN1Seq(data, index) {
+      if (data[index++] !== 48) throw x509Error("non-sequence data", data);
+      return readASN1Length(data, index);
+    }
+    function signatureAlgorithmHashFromCertificate(data, index) {
+      if (index === void 0) index = 0;
+      index = expectASN1Seq(data, index).index;
+      const { length: certInfoLength, index: indexAfterCertInfoLength } = expectASN1Seq(data, index);
+      index = indexAfterCertInfoLength + certInfoLength;
+      index = expectASN1Seq(data, index).index;
+      const { oid, index: indexAfterOID } = readASN1OID(data, index);
+      switch (oid) {
+        // RSA
+        case "1.2.840.113549.1.1.4":
+          return "MD5";
+        case "1.2.840.113549.1.1.5":
+          return "SHA-1";
+        case "1.2.840.113549.1.1.11":
+          return "SHA-256";
+        case "1.2.840.113549.1.1.12":
+          return "SHA-384";
+        case "1.2.840.113549.1.1.13":
+          return "SHA-512";
+        case "1.2.840.113549.1.1.14":
+          return "SHA-224";
+        case "1.2.840.113549.1.1.15":
+          return "SHA512-224";
+        case "1.2.840.113549.1.1.16":
+          return "SHA512-256";
+        // ECDSA
+        case "1.2.840.10045.4.1":
+          return "SHA-1";
+        case "1.2.840.10045.4.3.1":
+          return "SHA-224";
+        case "1.2.840.10045.4.3.2":
+          return "SHA-256";
+        case "1.2.840.10045.4.3.3":
+          return "SHA-384";
+        case "1.2.840.10045.4.3.4":
+          return "SHA-512";
+        // RSASSA-PSS: hash is indicated separately
+        case "1.2.840.113549.1.1.10": {
+          index = indexAfterOID;
+          index = expectASN1Seq(data, index).index;
+          if (data[index++] !== 160) throw x509Error("non-tag data", data);
+          index = readASN1Length(data, index).index;
+          index = expectASN1Seq(data, index).index;
+          const { oid: hashOID } = readASN1OID(data, index);
+          switch (hashOID) {
+            // standalone hash OIDs
+            case "1.2.840.113549.2.5":
+              return "MD5";
+            case "1.3.14.3.2.26":
+              return "SHA-1";
+            case "2.16.840.1.101.3.4.2.1":
+              return "SHA-256";
+            case "2.16.840.1.101.3.4.2.2":
+              return "SHA-384";
+            case "2.16.840.1.101.3.4.2.3":
+              return "SHA-512";
+          }
+          throw x509Error("unknown hash OID " + hashOID, data);
+        }
+        // Ed25519 -- see https://github.com/openssl/openssl/issues/15477
+        case "1.3.101.110":
+        case "1.3.101.112":
+          return "SHA-512";
+        // Ed448 -- still not in pg 17.2 (if supported, digest would be SHAKE256 x 64 bytes)
+        case "1.3.101.111":
+        case "1.3.101.113":
+          throw x509Error("Ed448 certificate channel binding is not currently supported by Postgres");
+      }
+      throw x509Error("unknown OID " + oid, data);
+    }
+    module.exports = { signatureAlgorithmHashFromCertificate };
+  }
+});
+
+// node_modules/pg/lib/crypto/sasl.js
+var require_sasl = __commonJS({
+  "node_modules/pg/lib/crypto/sasl.js"(exports, module) {
+    "use strict";
+    var crypto3 = require_utils2();
+    var { signatureAlgorithmHashFromCertificate } = require_cert_signatures();
+    function saslprep(password) {
+      const nonAsciiSpace = /[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000]/g;
+      const mappedToNothing = /[\u00AD\u034F\u1806\u180B\u180C\u180D\u200C\u200D\u2060\uFE00-\uFE0F\uFEFF]/g;
+      return password.replace(nonAsciiSpace, " ").replace(mappedToNothing, "").normalize("NFKC");
+    }
+    var DEFAULT_MAX_SCRAM_ITERATIONS = 1e5;
+    function startSession(mechanisms, stream4, scramMaxIterations = DEFAULT_MAX_SCRAM_ITERATIONS) {
+      const candidates = ["SCRAM-SHA-256"];
+      if (stream4) candidates.unshift("SCRAM-SHA-256-PLUS");
+      const mechanism = candidates.find((candidate) => mechanisms.includes(candidate));
+      if (!mechanism) {
+        throw new Error("SASL: Only mechanism(s) " + candidates.join(" and ") + " are supported");
+      }
+      if (mechanism === "SCRAM-SHA-256-PLUS" && typeof stream4.getPeerCertificate !== "function") {
+        throw new Error("SASL: Mechanism SCRAM-SHA-256-PLUS requires a certificate");
+      }
+      const clientNonce = crypto3.randomBytes(18).toString("base64");
+      const gs2Header = mechanism === "SCRAM-SHA-256-PLUS" ? "p=tls-server-end-point" : stream4 ? "y" : "n";
+      return {
+        mechanism,
+        clientNonce,
+        response: gs2Header + ",,n=*,r=" + clientNonce,
+        message: "SASLInitialResponse",
+        scramMaxIterations
+      };
+    }
+    async function continueSession(session, password, serverData, stream4) {
+      if (session.message !== "SASLInitialResponse") {
+        throw new Error("SASL: Last message was not SASLInitialResponse");
+      }
+      if (typeof password !== "string") {
+        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: client password must be a string");
+      }
+      if (password === "") {
+        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: client password must be a non-empty string");
+      }
+      if (typeof serverData !== "string") {
+        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: serverData must be a string");
+      }
+      const sv = parseServerFirstMessage(serverData);
+      if (!sv.nonce.startsWith(session.clientNonce)) {
+        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: server nonce does not start with client nonce");
+      } else if (sv.nonce.length === session.clientNonce.length) {
+        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: server nonce is too short");
+      }
+      const scramMaxIterations = typeof session.scramMaxIterations === "number" ? session.scramMaxIterations : DEFAULT_MAX_SCRAM_ITERATIONS;
+      if (scramMaxIterations !== 0 && sv.iteration > scramMaxIterations) {
+        throw new Error(
+          "SASL: SCRAM-SERVER-FIRST-MESSAGE: iteration count " + sv.iteration + " exceeds scramMaxIterations of " + scramMaxIterations
+        );
+      }
+      const clientFirstMessageBare = "n=*,r=" + session.clientNonce;
+      const serverFirstMessage = "r=" + sv.nonce + ",s=" + sv.salt + ",i=" + sv.iteration;
+      let channelBinding = stream4 ? "eSws" : "biws";
+      if (session.mechanism === "SCRAM-SHA-256-PLUS") {
+        const peerCert = stream4.getPeerCertificate().raw;
+        let hashName = signatureAlgorithmHashFromCertificate(peerCert);
+        if (hashName === "MD5" || hashName === "SHA-1") hashName = "SHA-256";
+        const certHash = await crypto3.hashByName(hashName, peerCert);
+        const bindingData = Buffer.concat([Buffer.from("p=tls-server-end-point,,"), Buffer.from(certHash)]);
+        channelBinding = bindingData.toString("base64");
+      }
+      const clientFinalMessageWithoutProof = "c=" + channelBinding + ",r=" + sv.nonce;
+      const authMessage = clientFirstMessageBare + "," + serverFirstMessage + "," + clientFinalMessageWithoutProof;
+      const saltBytes = Buffer.from(sv.salt, "base64");
+      const saltedPassword = await crypto3.deriveKey(saslprep(password), saltBytes, sv.iteration);
+      const clientKey = await crypto3.hmacSha256(saltedPassword, "Client Key");
+      const storedKey = await crypto3.sha256(clientKey);
+      const clientSignature = await crypto3.hmacSha256(storedKey, authMessage);
+      const clientProof = xorBuffers(Buffer.from(clientKey), Buffer.from(clientSignature)).toString("base64");
+      const serverKey = await crypto3.hmacSha256(saltedPassword, "Server Key");
+      const serverSignatureBytes = await crypto3.hmacSha256(serverKey, authMessage);
+      session.message = "SASLResponse";
+      session.serverSignature = Buffer.from(serverSignatureBytes).toString("base64");
+      session.response = clientFinalMessageWithoutProof + ",p=" + clientProof;
+    }
+    function finalizeSession(session, serverData) {
+      if (session.message !== "SASLResponse") {
+        throw new Error("SASL: Last message was not SASLResponse");
+      }
+      if (typeof serverData !== "string") {
+        throw new Error("SASL: SCRAM-SERVER-FINAL-MESSAGE: serverData must be a string");
+      }
+      const { serverSignature } = parseServerFinalMessage(serverData);
+      if (serverSignature !== session.serverSignature) {
+        throw new Error("SASL: SCRAM-SERVER-FINAL-MESSAGE: server signature does not match");
+      }
+    }
+    function isPrintableChars(text) {
+      if (typeof text !== "string") {
+        throw new TypeError("SASL: text must be a string");
+      }
+      return text.split("").map((_, i) => text.charCodeAt(i)).every((c) => c >= 33 && c <= 43 || c >= 45 && c <= 126);
+    }
+    function isBase64(text) {
+      return /^(?:[a-zA-Z0-9+/]{4})*(?:[a-zA-Z0-9+/]{2}==|[a-zA-Z0-9+/]{3}=)?$/.test(text);
+    }
+    function parseAttributePairs(text) {
+      if (typeof text !== "string") {
+        throw new TypeError("SASL: attribute pairs text must be a string");
+      }
+      return new Map(
+        text.split(",").map((attrValue) => {
+          if (!/^.=/.test(attrValue)) {
+            throw new Error("SASL: Invalid attribute pair entry");
+          }
+          const name = attrValue[0];
+          const value = attrValue.substring(2);
+          return [name, value];
+        })
+      );
+    }
+    function parseServerFirstMessage(data) {
+      const attrPairs = parseAttributePairs(data);
+      const nonce2 = attrPairs.get("r");
+      if (!nonce2) {
+        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: nonce missing");
+      } else if (!isPrintableChars(nonce2)) {
+        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: nonce must only contain printable characters");
+      }
+      const salt2 = attrPairs.get("s");
+      if (!salt2) {
+        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: salt missing");
+      } else if (!isBase64(salt2)) {
+        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: salt must be base64");
+      }
+      const iterationText = attrPairs.get("i");
+      if (!iterationText) {
+        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: iteration missing");
+      } else if (!/^[1-9][0-9]*$/.test(iterationText)) {
+        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: invalid iteration count");
+      }
+      const iteration = parseInt(iterationText, 10);
+      return {
+        nonce: nonce2,
+        salt: salt2,
+        iteration
+      };
+    }
+    function parseServerFinalMessage(serverData) {
+      const attrPairs = parseAttributePairs(serverData);
+      const error62 = attrPairs.get("e");
+      const serverSignature = attrPairs.get("v");
+      if (error62) {
+        throw new Error(`SASL: SCRAM-SERVER-FINAL-MESSAGE: server returned error: "${error62}"`);
+      }
+      if (!serverSignature) {
+        throw new Error("SASL: SCRAM-SERVER-FINAL-MESSAGE: server signature is missing");
+      } else if (!isBase64(serverSignature)) {
+        throw new Error("SASL: SCRAM-SERVER-FINAL-MESSAGE: server signature must be base64");
+      }
+      return {
+        serverSignature
+      };
+    }
+    function xorBuffers(a, b) {
+      if (!Buffer.isBuffer(a)) {
+        throw new TypeError("first argument must be a Buffer");
+      }
+      if (!Buffer.isBuffer(b)) {
+        throw new TypeError("second argument must be a Buffer");
+      }
+      if (a.length !== b.length) {
+        throw new Error("Buffer lengths must match");
+      }
+      if (a.length === 0) {
+        throw new Error("Buffers cannot be empty");
+      }
+      return Buffer.from(a.map((_, i) => a[i] ^ b[i]));
+    }
+    module.exports = {
+      startSession,
+      continueSession,
+      finalizeSession,
+      DEFAULT_MAX_SCRAM_ITERATIONS
+    };
+  }
+});
+
+// node_modules/pg/lib/type-overrides.js
+var require_type_overrides = __commonJS({
+  "node_modules/pg/lib/type-overrides.js"(exports, module) {
+    "use strict";
+    var types2 = require_pg_types();
+    function TypeOverrides2(userTypes) {
+      this._types = userTypes || types2;
+      this.text = {};
+      this.binary = {};
+    }
+    TypeOverrides2.prototype.getOverrides = function(format) {
+      switch (format) {
+        case "text":
+          return this.text;
+        case "binary":
+          return this.binary;
+        default:
+          return {};
+      }
+    };
+    TypeOverrides2.prototype.setTypeParser = function(oid, format, parseFn) {
+      if (typeof format === "function") {
+        parseFn = format;
+        format = "text";
+      }
+      this.getOverrides(format)[oid] = parseFn;
+    };
+    TypeOverrides2.prototype.getTypeParser = function(oid, format) {
+      format = format || "text";
+      return this.getOverrides(format)[oid] || this._types.getTypeParser(oid, format);
+    };
+    module.exports = TypeOverrides2;
+  }
+});
+
+// node_modules/pg-connection-string/index.js
+var require_pg_connection_string = __commonJS({
+  "node_modules/pg-connection-string/index.js"(exports, module) {
+    "use strict";
+    function parse3(str, options = {}) {
+      if (str.charAt(0) === "/") {
+        const config3 = str.split(" ");
+        return { host: config3[0], database: config3[1] };
+      }
+      const config2 = /* @__PURE__ */ Object.create(null);
+      let result;
+      let dummyHost = false;
+      if (/ |%[^a-f0-9]|%[a-f0-9][^a-f0-9]/i.test(str)) {
+        str = encodeURI(str).replace(/%25(\d\d)/g, "%$1");
+      }
+      try {
+        try {
+          result = new URL(str, "postgres://base");
+        } catch (e2) {
+          result = new URL(str.replace("@/", "@___DUMMY___/"), "postgres://base");
+          dummyHost = true;
+        }
+      } catch (err5) {
+        err5.input && (err5.input = "*****REDACTED*****");
+        throw err5;
+      }
+      for (const entry of result.searchParams.entries()) {
+        config2[entry[0]] = entry[1];
+      }
+      config2.user = config2.user || decodeURIComponent(result.username);
+      config2.password = config2.password || decodeURIComponent(result.password);
+      if (result.protocol == "socket:") {
+        config2.host = decodeURI(result.pathname);
+        config2.database = result.searchParams.get("db");
+        config2.client_encoding = result.searchParams.get("encoding");
+        return config2;
+      }
+      const hostname3 = (dummyHost ? "" : result.hostname).replace(/^\[(.+)\]$/, "$1");
+      if (!config2.host) {
+        config2.host = decodeURIComponent(hostname3);
+      } else if (hostname3 && /^%2f/i.test(hostname3)) {
+        result.pathname = hostname3 + result.pathname;
+      }
+      if (!config2.port) {
+        config2.port = result.port;
+      }
+      const pathname = result.pathname.slice(1) || null;
+      config2.database = pathname ? decodeURI(pathname) : null;
+      if (config2.ssl === "true" || config2.ssl === "1") {
+        config2.ssl = true;
+      }
+      if (config2.ssl === "0") {
+        config2.ssl = false;
+      }
+      if (config2.sslcert || config2.sslkey || config2.sslrootcert || config2.sslmode) {
+        config2.ssl = {};
+      }
+      if (config2.sslnegotiation === "direct" && config2.ssl === void 0) {
+        config2.ssl = true;
+      }
+      const fs = config2.sslcert || config2.sslkey || config2.sslrootcert ? __require("fs") : null;
+      if (config2.sslcert) {
+        config2.ssl.cert = fs.readFileSync(config2.sslcert).toString();
+      }
+      if (config2.sslkey) {
+        config2.ssl.key = fs.readFileSync(config2.sslkey).toString();
+      }
+      if (config2.sslrootcert) {
+        config2.ssl.ca = fs.readFileSync(config2.sslrootcert).toString();
+      }
+      if (options.useLibpqCompat && config2.uselibpqcompat) {
+        throw new Error("Both useLibpqCompat and uselibpqcompat are set. Please use only one of them.");
+      }
+      if (config2.uselibpqcompat === "true" || options.useLibpqCompat) {
+        switch (config2.sslmode) {
+          case "disable": {
+            config2.ssl = false;
+            break;
+          }
+          case "prefer": {
+            config2.ssl.rejectUnauthorized = false;
+            break;
+          }
+          case "require": {
+            if (config2.sslrootcert) {
+              config2.ssl.checkServerIdentity = function() {
+              };
+            } else {
+              config2.ssl.rejectUnauthorized = false;
+            }
+            break;
+          }
+          case "verify-ca": {
+            if (!config2.ssl.ca) {
+              throw new Error(
+                "SECURITY WARNING: Using sslmode=verify-ca requires specifying a CA with sslrootcert. If a public CA is used, verify-ca allows connections to a server that somebody else may have registered with the CA, making you vulnerable to Man-in-the-Middle attacks. Either specify a custom CA certificate with sslrootcert parameter or use sslmode=verify-full for proper security."
+              );
+            }
+            config2.ssl.checkServerIdentity = function() {
+            };
+            break;
+          }
+          case "verify-full": {
+            break;
+          }
+        }
+      } else {
+        switch (config2.sslmode) {
+          case "disable": {
+            config2.ssl = false;
+            break;
+          }
+          case "prefer":
+          case "require":
+          case "verify-ca":
+          case "verify-full": {
+            if (config2.sslmode !== "verify-full") {
+              deprecatedSslModeWarning(config2.sslmode);
+            }
+            break;
+          }
+          case "no-verify": {
+            config2.ssl.rejectUnauthorized = false;
+            break;
+          }
+        }
+      }
+      return config2;
+    }
+    function toConnectionOptions(sslConfig) {
+      const connectionOptions = Object.entries(sslConfig).reduce((c, [key, value]) => {
+        if (value !== void 0 && value !== null) {
+          c[key] = value;
+        }
+        return c;
+      }, /* @__PURE__ */ Object.create(null));
+      return connectionOptions;
+    }
+    function toClientConfig(config2) {
+      const poolConfig = Object.entries(config2).reduce((c, [key, value]) => {
+        if (key === "ssl") {
+          const sslConfig = value;
+          if (typeof sslConfig === "boolean") {
+            c[key] = sslConfig;
+          }
+          if (typeof sslConfig === "object") {
+            c[key] = toConnectionOptions(sslConfig);
+          }
+        } else if (value !== void 0 && value !== null) {
+          if (key === "port") {
+            if (value !== "") {
+              const v = parseInt(value, 10);
+              if (isNaN(v)) {
+                throw new Error(`Invalid ${key}: ${value}`);
+              }
+              c[key] = v;
+            }
+          } else {
+            c[key] = value;
+          }
+        }
+        return c;
+      }, /* @__PURE__ */ Object.create(null));
+      return poolConfig;
+    }
+    function parseIntoClientConfig(str) {
+      return toClientConfig(parse3(str));
+    }
+    function deprecatedSslModeWarning(sslmode) {
+      if (!deprecatedSslModeWarning.warned && typeof process !== "undefined" && process.emitWarning) {
+        deprecatedSslModeWarning.warned = true;
+        process.emitWarning(`SECURITY WARNING: The SSL modes 'prefer', 'require', and 'verify-ca' are treated as aliases for 'verify-full'.
+In the next major version (pg-connection-string v3.0.0 and pg v9.0.0), these modes will adopt standard libpq semantics, which have weaker security guarantees.
+
+To prepare for this change:
+- If you want the current behavior, explicitly use 'sslmode=verify-full'
+- If you want libpq compatibility now, use 'uselibpqcompat=true&sslmode=${sslmode}'
+
+See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode definitions.`);
+      }
+    }
+    module.exports = parse3;
+    parse3.parse = parse3;
+    parse3.toClientConfig = toClientConfig;
+    parse3.parseIntoClientConfig = parseIntoClientConfig;
+  }
+});
+
+// node_modules/pg/lib/connection-parameters.js
+var require_connection_parameters = __commonJS({
+  "node_modules/pg/lib/connection-parameters.js"(exports, module) {
+    "use strict";
+    var dns = __require("dns");
+    var defaults3 = require_defaults();
+    var parse3 = require_pg_connection_string().parse;
+    var val = function(key, config2, envVar) {
+      if (config2[key]) {
+        return config2[key];
+      }
+      if (envVar === void 0) {
+        envVar = process.env["PG" + key.toUpperCase()];
+      } else if (envVar === false) {
+      } else {
+        envVar = process.env[envVar];
+      }
+      return envVar || defaults3[key];
+    };
+    var readSSLConfigFromEnvironment = function() {
+      switch (process.env.PGSSLMODE) {
+        case "disable":
+          return false;
+        case "prefer":
+        case "require":
+        case "verify-ca":
+        case "verify-full":
+          return true;
+        case "no-verify":
+          return { rejectUnauthorized: false };
+      }
+      return defaults3.ssl;
+    };
+    var quoteParamValue = function(value) {
+      return "'" + ("" + value).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
+    };
+    var add = function(params, config2, paramName) {
+      const value = config2[paramName];
+      if (value !== void 0 && value !== null) {
+        params.push(paramName + "=" + quoteParamValue(value));
+      }
+    };
+    var ConnectionParameters = class {
+      constructor(config2) {
+        config2 = typeof config2 === "string" ? parse3(config2) : config2 || {};
+        if (config2.connectionString) {
+          config2 = Object.assign({}, config2, parse3(config2.connectionString));
+        }
+        this.user = val("user", config2);
+        this.database = val("database", config2);
+        if (this.database === void 0) {
+          this.database = this.user;
+        }
+        this.port = parseInt(val("port", config2), 10);
+        this.host = val("host", config2);
+        Object.defineProperty(this, "password", {
+          configurable: true,
+          enumerable: false,
+          writable: true,
+          value: val("password", config2)
+        });
+        this.binary = val("binary", config2);
+        this.options = val("options", config2);
+        this.ssl = typeof config2.ssl === "undefined" ? readSSLConfigFromEnvironment() : config2.ssl;
+        if (typeof this.ssl === "string") {
+          if (this.ssl === "true") {
+            this.ssl = true;
+          }
+        }
+        if (this.ssl === "no-verify") {
+          this.ssl = { rejectUnauthorized: false };
+        }
+        if (this.ssl && this.ssl.key) {
+          Object.defineProperty(this.ssl, "key", {
+            enumerable: false
+          });
+        }
+        this.sslnegotiation = val("sslnegotiation", config2, "PGSSLNEGOTIATION");
+        if (this.sslnegotiation !== void 0 && this.sslnegotiation !== "postgres" && this.sslnegotiation !== "direct") {
+          throw new Error(
+            `Invalid sslnegotiation value: "${this.sslnegotiation}". Valid values are "postgres" and "direct".`
+          );
+        }
+        if (this.sslnegotiation === "direct" && !this.ssl) {
+          throw new Error("sslnegotiation=direct requires SSL to be enabled");
+        }
+        this.client_encoding = val("client_encoding", config2);
+        this.replication = val("replication", config2);
+        this.isDomainSocket = !(this.host || "").indexOf("/");
+        this.application_name = val("application_name", config2, "PGAPPNAME");
+        this.fallback_application_name = val("fallback_application_name", config2, false);
+        this.statement_timeout = val("statement_timeout", config2, false);
+        this.lock_timeout = val("lock_timeout", config2, false);
+        this.idle_in_transaction_session_timeout = val("idle_in_transaction_session_timeout", config2, false);
+        this.query_timeout = val("query_timeout", config2, false);
+        if (config2.connectionTimeoutMillis === void 0) {
+          this.connect_timeout = process.env.PGCONNECT_TIMEOUT || 0;
+        } else {
+          this.connect_timeout = Math.floor(config2.connectionTimeoutMillis / 1e3);
+        }
+        if (config2.keepAlive === false) {
+          this.keepalives = 0;
+        } else if (config2.keepAlive === true) {
+          this.keepalives = 1;
+        }
+        if (typeof config2.keepAliveInitialDelayMillis === "number") {
+          this.keepalives_idle = Math.floor(config2.keepAliveInitialDelayMillis / 1e3);
+        }
+      }
+      getLibpqConnectionString(cb) {
+        const params = [];
+        add(params, this, "user");
+        add(params, this, "password");
+        add(params, this, "port");
+        add(params, this, "application_name");
+        add(params, this, "fallback_application_name");
+        add(params, this, "connect_timeout");
+        add(params, this, "options");
+        const ssl = typeof this.ssl === "object" ? this.ssl : this.ssl ? { sslmode: this.ssl } : {};
+        add(params, ssl, "sslmode");
+        add(params, ssl, "sslca");
+        add(params, ssl, "sslkey");
+        add(params, ssl, "sslcert");
+        add(params, ssl, "sslrootcert");
+        add(params, this, "sslnegotiation");
+        if (this.database) {
+          params.push("dbname=" + quoteParamValue(this.database));
+        }
+        if (this.replication) {
+          params.push("replication=" + quoteParamValue(this.replication));
+        }
+        if (this.host) {
+          params.push("host=" + quoteParamValue(this.host));
+        }
+        if (this.isDomainSocket) {
+          return cb(null, params.join(" "));
+        }
+        if (this.client_encoding) {
+          params.push("client_encoding=" + quoteParamValue(this.client_encoding));
+        }
+        dns.lookup(this.host, function(err5, address) {
+          if (err5) return cb(err5, null);
+          params.push("hostaddr=" + quoteParamValue(address));
+          return cb(null, params.join(" "));
+        });
+      }
+    };
+    module.exports = ConnectionParameters;
+  }
+});
+
+// node_modules/pg/lib/result.js
+var require_result = __commonJS({
+  "node_modules/pg/lib/result.js"(exports, module) {
+    "use strict";
+    var types2 = require_pg_types();
+    var matchRegexp = /^([A-Za-z]+)(?: (\d+))?(?: (\d+))?/;
+    var Result2 = class {
+      constructor(rowMode, types3) {
+        this.command = null;
+        this.rowCount = null;
+        this.oid = null;
+        this.rows = [];
+        this.fields = [];
+        this._parsers = void 0;
+        this._types = types3;
+        this.RowCtor = null;
+        this.rowAsArray = rowMode === "array";
+        if (this.rowAsArray) {
+          this.parseRow = this._parseRowAsArray;
+        }
+        this._prebuiltEmptyResultObject = null;
+      }
+      // adds a command complete message
+      addCommandComplete(msg) {
+        let match;
+        if (msg.text) {
+          match = matchRegexp.exec(msg.text);
+        } else {
+          match = matchRegexp.exec(msg.command);
+        }
+        if (match) {
+          this.command = match[1];
+          if (match[3]) {
+            this.oid = parseInt(match[2], 10);
+            this.rowCount = parseInt(match[3], 10);
+          } else if (match[2]) {
+            this.rowCount = parseInt(match[2], 10);
+          }
+        }
+      }
+      _parseRowAsArray(rowData) {
+        const row = new Array(rowData.length);
+        for (let i = 0, len = rowData.length; i < len; i++) {
+          const rawValue = rowData[i];
+          if (rawValue !== null) {
+            row[i] = this._parsers[i](rawValue);
+          } else {
+            row[i] = null;
+          }
+        }
+        return row;
+      }
+      parseRow(rowData) {
+        const row = { ...this._prebuiltEmptyResultObject };
+        for (let i = 0, len = rowData.length; i < len; i++) {
+          const rawValue = rowData[i];
+          const field = this.fields[i].name;
+          if (rawValue !== null) {
+            const v = this.fields[i].format === "binary" ? Buffer.from(rawValue) : rawValue;
+            row[field] = this._parsers[i](v);
+          } else {
+            row[field] = null;
+          }
+        }
+        return row;
+      }
+      addRow(row) {
+        this.rows.push(row);
+      }
+      addFields(fieldDescriptions) {
+        this.fields = fieldDescriptions;
+        if (this.fields.length) {
+          this._parsers = new Array(fieldDescriptions.length);
+        }
+        const row = /* @__PURE__ */ Object.create(null);
+        for (let i = 0; i < fieldDescriptions.length; i++) {
+          const desc = fieldDescriptions[i];
+          row[desc.name] = null;
+          if (this._types) {
+            this._parsers[i] = this._types.getTypeParser(desc.dataTypeID, desc.format || "text");
+          } else {
+            this._parsers[i] = types2.getTypeParser(desc.dataTypeID, desc.format || "text");
+          }
+        }
+        this._prebuiltEmptyResultObject = { ...row };
+      }
+    };
+    module.exports = Result2;
+  }
+});
+
+// node_modules/pg/lib/query.js
+var require_query = __commonJS({
+  "node_modules/pg/lib/query.js"(exports, module) {
+    "use strict";
+    var { EventEmitter: EventEmitter2 } = __require("events");
+    var Result2 = require_result();
+    var utils = require_utils();
+    var Query2 = class extends EventEmitter2 {
+      constructor(config2, values, callback) {
+        super();
+        config2 = utils.normalizeQueryConfig(config2, values, callback);
+        this.text = config2.text;
+        this.values = config2.values;
+        this.rows = config2.rows;
+        this.types = config2.types;
+        this.name = config2.name;
+        this.queryMode = config2.queryMode;
+        this.binary = config2.binary;
+        this.portal = config2.portal || "";
+        this.callback = config2.callback;
+        this._rowMode = config2.rowMode;
+        if (process.domain && config2.callback) {
+          this.callback = process.domain.bind(config2.callback);
+        }
+        this._result = new Result2(this._rowMode, this.types);
+        this._results = this._result;
+        this._canceledDueToError = false;
+      }
+      requiresPreparation() {
+        if (this.queryMode === "extended") {
+          return true;
+        }
+        if (this.name) {
+          return true;
+        }
+        if (this.rows) {
+          return true;
+        }
+        if (!this.text) {
+          return false;
+        }
+        if (!this.values) {
+          return false;
+        }
+        return this.values.length > 0;
+      }
+      _checkForMultirow() {
+        if (this._result.command) {
+          if (!Array.isArray(this._results)) {
+            this._results = [this._result];
+          }
+          this._result = new Result2(this._rowMode, this._result._types);
+          this._results.push(this._result);
+        }
+      }
+      // associates row metadata from the supplied
+      // message with this query object
+      // metadata used when parsing row results
+      handleRowDescription(msg) {
+        this._checkForMultirow();
+        this._result.addFields(msg.fields);
+        this._accumulateRows = this.callback || !this.listeners("row").length;
+      }
+      handleDataRow(msg) {
+        let row;
+        if (this._canceledDueToError) {
+          return;
+        }
+        try {
+          row = this._result.parseRow(msg.fields);
+        } catch (err5) {
+          this._canceledDueToError = err5;
+          return;
+        }
+        this.emit("row", row, this._result);
+        if (this._accumulateRows) {
+          this._result.addRow(row);
+        }
+      }
+      handleCommandComplete(msg, connection) {
+        this._checkForMultirow();
+        this._result.addCommandComplete(msg);
+        if (this.rows) {
+          connection.sync();
+        }
+      }
+      // if a named prepared statement is created with empty query text
+      // the backend will send an emptyQuery message but *not* a command complete message
+      // since we pipeline sync immediately after execute we don't need to do anything here
+      // unless we have rows specified, in which case we did not pipeline the initial sync call
+      handleEmptyQuery(connection) {
+        if (this.rows) {
+          connection.sync();
+        }
+      }
+      handleError(err5, connection) {
+        if (this._canceledDueToError) {
+          err5 = this._canceledDueToError;
+          this._canceledDueToError = false;
+        }
+        if (this.callback) {
+          return this.callback(err5);
+        }
+        this.emit("error", err5);
+      }
+      handleReadyForQuery(con) {
+        if (this._canceledDueToError) {
+          return this.handleError(this._canceledDueToError, con);
+        }
+        if (this.callback) {
+          try {
+            this.callback(null, this._results);
+          } catch (err5) {
+            process.nextTick(() => {
+              throw err5;
+            });
+          }
+        }
+        this.emit("end", this._results);
+      }
+      submit(connection) {
+        if (typeof this.text !== "string" && typeof this.name !== "string") {
+          return new Error("A query must have either text or a name. Supplying neither is unsupported.");
+        }
+        const previous = connection.parsedStatements[this.name] || connection.submittedNamedStatements[this.name];
+        if (this.text && previous && this.text !== previous) {
+          return new Error(`Prepared statements must be unique - '${this.name}' was used for a different statement`);
+        }
+        if (this.values && !Array.isArray(this.values)) {
+          return new Error("Query values must be an array");
+        }
+        if (this.requiresPreparation()) {
+          connection.stream.cork && connection.stream.cork();
+          try {
+            this.prepare(connection);
+          } finally {
+            connection.stream.uncork && connection.stream.uncork();
+          }
+        } else {
+          connection.query(this.text);
+        }
+        return null;
+      }
+      hasBeenParsed(connection) {
+        return this.name && (connection.parsedStatements[this.name] !== void 0 || connection.submittedNamedStatements[this.name] !== void 0);
+      }
+      handlePortalSuspended(connection) {
+        this._getRows(connection, this.rows);
+      }
+      _getRows(connection, rows) {
+        connection.execute({
+          portal: this.portal,
+          rows
+        });
+        if (!rows) {
+          connection.sync();
+        } else {
+          connection.flush();
+        }
+      }
+      // http://developer.postgresql.org/pgdocs/postgres/protocol-flow.html#PROTOCOL-FLOW-EXT-QUERY
+      prepare(connection) {
+        if (!this.hasBeenParsed(connection)) {
+          connection.parse({
+            text: this.text,
+            name: this.name,
+            types: this.types
+          });
+          if (this.name) {
+            connection.submittedNamedStatements[this.name] = this.text;
+          }
+        }
+        try {
+          connection.bind({
+            portal: this.portal,
+            statement: this.name,
+            values: this.values,
+            binary: this.binary,
+            valueMapper: utils.prepareValue
+          });
+        } catch (err5) {
+          connection.close({ type: "S", name: this.name });
+          connection.sync();
+          this.handleError(err5, connection);
+          return;
+        }
+        connection.describe({
+          type: "P",
+          name: this.portal || ""
+        });
+        this._getRows(connection, this.rows);
+      }
+      handleCopyInResponse(connection) {
+        connection.sendCopyFail("No source stream defined");
+      }
+      handleCopyData(msg, connection) {
+      }
+    };
+    module.exports = Query2;
+  }
+});
+
+// node_modules/pg-protocol/dist/messages.js
+var require_messages = __commonJS({
+  "node_modules/pg-protocol/dist/messages.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.NoticeMessage = exports.DataRowMessage = exports.CommandCompleteMessage = exports.ReadyForQueryMessage = exports.NotificationResponseMessage = exports.BackendKeyDataMessage = exports.AuthenticationMD5Password = exports.ParameterStatusMessage = exports.ParameterDescriptionMessage = exports.RowDescriptionMessage = exports.Field = exports.CopyResponse = exports.CopyDataMessage = exports.DatabaseError = exports.copyDone = exports.emptyQuery = exports.replicationStart = exports.portalSuspended = exports.noData = exports.closeComplete = exports.bindComplete = exports.parseComplete = void 0;
+    exports.parseComplete = {
+      name: "parseComplete",
+      length: 5
+    };
+    exports.bindComplete = {
+      name: "bindComplete",
+      length: 5
+    };
+    exports.closeComplete = {
+      name: "closeComplete",
+      length: 5
+    };
+    exports.noData = {
+      name: "noData",
+      length: 5
+    };
+    exports.portalSuspended = {
+      name: "portalSuspended",
+      length: 5
+    };
+    exports.replicationStart = {
+      name: "replicationStart",
+      length: 4
+    };
+    exports.emptyQuery = {
+      name: "emptyQuery",
+      length: 4
+    };
+    exports.copyDone = {
+      name: "copyDone",
+      length: 4
+    };
+    var DatabaseError2 = class extends Error {
+      constructor(message3, length, name) {
+        super(message3);
+        this.length = length;
+        this.name = name;
+      }
+    };
+    exports.DatabaseError = DatabaseError2;
+    var CopyDataMessage = class {
+      constructor(length, chunk) {
+        this.length = length;
+        this.chunk = chunk;
+        this.name = "copyData";
+      }
+    };
+    exports.CopyDataMessage = CopyDataMessage;
+    var CopyResponse = class {
+      constructor(length, name, binary, columnCount) {
+        this.length = length;
+        this.name = name;
+        this.binary = binary;
+        this.columnTypes = new Array(columnCount);
+      }
+    };
+    exports.CopyResponse = CopyResponse;
+    var Field = class {
+      constructor(name, tableID, columnID, dataTypeID, dataTypeSize, dataTypeModifier, format) {
+        this.name = name;
+        this.tableID = tableID;
+        this.columnID = columnID;
+        this.dataTypeID = dataTypeID;
+        this.dataTypeSize = dataTypeSize;
+        this.dataTypeModifier = dataTypeModifier;
+        this.format = format;
+      }
+    };
+    exports.Field = Field;
+    var RowDescriptionMessage = class {
+      constructor(length, fieldCount) {
+        this.length = length;
+        this.fieldCount = fieldCount;
+        this.name = "rowDescription";
+        this.fields = new Array(this.fieldCount);
+      }
+    };
+    exports.RowDescriptionMessage = RowDescriptionMessage;
+    var ParameterDescriptionMessage = class {
+      constructor(length, parameterCount) {
+        this.length = length;
+        this.parameterCount = parameterCount;
+        this.name = "parameterDescription";
+        this.dataTypeIDs = new Array(this.parameterCount);
+      }
+    };
+    exports.ParameterDescriptionMessage = ParameterDescriptionMessage;
+    var ParameterStatusMessage = class {
+      constructor(length, parameterName, parameterValue) {
+        this.length = length;
+        this.parameterName = parameterName;
+        this.parameterValue = parameterValue;
+        this.name = "parameterStatus";
+      }
+    };
+    exports.ParameterStatusMessage = ParameterStatusMessage;
+    var AuthenticationMD5Password = class {
+      constructor(length, salt2) {
+        this.length = length;
+        this.salt = salt2;
+        this.name = "authenticationMD5Password";
+      }
+    };
+    exports.AuthenticationMD5Password = AuthenticationMD5Password;
+    var BackendKeyDataMessage = class {
+      constructor(length, processID, secretKey) {
+        this.length = length;
+        this.processID = processID;
+        this.secretKey = secretKey;
+        this.name = "backendKeyData";
+      }
+    };
+    exports.BackendKeyDataMessage = BackendKeyDataMessage;
+    var NotificationResponseMessage = class {
+      constructor(length, processId, channel, payload) {
+        this.length = length;
+        this.processId = processId;
+        this.channel = channel;
+        this.payload = payload;
+        this.name = "notification";
+      }
+    };
+    exports.NotificationResponseMessage = NotificationResponseMessage;
+    var ReadyForQueryMessage = class {
+      constructor(length, status) {
+        this.length = length;
+        this.status = status;
+        this.name = "readyForQuery";
+      }
+    };
+    exports.ReadyForQueryMessage = ReadyForQueryMessage;
+    var CommandCompleteMessage = class {
+      constructor(length, text) {
+        this.length = length;
+        this.text = text;
+        this.name = "commandComplete";
+      }
+    };
+    exports.CommandCompleteMessage = CommandCompleteMessage;
+    var DataRowMessage = class {
+      constructor(length, fields) {
+        this.length = length;
+        this.fields = fields;
+        this.name = "dataRow";
+        this.fieldCount = fields.length;
+      }
+    };
+    exports.DataRowMessage = DataRowMessage;
+    var NoticeMessage = class {
+      constructor(length, message3) {
+        this.length = length;
+        this.message = message3;
+        this.name = "notice";
+      }
+    };
+    exports.NoticeMessage = NoticeMessage;
+  }
+});
+
+// node_modules/pg-protocol/dist/buffer-writer.js
+var require_buffer_writer = __commonJS({
+  "node_modules/pg-protocol/dist/buffer-writer.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.Writer = void 0;
+    var Writer = class {
+      constructor(size2 = 256) {
+        this.size = size2;
+        this.offset = 5;
+        this.headerPosition = 0;
+        this.buffer = Buffer.allocUnsafe(size2);
+      }
+      ensure(size2) {
+        const remaining = this.buffer.length - this.offset;
+        if (remaining < size2) {
+          const oldBuffer = this.buffer;
+          const newSize = oldBuffer.length + (oldBuffer.length >> 1) + size2;
+          this.buffer = Buffer.allocUnsafe(newSize);
+          oldBuffer.copy(this.buffer, 0, 0, this.offset);
+        }
+      }
+      addInt32(num) {
+        this.ensure(4);
+        this.buffer[this.offset++] = num >>> 24 & 255;
+        this.buffer[this.offset++] = num >>> 16 & 255;
+        this.buffer[this.offset++] = num >>> 8 & 255;
+        this.buffer[this.offset++] = num >>> 0 & 255;
+        return this;
+      }
+      addInt16(num) {
+        this.ensure(2);
+        this.buffer[this.offset++] = num >>> 8 & 255;
+        this.buffer[this.offset++] = num >>> 0 & 255;
+        return this;
+      }
+      addCString(string4) {
+        if (!string4) {
+          this.ensure(1);
+        } else {
+          const len = Buffer.byteLength(string4);
+          this.ensure(len + 1);
+          this.buffer.write(string4, this.offset, "utf-8");
+          this.offset += len;
+        }
+        this.buffer[this.offset++] = 0;
+        return this;
+      }
+      addString(string4 = "") {
+        const len = Buffer.byteLength(string4);
+        this.ensure(len);
+        this.buffer.write(string4, this.offset);
+        this.offset += len;
+        return this;
+      }
+      // Write an Int32 byte-length prefix immediately followed by the string's UTF-8
+      // bytes. Postgres' Bind wire format prefixes every parameter with its length,
+      // and doing it in one method computes Buffer.byteLength ONCE — the previous
+      // `addInt32(Buffer.byteLength(s)).addString(s)` pairing scanned the string
+      // three times (byteLength for the prefix, byteLength again inside addString,
+      // then the encode), which is costly for large text parameters.
+      addInt32PrefixedString(string4) {
+        const len = Buffer.byteLength(string4);
+        this.ensure(4 + len);
+        const buffer = this.buffer;
+        let offset = this.offset;
+        buffer[offset++] = len >>> 24 & 255;
+        buffer[offset++] = len >>> 16 & 255;
+        buffer[offset++] = len >>> 8 & 255;
+        buffer[offset++] = len >>> 0 & 255;
+        buffer.write(string4, offset, "utf-8");
+        this.offset = offset + len;
+        return this;
+      }
+      add(otherBuffer) {
+        this.ensure(otherBuffer.length);
+        otherBuffer.copy(this.buffer, this.offset);
+        this.offset += otherBuffer.length;
+        return this;
+      }
+      /**
+       * Appends an uninitialized block of {@link size} bytes to the buffer and returns its offset.
+       */
+      reserveUnsafe(size2) {
+        const offset = this.offset;
+        this.ensure(size2);
+        this.offset += size2;
+        return offset;
+      }
+      join(code) {
+        if (code) {
+          this.buffer[this.headerPosition] = code;
+          const length = this.offset - (this.headerPosition + 1);
+          this.buffer.writeInt32BE(length, this.headerPosition + 1);
+        }
+        return this.buffer.slice(code ? 0 : 5, this.offset);
+      }
+      flush(code) {
+        const result = this.join(code);
+        this.offset = 5;
+        this.headerPosition = 0;
+        this.buffer = Buffer.allocUnsafe(this.size);
+        return result;
+      }
+      clear() {
+        this.offset = 5;
+        this.headerPosition = 0;
+      }
+    };
+    exports.Writer = Writer;
+  }
+});
+
+// node_modules/pg-protocol/dist/serializer.js
+var require_serializer = __commonJS({
+  "node_modules/pg-protocol/dist/serializer.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.serialize = void 0;
+    var buffer_writer_1 = require_buffer_writer();
+    var writer = new buffer_writer_1.Writer();
+    var startup = (opts) => {
+      writer.addInt16(3).addInt16(0);
+      for (const key of Object.keys(opts)) {
+        writer.addCString(key).addCString(opts[key]);
+      }
+      writer.addCString("client_encoding").addCString("UTF8");
+      const bodyBuffer = writer.addCString("").flush();
+      const length = bodyBuffer.length + 4;
+      return new buffer_writer_1.Writer().addInt32(length).add(bodyBuffer).flush();
+    };
+    var requestSsl = () => {
+      const response = Buffer.allocUnsafe(8);
+      response.writeInt32BE(8, 0);
+      response.writeInt32BE(80877103, 4);
+      return response;
+    };
+    var password = (password2) => {
+      return writer.addCString(password2).flush(
+        112
+        /* code.startup */
+      );
+    };
+    var sendSASLInitialResponseMessage = function(mechanism, initialResponse) {
+      writer.addCString(mechanism).addInt32PrefixedString(initialResponse);
+      return writer.flush(
+        112
+        /* code.startup */
+      );
+    };
+    var sendSCRAMClientFinalMessage = function(additionalData) {
+      return writer.addString(additionalData).flush(
+        112
+        /* code.startup */
+      );
+    };
+    var query = (text) => {
+      return writer.addCString(text).flush(
+        81
+        /* code.query */
+      );
+    };
+    var emptyArray = [];
+    var parse3 = (query2) => {
+      const name = query2.name || "";
+      if (name.length > 63) {
+        console.error("Warning! Postgres only supports 63 characters for query names.");
+        console.error("You supplied %s (%s)", name, name.length);
+        console.error("This can cause conflicts and silent errors executing queries");
+      }
+      const types2 = query2.types || emptyArray;
+      const len = types2.length;
+      const buffer = writer.addCString(name).addCString(query2.text).addInt16(len);
+      for (let i = 0; i < len; i++) {
+        buffer.addInt32(types2[i]);
+      }
+      return writer.flush(
+        80
+        /* code.parse */
+      );
+    };
+    var writeValues = function(values, valueMapper, formatsOffset) {
+      const len = values.length;
+      for (let i = 0; i < len; i++) {
+        const mappedVal = valueMapper ? valueMapper(values[i], i) : values[i];
+        let formatByte = 0;
+        if (mappedVal == null) {
+          writer.addInt32(-1);
+        } else if (mappedVal instanceof Buffer) {
+          formatByte = 1;
+          writer.addInt32(mappedVal.length);
+          writer.add(mappedVal);
+        } else {
+          writer.addInt32PrefixedString(mappedVal);
+        }
+        const buf = writer.buffer;
+        buf[formatsOffset++] = 0;
+        buf[formatsOffset++] = formatByte;
+      }
+    };
+    var bind2 = (config2 = {}) => {
+      const portal = config2.portal || "";
+      const statement = config2.statement || "";
+      const binary = config2.binary || false;
+      const values = config2.values || emptyArray;
+      const len = values.length;
+      writer.addCString(portal).addCString(statement);
+      writer.addInt16(len);
+      const formatsOffset = writer.reserveUnsafe(len * 2);
+      writer.addInt16(len);
+      try {
+        writeValues(values, config2.valueMapper, formatsOffset);
+      } catch (err5) {
+        writer.clear();
+        throw err5;
+      }
+      writer.addInt16(1);
+      writer.addInt16(
+        binary ? 1 : 0
+        /* ParamType.STRING */
+      );
+      return writer.flush(
+        66
+        /* code.bind */
+      );
+    };
+    var emptyExecute = Buffer.from([69, 0, 0, 0, 9, 0, 0, 0, 0, 0]);
+    var execute = (config2) => {
+      if (!config2 || !config2.portal && !config2.rows) {
+        return emptyExecute;
+      }
+      const portal = config2.portal || "";
+      const rows = config2.rows || 0;
+      const portalLength = Buffer.byteLength(portal);
+      const len = 4 + portalLength + 1 + 4;
+      const buff = Buffer.allocUnsafe(1 + len);
+      buff[0] = 69;
+      buff.writeInt32BE(len, 1);
+      buff.write(portal, 5, "utf-8");
+      buff[portalLength + 5] = 0;
+      buff.writeUInt32BE(rows, buff.length - 4);
+      return buff;
+    };
+    var cancel = (processID, secretKey) => {
+      const buffer = Buffer.allocUnsafe(16);
+      buffer.writeInt32BE(16, 0);
+      buffer.writeInt16BE(1234, 4);
+      buffer.writeInt16BE(5678, 6);
+      buffer.writeInt32BE(processID, 8);
+      buffer.writeInt32BE(secretKey, 12);
+      return buffer;
+    };
+    var cstringMessage = (code, string4) => {
+      const stringLen = Buffer.byteLength(string4);
+      const len = 4 + stringLen + 1;
+      const buffer = Buffer.allocUnsafe(1 + len);
+      buffer[0] = code;
+      buffer.writeInt32BE(len, 1);
+      buffer.write(string4, 5, "utf-8");
+      buffer[len] = 0;
+      return buffer;
+    };
+    var emptyDescribePortal = writer.addCString("P").flush(
+      68
+      /* code.describe */
+    );
+    var emptyDescribeStatement = writer.addCString("S").flush(
+      68
+      /* code.describe */
+    );
+    var describe3 = (msg) => {
+      return msg.name ? cstringMessage(68, `${msg.type}${msg.name || ""}`) : msg.type === "P" ? emptyDescribePortal : emptyDescribeStatement;
+    };
+    var close = (msg) => {
+      const text = `${msg.type}${msg.name || ""}`;
+      return cstringMessage(67, text);
+    };
+    var copyData = (chunk) => {
+      return writer.add(chunk).flush(
+        100
+        /* code.copyFromChunk */
+      );
+    };
+    var copyFail = (message3) => {
+      return cstringMessage(102, message3);
+    };
+    var codeOnlyBuffer = (code) => Buffer.from([code, 0, 0, 0, 4]);
+    var flushBuffer = codeOnlyBuffer(
+      72
+      /* code.flush */
+    );
+    var syncBuffer = codeOnlyBuffer(
+      83
+      /* code.sync */
+    );
+    var endBuffer = codeOnlyBuffer(
+      88
+      /* code.end */
+    );
+    var copyDoneBuffer = codeOnlyBuffer(
+      99
+      /* code.copyDone */
+    );
+    var serialize = {
+      startup,
+      password,
+      requestSsl,
+      sendSASLInitialResponseMessage,
+      sendSCRAMClientFinalMessage,
+      query,
+      parse: parse3,
+      bind: bind2,
+      execute,
+      describe: describe3,
+      close,
+      flush: () => flushBuffer,
+      sync: () => syncBuffer,
+      end: () => endBuffer,
+      copyData,
+      copyDone: () => copyDoneBuffer,
+      copyFail,
+      cancel
+    };
+    exports.serialize = serialize;
+  }
+});
+
+// node_modules/pg-protocol/dist/buffer-reader.js
+var require_buffer_reader = __commonJS({
+  "node_modules/pg-protocol/dist/buffer-reader.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.BufferReader = void 0;
+    var BufferReader = class {
+      constructor(offset = 0) {
+        this.offset = offset;
+        this.buffer = Buffer.allocUnsafe(0);
+        this.encoding = "utf-8";
+      }
+      setBuffer(offset, buffer) {
+        this.offset = offset;
+        this.buffer = buffer;
+      }
+      int16() {
+        const result = this.buffer.readInt16BE(this.offset);
+        this.offset += 2;
+        return result;
+      }
+      byte() {
+        const result = this.buffer[this.offset];
+        this.offset++;
+        return result;
+      }
+      int32() {
+        const result = this.buffer.readInt32BE(this.offset);
+        this.offset += 4;
+        return result;
+      }
+      uint32() {
+        const result = this.buffer.readUInt32BE(this.offset);
+        this.offset += 4;
+        return result;
+      }
+      string(length) {
+        const result = this.buffer.toString(this.encoding, this.offset, this.offset + length);
+        this.offset += length;
+        return result;
+      }
+      cstring() {
+        const start = this.offset;
+        let end = start;
+        while (this.buffer[end++]) {
+        }
+        this.offset = end;
+        return this.buffer.toString(this.encoding, start, end - 1);
+      }
+      bytes(length) {
+        const result = this.buffer.slice(this.offset, this.offset + length);
+        this.offset += length;
+        return result;
+      }
+    };
+    exports.BufferReader = BufferReader;
+  }
+});
+
+// node_modules/pg-protocol/dist/parser.js
+var require_parser = __commonJS({
+  "node_modules/pg-protocol/dist/parser.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.Parser = void 0;
+    var messages_1 = require_messages();
+    var buffer_reader_1 = require_buffer_reader();
+    var CODE_LENGTH = 1;
+    var LEN_LENGTH = 4;
+    var HEADER_LENGTH = CODE_LENGTH + LEN_LENGTH;
+    var LATEINIT_LENGTH = -1;
+    var emptyBuffer = Buffer.allocUnsafe(0);
+    var Parser = class {
+      constructor(opts) {
+        this.buffer = emptyBuffer;
+        this.bufferLength = 0;
+        this.bufferOffset = 0;
+        this.reader = new buffer_reader_1.BufferReader();
+        if ((opts === null || opts === void 0 ? void 0 : opts.mode) === "binary") {
+          throw new Error("Binary mode not supported yet");
+        }
+        this.mode = (opts === null || opts === void 0 ? void 0 : opts.mode) || "text";
+      }
+      parse(buffer, callback) {
+        this.mergeBuffer(buffer);
+        const bufferFullLength = this.bufferOffset + this.bufferLength;
+        let offset = this.bufferOffset;
+        while (offset + HEADER_LENGTH <= bufferFullLength) {
+          const code = this.buffer[offset];
+          const length = this.buffer.readUInt32BE(offset + CODE_LENGTH);
+          const fullMessageLength = CODE_LENGTH + length;
+          if (fullMessageLength + offset <= bufferFullLength) {
+            const message3 = this.handlePacket(offset + HEADER_LENGTH, code, length, this.buffer);
+            callback(message3);
+            offset += fullMessageLength;
+          } else {
+            break;
+          }
+        }
+        if (offset === bufferFullLength) {
+          this.buffer = emptyBuffer;
+          this.bufferLength = 0;
+          this.bufferOffset = 0;
+        } else {
+          this.bufferLength = bufferFullLength - offset;
+          this.bufferOffset = offset;
+        }
+      }
+      mergeBuffer(buffer) {
+        if (this.bufferLength > 0) {
+          const newLength = this.bufferLength + buffer.byteLength;
+          const newFullLength = newLength + this.bufferOffset;
+          if (newFullLength > this.buffer.byteLength) {
+            let newBuffer;
+            if (newLength <= this.buffer.byteLength && this.bufferOffset >= this.bufferLength) {
+              newBuffer = this.buffer;
+            } else {
+              let newBufferLength = this.buffer.byteLength * 2;
+              while (newLength >= newBufferLength) {
+                newBufferLength *= 2;
+              }
+              newBuffer = Buffer.allocUnsafe(newBufferLength);
+            }
+            this.buffer.copy(newBuffer, 0, this.bufferOffset, this.bufferOffset + this.bufferLength);
+            this.buffer = newBuffer;
+            this.bufferOffset = 0;
+          }
+          buffer.copy(this.buffer, this.bufferOffset + this.bufferLength);
+          this.bufferLength = newLength;
+        } else {
+          this.buffer = buffer;
+          this.bufferOffset = 0;
+          this.bufferLength = buffer.byteLength;
+        }
+      }
+      handlePacket(offset, code, length, bytes) {
+        const { reader } = this;
+        reader.setBuffer(offset, bytes);
+        let message3;
+        switch (code) {
+          case 50:
+            message3 = messages_1.bindComplete;
+            break;
+          case 49:
+            message3 = messages_1.parseComplete;
+            break;
+          case 51:
+            message3 = messages_1.closeComplete;
+            break;
+          case 110:
+            message3 = messages_1.noData;
+            break;
+          case 115:
+            message3 = messages_1.portalSuspended;
+            break;
+          case 99:
+            message3 = messages_1.copyDone;
+            break;
+          case 87:
+            message3 = messages_1.replicationStart;
+            break;
+          case 73:
+            message3 = messages_1.emptyQuery;
+            break;
+          case 68:
+            message3 = parseDataRowMessage(reader);
+            break;
+          case 67:
+            message3 = parseCommandCompleteMessage(reader);
+            break;
+          case 90:
+            message3 = parseReadyForQueryMessage(reader);
+            break;
+          case 65:
+            message3 = parseNotificationMessage(reader);
+            break;
+          case 82:
+            message3 = parseAuthenticationResponse(reader, length);
+            break;
+          case 83:
+            message3 = parseParameterStatusMessage(reader);
+            break;
+          case 75:
+            message3 = parseBackendKeyData(reader);
+            break;
+          case 69:
+            message3 = parseErrorMessage(reader, "error");
+            break;
+          case 78:
+            message3 = parseErrorMessage(reader, "notice");
+            break;
+          case 84:
+            message3 = parseRowDescriptionMessage(reader);
+            break;
+          case 116:
+            message3 = parseParameterDescriptionMessage(reader);
+            break;
+          case 71:
+            message3 = parseCopyInMessage(reader);
+            break;
+          case 72:
+            message3 = parseCopyOutMessage(reader);
+            break;
+          case 100:
+            message3 = parseCopyData(reader, length);
+            break;
+          default:
+            return new messages_1.DatabaseError("received invalid response: " + code.toString(16), length, "error");
+        }
+        reader.setBuffer(0, emptyBuffer);
+        message3.length = length;
+        return message3;
+      }
+    };
+    exports.Parser = Parser;
+    var parseReadyForQueryMessage = (reader) => {
+      const status = reader.string(1);
+      return new messages_1.ReadyForQueryMessage(LATEINIT_LENGTH, status);
+    };
+    var parseCommandCompleteMessage = (reader) => {
+      const text = reader.cstring();
+      return new messages_1.CommandCompleteMessage(LATEINIT_LENGTH, text);
+    };
+    var parseCopyData = (reader, length) => {
+      const chunk = reader.bytes(length - 4);
+      return new messages_1.CopyDataMessage(LATEINIT_LENGTH, chunk);
+    };
+    var parseCopyInMessage = (reader) => parseCopyMessage(reader, "copyInResponse");
+    var parseCopyOutMessage = (reader) => parseCopyMessage(reader, "copyOutResponse");
+    var parseCopyMessage = (reader, messageName) => {
+      const isBinary = reader.byte() !== 0;
+      const columnCount = reader.int16();
+      const message3 = new messages_1.CopyResponse(LATEINIT_LENGTH, messageName, isBinary, columnCount);
+      for (let i = 0; i < columnCount; i++) {
+        message3.columnTypes[i] = reader.int16();
+      }
+      return message3;
+    };
+    var parseNotificationMessage = (reader) => {
+      const processId = reader.int32();
+      const channel = reader.cstring();
+      const payload = reader.cstring();
+      return new messages_1.NotificationResponseMessage(LATEINIT_LENGTH, processId, channel, payload);
+    };
+    var parseRowDescriptionMessage = (reader) => {
+      const fieldCount = reader.int16();
+      const message3 = new messages_1.RowDescriptionMessage(LATEINIT_LENGTH, fieldCount);
+      for (let i = 0; i < fieldCount; i++) {
+        message3.fields[i] = parseField(reader);
+      }
+      return message3;
+    };
+    var parseField = (reader) => {
+      const name = reader.cstring();
+      const tableID = reader.uint32();
+      const columnID = reader.int16();
+      const dataTypeID = reader.uint32();
+      const dataTypeSize = reader.int16();
+      const dataTypeModifier = reader.int32();
+      const mode = reader.int16() === 0 ? "text" : "binary";
+      return new messages_1.Field(name, tableID, columnID, dataTypeID, dataTypeSize, dataTypeModifier, mode);
+    };
+    var parseParameterDescriptionMessage = (reader) => {
+      const parameterCount = reader.int16();
+      const message3 = new messages_1.ParameterDescriptionMessage(LATEINIT_LENGTH, parameterCount);
+      for (let i = 0; i < parameterCount; i++) {
+        message3.dataTypeIDs[i] = reader.uint32();
+      }
+      return message3;
+    };
+    var parseDataRowMessage = (reader) => {
+      const fieldCount = reader.int16();
+      const fields = new Array(fieldCount);
+      for (let i = 0; i < fieldCount; i++) {
+        const len = reader.int32();
+        fields[i] = len === -1 ? null : reader.string(len);
+      }
+      return new messages_1.DataRowMessage(LATEINIT_LENGTH, fields);
+    };
+    var parseParameterStatusMessage = (reader) => {
+      const name = reader.cstring();
+      const value = reader.cstring();
+      return new messages_1.ParameterStatusMessage(LATEINIT_LENGTH, name, value);
+    };
+    var parseBackendKeyData = (reader) => {
+      const processID = reader.int32();
+      const secretKey = reader.int32();
+      return new messages_1.BackendKeyDataMessage(LATEINIT_LENGTH, processID, secretKey);
+    };
+    var parseAuthenticationResponse = (reader, length) => {
+      const code = reader.int32();
+      const message3 = {
+        name: "authenticationOk",
+        length
+      };
+      switch (code) {
+        case 0:
+          break;
+        case 3:
+          if (message3.length === 8) {
+            message3.name = "authenticationCleartextPassword";
+          }
+          break;
+        case 5:
+          if (message3.length === 12) {
+            message3.name = "authenticationMD5Password";
+            const salt2 = reader.bytes(4);
+            return new messages_1.AuthenticationMD5Password(LATEINIT_LENGTH, salt2);
+          }
+          break;
+        case 10:
+          {
+            message3.name = "authenticationSASL";
+            message3.mechanisms = [];
+            let mechanism;
+            do {
+              mechanism = reader.cstring();
+              if (mechanism) {
+                message3.mechanisms.push(mechanism);
+              }
+            } while (mechanism);
+          }
+          break;
+        case 11:
+          message3.name = "authenticationSASLContinue";
+          message3.data = reader.string(length - 8);
+          break;
+        case 12:
+          message3.name = "authenticationSASLFinal";
+          message3.data = reader.string(length - 8);
+          break;
+        default:
+          throw new Error("Unknown authenticationOk message type " + code);
+      }
+      return message3;
+    };
+    var parseErrorMessage = (reader, name) => {
+      const fields = {};
+      let fieldType = reader.string(1);
+      while (fieldType !== "\0") {
+        fields[fieldType] = reader.cstring();
+        fieldType = reader.string(1);
+      }
+      const messageValue = fields.M;
+      const message3 = name === "notice" ? new messages_1.NoticeMessage(LATEINIT_LENGTH, messageValue) : new messages_1.DatabaseError(messageValue, LATEINIT_LENGTH, name);
+      message3.severity = fields.S;
+      message3.code = fields.C;
+      message3.detail = fields.D;
+      message3.hint = fields.H;
+      message3.position = fields.P;
+      message3.internalPosition = fields.p;
+      message3.internalQuery = fields.q;
+      message3.where = fields.W;
+      message3.schema = fields.s;
+      message3.table = fields.t;
+      message3.column = fields.c;
+      message3.dataType = fields.d;
+      message3.constraint = fields.n;
+      message3.file = fields.F;
+      message3.line = fields.L;
+      message3.routine = fields.R;
+      return message3;
+    };
+  }
+});
+
+// node_modules/pg-protocol/dist/index.js
+var require_dist = __commonJS({
+  "node_modules/pg-protocol/dist/index.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.DatabaseError = exports.serialize = void 0;
+    exports.parse = parse3;
+    var messages_1 = require_messages();
+    Object.defineProperty(exports, "DatabaseError", { enumerable: true, get: function() {
+      return messages_1.DatabaseError;
+    } });
+    var serializer_1 = require_serializer();
+    Object.defineProperty(exports, "serialize", { enumerable: true, get: function() {
+      return serializer_1.serialize;
+    } });
+    var parser_1 = require_parser();
+    function parse3(stream4, callback) {
+      const parser = new parser_1.Parser();
+      stream4.on("data", (buffer) => parser.parse(buffer, callback));
+      return new Promise((resolve) => stream4.on("end", () => resolve()));
+    }
+  }
+});
+
+// node_modules/pg-cloudflare/dist/empty.js
+var require_empty = __commonJS({
+  "node_modules/pg-cloudflare/dist/empty.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.default = {};
+  }
+});
+
+// node_modules/pg/lib/stream.js
+var require_stream = __commonJS({
+  "node_modules/pg/lib/stream.js"(exports, module) {
+    var { getStream, getSecureStream } = getStreamFuncs();
+    module.exports = {
+      /**
+       * Get a socket stream compatible with the current runtime environment.
+       * @returns {Duplex}
+       */
+      getStream,
+      /**
+       * Get a TLS secured socket, compatible with the current environment,
+       * using the socket and other settings given in `options`.
+       * @returns {Duplex}
+       */
+      getSecureStream
+    };
+    function getNodejsStreamFuncs() {
+      function getStream2(ssl) {
+        const net = __require("net");
+        return new net.Socket();
+      }
+      function getSecureStream2(options) {
+        const tls2 = __require("tls");
+        return tls2.connect(options);
+      }
+      return {
+        getStream: getStream2,
+        getSecureStream: getSecureStream2
+      };
+    }
+    function getCloudflareStreamFuncs() {
+      function getStream2(ssl) {
+        const { CloudflareSocket } = require_empty();
+        return new CloudflareSocket(ssl);
+      }
+      function getSecureStream2(options) {
+        options.socket.startTls(options);
+        return options.socket;
+      }
+      return {
+        getStream: getStream2,
+        getSecureStream: getSecureStream2
+      };
+    }
+    function isCloudflareRuntime() {
+      if (typeof navigator === "object" && navigator !== null && typeof navigator.userAgent === "string") {
+        return navigator.userAgent === "Cloudflare-Workers";
+      }
+      if (typeof Response === "function") {
+        const resp = new Response(null, { cf: { thing: true } });
+        if (typeof resp.cf === "object" && resp.cf !== null && resp.cf.thing) {
+          return true;
+        }
+      }
+      return false;
+    }
+    function getStreamFuncs() {
+      if (isCloudflareRuntime()) {
+        return getCloudflareStreamFuncs();
+      }
+      return getNodejsStreamFuncs();
+    }
+  }
+});
+
+// node_modules/pg/lib/connection.js
+var require_connection = __commonJS({
+  "node_modules/pg/lib/connection.js"(exports, module) {
+    "use strict";
+    var EventEmitter2 = __require("events").EventEmitter;
+    var { parse: parse3, serialize } = require_dist();
+    var stream4 = require_stream();
+    var { getStream } = stream4;
+    var flushBuffer = serialize.flush();
+    var syncBuffer = serialize.sync();
+    var endBuffer = serialize.end();
+    var Connection2 = class extends EventEmitter2 {
+      constructor(config2) {
+        super();
+        config2 = config2 || {};
+        this.stream = config2.stream || getStream(config2.ssl);
+        if (typeof this.stream === "function") {
+          this.stream = this.stream(config2);
+        }
+        this._keepAlive = config2.keepAlive;
+        this._keepAliveInitialDelayMillis = config2.keepAliveInitialDelayMillis;
+        this.parsedStatements = {};
+        this.submittedNamedStatements = {};
+        this.ssl = config2.ssl || false;
+        this.sslNegotiation = config2.sslNegotiation || "postgres";
+        this._ending = false;
+        this._emitMessage = false;
+        const self2 = this;
+        this.on("newListener", function(eventName) {
+          if (eventName === "message") {
+            self2._emitMessage = true;
+          }
+        });
+      }
+      connect(port, host) {
+        const self2 = this;
+        this._connecting = true;
+        this.stream.setNoDelay(true);
+        this.stream.connect(port, host);
+        this.stream.once("connect", function() {
+          if (self2._keepAlive) {
+            self2.stream.setKeepAlive(true, self2._keepAliveInitialDelayMillis);
+          }
+          self2.emit("connect");
+        });
+        const reportStreamError = function(error62) {
+          if (self2._ending && (error62.code === "ECONNRESET" || error62.code === "EPIPE")) {
+            return;
+          }
+          self2.emit("error", error62);
+        };
+        this.stream.on("error", reportStreamError);
+        this.stream.on("close", function() {
+          self2.emit("end");
+        });
+        if (!this.ssl) {
+          return this.attachListeners(this.stream);
+        }
+        if (this.sslNegotiation === "direct") {
+          return this.stream.once("connect", function() {
+            self2.upgradeToSSL(host, reportStreamError);
+          });
+        }
+        this.stream.once("data", function(buffer) {
+          const responseCode = buffer.toString("utf8");
+          switch (responseCode) {
+            case "S":
+              break;
+            case "N":
+              self2.stream.end();
+              return self2.emit("error", new Error("The server does not support SSL connections"));
+            default:
+              self2.stream.end();
+              return self2.emit("error", new Error("There was an error establishing an SSL connection"));
+          }
+          self2.upgradeToSSL(host, reportStreamError);
+        });
+      }
+      upgradeToSSL(host, reportStreamError) {
+        const self2 = this;
+        const options = {
+          socket: self2.stream,
+          // tls.connect checks the server identity against `servername`, falling
+          // back to `host` and then to 'localhost'. `servername` must stay unset
+          // for IP addresses (see below), so `host` is needed to keep certificate
+          // validation working when connecting to an IP address.
+          host
+        };
+        if (self2.ssl !== true) {
+          Object.assign(options, self2.ssl);
+          if ("key" in self2.ssl) {
+            options.key = self2.ssl.key;
+          }
+        }
+        if (self2.sslNegotiation === "direct") {
+          options.ALPNProtocols = ["postgresql"];
+        }
+        const net = __require("net");
+        if (net.isIP && net.isIP(host) === 0) {
+          options.servername = host;
+        }
+        try {
+          self2.stream = stream4.getSecureStream(options);
+        } catch (err5) {
+          return self2.emit("error", err5);
+        }
+        self2.attachListeners(self2.stream);
+        self2.stream.on("error", reportStreamError);
+        self2.emit("sslconnect");
+      }
+      attachListeners(stream5) {
+        parse3(stream5, (msg) => {
+          const eventName = msg.name === "error" ? "errorMessage" : msg.name;
+          if (this._emitMessage) {
+            this.emit("message", msg);
+          }
+          this.emit(eventName, msg);
+        });
+      }
+      requestSsl() {
+        this.stream.write(serialize.requestSsl());
+      }
+      startup(config2) {
+        this.stream.write(serialize.startup(config2));
+      }
+      cancel(processID, secretKey) {
+        this._send(serialize.cancel(processID, secretKey));
+      }
+      password(password) {
+        this._send(serialize.password(password));
+      }
+      sendSASLInitialResponseMessage(mechanism, initialResponse) {
+        this._send(serialize.sendSASLInitialResponseMessage(mechanism, initialResponse));
+      }
+      sendSCRAMClientFinalMessage(additionalData) {
+        this._send(serialize.sendSCRAMClientFinalMessage(additionalData));
+      }
+      _send(buffer) {
+        if (!this.stream.writable) {
+          return false;
+        }
+        return this.stream.write(buffer);
+      }
+      query(text) {
+        this._send(serialize.query(text));
+      }
+      // send parse message
+      parse(query) {
+        this._send(serialize.parse(query));
+      }
+      // send bind message
+      bind(config2) {
+        this._send(serialize.bind(config2));
+      }
+      // send execute message
+      execute(config2) {
+        this._send(serialize.execute(config2));
+      }
+      flush() {
+        if (this.stream.writable) {
+          this.stream.write(flushBuffer);
+        }
+      }
+      sync() {
+        this._send(syncBuffer);
+      }
+      ref() {
+        this.stream.ref();
+      }
+      unref() {
+        this.stream.unref();
+      }
+      end() {
+        this._ending = true;
+        if (!this._connecting || !this.stream.writable) {
+          this.stream.end();
+          return;
+        }
+        return this.stream.write(endBuffer, () => {
+          this.stream.end();
+        });
+      }
+      close(msg) {
+        this._send(serialize.close(msg));
+      }
+      describe(msg) {
+        this._send(serialize.describe(msg));
+      }
+      sendCopyFromChunk(chunk) {
+        this._send(serialize.copyData(chunk));
+      }
+      endCopyFrom() {
+        this._send(serialize.copyDone());
+      }
+      sendCopyFail(msg) {
+        this._send(serialize.copyFail(msg));
+      }
+    };
+    module.exports = Connection2;
+  }
+});
+
+// node_modules/split2/index.js
+var require_split2 = __commonJS({
+  "node_modules/split2/index.js"(exports, module) {
+    "use strict";
+    var { Transform } = __require("stream");
+    var { StringDecoder } = __require("string_decoder");
+    var kLast = /* @__PURE__ */ Symbol("last");
+    var kDecoder = /* @__PURE__ */ Symbol("decoder");
+    function transform2(chunk, enc, cb) {
+      let list;
+      if (this.overflow) {
+        const buf = this[kDecoder].write(chunk);
+        list = buf.split(this.matcher);
+        if (list.length === 1) return cb();
+        list.shift();
+        this.overflow = false;
+      } else {
+        this[kLast] += this[kDecoder].write(chunk);
+        list = this[kLast].split(this.matcher);
+      }
+      this[kLast] = list.pop();
+      for (let i = 0; i < list.length; i++) {
+        try {
+          push(this, this.mapper(list[i]));
+        } catch (error62) {
+          return cb(error62);
+        }
+      }
+      this.overflow = this[kLast].length > this.maxLength;
+      if (this.overflow && !this.skipOverflow) {
+        cb(new Error("maximum buffer reached"));
+        return;
+      }
+      cb();
+    }
+    function flush(cb) {
+      this[kLast] += this[kDecoder].end();
+      if (this[kLast]) {
+        try {
+          push(this, this.mapper(this[kLast]));
+        } catch (error62) {
+          return cb(error62);
+        }
+      }
+      cb();
+    }
+    function push(self2, val) {
+      if (val !== void 0) {
+        self2.push(val);
+      }
+    }
+    function noop2(incoming) {
+      return incoming;
+    }
+    function split2(matcher, mapper, options) {
+      matcher = matcher || /\r?\n/;
+      mapper = mapper || noop2;
+      options = options || {};
+      switch (arguments.length) {
+        case 1:
+          if (typeof matcher === "function") {
+            mapper = matcher;
+            matcher = /\r?\n/;
+          } else if (typeof matcher === "object" && !(matcher instanceof RegExp) && !matcher[Symbol.split]) {
+            options = matcher;
+            matcher = /\r?\n/;
+          }
+          break;
+        case 2:
+          if (typeof matcher === "function") {
+            options = mapper;
+            mapper = matcher;
+            matcher = /\r?\n/;
+          } else if (typeof mapper === "object") {
+            options = mapper;
+            mapper = noop2;
+          }
+      }
+      options = Object.assign({}, options);
+      options.autoDestroy = true;
+      options.transform = transform2;
+      options.flush = flush;
+      options.readableObjectMode = true;
+      const stream4 = new Transform(options);
+      stream4[kLast] = "";
+      stream4[kDecoder] = new StringDecoder("utf8");
+      stream4.matcher = matcher;
+      stream4.mapper = mapper;
+      stream4.maxLength = options.maxLength;
+      stream4.skipOverflow = options.skipOverflow || false;
+      stream4.overflow = false;
+      stream4._destroy = function(err5, cb) {
+        this._writableState.errorEmitted = false;
+        cb(err5);
+      };
+      return stream4;
+    }
+    module.exports = split2;
+  }
+});
+
+// node_modules/pgpass/lib/helper.js
+var require_helper = __commonJS({
+  "node_modules/pgpass/lib/helper.js"(exports, module) {
+    "use strict";
+    var path = __require("path");
+    var Stream = __require("stream").Stream;
+    var split2 = require_split2();
+    var util4 = __require("util");
+    var defaultPort = 5432;
+    var isWin = process.platform === "win32";
+    var warnStream = process.stderr;
+    var S_IRWXG = 56;
+    var S_IRWXO = 7;
+    var S_IFMT = 61440;
+    var S_IFREG = 32768;
+    function isRegFile(mode) {
+      return (mode & S_IFMT) == S_IFREG;
+    }
+    var fieldNames = ["host", "port", "database", "user", "password"];
+    var nrOfFields = fieldNames.length;
+    var passKey = fieldNames[nrOfFields - 1];
+    function warn() {
+      var isWritable = warnStream instanceof Stream && true === warnStream.writable;
+      if (isWritable) {
+        var args = Array.prototype.slice.call(arguments).concat("\n");
+        warnStream.write(util4.format.apply(util4, args));
+      }
+    }
+    Object.defineProperty(module.exports, "isWin", {
+      get: function() {
+        return isWin;
+      },
+      set: function(val) {
+        isWin = val;
+      }
+    });
+    module.exports.warnTo = function(stream4) {
+      var old = warnStream;
+      warnStream = stream4;
+      return old;
+    };
+    module.exports.getFileName = function(rawEnv) {
+      var env = rawEnv || process.env;
+      var file2 = env.PGPASSFILE || (isWin ? path.join(env.APPDATA || "./", "postgresql", "pgpass.conf") : path.join(env.HOME || "./", ".pgpass"));
+      return file2;
+    };
+    module.exports.usePgPass = function(stats2, fname) {
+      if (Object.prototype.hasOwnProperty.call(process.env, "PGPASSWORD")) {
+        return false;
+      }
+      if (isWin) {
+        return true;
+      }
+      fname = fname || "<unkn>";
+      if (!isRegFile(stats2.mode)) {
+        warn('WARNING: password file "%s" is not a plain file', fname);
+        return false;
+      }
+      if (stats2.mode & (S_IRWXG | S_IRWXO)) {
+        warn('WARNING: password file "%s" has group or world access; permissions should be u=rw (0600) or less', fname);
+        return false;
+      }
+      return true;
+    };
+    var matcher = module.exports.match = function(connInfo, entry) {
+      return fieldNames.slice(0, -1).reduce(function(prev, field, idx) {
+        if (idx == 1) {
+          if (Number(connInfo[field] || defaultPort) === Number(entry[field])) {
+            return prev && true;
+          }
+        }
+        return prev && (entry[field] === "*" || entry[field] === connInfo[field]);
+      }, true);
+    };
+    module.exports.getPassword = function(connInfo, stream4, cb) {
+      var pass;
+      var lineStream = stream4.pipe(split2());
+      function onLine(line) {
+        var entry = parseLine(line);
+        if (entry && isValidEntry(entry) && matcher(connInfo, entry)) {
+          pass = entry[passKey];
+          lineStream.end();
+        }
+      }
+      var onEnd = function() {
+        stream4.destroy();
+        cb(pass);
+      };
+      var onErr = function(err5) {
+        stream4.destroy();
+        warn("WARNING: error on reading file: %s", err5);
+        cb(void 0);
+      };
+      stream4.on("error", onErr);
+      lineStream.on("data", onLine).on("end", onEnd).on("error", onErr);
+    };
+    var parseLine = module.exports.parseLine = function(line) {
+      if (line.length < 11 || line.match(/^\s+#/)) {
+        return null;
+      }
+      var curChar = "";
+      var prevChar = "";
+      var fieldIdx = 0;
+      var startIdx = 0;
+      var endIdx = 0;
+      var obj = {};
+      var isLastField = false;
+      var addToObj = function(idx, i0, i1) {
+        var field = line.substring(i0, i1);
+        if (!Object.hasOwnProperty.call(process.env, "PGPASS_NO_DEESCAPE")) {
+          field = field.replace(/\\([:\\])/g, "$1");
+        }
+        obj[fieldNames[idx]] = field;
+      };
+      for (var i = 0; i < line.length - 1; i += 1) {
+        curChar = line.charAt(i + 1);
+        prevChar = line.charAt(i);
+        isLastField = fieldIdx == nrOfFields - 1;
+        if (isLastField) {
+          addToObj(fieldIdx, startIdx);
+          break;
+        }
+        if (i >= 0 && curChar == ":" && prevChar !== "\\") {
+          addToObj(fieldIdx, startIdx, i + 1);
+          startIdx = i + 2;
+          fieldIdx += 1;
+        }
+      }
+      obj = Object.keys(obj).length === nrOfFields ? obj : null;
+      return obj;
+    };
+    var isValidEntry = module.exports.isValidEntry = function(entry) {
+      var rules = {
+        // host
+        0: function(x) {
+          return x.length > 0;
+        },
+        // port
+        1: function(x) {
+          if (x === "*") {
+            return true;
+          }
+          x = Number(x);
+          return isFinite(x) && x > 0 && x < 9007199254740992 && Math.floor(x) === x;
+        },
+        // database
+        2: function(x) {
+          return x.length > 0;
+        },
+        // username
+        3: function(x) {
+          return x.length > 0;
+        },
+        // password
+        4: function(x) {
+          return x.length > 0;
+        }
+      };
+      for (var idx = 0; idx < fieldNames.length; idx += 1) {
+        var rule = rules[idx];
+        var value = entry[fieldNames[idx]] || "";
+        var res = rule(value);
+        if (!res) {
+          return false;
+        }
+      }
+      return true;
+    };
+  }
+});
+
+// node_modules/pgpass/lib/index.js
+var require_lib = __commonJS({
+  "node_modules/pgpass/lib/index.js"(exports, module) {
+    "use strict";
+    var path = __require("path");
+    var fs = __require("fs");
+    var helper = require_helper();
+    module.exports = function(connInfo, cb) {
+      var file2 = helper.getFileName();
+      fs.stat(file2, function(err5, stat) {
+        if (err5 || !helper.usePgPass(stat, file2)) {
+          return cb(void 0);
+        }
+        var st = fs.createReadStream(file2);
+        helper.getPassword(connInfo, st, cb);
+      });
+    };
+    module.exports.warnTo = helper.warnTo;
+  }
+});
+
+// node_modules/pg/lib/client.js
+var require_client = __commonJS({
+  "node_modules/pg/lib/client.js"(exports, module) {
+    var EventEmitter2 = __require("events").EventEmitter;
+    var utils = require_utils();
+    var nodeUtils = __require("util");
+    var sasl = require_sasl();
+    var TypeOverrides2 = require_type_overrides();
+    var ConnectionParameters = require_connection_parameters();
+    var Query2 = require_query();
+    var defaults3 = require_defaults();
+    var Connection2 = require_connection();
+    var crypto3 = require_utils2();
+    var activeQueryDeprecationNotice = nodeUtils.deprecate(
+      () => {
+      },
+      "Client.activeQuery is deprecated and will be removed in pg@9.0"
+    );
+    var queryQueueDeprecationNotice = nodeUtils.deprecate(
+      () => {
+      },
+      "Client.queryQueue is deprecated and will be removed in pg@9.0."
+    );
+    var pgPassDeprecationNotice = nodeUtils.deprecate(
+      () => {
+      },
+      "pgpass support is deprecated and will be removed in pg@9.0. You can provide an async function as the password property to the Client/Pool constructor that returns a password instead. Within this function you can call the pgpass module in your own code."
+    );
+    var byoPromiseDeprecationNotice = nodeUtils.deprecate(
+      () => {
+      },
+      "Passing a custom Promise implementation to the Client/Pool constructor is deprecated and will be removed in pg@9.0."
+    );
+    var queryQueueLengthDeprecationNotice = nodeUtils.deprecate(
+      () => {
+      },
+      "Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead."
+    );
+    function coerceNumberOrDefault(value, defaultValue) {
+      if (typeof value === "number") {
+        return Number.isFinite(value) ? value : defaultValue;
+      }
+      if (typeof value === "string" && value.trim() !== "") {
+        const n2 = Number(value);
+        return Number.isFinite(n2) ? n2 : defaultValue;
+      }
+      return defaultValue;
+    }
+    var Client2 = class extends EventEmitter2 {
+      constructor(config2) {
+        super();
+        this.connectionParameters = new ConnectionParameters(config2);
+        this.user = this.connectionParameters.user;
+        this.database = this.connectionParameters.database;
+        this.port = this.connectionParameters.port;
+        this.host = this.connectionParameters.host;
+        Object.defineProperty(this, "password", {
+          configurable: true,
+          enumerable: false,
+          writable: true,
+          value: this.connectionParameters.password
+        });
+        this.replication = this.connectionParameters.replication;
+        const c = config2 || {};
+        if (c.Promise) {
+          byoPromiseDeprecationNotice();
+        }
+        this._Promise = c.Promise || global.Promise;
+        this._types = new TypeOverrides2(c.types);
+        this._ending = false;
+        this._ended = false;
+        this._connecting = false;
+        this._connected = false;
+        this._connectionError = false;
+        this._queryable = true;
+        this._activeQuery = null;
+        this._txStatus = null;
+        this.enableChannelBinding = Boolean(c.enableChannelBinding);
+        this.scramMaxIterations = coerceNumberOrDefault(c.scramMaxIterations, sasl.DEFAULT_MAX_SCRAM_ITERATIONS);
+        this.connection = c.connection || new Connection2({
+          stream: c.stream,
+          ssl: this.connectionParameters.ssl,
+          sslNegotiation: this.connectionParameters.sslnegotiation,
+          keepAlive: c.keepAlive || false,
+          keepAliveInitialDelayMillis: c.keepAliveInitialDelayMillis || 0,
+          encoding: this.connectionParameters.client_encoding || "utf8"
+        });
+        this._queryQueue = [];
+        this._sentQueryQueue = [];
+        this.pipeline = Boolean(c.pipeline);
+        this.binary = c.binary || defaults3.binary;
+        this.processID = null;
+        this.secretKey = null;
+        this.ssl = this.connectionParameters.ssl || false;
+        this.sslNegotiation = this.connectionParameters.sslnegotiation || "postgres";
+        if (this.ssl && this.ssl.key) {
+          Object.defineProperty(this.ssl, "key", {
+            enumerable: false
+          });
+        }
+        this._connectionTimeoutMillis = c.connectionTimeoutMillis || 0;
+      }
+      get activeQuery() {
+        activeQueryDeprecationNotice();
+        return this._activeQuery;
+      }
+      set activeQuery(val) {
+        activeQueryDeprecationNotice();
+        this._activeQuery = val;
+      }
+      _getActiveQuery() {
+        return this._activeQuery;
+      }
+      _errorAllQueries(err5) {
+        const enqueueError = (query) => {
+          process.nextTick(() => {
+            query.handleError(err5, this.connection);
+          });
+        };
+        const activeQuery = this._getActiveQuery();
+        if (activeQuery) {
+          enqueueError(activeQuery);
+          this._activeQuery = null;
+        }
+        this._sentQueryQueue.forEach(enqueueError);
+        this._sentQueryQueue.length = 0;
+        this._queryQueue.forEach(enqueueError);
+        this._queryQueue.length = 0;
+      }
+      _connect(callback) {
+        const self2 = this;
+        const con = this.connection;
+        this._connectionCallback = callback;
+        if (this._connecting || this._connected) {
+          const err5 = new Error("Client has already been connected. You cannot reuse a client.");
+          process.nextTick(() => {
+            callback(err5);
+          });
+          return;
+        }
+        this._connecting = true;
+        if (this._connectionTimeoutMillis > 0) {
+          this.connectionTimeoutHandle = setTimeout(() => {
+            con._ending = true;
+            con.stream.destroy(new Error("timeout expired"));
+          }, this._connectionTimeoutMillis);
+          if (this.connectionTimeoutHandle.unref) {
+            this.connectionTimeoutHandle.unref();
+          }
+        }
+        if (this.host && this.host.indexOf("/") === 0) {
+          con.connect(this.host + "/.s.PGSQL." + this.port);
+        } else {
+          con.connect(this.port, this.host);
+        }
+        con.on("connect", function() {
+          if (self2.ssl) {
+            if (self2.sslNegotiation !== "direct") {
+              con.requestSsl();
+            }
+          } else {
+            con.startup(self2.getStartupConf());
+          }
+        });
+        con.on("sslconnect", function() {
+          con.startup(self2.getStartupConf());
+        });
+        this._attachListeners(con);
+        con.once("end", () => {
+          const error62 = this._ending ? new Error("Connection terminated") : new Error("Connection terminated unexpectedly");
+          clearTimeout(this.connectionTimeoutHandle);
+          this._errorAllQueries(error62);
+          this._ended = true;
+          if (!this._ending) {
+            if (this._connecting && !this._connectionError) {
+              if (this._connectionCallback) {
+                this._connectionCallback(error62);
+              } else {
+                this._handleErrorEvent(error62);
+              }
+            } else if (!this._connectionError) {
+              this._handleErrorEvent(error62);
+            }
+          }
+          process.nextTick(() => {
+            this.emit("end");
+          });
+        });
+      }
+      connect(callback) {
+        if (callback) {
+          this._connect(callback);
+          return;
+        }
+        return new this._Promise((resolve, reject) => {
+          this._connect((error62) => {
+            if (error62) {
+              reject(error62);
+            } else {
+              resolve(this);
+            }
+          });
+        });
+      }
+      _attachListeners(con) {
+        con.on("authenticationCleartextPassword", this._handleAuthCleartextPassword.bind(this));
+        con.on("authenticationMD5Password", this._handleAuthMD5Password.bind(this));
+        con.on("authenticationSASL", this._handleAuthSASL.bind(this));
+        con.on("authenticationSASLContinue", this._handleAuthSASLContinue.bind(this));
+        con.on("authenticationSASLFinal", this._handleAuthSASLFinal.bind(this));
+        con.on("backendKeyData", this._handleBackendKeyData.bind(this));
+        con.on("error", this._handleErrorEvent.bind(this));
+        con.on("errorMessage", this._handleErrorMessage.bind(this));
+        con.on("readyForQuery", this._handleReadyForQuery.bind(this));
+        con.on("notice", this._handleNotice.bind(this));
+        con.on("rowDescription", this._handleRowDescription.bind(this));
+        con.on("dataRow", this._handleDataRow.bind(this));
+        con.on("portalSuspended", this._handlePortalSuspended.bind(this));
+        con.on("emptyQuery", this._handleEmptyQuery.bind(this));
+        con.on("commandComplete", this._handleCommandComplete.bind(this));
+        con.on("parseComplete", this._handleParseComplete.bind(this));
+        con.on("copyInResponse", this._handleCopyInResponse.bind(this));
+        con.on("copyData", this._handleCopyData.bind(this));
+        con.on("notification", this._handleNotification.bind(this));
+      }
+      _getPassword(cb) {
+        const con = this.connection;
+        if (typeof this.password === "function") {
+          this._Promise.resolve().then(() => this.password(this.connectionParameters)).then((pass) => {
+            if (pass !== void 0) {
+              if (typeof pass !== "string") {
+                con.emit("error", new TypeError("Password must be a string"));
+                return;
+              }
+              this.connectionParameters.password = this.password = pass;
+            } else {
+              this.connectionParameters.password = this.password = null;
+            }
+            cb();
+          }).catch((err5) => {
+            con.emit("error", err5);
+          });
+        } else if (this.password !== null) {
+          cb();
+        } else {
+          try {
+            const pgPass = require_lib();
+            pgPass(this.connectionParameters, (pass) => {
+              if (void 0 !== pass) {
+                pgPassDeprecationNotice();
+                this.connectionParameters.password = this.password = pass;
+              }
+              cb();
+            });
+          } catch (e2) {
+            this.emit("error", e2);
+          }
+        }
+      }
+      _handleAuthCleartextPassword(msg) {
+        this._getPassword(() => {
+          this.connection.password(this.password);
+        });
+      }
+      _handleAuthMD5Password(msg) {
+        this._getPassword(async () => {
+          try {
+            const hashedPassword = await crypto3.postgresMd5PasswordHash(this.user, this.password, msg.salt);
+            this.connection.password(hashedPassword);
+          } catch (e2) {
+            this.emit("error", e2);
+          }
+        });
+      }
+      _handleAuthSASL(msg) {
+        this._getPassword(() => {
+          try {
+            this.saslSession = sasl.startSession(
+              msg.mechanisms,
+              this.enableChannelBinding && this.connection.stream,
+              this.scramMaxIterations
+            );
+            this.connection.sendSASLInitialResponseMessage(this.saslSession.mechanism, this.saslSession.response);
+          } catch (err5) {
+            this.connection.emit("error", err5);
+          }
+        });
+      }
+      async _handleAuthSASLContinue(msg) {
+        try {
+          await sasl.continueSession(
+            this.saslSession,
+            this.password,
+            msg.data,
+            this.enableChannelBinding && this.connection.stream
+          );
+          this.connection.sendSCRAMClientFinalMessage(this.saslSession.response);
+        } catch (err5) {
+          this.connection.emit("error", err5);
+        }
+      }
+      _handleAuthSASLFinal(msg) {
+        try {
+          sasl.finalizeSession(this.saslSession, msg.data);
+          this.saslSession = null;
+        } catch (err5) {
+          this.connection.emit("error", err5);
+        }
+      }
+      _handleBackendKeyData(msg) {
+        this.processID = msg.processID;
+        this.secretKey = msg.secretKey;
+      }
+      _handleReadyForQuery(msg) {
+        if (this._connecting) {
+          this._connecting = false;
+          this._connected = true;
+          clearTimeout(this.connectionTimeoutHandle);
+          if (this._connectionCallback) {
+            this._connectionCallback(null, this);
+            this._connectionCallback = null;
+          }
+          this.emit("connect");
+        }
+        const activeQuery = this._getActiveQuery();
+        this._activeQuery = null;
+        this._txStatus = msg?.status ?? null;
+        this.readyForQuery = true;
+        if (activeQuery) {
+          activeQuery.handleReadyForQuery(this.connection);
+        }
+        this._pulseQueryQueue();
+      }
+      // if we receive an error event or error message
+      // during the connection process we handle it here
+      _handleErrorWhileConnecting(err5) {
+        if (this._connectionError) {
+          return;
+        }
+        this._connectionError = true;
+        clearTimeout(this.connectionTimeoutHandle);
+        if (this._connectionCallback) {
+          return this._connectionCallback(err5);
+        }
+        this.emit("error", err5);
+      }
+      // if we're connected and we receive an error event from the connection
+      // this means the socket is dead - do a hard abort of all queries and emit
+      // the socket error on the client as well
+      _handleErrorEvent(err5) {
+        if (this._connecting) {
+          return this._handleErrorWhileConnecting(err5);
+        }
+        this._queryable = false;
+        this._errorAllQueries(err5);
+        this.emit("error", err5);
+      }
+      // handle error messages from the postgres backend
+      _handleErrorMessage(msg) {
+        if (this._connecting) {
+          return this._handleErrorWhileConnecting(msg);
+        }
+        const activeQuery = this._getActiveQuery();
+        if (!activeQuery) {
+          this._handleErrorEvent(msg);
+          return;
+        }
+        this._activeQuery = null;
+        if (activeQuery.name) {
+          delete this.connection.submittedNamedStatements[activeQuery.name];
+        }
+        activeQuery.handleError(msg, this.connection);
+      }
+      _handleRowDescription(msg) {
+        const activeQuery = this._getActiveQuery();
+        if (activeQuery == null) {
+          const error62 = new Error("Received unexpected rowDescription message from backend.");
+          this._handleErrorEvent(error62);
+          return;
+        }
+        activeQuery.handleRowDescription(msg);
+      }
+      _handleDataRow(msg) {
+        const activeQuery = this._getActiveQuery();
+        if (activeQuery == null) {
+          const error62 = new Error("Received unexpected dataRow message from backend.");
+          this._handleErrorEvent(error62);
+          return;
+        }
+        activeQuery.handleDataRow(msg);
+      }
+      _handlePortalSuspended(msg) {
+        const activeQuery = this._getActiveQuery();
+        if (activeQuery == null) {
+          const error62 = new Error("Received unexpected portalSuspended message from backend.");
+          this._handleErrorEvent(error62);
+          return;
+        }
+        activeQuery.handlePortalSuspended(this.connection);
+      }
+      _handleEmptyQuery(msg) {
+        const activeQuery = this._getActiveQuery();
+        if (activeQuery == null) {
+          const error62 = new Error("Received unexpected emptyQuery message from backend.");
+          this._handleErrorEvent(error62);
+          return;
+        }
+        activeQuery.handleEmptyQuery(this.connection);
+      }
+      _handleCommandComplete(msg) {
+        const activeQuery = this._getActiveQuery();
+        if (activeQuery == null) {
+          const error62 = new Error("Received unexpected commandComplete message from backend.");
+          this._handleErrorEvent(error62);
+          return;
+        }
+        activeQuery.handleCommandComplete(msg, this.connection);
+      }
+      _handleParseComplete() {
+        const activeQuery = this._getActiveQuery();
+        if (activeQuery == null) {
+          const error62 = new Error("Received unexpected parseComplete message from backend.");
+          this._handleErrorEvent(error62);
+          return;
+        }
+        if (activeQuery.name) {
+          this.connection.parsedStatements[activeQuery.name] = activeQuery.text;
+          delete this.connection.submittedNamedStatements[activeQuery.name];
+        }
+      }
+      _handleCopyInResponse(msg) {
+        const activeQuery = this._getActiveQuery();
+        if (activeQuery == null) {
+          const error62 = new Error("Received unexpected copyInResponse message from backend.");
+          this._handleErrorEvent(error62);
+          return;
+        }
+        activeQuery.handleCopyInResponse(this.connection);
+      }
+      _handleCopyData(msg) {
+        const activeQuery = this._getActiveQuery();
+        if (activeQuery == null) {
+          const error62 = new Error("Received unexpected copyData message from backend.");
+          this._handleErrorEvent(error62);
+          return;
+        }
+        activeQuery.handleCopyData(msg, this.connection);
+      }
+      _handleNotification(msg) {
+        this.emit("notification", msg);
+      }
+      _handleNotice(msg) {
+        this.emit("notice", msg);
+      }
+      getStartupConf() {
+        const params = this.connectionParameters;
+        const data = {
+          user: params.user,
+          database: params.database
+        };
+        const appName = params.application_name || params.fallback_application_name;
+        if (appName) {
+          data.application_name = appName;
+        }
+        if (params.replication) {
+          data.replication = "" + params.replication;
+        }
+        if (params.statement_timeout) {
+          data.statement_timeout = String(parseInt(params.statement_timeout, 10));
+        }
+        if (params.lock_timeout) {
+          data.lock_timeout = String(parseInt(params.lock_timeout, 10));
+        }
+        if (params.idle_in_transaction_session_timeout) {
+          data.idle_in_transaction_session_timeout = String(parseInt(params.idle_in_transaction_session_timeout, 10));
+        }
+        if (params.options) {
+          data.options = params.options;
+        }
+        return data;
+      }
+      cancel(client, query) {
+        if (client.activeQuery === query) {
+          const con = this.connection;
+          if (this.host && this.host.indexOf("/") === 0) {
+            con.connect(this.host + "/.s.PGSQL." + this.port);
+          } else {
+            con.connect(this.port, this.host);
+          }
+          con.on("connect", function() {
+            con.cancel(client.processID, client.secretKey);
+          });
+        } else if (client._queryQueue.indexOf(query) !== -1) {
+          client._queryQueue.splice(client._queryQueue.indexOf(query), 1);
+        } else if (client._sentQueryQueue.indexOf(query) !== -1) {
+          query.callback = () => {
+          };
+        }
+      }
+      setTypeParser(oid, format, parseFn) {
+        return this._types.setTypeParser(oid, format, parseFn);
+      }
+      getTypeParser(oid, format) {
+        return this._types.getTypeParser(oid, format);
+      }
+      // escapeIdentifier and escapeLiteral moved to utility functions & exported
+      // on PG
+      // re-exported here for backwards compatibility
+      escapeIdentifier(str) {
+        return utils.escapeIdentifier(str);
+      }
+      escapeLiteral(str) {
+        return utils.escapeLiteral(str);
+      }
+      _pulseQueryQueue() {
+        if (this.pipeline) {
+          this._pulsePipelinedQueryQueue();
+          return;
+        }
+        if (this.readyForQuery === true) {
+          this._activeQuery = this._queryQueue.shift();
+          const activeQuery = this._getActiveQuery();
+          if (activeQuery) {
+            this.readyForQuery = false;
+            this.hasExecuted = true;
+            const queryError = activeQuery.submit(this.connection);
+            if (queryError) {
+              process.nextTick(() => {
+                activeQuery.handleError(queryError, this.connection);
+                this.readyForQuery = true;
+                this._pulseQueryQueue();
+              });
+            }
+          } else if (this.hasExecuted) {
+            this._activeQuery = null;
+            this.emit("drain");
+          }
+        }
+      }
+      _pulsePipelinedQueryQueue() {
+        if (!this._connected || !this._queryable) {
+          return;
+        }
+        while (this._queryQueue.length > 0) {
+          const query = this._queryQueue.shift();
+          this.hasExecuted = true;
+          const queryError = query.submit(this.connection);
+          if (queryError) {
+            process.nextTick(() => {
+              query.handleError(queryError, this.connection);
+            });
+            continue;
+          }
+          this._sentQueryQueue.push(query);
+        }
+        if (this.readyForQuery && !this._activeQuery && this._sentQueryQueue.length > 0) {
+          this._activeQuery = this._sentQueryQueue.shift();
+          this.readyForQuery = false;
+        }
+        if (!this._activeQuery && this._sentQueryQueue.length === 0 && this._queryQueue.length === 0 && this.hasExecuted) {
+          this.emit("drain");
+        }
+      }
+      query(config2, values, callback) {
+        let query;
+        let result;
+        if (config2 == null) {
+          throw new TypeError("Client was passed a null or undefined query");
+        }
+        if (typeof config2.submit === "function") {
+          result = query = config2;
+          if (!query.callback) {
+            if (typeof values === "function") {
+              query.callback = values;
+            } else if (callback) {
+              query.callback = callback;
+            }
+          }
+        } else {
+          query = new Query2(config2, values, callback);
+          if (!query.callback) {
+            result = new this._Promise((resolve, reject) => {
+              query.callback = (err5, res) => err5 ? reject(err5) : resolve(res);
+            }).catch((err5) => {
+              Error.captureStackTrace(err5);
+              throw err5;
+            });
+          } else if (typeof query.callback !== "function") {
+            throw new TypeError("callback is not a function");
+          }
+        }
+        const readTimeout = config2.query_timeout || this.connectionParameters.query_timeout;
+        if (readTimeout) {
+          const queryCallback = query.callback || (() => {
+          });
+          const readTimeoutTimer = setTimeout(() => {
+            const error62 = new Error("Query read timeout");
+            process.nextTick(() => {
+              query.handleError(error62, this.connection);
+            });
+            queryCallback(error62);
+            query.callback = () => {
+            };
+            const index = this._queryQueue.indexOf(query);
+            if (index > -1) {
+              this._queryQueue.splice(index, 1);
+            } else if (this.pipeline) {
+              this.connection.stream.destroy();
+              return;
+            }
+            this._pulseQueryQueue();
+          }, readTimeout);
+          query.callback = (err5, res) => {
+            clearTimeout(readTimeoutTimer);
+            queryCallback(err5, res);
+          };
+        }
+        if (this.binary && !query.binary) {
+          query.binary = true;
+        }
+        if (query._result && !query._result._types) {
+          query._result._types = this._types;
+        }
+        if (this.pipeline) {
+          const portalQuery = typeof config2.submit === "function" && !(query instanceof Query2) ? "Custom query classes such as pg-cursor and pg-query-stream are" : query.rows ? "The `rows` option is" : null;
+          if (portalQuery) {
+            process.nextTick(() => {
+              query.handleError(new Error(`${portalQuery} not supported in pipeline mode`), this.connection);
+            });
+            return result;
+          }
+        }
+        if (!this._queryable) {
+          process.nextTick(() => {
+            query.handleError(new Error("Client has encountered a connection error and is not queryable"), this.connection);
+          });
+          return result;
+        }
+        if (this._ending) {
+          process.nextTick(() => {
+            query.handleError(new Error("Client was closed and is not queryable"), this.connection);
+          });
+          return result;
+        }
+        if (this._queryQueue.length > 0 && !this.pipeline) {
+          queryQueueLengthDeprecationNotice();
+        }
+        this._queryQueue.push(query);
+        this._pulseQueryQueue();
+        return result;
+      }
+      ref() {
+        this.connection.ref();
+      }
+      unref() {
+        this.connection.unref();
+      }
+      getTransactionStatus() {
+        return this._txStatus;
+      }
+      end(cb) {
+        this._ending = true;
+        if (!this.connection._connecting || this._ended) {
+          if (cb) {
+            cb();
+            return;
+          } else {
+            return this._Promise.resolve();
+          }
+        }
+        if (!this._queryable) {
+          this.connection.stream.destroy();
+        } else if (this.pipeline && (this._getActiveQuery() || this._sentQueryQueue.length > 0 || this._queryQueue.length > 0)) {
+          this.once("drain", () => this.connection.end());
+        } else if (this._getActiveQuery()) {
+          this.connection.stream.destroy();
+        } else {
+          this.connection.end();
+        }
+        if (cb) {
+          this.connection.once("end", cb);
+        } else {
+          return new this._Promise((resolve) => {
+            this.connection.once("end", resolve);
+          });
+        }
+      }
+      get queryQueue() {
+        queryQueueDeprecationNotice();
+        return this._queryQueue;
+      }
+    };
+    Client2.Query = Query2;
+    module.exports = Client2;
+  }
+});
+
+// node_modules/pg-pool/index.js
+var require_pg_pool = __commonJS({
+  "node_modules/pg-pool/index.js"(exports, module) {
+    "use strict";
+    var EventEmitter2 = __require("events").EventEmitter;
+    var NOOP = function() {
+    };
+    var removeWhere = (list, predicate) => {
+      const i = list.findIndex(predicate);
+      return i === -1 ? void 0 : list.splice(i, 1)[0];
+    };
+    var IdleItem = class {
+      constructor(client, idleListener, timeoutId) {
+        this.client = client;
+        this.idleListener = idleListener;
+        this.timeoutId = timeoutId;
+      }
+    };
+    var PendingItem = class {
+      constructor(callback) {
+        this.callback = callback;
+      }
+    };
+    function throwOnDoubleRelease() {
+      throw new Error("Release called on client which has already been released to the pool.");
+    }
+    function promisify(Promise2, callback) {
+      if (callback) {
+        return { callback, result: void 0 };
+      }
+      let rej;
+      let res;
+      const cb = function(err5, client) {
+        err5 ? rej(err5) : res(client);
+      };
+      const result = new Promise2(function(resolve, reject) {
+        res = resolve;
+        rej = reject;
+      }).catch((err5) => {
+        Error.captureStackTrace(err5);
+        throw err5;
+      });
+      return { callback: cb, result };
+    }
+    function makeIdleListener(pool, client) {
+      return function idleListener(err5) {
+        err5.client = client;
+        client.removeListener("error", idleListener);
+        client.on("error", () => {
+          pool.log("additional client error after disconnection due to error", err5);
+        });
+        pool._remove(client);
+        pool.emit("error", err5, client);
+      };
+    }
+    var Pool2 = class extends EventEmitter2 {
+      constructor(options, Client2) {
+        super();
+        this.options = Object.assign({}, options);
+        if (options != null && "password" in options) {
+          Object.defineProperty(this.options, "password", {
+            configurable: true,
+            enumerable: false,
+            writable: true,
+            value: options.password
+          });
+        }
+        if (options != null && options.ssl && options.ssl.key) {
+          Object.defineProperty(this.options.ssl, "key", {
+            enumerable: false
+          });
+        }
+        this.options.max = this.options.max || this.options.poolSize || 10;
+        this.options.min = this.options.min || 0;
+        this.options.maxUses = this.options.maxUses || Infinity;
+        this.options.allowExitOnIdle = this.options.allowExitOnIdle || false;
+        this.options.maxLifetimeSeconds = this.options.maxLifetimeSeconds || 0;
+        this.log = this.options.log || function() {
+        };
+        this.Client = this.options.Client || Client2 || require_lib2().Client;
+        this.Promise = this.options.Promise || global.Promise;
+        if (typeof this.options.idleTimeoutMillis === "undefined") {
+          this.options.idleTimeoutMillis = 1e4;
+        }
+        this._clients = [];
+        this._idle = [];
+        this._expired = /* @__PURE__ */ new WeakSet();
+        this._pendingQueue = [];
+        this._endCallback = void 0;
+        this.ending = false;
+        this.ended = false;
+      }
+      _promiseTry(f) {
+        const Promise2 = this.Promise;
+        if (typeof Promise2.try === "function") {
+          return Promise2.try(f);
+        }
+        return new Promise2((resolve) => resolve(f()));
+      }
+      _isFull() {
+        return this._clients.length >= this.options.max;
+      }
+      _isAboveMin() {
+        return this._clients.length > this.options.min;
+      }
+      _pulseQueue() {
+        this.log("pulse queue");
+        if (this.ended) {
+          this.log("pulse queue ended");
+          return;
+        }
+        if (this.ending) {
+          this.log("pulse queue on ending");
+          if (this._idle.length) {
+            this._idle.slice().map((item2) => {
+              this._remove(item2.client);
+            });
+          }
+          if (!this._clients.length) {
+            this.ended = true;
+            this._endCallback();
+          }
+          return;
+        }
+        if (!this._pendingQueue.length) {
+          this.log("no queued requests");
+          return;
+        }
+        if (!this._idle.length && this._isFull()) {
+          return;
+        }
+        const pendingItem = this._pendingQueue.shift();
+        if (this._idle.length) {
+          const idleItem = this._idle.pop();
+          clearTimeout(idleItem.timeoutId);
+          const client = idleItem.client;
+          client.ref && client.ref();
+          const idleListener = idleItem.idleListener;
+          return this._acquireClient(client, pendingItem, idleListener, false);
+        }
+        if (!this._isFull()) {
+          return this.newClient(pendingItem);
+        }
+        throw new Error("unexpected condition");
+      }
+      _remove(client, callback) {
+        const removed = removeWhere(this._idle, (item2) => item2.client === client);
+        if (removed !== void 0) {
+          clearTimeout(removed.timeoutId);
+        }
+        this._clients = this._clients.filter((c) => c !== client);
+        const context = this;
+        client.end(() => {
+          context.emit("remove", client);
+          if (typeof callback === "function") {
+            callback();
+          }
+        });
+      }
+      connect(cb) {
+        if (this.ending) {
+          const err5 = new Error("Cannot use a pool after calling end on the pool");
+          return cb ? cb(err5) : this.Promise.reject(err5);
+        }
+        const response = promisify(this.Promise, cb);
+        const result = response.result;
+        if (this._isFull() || this._idle.length) {
+          if (this._idle.length) {
+            process.nextTick(() => this._pulseQueue());
+          }
+          if (!this.options.connectionTimeoutMillis) {
+            this._pendingQueue.push(new PendingItem(response.callback));
+            return result;
+          }
+          const queueCallback = (err5, res, done) => {
+            clearTimeout(tid);
+            response.callback(err5, res, done);
+          };
+          const pendingItem = new PendingItem(queueCallback);
+          const tid = setTimeout(() => {
+            removeWhere(this._pendingQueue, (i) => i.callback === queueCallback);
+            pendingItem.timedOut = true;
+            response.callback(new Error("timeout exceeded when trying to connect"));
+          }, this.options.connectionTimeoutMillis);
+          if (tid.unref) {
+            tid.unref();
+          }
+          this._pendingQueue.push(pendingItem);
+          return result;
+        }
+        this.newClient(new PendingItem(response.callback));
+        return result;
+      }
+      newClient(pendingItem) {
+        const client = new this.Client(this.options);
+        this._clients.push(client);
+        const idleListener = makeIdleListener(this, client);
+        this.log("checking client timeout");
+        let tid;
+        let timeoutHit = false;
+        if (this.options.connectionTimeoutMillis) {
+          tid = setTimeout(() => {
+            if (client.connection) {
+              this.log("ending client due to timeout");
+              timeoutHit = true;
+              client.connection.stream.destroy();
+            } else if (!client.isConnected()) {
+              this.log("ending client due to timeout");
+              timeoutHit = true;
+              client.end();
+            }
+          }, this.options.connectionTimeoutMillis);
+        }
+        this.log("connecting new client");
+        client.connect((err5) => {
+          if (tid) {
+            clearTimeout(tid);
+          }
+          client.on("error", idleListener);
+          if (err5) {
+            this.log("client failed to connect", err5);
+            this._clients = this._clients.filter((c) => c !== client);
+            if (timeoutHit) {
+              err5 = new Error("Connection terminated due to connection timeout", { cause: err5 });
+            }
+            this._pulseQueue();
+            if (!pendingItem.timedOut) {
+              pendingItem.callback(err5, void 0, NOOP);
+            }
+          } else {
+            this.log("new client connected");
+            if (this.options.onConnect) {
+              this._promiseTry(() => this.options.onConnect(client)).then(
+                () => {
+                  this._afterConnect(client, pendingItem, idleListener);
+                },
+                (hookErr) => {
+                  this._clients = this._clients.filter((c) => c !== client);
+                  client.end(() => {
+                    this._pulseQueue();
+                    if (!pendingItem.timedOut) {
+                      pendingItem.callback(hookErr, void 0, NOOP);
+                    }
+                  });
+                }
+              );
+              return;
+            }
+            return this._afterConnect(client, pendingItem, idleListener);
+          }
+        });
+      }
+      _afterConnect(client, pendingItem, idleListener) {
+        if (this.options.maxLifetimeSeconds !== 0) {
+          const maxLifetimeTimeout = setTimeout(() => {
+            this.log("ending client due to expired lifetime");
+            this._expired.add(client);
+            const idleIndex = this._idle.findIndex((idleItem) => idleItem.client === client);
+            if (idleIndex !== -1) {
+              this._acquireClient(
+                client,
+                new PendingItem((err5, client2, clientRelease) => clientRelease()),
+                idleListener,
+                false
+              );
+            }
+          }, this.options.maxLifetimeSeconds * 1e3);
+          maxLifetimeTimeout.unref();
+          client.once("end", () => clearTimeout(maxLifetimeTimeout));
+        }
+        return this._acquireClient(client, pendingItem, idleListener, true);
+      }
+      // acquire a client for a pending work item
+      _acquireClient(client, pendingItem, idleListener, isNew) {
+        if (isNew) {
+          this.emit("connect", client);
+        }
+        this.emit("acquire", client);
+        client.release = this._releaseOnce(client, idleListener);
+        client.removeListener("error", idleListener);
+        if (!pendingItem.timedOut) {
+          if (isNew && this.options.verify) {
+            this.options.verify(client, (err5) => {
+              if (err5) {
+                client.release(err5);
+                return pendingItem.callback(err5, void 0, NOOP);
+              }
+              pendingItem.callback(void 0, client, client.release);
+            });
+          } else {
+            pendingItem.callback(void 0, client, client.release);
+          }
+        } else {
+          if (isNew && this.options.verify) {
+            this.options.verify(client, client.release);
+          } else {
+            client.release();
+          }
+        }
+      }
+      // returns a function that wraps _release and throws if called more than once
+      _releaseOnce(client, idleListener) {
+        let released = false;
+        return (err5) => {
+          if (released) {
+            throwOnDoubleRelease();
+          }
+          released = true;
+          this._release(client, idleListener, err5);
+        };
+      }
+      // release a client back to the poll, include an error
+      // to remove it from the pool
+      _release(client, idleListener, err5) {
+        client.on("error", idleListener);
+        client._poolUseCount = (client._poolUseCount || 0) + 1;
+        this.emit("release", err5, client);
+        if (err5 || this.ending || !client._queryable || client._ending || client._poolUseCount >= this.options.maxUses) {
+          if (client._poolUseCount >= this.options.maxUses) {
+            this.log("remove expended client");
+          }
+          return this._remove(client, this._pulseQueue.bind(this));
+        }
+        const isExpired = this._expired.has(client);
+        if (isExpired) {
+          this.log("remove expired client");
+          this._expired.delete(client);
+          return this._remove(client, this._pulseQueue.bind(this));
+        }
+        let tid;
+        if (this.options.idleTimeoutMillis && this._isAboveMin()) {
+          tid = setTimeout(() => {
+            if (this._isAboveMin()) {
+              this.log("remove idle client");
+              this._remove(client, this._pulseQueue.bind(this));
+            }
+          }, this.options.idleTimeoutMillis);
+          if (this.options.allowExitOnIdle) {
+            tid.unref();
+          }
+        }
+        if (this.options.allowExitOnIdle) {
+          client.unref();
+        }
+        this._idle.push(new IdleItem(client, idleListener, tid));
+        this._pulseQueue();
+      }
+      query(text, values, cb) {
+        if (typeof text === "function") {
+          const response2 = promisify(this.Promise, text);
+          setImmediate(function() {
+            return response2.callback(new Error("Passing a function as the first parameter to pool.query is not supported"));
+          });
+          return response2.result;
+        }
+        if (typeof values === "function") {
+          cb = values;
+          values = void 0;
+        }
+        const response = promisify(this.Promise, cb);
+        cb = response.callback;
+        this.connect((err5, client) => {
+          if (err5) {
+            return cb(err5);
+          }
+          let clientReleased = false;
+          const onError = (err6) => {
+            if (clientReleased) {
+              return;
+            }
+            clientReleased = true;
+            client.release(err6);
+            cb(err6);
+          };
+          client.once("error", onError);
+          this.log("dispatching query");
+          try {
+            client.query(text, values, (err6, res) => {
+              this.log("query dispatched");
+              client.removeListener("error", onError);
+              if (clientReleased) {
+                return;
+              }
+              clientReleased = true;
+              client.release(err6);
+              if (err6) {
+                return cb(err6);
+              }
+              return cb(void 0, res);
+            });
+          } catch (err6) {
+            client.release(err6);
+            return cb(err6);
+          }
+        });
+        return response.result;
+      }
+      end(cb) {
+        this.log("ending");
+        if (this.ending) {
+          const err5 = new Error("Called end on pool more than once");
+          return cb ? cb(err5) : this.Promise.reject(err5);
+        }
+        this.ending = true;
+        const promised = promisify(this.Promise, cb);
+        this._endCallback = promised.callback;
+        this._pulseQueue();
+        return promised.result;
+      }
+      get waitingCount() {
+        return this._pendingQueue.length;
+      }
+      get idleCount() {
+        return this._idle.length;
+      }
+      get expiredCount() {
+        return this._clients.reduce((acc, client) => acc + (this._expired.has(client) ? 1 : 0), 0);
+      }
+      get totalCount() {
+        return this._clients.length;
+      }
+    };
+    module.exports = Pool2;
+  }
+});
+
+// node_modules/pg/lib/native/query.js
+var require_query2 = __commonJS({
+  "node_modules/pg/lib/native/query.js"(exports, module) {
+    "use strict";
+    var EventEmitter2 = __require("events").EventEmitter;
+    var util4 = __require("util");
+    var utils = require_utils();
+    var NativeQuery = module.exports = function(config2, values, callback) {
+      EventEmitter2.call(this);
+      config2 = utils.normalizeQueryConfig(config2, values, callback);
+      this.text = config2.text;
+      this.values = config2.values;
+      this.name = config2.name;
+      this.queryMode = config2.queryMode;
+      this.callback = config2.callback;
+      this.state = "new";
+      this._arrayMode = config2.rowMode === "array";
+      this._emitRowEvents = false;
+      this.on(
+        "newListener",
+        function(event) {
+          if (event === "row") this._emitRowEvents = true;
+        }.bind(this)
+      );
+    };
+    util4.inherits(NativeQuery, EventEmitter2);
+    var errorFieldMap = {
+      sqlState: "code",
+      statementPosition: "position",
+      messagePrimary: "message",
+      messageDetail: "detail",
+      messageHint: "hint",
+      context: "where",
+      schemaName: "schema",
+      tableName: "table",
+      columnName: "column",
+      dataTypeName: "dataType",
+      constraintName: "constraint",
+      sourceFile: "file",
+      sourceLine: "line",
+      sourceFunction: "routine"
+    };
+    NativeQuery.prototype.handleError = function(err5) {
+      const fields = this.native && this.native.pq.resultErrorFields();
+      if (fields) {
+        for (const key in fields) {
+          const normalizedFieldName = errorFieldMap[key] || key;
+          err5[normalizedFieldName] = fields[key];
+        }
+      }
+      if (this.callback) {
+        this.callback(err5);
+      } else {
+        this.emit("error", err5);
+      }
+      this.state = "error";
+    };
+    NativeQuery.prototype.then = function(onSuccess, onFailure) {
+      return this._getPromise().then(onSuccess, onFailure);
+    };
+    NativeQuery.prototype.catch = function(callback) {
+      return this._getPromise().catch(callback);
+    };
+    NativeQuery.prototype._getPromise = function() {
+      if (this._promise) return this._promise;
+      this._promise = new Promise(
+        function(resolve, reject) {
+          this._once("end", resolve);
+          this._once("error", reject);
+        }.bind(this)
+      );
+      return this._promise;
+    };
+    NativeQuery.prototype.submit = function(client) {
+      this.state = "running";
+      const self2 = this;
+      this.native = client.native;
+      client.native.arrayMode = this._arrayMode;
+      let after = function(err5, rows, results) {
+        client.native.arrayMode = false;
+        setImmediate(function() {
+          self2.emit("_done");
+        });
+        if (err5) {
+          return self2.handleError(err5);
+        }
+        if (self2._emitRowEvents) {
+          if (results.length > 1) {
+            rows.forEach((rowOfRows, i) => {
+              rowOfRows.forEach((row) => {
+                self2.emit("row", row, results[i]);
+              });
+            });
+          } else {
+            rows.forEach(function(row) {
+              self2.emit("row", row, results);
+            });
+          }
+        }
+        self2.state = "end";
+        self2.emit("end", results);
+        if (self2.callback) {
+          self2.callback(null, results);
+        }
+      };
+      if (process.domain) {
+        after = process.domain.bind(after);
+      }
+      if (this.name) {
+        if (this.name.length > 63) {
+          console.error("Warning! Postgres only supports 63 characters for query names.");
+          console.error("You supplied %s (%s)", this.name, this.name.length);
+          console.error("This can cause conflicts and silent errors executing queries");
+        }
+        const values = (this.values || []).map(utils.prepareValue);
+        if (client.namedQueries[this.name] !== void 0) {
+          if (this.text && client.namedQueries[this.name] !== this.text) {
+            const err5 = new Error(`Prepared statements must be unique - '${this.name}' was used for a different statement`);
+            return after(err5);
+          }
+          return client.native.execute(this.name, values, after);
+        }
+        return client.native.prepare(this.name, this.text, values.length, function(err5) {
+          if (err5) return after(err5);
+          client.namedQueries[self2.name] = self2.text;
+          return self2.native.execute(self2.name, values, after);
+        });
+      } else if (this.values) {
+        if (!Array.isArray(this.values)) {
+          const err5 = new Error("Query values must be an array");
+          return after(err5);
+        }
+        const vals = this.values.map(utils.prepareValue);
+        client.native.query(this.text, vals, after);
+      } else if (this.queryMode === "extended") {
+        client.native.query(this.text, [], after);
+      } else {
+        client.native.query(this.text, after);
+      }
+    };
+  }
+});
+
+// node_modules/pg/lib/native/client.js
+var require_client2 = __commonJS({
+  "node_modules/pg/lib/native/client.js"(exports, module) {
+    var nodeUtils = __require("util");
+    var Native;
+    try {
+      Native = __require("pg-native");
+    } catch (e2) {
+      throw e2;
+    }
+    var TypeOverrides2 = require_type_overrides();
+    var EventEmitter2 = __require("events").EventEmitter;
+    var util4 = __require("util");
+    var ConnectionParameters = require_connection_parameters();
+    var NativeQuery = require_query2();
+    var queryQueueLengthDeprecationNotice = nodeUtils.deprecate(
+      () => {
+      },
+      "Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead."
+    );
+    var Client2 = module.exports = function(config2) {
+      EventEmitter2.call(this);
+      config2 = config2 || {};
+      this._Promise = config2.Promise || global.Promise;
+      this._types = new TypeOverrides2(config2.types);
+      this.native = new Native({
+        types: this._types
+      });
+      this._queryQueue = [];
+      this._ending = false;
+      this._connecting = false;
+      this._connected = false;
+      this._queryable = true;
+      this.pipeline = Boolean(config2.pipeline);
+      this._pipelineInFlight = false;
+      const cp = this.connectionParameters = new ConnectionParameters(config2);
+      if (config2.nativeConnectionString) cp.nativeConnectionString = config2.nativeConnectionString;
+      this.user = cp.user;
+      Object.defineProperty(this, "password", {
+        configurable: true,
+        enumerable: false,
+        writable: true,
+        value: cp.password
+      });
+      this.database = cp.database;
+      this.host = cp.host;
+      this.port = cp.port;
+      this.namedQueries = {};
+    };
+    Client2.Query = NativeQuery;
+    util4.inherits(Client2, EventEmitter2);
+    Client2.prototype._errorAllQueries = function(err5) {
+      const enqueueError = (query) => {
+        process.nextTick(() => {
+          query.native = this.native;
+          query.handleError(err5);
+        });
+      };
+      if (this._hasActiveQuery()) {
+        enqueueError(this._activeQuery);
+        this._activeQuery = null;
+      }
+      this._queryQueue.forEach(enqueueError);
+      this._queryQueue.length = 0;
+    };
+    Client2.prototype._connect = function(cb) {
+      const self2 = this;
+      if (this._connecting) {
+        process.nextTick(() => cb(new Error("Client has already been connected. You cannot reuse a client.")));
+        return;
+      }
+      this._connecting = true;
+      this.connectionParameters.getLibpqConnectionString(function(err5, conString) {
+        if (self2.connectionParameters.nativeConnectionString) conString = self2.connectionParameters.nativeConnectionString;
+        if (err5) return cb(err5);
+        self2.native.connect(conString, function(err6) {
+          if (err6) {
+            self2.native.end();
+            return cb(err6);
+          }
+          self2._connected = true;
+          self2.native.on("error", function(err7) {
+            self2._queryable = false;
+            self2._errorAllQueries(err7);
+            self2.emit("error", err7);
+          });
+          self2.native.on("notification", function(msg) {
+            self2.emit("notification", {
+              channel: msg.relname,
+              payload: msg.extra
+            });
+          });
+          self2.emit("connect");
+          self2._pulseQueryQueue(true);
+          cb(null, this);
+        });
+      });
+    };
+    Client2.prototype.connect = function(callback) {
+      if (callback) {
+        this._connect(callback);
+        return;
+      }
+      return new this._Promise((resolve, reject) => {
+        this._connect((error62) => {
+          if (error62) {
+            reject(error62);
+          } else {
+            resolve(this);
+          }
+        });
+      });
+    };
+    Client2.prototype.query = function(config2, values, callback) {
+      let query;
+      let result;
+      let readTimeout;
+      let readTimeoutTimer;
+      let queryCallback;
+      if (config2 === null || config2 === void 0) {
+        throw new TypeError("Client was passed a null or undefined query");
+      } else if (typeof config2.submit === "function") {
+        readTimeout = config2.query_timeout || this.connectionParameters.query_timeout;
+        result = query = config2;
+        if (typeof values === "function") {
+          config2.callback = values;
+        }
+      } else {
+        readTimeout = config2.query_timeout || this.connectionParameters.query_timeout;
+        query = new NativeQuery(config2, values, callback);
+        if (!query.callback) {
+          let resolveOut, rejectOut;
+          result = new this._Promise((resolve, reject) => {
+            resolveOut = resolve;
+            rejectOut = reject;
+          }).catch((err5) => {
+            Error.captureStackTrace(err5);
+            throw err5;
+          });
+          query.callback = (err5, res) => err5 ? rejectOut(err5) : resolveOut(res);
+        }
+      }
+      if (readTimeout) {
+        queryCallback = query.callback || (() => {
+        });
+        readTimeoutTimer = setTimeout(() => {
+          const error62 = new Error("Query read timeout");
+          process.nextTick(() => {
+            query.handleError(error62, this.connection);
+          });
+          queryCallback(error62);
+          query.callback = () => {
+          };
+          const index = this._queryQueue.indexOf(query);
+          if (index > -1) {
+            this._queryQueue.splice(index, 1);
+          }
+          this._pulseQueryQueue();
+        }, readTimeout);
+        query.callback = (err5, res) => {
+          clearTimeout(readTimeoutTimer);
+          queryCallback(err5, res);
+        };
+      }
+      if (!this._queryable) {
+        query.native = this.native;
+        process.nextTick(() => {
+          query.handleError(new Error("Client has encountered a connection error and is not queryable"));
+        });
+        return result;
+      }
+      if (this._ending) {
+        query.native = this.native;
+        process.nextTick(() => {
+          query.handleError(new Error("Client was closed and is not queryable"));
+        });
+        return result;
+      }
+      if (this._queryQueue.length > 0 && !this.pipeline) {
+        queryQueueLengthDeprecationNotice();
+      }
+      this._queryQueue.push(query);
+      this._pulseQueryQueue();
+      return result;
+    };
+    Client2.prototype.end = function(cb) {
+      const self2 = this;
+      this._ending = true;
+      if (this._connecting && !this._connected) {
+        this.once("connect", () => {
+          this.end(() => {
+          });
+        });
+      }
+      let result;
+      if (!cb) {
+        result = new this._Promise(function(resolve, reject) {
+          cb = (err5) => err5 ? reject(err5) : resolve();
+        });
+      }
+      const doEnd = function() {
+        self2.native.end(function() {
+          self2._connected = false;
+          self2._errorAllQueries(new Error("Connection terminated"));
+          process.nextTick(() => {
+            self2.emit("end");
+            if (cb) cb();
+          });
+        });
+      };
+      if (this.pipeline && (this._pipelineInFlight || this._queryQueue.length > 0)) {
+        this.once("drain", doEnd);
+      } else {
+        doEnd();
+      }
+      return result;
+    };
+    Client2.prototype._hasActiveQuery = function() {
+      return this._activeQuery && this._activeQuery.state !== "error" && this._activeQuery.state !== "end";
+    };
+    Client2.prototype._pulseQueryQueue = function(initialConnection) {
+      if (!this._connected) {
+        return;
+      }
+      if (this.pipeline && !initialConnection) {
+        return this._pulsePipelinedQueryQueue();
+      }
+      if (this._hasActiveQuery()) {
+        return;
+      }
+      const query = this._queryQueue.shift();
+      if (!query) {
+        if (!initialConnection) {
+          this.emit("drain");
+        }
+        return;
+      }
+      this._activeQuery = query;
+      query.submit(this);
+      const self2 = this;
+      query.once("_done", function() {
+        self2._pulseQueryQueue();
+      });
+    };
+    Client2.prototype._pulsePipelinedQueryQueue = function() {
+      if (!this._connected || this._pipelineInFlight) {
+        return;
+      }
+      if (this._queryQueue.length === 0) {
+        if (this.hasExecuted) {
+          this.emit("drain");
+        }
+        return;
+      }
+      this._pipelineInFlight = true;
+      const self2 = this;
+      const queries = [];
+      const nativeQueries = [];
+      const utils = require_utils();
+      while (this._queryQueue.length > 0) {
+        const query = this._queryQueue.shift();
+        this.hasExecuted = true;
+        nativeQueries.push(query);
+        const values = query.values ? query.values.map(utils.prepareValue) : null;
+        const pipelineEntry = { text: query.text, name: query.name, arrayMode: query._arrayMode };
+        if (values) {
+          pipelineEntry.values = values;
+        }
+        if (query.name && this.namedQueries[query.name]) {
+          pipelineEntry._alreadyPrepared = true;
+        }
+        queries.push(pipelineEntry);
+      }
+      this.native.pipeline(queries, function(err5, results) {
+        self2._pipelineInFlight = false;
+        if (err5) {
+          self2._connected = false;
+          self2._queryable = false;
+          for (let i = 0; i < nativeQueries.length; i++) {
+            const q = nativeQueries[i];
+            q.native = self2.native;
+            q.handleError(err5);
+          }
+          self2._errorAllQueries(err5);
+          self2.emit("error", err5);
+          self2.emit("end");
+          return;
+        }
+        for (let i = 0; i < nativeQueries.length; i++) {
+          const q = nativeQueries[i];
+          const r = results[i];
+          q.native = self2.native;
+          if (r.err) {
+            q.handleError(r.err);
+          } else {
+            if (q.name) {
+              self2.namedQueries[q.name] = q.text;
+            }
+            q.state = "end";
+            q.emit("end", r.result);
+            if (q.callback) {
+              q.callback(null, r.result);
+            }
+          }
+          setImmediate(function() {
+            q.emit("_done");
+          });
+        }
+        self2._pulsePipelinedQueryQueue();
+      });
+    };
+    Client2.prototype.cancel = function(query) {
+      if (this._activeQuery === query) {
+        this.native.cancel(function() {
+        });
+      } else if (this._queryQueue.indexOf(query) !== -1) {
+        this._queryQueue.splice(this._queryQueue.indexOf(query), 1);
+      }
+    };
+    Client2.prototype.ref = function() {
+    };
+    Client2.prototype.unref = function() {
+    };
+    Client2.prototype.setTypeParser = function(oid, format, parseFn) {
+      return this._types.setTypeParser(oid, format, parseFn);
+    };
+    Client2.prototype.getTypeParser = function(oid, format) {
+      return this._types.getTypeParser(oid, format);
+    };
+    Client2.prototype.isConnected = function() {
+      return this._connected;
+    };
+    Client2.prototype.getTransactionStatus = function() {
+      return this.native.getTransactionStatus();
+    };
+  }
+});
+
+// node_modules/pg/lib/native/index.js
+var require_native = __commonJS({
+  "node_modules/pg/lib/native/index.js"(exports, module) {
+    "use strict";
+    module.exports = require_client2();
+  }
+});
+
+// node_modules/pg/lib/index.js
+var require_lib2 = __commonJS({
+  "node_modules/pg/lib/index.js"(exports, module) {
+    "use strict";
+    var Client2 = require_client();
+    var defaults3 = require_defaults();
+    var Connection2 = require_connection();
+    var Result2 = require_result();
+    var utils = require_utils();
+    var Pool2 = require_pg_pool();
+    var TypeOverrides2 = require_type_overrides();
+    var { DatabaseError: DatabaseError2 } = require_dist();
+    var { escapeIdentifier: escapeIdentifier2, escapeLiteral: escapeLiteral2 } = require_utils();
+    var poolFactory = (Client3) => {
+      return class BoundPool extends Pool2 {
+        constructor(options) {
+          super(options, Client3);
+        }
+      };
+    };
+    var PG = function(clientConstructor2) {
+      this.defaults = defaults3;
+      this.Client = clientConstructor2;
+      this.Query = this.Client.Query;
+      this.Pool = poolFactory(this.Client);
+      this._pools = [];
+      this.Connection = Connection2;
+      this.types = require_pg_types();
+      this.DatabaseError = DatabaseError2;
+      this.TypeOverrides = TypeOverrides2;
+      this.escapeIdentifier = escapeIdentifier2;
+      this.escapeLiteral = escapeLiteral2;
+      this.Result = Result2;
+      this.utils = utils;
+    };
+    var clientConstructor = Client2;
+    var forceNative = false;
+    try {
+      forceNative = !!process.env.NODE_PG_FORCE_NATIVE;
+    } catch {
+    }
+    if (forceNative) {
+      clientConstructor = require_native();
+    }
+    module.exports = new PG(clientConstructor);
+    Object.defineProperty(module.exports, "native", {
+      configurable: true,
+      enumerable: false,
+      get() {
+        let native = null;
+        try {
+          native = new PG(require_native());
+        } catch (err5) {
+          if (err5.code !== "MODULE_NOT_FOUND") {
+            throw err5;
+          }
+        }
+        Object.defineProperty(module.exports, "native", {
+          value: native
+        });
+        return native;
+      }
+    });
+  }
+});
 
 // node_modules/abitype/dist/esm/version.js
 var version;
@@ -914,12 +6225,12 @@ var init_version2 = __esm({
 });
 
 // node_modules/viem/_esm/errors/base.js
-function walk(err4, fn) {
-  if (fn?.(err4))
-    return err4;
-  if (err4 && typeof err4 === "object" && "cause" in err4 && err4.cause !== void 0)
-    return walk(err4.cause, fn);
-  return fn ? null : err4;
+function walk(err5, fn) {
+  if (fn?.(err5))
+    return err5;
+  if (err5 && typeof err5 === "object" && "cause" in err5 && err5.cause !== void 0)
+    return walk(err5.cause, fn);
+  return fn ? null : err5;
 }
 var errorConfig, BaseError2;
 var init_base = __esm({
@@ -3811,5317 +9122,6 @@ var init_resvg_wasm = __esm({
   }
 });
 
-// node_modules/postgres-array/index.js
-var require_postgres_array = __commonJS({
-  "node_modules/postgres-array/index.js"(exports) {
-    "use strict";
-    exports.parse = function(source, transform2) {
-      return new ArrayParser(source, transform2).parse();
-    };
-    var ArrayParser = class _ArrayParser {
-      constructor(source, transform2) {
-        this.source = source;
-        this.transform = transform2 || identity;
-        this.position = 0;
-        this.entries = [];
-        this.recorded = [];
-        this.dimension = 0;
-      }
-      isEof() {
-        return this.position >= this.source.length;
-      }
-      nextCharacter() {
-        var character = this.source[this.position++];
-        if (character === "\\") {
-          return {
-            value: this.source[this.position++],
-            escaped: true
-          };
-        }
-        return {
-          value: character,
-          escaped: false
-        };
-      }
-      record(character) {
-        this.recorded.push(character);
-      }
-      newEntry(includeEmpty) {
-        var entry;
-        if (this.recorded.length > 0 || includeEmpty) {
-          entry = this.recorded.join("");
-          if (entry === "NULL" && !includeEmpty) {
-            entry = null;
-          }
-          if (entry !== null) entry = this.transform(entry);
-          this.entries.push(entry);
-          this.recorded = [];
-        }
-      }
-      consumeDimensions() {
-        if (this.source[0] === "[") {
-          while (!this.isEof()) {
-            var char = this.nextCharacter();
-            if (char.value === "=") break;
-          }
-        }
-      }
-      parse(nested) {
-        var character, parser, quote;
-        this.consumeDimensions();
-        while (!this.isEof()) {
-          character = this.nextCharacter();
-          if (character.value === "{" && !quote) {
-            this.dimension++;
-            if (this.dimension > 1) {
-              parser = new _ArrayParser(this.source.substr(this.position - 1), this.transform);
-              this.entries.push(parser.parse(true));
-              this.position += parser.position - 2;
-            }
-          } else if (character.value === "}" && !quote) {
-            this.dimension--;
-            if (!this.dimension) {
-              this.newEntry();
-              if (nested) return this.entries;
-            }
-          } else if (character.value === '"' && !character.escaped) {
-            if (quote) this.newEntry(true);
-            quote = !quote;
-          } else if (character.value === "," && !quote) {
-            this.newEntry();
-          } else {
-            this.record(character.value);
-          }
-        }
-        if (this.dimension !== 0) {
-          throw new Error("array dimension not balanced");
-        }
-        return this.entries;
-      }
-    };
-    function identity(value) {
-      return value;
-    }
-  }
-});
-
-// node_modules/pg-types/lib/arrayParser.js
-var require_arrayParser = __commonJS({
-  "node_modules/pg-types/lib/arrayParser.js"(exports, module) {
-    var array2 = require_postgres_array();
-    module.exports = {
-      create: function(source, transform2) {
-        return {
-          parse: function() {
-            return array2.parse(source, transform2);
-          }
-        };
-      }
-    };
-  }
-});
-
-// node_modules/postgres-date/index.js
-var require_postgres_date = __commonJS({
-  "node_modules/postgres-date/index.js"(exports, module) {
-    "use strict";
-    var DATE_TIME = /(\d{1,})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(\.\d{1,})?.*?( BC)?$/;
-    var DATE = /^(\d{1,})-(\d{2})-(\d{2})( BC)?$/;
-    var TIME_ZONE = /([Z+-])(\d{2})?:?(\d{2})?:?(\d{2})?/;
-    var INFINITY = /^-?infinity$/;
-    module.exports = function parseDate(isoDate) {
-      if (INFINITY.test(isoDate)) {
-        return Number(isoDate.replace("i", "I"));
-      }
-      var matches = DATE_TIME.exec(isoDate);
-      if (!matches) {
-        return getDate(isoDate) || null;
-      }
-      var isBC = !!matches[8];
-      var year = parseInt(matches[1], 10);
-      if (isBC) {
-        year = bcYearToNegativeYear(year);
-      }
-      var month = parseInt(matches[2], 10) - 1;
-      var day3 = matches[3];
-      var hour = parseInt(matches[4], 10);
-      var minute = parseInt(matches[5], 10);
-      var second = parseInt(matches[6], 10);
-      var ms = matches[7];
-      ms = ms ? 1e3 * parseFloat(ms) : 0;
-      var date5;
-      var offset = timeZoneOffset(isoDate);
-      if (offset != null) {
-        date5 = new Date(Date.UTC(year, month, day3, hour, minute, second, ms));
-        if (is0To99(year)) {
-          date5.setUTCFullYear(year);
-        }
-        if (offset !== 0) {
-          date5.setTime(date5.getTime() - offset);
-        }
-      } else {
-        date5 = new Date(year, month, day3, hour, minute, second, ms);
-        if (is0To99(year)) {
-          date5.setFullYear(year);
-        }
-      }
-      return date5;
-    };
-    function getDate(isoDate) {
-      var matches = DATE.exec(isoDate);
-      if (!matches) {
-        return;
-      }
-      var year = parseInt(matches[1], 10);
-      var isBC = !!matches[4];
-      if (isBC) {
-        year = bcYearToNegativeYear(year);
-      }
-      var month = parseInt(matches[2], 10) - 1;
-      var day3 = matches[3];
-      var date5 = new Date(year, month, day3);
-      if (is0To99(year)) {
-        date5.setFullYear(year);
-      }
-      return date5;
-    }
-    function timeZoneOffset(isoDate) {
-      if (isoDate.endsWith("+00")) {
-        return 0;
-      }
-      var zone = TIME_ZONE.exec(isoDate.split(" ")[1]);
-      if (!zone) return;
-      var type = zone[1];
-      if (type === "Z") {
-        return 0;
-      }
-      var sign = type === "-" ? -1 : 1;
-      var offset = parseInt(zone[2], 10) * 3600 + parseInt(zone[3] || 0, 10) * 60 + parseInt(zone[4] || 0, 10);
-      return offset * sign * 1e3;
-    }
-    function bcYearToNegativeYear(year) {
-      return -(year - 1);
-    }
-    function is0To99(num) {
-      return num >= 0 && num < 100;
-    }
-  }
-});
-
-// node_modules/xtend/mutable.js
-var require_mutable = __commonJS({
-  "node_modules/xtend/mutable.js"(exports, module) {
-    module.exports = extend3;
-    var hasOwnProperty3 = Object.prototype.hasOwnProperty;
-    function extend3(target) {
-      for (var i = 1; i < arguments.length; i++) {
-        var source = arguments[i];
-        for (var key in source) {
-          if (hasOwnProperty3.call(source, key)) {
-            target[key] = source[key];
-          }
-        }
-      }
-      return target;
-    }
-  }
-});
-
-// node_modules/postgres-interval/index.js
-var require_postgres_interval = __commonJS({
-  "node_modules/postgres-interval/index.js"(exports, module) {
-    "use strict";
-    var extend3 = require_mutable();
-    module.exports = PostgresInterval;
-    function PostgresInterval(raw) {
-      if (!(this instanceof PostgresInterval)) {
-        return new PostgresInterval(raw);
-      }
-      extend3(this, parse3(raw));
-    }
-    var properties = ["seconds", "minutes", "hours", "days", "months", "years"];
-    PostgresInterval.prototype.toPostgres = function() {
-      var filtered = properties.filter(this.hasOwnProperty, this);
-      if (this.milliseconds && filtered.indexOf("seconds") < 0) {
-        filtered.push("seconds");
-      }
-      if (filtered.length === 0) return "0";
-      return filtered.map(function(property) {
-        var value = this[property] || 0;
-        if (property === "seconds" && this.milliseconds) {
-          value = (value + this.milliseconds / 1e3).toFixed(6).replace(/\.?0+$/, "");
-        }
-        return value + " " + property;
-      }, this).join(" ");
-    };
-    var propertiesISOEquivalent = {
-      years: "Y",
-      months: "M",
-      days: "D",
-      hours: "H",
-      minutes: "M",
-      seconds: "S"
-    };
-    var dateProperties = ["years", "months", "days"];
-    var timeProperties = ["hours", "minutes", "seconds"];
-    PostgresInterval.prototype.toISOString = PostgresInterval.prototype.toISO = function() {
-      var datePart = dateProperties.map(buildProperty, this).join("");
-      var timePart = timeProperties.map(buildProperty, this).join("");
-      return "P" + datePart + "T" + timePart;
-      function buildProperty(property) {
-        var value = this[property] || 0;
-        if (property === "seconds" && this.milliseconds) {
-          value = (value + this.milliseconds / 1e3).toFixed(6).replace(/0+$/, "");
-        }
-        return value + propertiesISOEquivalent[property];
-      }
-    };
-    var NUMBER = "([+-]?\\d+)";
-    var YEAR = NUMBER + "\\s+years?";
-    var MONTH = NUMBER + "\\s+mons?";
-    var DAY3 = NUMBER + "\\s+days?";
-    var TIME = "([+-])?([\\d]*):(\\d\\d):(\\d\\d)\\.?(\\d{1,6})?";
-    var INTERVAL = new RegExp([YEAR, MONTH, DAY3, TIME].map(function(regexString) {
-      return "(" + regexString + ")?";
-    }).join("\\s*"));
-    var positions = {
-      years: 2,
-      months: 4,
-      days: 6,
-      hours: 9,
-      minutes: 10,
-      seconds: 11,
-      milliseconds: 12
-    };
-    var negatives = ["hours", "minutes", "seconds", "milliseconds"];
-    function parseMilliseconds(fraction) {
-      var microseconds = fraction + "000000".slice(fraction.length);
-      return parseInt(microseconds, 10) / 1e3;
-    }
-    function parse3(interval) {
-      if (!interval) return {};
-      var matches = INTERVAL.exec(interval);
-      var isNegative = matches[8] === "-";
-      return Object.keys(positions).reduce(function(parsed, property) {
-        var position = positions[property];
-        var value = matches[position];
-        if (!value) return parsed;
-        value = property === "milliseconds" ? parseMilliseconds(value) : parseInt(value, 10);
-        if (!value) return parsed;
-        if (isNegative && ~negatives.indexOf(property)) {
-          value *= -1;
-        }
-        parsed[property] = value;
-        return parsed;
-      }, {});
-    }
-  }
-});
-
-// node_modules/postgres-bytea/index.js
-var require_postgres_bytea = __commonJS({
-  "node_modules/postgres-bytea/index.js"(exports, module) {
-    "use strict";
-    var bufferFrom = Buffer.from || Buffer;
-    module.exports = function parseBytea(input2) {
-      if (/^\\x/.test(input2)) {
-        return bufferFrom(input2.substr(2), "hex");
-      }
-      var output2 = "";
-      var i = 0;
-      while (i < input2.length) {
-        if (input2[i] !== "\\") {
-          output2 += input2[i];
-          ++i;
-        } else {
-          if (/[0-7]{3}/.test(input2.substr(i + 1, 3))) {
-            output2 += String.fromCharCode(parseInt(input2.substr(i + 1, 3), 8));
-            i += 4;
-          } else {
-            var backslashes = 1;
-            while (i + backslashes < input2.length && input2[i + backslashes] === "\\") {
-              backslashes++;
-            }
-            for (var k = 0; k < Math.floor(backslashes / 2); ++k) {
-              output2 += "\\";
-            }
-            i += Math.floor(backslashes / 2) * 2;
-          }
-        }
-      }
-      return bufferFrom(output2, "binary");
-    };
-  }
-});
-
-// node_modules/pg-types/lib/textParsers.js
-var require_textParsers = __commonJS({
-  "node_modules/pg-types/lib/textParsers.js"(exports, module) {
-    var array2 = require_postgres_array();
-    var arrayParser = require_arrayParser();
-    var parseDate = require_postgres_date();
-    var parseInterval = require_postgres_interval();
-    var parseByteA = require_postgres_bytea();
-    function allowNull(fn) {
-      return function nullAllowed(value) {
-        if (value === null) return value;
-        return fn(value);
-      };
-    }
-    function parseBool(value) {
-      if (value === null) return value;
-      return value === "TRUE" || value === "t" || value === "true" || value === "y" || value === "yes" || value === "on" || value === "1";
-    }
-    function parseBoolArray(value) {
-      if (!value) return null;
-      return array2.parse(value, parseBool);
-    }
-    function parseBaseTenInt(string4) {
-      return parseInt(string4, 10);
-    }
-    function parseIntegerArray(value) {
-      if (!value) return null;
-      return array2.parse(value, allowNull(parseBaseTenInt));
-    }
-    function parseBigIntegerArray(value) {
-      if (!value) return null;
-      return array2.parse(value, allowNull(function(entry) {
-        return parseBigInteger(entry).trim();
-      }));
-    }
-    var parsePointArray = function(value) {
-      if (!value) {
-        return null;
-      }
-      var p = arrayParser.create(value, function(entry) {
-        if (entry !== null) {
-          entry = parsePoint(entry);
-        }
-        return entry;
-      });
-      return p.parse();
-    };
-    var parseFloatArray = function(value) {
-      if (!value) {
-        return null;
-      }
-      var p = arrayParser.create(value, function(entry) {
-        if (entry !== null) {
-          entry = parseFloat(entry);
-        }
-        return entry;
-      });
-      return p.parse();
-    };
-    var parseStringArray = function(value) {
-      if (!value) {
-        return null;
-      }
-      var p = arrayParser.create(value);
-      return p.parse();
-    };
-    var parseDateArray = function(value) {
-      if (!value) {
-        return null;
-      }
-      var p = arrayParser.create(value, function(entry) {
-        if (entry !== null) {
-          entry = parseDate(entry);
-        }
-        return entry;
-      });
-      return p.parse();
-    };
-    var parseIntervalArray = function(value) {
-      if (!value) {
-        return null;
-      }
-      var p = arrayParser.create(value, function(entry) {
-        if (entry !== null) {
-          entry = parseInterval(entry);
-        }
-        return entry;
-      });
-      return p.parse();
-    };
-    var parseByteAArray = function(value) {
-      if (!value) {
-        return null;
-      }
-      return array2.parse(value, allowNull(parseByteA));
-    };
-    var parseInteger = function(value) {
-      return parseInt(value, 10);
-    };
-    var parseBigInteger = function(value) {
-      var valStr = String(value);
-      if (/^\d+$/.test(valStr)) {
-        return valStr;
-      }
-      return value;
-    };
-    var parseJsonArray = function(value) {
-      if (!value) {
-        return null;
-      }
-      return array2.parse(value, allowNull(JSON.parse));
-    };
-    var parsePoint = function(value) {
-      if (value[0] !== "(") {
-        return null;
-      }
-      value = value.substring(1, value.length - 1).split(",");
-      return {
-        x: parseFloat(value[0]),
-        y: parseFloat(value[1])
-      };
-    };
-    var parseCircle = function(value) {
-      if (value[0] !== "<" && value[1] !== "(") {
-        return null;
-      }
-      var point = "(";
-      var radius = "";
-      var pointParsed = false;
-      for (var i = 2; i < value.length - 1; i++) {
-        if (!pointParsed) {
-          point += value[i];
-        }
-        if (value[i] === ")") {
-          pointParsed = true;
-          continue;
-        } else if (!pointParsed) {
-          continue;
-        }
-        if (value[i] === ",") {
-          continue;
-        }
-        radius += value[i];
-      }
-      var result = parsePoint(point);
-      result.radius = parseFloat(radius);
-      return result;
-    };
-    var init = function(register) {
-      register(20, parseBigInteger);
-      register(21, parseInteger);
-      register(23, parseInteger);
-      register(26, parseInteger);
-      register(700, parseFloat);
-      register(701, parseFloat);
-      register(16, parseBool);
-      register(1082, parseDate);
-      register(1114, parseDate);
-      register(1184, parseDate);
-      register(600, parsePoint);
-      register(651, parseStringArray);
-      register(718, parseCircle);
-      register(1e3, parseBoolArray);
-      register(1001, parseByteAArray);
-      register(1005, parseIntegerArray);
-      register(1007, parseIntegerArray);
-      register(1028, parseIntegerArray);
-      register(1016, parseBigIntegerArray);
-      register(1017, parsePointArray);
-      register(1021, parseFloatArray);
-      register(1022, parseFloatArray);
-      register(1231, parseFloatArray);
-      register(1014, parseStringArray);
-      register(1015, parseStringArray);
-      register(1008, parseStringArray);
-      register(1009, parseStringArray);
-      register(1040, parseStringArray);
-      register(1041, parseStringArray);
-      register(1115, parseDateArray);
-      register(1182, parseDateArray);
-      register(1185, parseDateArray);
-      register(1186, parseInterval);
-      register(1187, parseIntervalArray);
-      register(17, parseByteA);
-      register(114, JSON.parse.bind(JSON));
-      register(3802, JSON.parse.bind(JSON));
-      register(199, parseJsonArray);
-      register(3807, parseJsonArray);
-      register(3907, parseStringArray);
-      register(2951, parseStringArray);
-      register(791, parseStringArray);
-      register(1183, parseStringArray);
-      register(1270, parseStringArray);
-    };
-    module.exports = {
-      init
-    };
-  }
-});
-
-// node_modules/pg-int8/index.js
-var require_pg_int8 = __commonJS({
-  "node_modules/pg-int8/index.js"(exports, module) {
-    "use strict";
-    var BASE = 1e6;
-    function readInt8(buffer) {
-      var high = buffer.readInt32BE(0);
-      var low = buffer.readUInt32BE(4);
-      var sign = "";
-      if (high < 0) {
-        high = ~high + (low === 0);
-        low = ~low + 1 >>> 0;
-        sign = "-";
-      }
-      var result = "";
-      var carry;
-      var t;
-      var digits;
-      var pad2;
-      var l;
-      var i;
-      {
-        carry = high % BASE;
-        high = high / BASE >>> 0;
-        t = 4294967296 * carry + low;
-        low = t / BASE >>> 0;
-        digits = "" + (t - BASE * low);
-        if (low === 0 && high === 0) {
-          return sign + digits + result;
-        }
-        pad2 = "";
-        l = 6 - digits.length;
-        for (i = 0; i < l; i++) {
-          pad2 += "0";
-        }
-        result = pad2 + digits + result;
-      }
-      {
-        carry = high % BASE;
-        high = high / BASE >>> 0;
-        t = 4294967296 * carry + low;
-        low = t / BASE >>> 0;
-        digits = "" + (t - BASE * low);
-        if (low === 0 && high === 0) {
-          return sign + digits + result;
-        }
-        pad2 = "";
-        l = 6 - digits.length;
-        for (i = 0; i < l; i++) {
-          pad2 += "0";
-        }
-        result = pad2 + digits + result;
-      }
-      {
-        carry = high % BASE;
-        high = high / BASE >>> 0;
-        t = 4294967296 * carry + low;
-        low = t / BASE >>> 0;
-        digits = "" + (t - BASE * low);
-        if (low === 0 && high === 0) {
-          return sign + digits + result;
-        }
-        pad2 = "";
-        l = 6 - digits.length;
-        for (i = 0; i < l; i++) {
-          pad2 += "0";
-        }
-        result = pad2 + digits + result;
-      }
-      {
-        carry = high % BASE;
-        t = 4294967296 * carry + low;
-        digits = "" + t % BASE;
-        return sign + digits + result;
-      }
-    }
-    module.exports = readInt8;
-  }
-});
-
-// node_modules/pg-types/lib/binaryParsers.js
-var require_binaryParsers = __commonJS({
-  "node_modules/pg-types/lib/binaryParsers.js"(exports, module) {
-    var parseInt64 = require_pg_int8();
-    var parseBits = function(data, bits, offset, invert, callback) {
-      offset = offset || 0;
-      invert = invert || false;
-      callback = callback || function(lastValue, newValue, bits2) {
-        return lastValue * Math.pow(2, bits2) + newValue;
-      };
-      var offsetBytes = offset >> 3;
-      var inv = function(value) {
-        if (invert) {
-          return ~value & 255;
-        }
-        return value;
-      };
-      var mask = 255;
-      var firstBits = 8 - offset % 8;
-      if (bits < firstBits) {
-        mask = 255 << 8 - bits & 255;
-        firstBits = bits;
-      }
-      if (offset) {
-        mask = mask >> offset % 8;
-      }
-      var result = 0;
-      if (offset % 8 + bits >= 8) {
-        result = callback(0, inv(data[offsetBytes]) & mask, firstBits);
-      }
-      var bytes = bits + offset >> 3;
-      for (var i = offsetBytes + 1; i < bytes; i++) {
-        result = callback(result, inv(data[i]), 8);
-      }
-      var lastBits = (bits + offset) % 8;
-      if (lastBits > 0) {
-        result = callback(result, inv(data[bytes]) >> 8 - lastBits, lastBits);
-      }
-      return result;
-    };
-    var parseFloatFromBits = function(data, precisionBits, exponentBits) {
-      var bias = Math.pow(2, exponentBits - 1) - 1;
-      var sign = parseBits(data, 1);
-      var exponent = parseBits(data, exponentBits, 1);
-      if (exponent === 0) {
-        return 0;
-      }
-      var precisionBitsCounter = 1;
-      var parsePrecisionBits = function(lastValue, newValue, bits) {
-        if (lastValue === 0) {
-          lastValue = 1;
-        }
-        for (var i = 1; i <= bits; i++) {
-          precisionBitsCounter /= 2;
-          if ((newValue & 1 << bits - i) > 0) {
-            lastValue += precisionBitsCounter;
-          }
-        }
-        return lastValue;
-      };
-      var mantissa = parseBits(data, precisionBits, exponentBits + 1, false, parsePrecisionBits);
-      if (exponent == Math.pow(2, exponentBits + 1) - 1) {
-        if (mantissa === 0) {
-          return sign === 0 ? Infinity : -Infinity;
-        }
-        return NaN;
-      }
-      return (sign === 0 ? 1 : -1) * Math.pow(2, exponent - bias) * mantissa;
-    };
-    var parseInt16 = function(value) {
-      if (parseBits(value, 1) == 1) {
-        return -1 * (parseBits(value, 15, 1, true) + 1);
-      }
-      return parseBits(value, 15, 1);
-    };
-    var parseInt32 = function(value) {
-      if (parseBits(value, 1) == 1) {
-        return -1 * (parseBits(value, 31, 1, true) + 1);
-      }
-      return parseBits(value, 31, 1);
-    };
-    var parseFloat32 = function(value) {
-      return parseFloatFromBits(value, 23, 8);
-    };
-    var parseFloat64 = function(value) {
-      return parseFloatFromBits(value, 52, 11);
-    };
-    var parseNumeric = function(value) {
-      var sign = parseBits(value, 16, 32);
-      if (sign == 49152) {
-        return NaN;
-      }
-      var weight = Math.pow(1e4, parseBits(value, 16, 16));
-      var result = 0;
-      var digits = [];
-      var ndigits = parseBits(value, 16);
-      for (var i = 0; i < ndigits; i++) {
-        result += parseBits(value, 16, 64 + 16 * i) * weight;
-        weight /= 1e4;
-      }
-      var scale = Math.pow(10, parseBits(value, 16, 48));
-      return (sign === 0 ? 1 : -1) * Math.round(result * scale) / scale;
-    };
-    var parseDate = function(isUTC, value) {
-      var sign = parseBits(value, 1);
-      var rawValue = parseBits(value, 63, 1);
-      var result = new Date((sign === 0 ? 1 : -1) * rawValue / 1e3 + 9466848e5);
-      if (!isUTC) {
-        result.setTime(result.getTime() + result.getTimezoneOffset() * 6e4);
-      }
-      result.usec = rawValue % 1e3;
-      result.getMicroSeconds = function() {
-        return this.usec;
-      };
-      result.setMicroSeconds = function(value2) {
-        this.usec = value2;
-      };
-      result.getUTCMicroSeconds = function() {
-        return this.usec;
-      };
-      return result;
-    };
-    var parseArray = function(value) {
-      var dim = parseBits(value, 32);
-      var flags = parseBits(value, 32, 32);
-      var elementType = parseBits(value, 32, 64);
-      var offset = 96;
-      var dims = [];
-      for (var i = 0; i < dim; i++) {
-        dims[i] = parseBits(value, 32, offset);
-        offset += 32;
-        offset += 32;
-      }
-      var parseElement = function(elementType2) {
-        var length = parseBits(value, 32, offset);
-        offset += 32;
-        if (length == 4294967295) {
-          return null;
-        }
-        var result;
-        if (elementType2 == 23 || elementType2 == 20) {
-          result = parseBits(value, length * 8, offset);
-          offset += length * 8;
-          return result;
-        } else if (elementType2 == 25) {
-          result = value.toString(this.encoding, offset >> 3, (offset += length << 3) >> 3);
-          return result;
-        } else {
-          console.log("ERROR: ElementType not implemented: " + elementType2);
-        }
-      };
-      var parse3 = function(dimension, elementType2) {
-        var array2 = [];
-        var i2;
-        if (dimension.length > 1) {
-          var count = dimension.shift();
-          for (i2 = 0; i2 < count; i2++) {
-            array2[i2] = parse3(dimension, elementType2);
-          }
-          dimension.unshift(count);
-        } else {
-          for (i2 = 0; i2 < dimension[0]; i2++) {
-            array2[i2] = parseElement(elementType2);
-          }
-        }
-        return array2;
-      };
-      return parse3(dims, elementType);
-    };
-    var parseText = function(value) {
-      return value.toString("utf8");
-    };
-    var parseBool = function(value) {
-      if (value === null) return null;
-      return parseBits(value, 8) > 0;
-    };
-    var init = function(register) {
-      register(20, parseInt64);
-      register(21, parseInt16);
-      register(23, parseInt32);
-      register(26, parseInt32);
-      register(1700, parseNumeric);
-      register(700, parseFloat32);
-      register(701, parseFloat64);
-      register(16, parseBool);
-      register(1114, parseDate.bind(null, false));
-      register(1184, parseDate.bind(null, true));
-      register(1e3, parseArray);
-      register(1007, parseArray);
-      register(1016, parseArray);
-      register(1008, parseArray);
-      register(1009, parseArray);
-      register(25, parseText);
-    };
-    module.exports = {
-      init
-    };
-  }
-});
-
-// node_modules/pg-types/lib/builtins.js
-var require_builtins = __commonJS({
-  "node_modules/pg-types/lib/builtins.js"(exports, module) {
-    module.exports = {
-      BOOL: 16,
-      BYTEA: 17,
-      CHAR: 18,
-      INT8: 20,
-      INT2: 21,
-      INT4: 23,
-      REGPROC: 24,
-      TEXT: 25,
-      OID: 26,
-      TID: 27,
-      XID: 28,
-      CID: 29,
-      JSON: 114,
-      XML: 142,
-      PG_NODE_TREE: 194,
-      SMGR: 210,
-      PATH: 602,
-      POLYGON: 604,
-      CIDR: 650,
-      FLOAT4: 700,
-      FLOAT8: 701,
-      ABSTIME: 702,
-      RELTIME: 703,
-      TINTERVAL: 704,
-      CIRCLE: 718,
-      MACADDR8: 774,
-      MONEY: 790,
-      MACADDR: 829,
-      INET: 869,
-      ACLITEM: 1033,
-      BPCHAR: 1042,
-      VARCHAR: 1043,
-      DATE: 1082,
-      TIME: 1083,
-      TIMESTAMP: 1114,
-      TIMESTAMPTZ: 1184,
-      INTERVAL: 1186,
-      TIMETZ: 1266,
-      BIT: 1560,
-      VARBIT: 1562,
-      NUMERIC: 1700,
-      REFCURSOR: 1790,
-      REGPROCEDURE: 2202,
-      REGOPER: 2203,
-      REGOPERATOR: 2204,
-      REGCLASS: 2205,
-      REGTYPE: 2206,
-      UUID: 2950,
-      TXID_SNAPSHOT: 2970,
-      PG_LSN: 3220,
-      PG_NDISTINCT: 3361,
-      PG_DEPENDENCIES: 3402,
-      TSVECTOR: 3614,
-      TSQUERY: 3615,
-      GTSVECTOR: 3642,
-      REGCONFIG: 3734,
-      REGDICTIONARY: 3769,
-      JSONB: 3802,
-      REGNAMESPACE: 4089,
-      REGROLE: 4096
-    };
-  }
-});
-
-// node_modules/pg-types/index.js
-var require_pg_types = __commonJS({
-  "node_modules/pg-types/index.js"(exports) {
-    var textParsers = require_textParsers();
-    var binaryParsers = require_binaryParsers();
-    var arrayParser = require_arrayParser();
-    var builtinTypes = require_builtins();
-    exports.getTypeParser = getTypeParser;
-    exports.setTypeParser = setTypeParser;
-    exports.arrayParser = arrayParser;
-    exports.builtins = builtinTypes;
-    var typeParsers = {
-      text: {},
-      binary: {}
-    };
-    function noParse(val) {
-      return String(val);
-    }
-    function getTypeParser(oid, format) {
-      format = format || "text";
-      if (!typeParsers[format]) {
-        return noParse;
-      }
-      return typeParsers[format][oid] || noParse;
-    }
-    function setTypeParser(oid, format, parseFn) {
-      if (typeof format == "function") {
-        parseFn = format;
-        format = "text";
-      }
-      typeParsers[format][oid] = parseFn;
-    }
-    textParsers.init(function(oid, converter) {
-      typeParsers.text[oid] = converter;
-    });
-    binaryParsers.init(function(oid, converter) {
-      typeParsers.binary[oid] = converter;
-    });
-  }
-});
-
-// node_modules/pg/lib/defaults.js
-var require_defaults = __commonJS({
-  "node_modules/pg/lib/defaults.js"(exports, module) {
-    "use strict";
-    var user;
-    try {
-      user = process.platform === "win32" ? process.env.USERNAME : process.env.USER;
-    } catch {
-    }
-    module.exports = {
-      // database host. defaults to localhost
-      host: "localhost",
-      // database user's name
-      user,
-      // name of database to connect
-      database: void 0,
-      // database user's password
-      password: null,
-      // a Postgres connection string to be used instead of setting individual connection items
-      // NOTE:  Setting this value will cause it to override any other value (such as database or user) defined
-      // in the defaults object.
-      connectionString: void 0,
-      // database port
-      port: 5432,
-      // number of rows to return at a time from a prepared statement's
-      // portal. 0 will return all rows at once
-      rows: 0,
-      // binary result mode
-      binary: false,
-      // Connection pool options - see https://github.com/brianc/node-pg-pool
-      // number of connections to use in connection pool
-      // 0 will disable connection pooling
-      max: 10,
-      // max milliseconds a client can go unused before it is removed
-      // from the pool and destroyed
-      idleTimeoutMillis: 3e4,
-      client_encoding: "",
-      ssl: false,
-      // SSL negotiation style: 'postgres' (traditional SSLRequest) or 'direct'
-      sslnegotiation: void 0,
-      application_name: void 0,
-      fallback_application_name: void 0,
-      options: void 0,
-      parseInputDatesAsUTC: false,
-      // max milliseconds any query using this connection will execute for before timing out in error.
-      // false=unlimited
-      statement_timeout: false,
-      // Abort any statement that waits longer than the specified duration in milliseconds while attempting to acquire a lock.
-      // false=unlimited
-      lock_timeout: false,
-      // Terminate any session with an open transaction that has been idle for longer than the specified duration in milliseconds
-      // false=unlimited
-      idle_in_transaction_session_timeout: false,
-      // max milliseconds to wait for query to complete (client side)
-      query_timeout: false,
-      connect_timeout: 0,
-      keepalives: 1,
-      keepalives_idle: 0
-    };
-    var pgTypes = require_pg_types();
-    var parseBigInteger = pgTypes.getTypeParser(20, "text");
-    var parseBigIntegerArray = pgTypes.getTypeParser(1016, "text");
-    module.exports.__defineSetter__("parseInt8", function(val) {
-      pgTypes.setTypeParser(20, "text", val ? pgTypes.getTypeParser(23, "text") : parseBigInteger);
-      pgTypes.setTypeParser(1016, "text", val ? pgTypes.getTypeParser(1007, "text") : parseBigIntegerArray);
-    });
-  }
-});
-
-// node_modules/pg/lib/utils.js
-var require_utils = __commonJS({
-  "node_modules/pg/lib/utils.js"(exports, module) {
-    "use strict";
-    var defaults3 = require_defaults();
-    var nodeUtils = __require("util");
-    var { isDate: isDate2 } = __require("util/types");
-    var invalidDateDeprecationNotice = nodeUtils.deprecate(
-      () => {
-      },
-      "Sending an invalid date to Postgres is deprecated and will throw an error in the next major version of pg. Ensure any Date object passed as a query parameter is valid.",
-      "PG_INVALID_DATE"
-    );
-    function escapeElement(elementRepresentation) {
-      const escaped = elementRepresentation.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      return '"' + escaped + '"';
-    }
-    function arrayString(val) {
-      let result = "{";
-      for (let i = 0; i < val.length; i++) {
-        if (i > 0) {
-          result += ",";
-        }
-        let item2 = val[i];
-        if (item2 == null) {
-          result += "NULL";
-        } else if (Array.isArray(item2)) {
-          result += arrayString(item2);
-        } else if (ArrayBuffer.isView(item2)) {
-          if (!(item2 instanceof Buffer)) {
-            item2 = Buffer.from(item2.buffer, item2.byteOffset, item2.byteLength);
-          }
-          result += "\\\\x" + item2.toString("hex");
-        } else {
-          result += escapeElement(prepareValue(item2));
-        }
-      }
-      result += "}";
-      return result;
-    }
-    var prepareValue = function(val, seen) {
-      if (val == null) {
-        return null;
-      }
-      if (typeof val === "object") {
-        if (val instanceof Buffer) {
-          return val;
-        }
-        if (ArrayBuffer.isView(val)) {
-          return Buffer.from(val.buffer, val.byteOffset, val.byteLength);
-        }
-        if (isDate2(val)) {
-          if (isNaN(val.getTime())) {
-            invalidDateDeprecationNotice();
-          }
-          if (defaults3.parseInputDatesAsUTC) {
-            return dateToStringUTC(val);
-          } else {
-            return dateToString(val);
-          }
-        }
-        if (Array.isArray(val)) {
-          return arrayString(val);
-        }
-        return prepareObject(val, seen);
-      }
-      return val.toString();
-    };
-    function prepareObject(val, seen) {
-      if (val && typeof val.toPostgres === "function") {
-        seen = seen || [];
-        if (seen.indexOf(val) !== -1) {
-          throw new Error('circular reference detected while preparing "' + val + '" for query');
-        }
-        seen.push(val);
-        return prepareValue(val.toPostgres(prepareValue), seen);
-      }
-      return JSON.stringify(val);
-    }
-    function dateToString(date5) {
-      let offset = -date5.getTimezoneOffset();
-      let year = date5.getFullYear();
-      const isBCYear = year < 1;
-      if (isBCYear) year = Math.abs(year) + 1;
-      let ret2 = String(year).padStart(4, "0") + "-" + String(date5.getMonth() + 1).padStart(2, "0") + "-" + String(date5.getDate()).padStart(2, "0") + "T" + String(date5.getHours()).padStart(2, "0") + ":" + String(date5.getMinutes()).padStart(2, "0") + ":" + String(date5.getSeconds()).padStart(2, "0") + "." + String(date5.getMilliseconds()).padStart(3, "0");
-      if (offset < 0) {
-        ret2 += "-";
-        offset *= -1;
-      } else {
-        ret2 += "+";
-      }
-      ret2 += String(Math.floor(offset / 60)).padStart(2, "0") + ":" + String(offset % 60).padStart(2, "0");
-      if (isBCYear) ret2 += " BC";
-      return ret2;
-    }
-    function dateToStringUTC(date5) {
-      let year = date5.getUTCFullYear();
-      const isBCYear = year < 1;
-      if (isBCYear) year = Math.abs(year) + 1;
-      let ret2 = String(year).padStart(4, "0") + "-" + String(date5.getUTCMonth() + 1).padStart(2, "0") + "-" + String(date5.getUTCDate()).padStart(2, "0") + "T" + String(date5.getUTCHours()).padStart(2, "0") + ":" + String(date5.getUTCMinutes()).padStart(2, "0") + ":" + String(date5.getUTCSeconds()).padStart(2, "0") + "." + String(date5.getUTCMilliseconds()).padStart(3, "0");
-      ret2 += "+00:00";
-      if (isBCYear) ret2 += " BC";
-      return ret2;
-    }
-    function normalizeQueryConfig(config2, values, callback) {
-      config2 = typeof config2 === "string" ? { text: config2 } : cloneQueryConfig(config2);
-      if (values) {
-        if (typeof values === "function") {
-          config2.callback = values;
-        } else {
-          config2.values = values;
-        }
-      }
-      if (callback) {
-        config2.callback = callback;
-      }
-      return config2;
-    }
-    function cloneQueryConfig(config2) {
-      if (config2 == null) {
-        return config2;
-      }
-      return Object.defineProperties(Object.create(Object.getPrototypeOf(config2)), Object.getOwnPropertyDescriptors(config2));
-    }
-    var escapeIdentifier2 = function(str) {
-      return '"' + str.replace(/"/g, '""') + '"';
-    };
-    var escapeLiteral2 = function(str) {
-      let hasBackslash = false;
-      let escaped = "'";
-      if (str == null) {
-        return "''";
-      }
-      if (typeof str !== "string") {
-        return "''";
-      }
-      for (let i = 0; i < str.length; i++) {
-        const c = str[i];
-        if (c === "'") {
-          escaped += c + c;
-        } else if (c === "\\") {
-          escaped += c + c;
-          hasBackslash = true;
-        } else {
-          escaped += c;
-        }
-      }
-      escaped += "'";
-      if (hasBackslash === true) {
-        escaped = " E" + escaped;
-      }
-      return escaped;
-    };
-    module.exports = {
-      prepareValue: function prepareValueWrapper(value) {
-        return prepareValue(value);
-      },
-      normalizeQueryConfig,
-      escapeIdentifier: escapeIdentifier2,
-      escapeLiteral: escapeLiteral2
-    };
-  }
-});
-
-// node_modules/pg/lib/crypto/utils.js
-var require_utils2 = __commonJS({
-  "node_modules/pg/lib/crypto/utils.js"(exports, module) {
-    var nodeCrypto2 = __require("crypto");
-    module.exports = {
-      postgresMd5PasswordHash,
-      randomBytes,
-      deriveKey,
-      sha256,
-      hashByName,
-      hmacSha256,
-      md5
-    };
-    var webCrypto = nodeCrypto2.webcrypto || globalThis.crypto;
-    var subtleCrypto = webCrypto.subtle;
-    var textEncoder2 = new TextEncoder();
-    function randomBytes(length) {
-      return webCrypto.getRandomValues(Buffer.alloc(length));
-    }
-    async function md5(string4) {
-      try {
-        return nodeCrypto2.createHash("md5").update(string4, "utf-8").digest("hex");
-      } catch (e2) {
-        const data = typeof string4 === "string" ? textEncoder2.encode(string4) : string4;
-        const hash3 = await subtleCrypto.digest("MD5", data);
-        return Array.from(new Uint8Array(hash3)).map((b) => b.toString(16).padStart(2, "0")).join("");
-      }
-    }
-    async function postgresMd5PasswordHash(user, password, salt2) {
-      const inner = await md5(password + user);
-      const outer = await md5(Buffer.concat([Buffer.from(inner), salt2]));
-      return "md5" + outer;
-    }
-    async function sha256(text) {
-      return await subtleCrypto.digest("SHA-256", text);
-    }
-    async function hashByName(hashName, text) {
-      return await subtleCrypto.digest(hashName, text);
-    }
-    async function hmacSha256(keyBuffer, msg) {
-      const key = await subtleCrypto.importKey("raw", keyBuffer, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-      return await subtleCrypto.sign("HMAC", key, textEncoder2.encode(msg));
-    }
-    async function deriveKey(password, salt2, iterations) {
-      const key = await subtleCrypto.importKey("raw", textEncoder2.encode(password), "PBKDF2", false, ["deriveBits"]);
-      const params = { name: "PBKDF2", hash: "SHA-256", salt: salt2, iterations };
-      return await subtleCrypto.deriveBits(params, key, 32 * 8, ["deriveBits"]);
-    }
-  }
-});
-
-// node_modules/pg/lib/crypto/cert-signatures.js
-var require_cert_signatures = __commonJS({
-  "node_modules/pg/lib/crypto/cert-signatures.js"(exports, module) {
-    function x509Error(msg, cert) {
-      return new Error("SASL channel binding: " + msg + " when parsing public certificate " + cert.toString("base64"));
-    }
-    function readASN1Length(data, index) {
-      let length = data[index++];
-      if (length < 128) return { length, index };
-      const lengthBytes = length & 127;
-      if (lengthBytes > 4) throw x509Error("bad length", data);
-      length = 0;
-      for (let i = 0; i < lengthBytes; i++) {
-        length = length << 8 | data[index++];
-      }
-      return { length, index };
-    }
-    function readASN1OID(data, index) {
-      if (data[index++] !== 6) throw x509Error("non-OID data", data);
-      const { length: OIDLength, index: indexAfterOIDLength } = readASN1Length(data, index);
-      index = indexAfterOIDLength;
-      const lastIndex = index + OIDLength;
-      const byte1 = data[index++];
-      let oid = (byte1 / 40 >> 0) + "." + byte1 % 40;
-      while (index < lastIndex) {
-        let value = 0;
-        while (index < lastIndex) {
-          const nextByte = data[index++];
-          value = value << 7 | nextByte & 127;
-          if (nextByte < 128) break;
-        }
-        oid += "." + value;
-      }
-      return { oid, index };
-    }
-    function expectASN1Seq(data, index) {
-      if (data[index++] !== 48) throw x509Error("non-sequence data", data);
-      return readASN1Length(data, index);
-    }
-    function signatureAlgorithmHashFromCertificate(data, index) {
-      if (index === void 0) index = 0;
-      index = expectASN1Seq(data, index).index;
-      const { length: certInfoLength, index: indexAfterCertInfoLength } = expectASN1Seq(data, index);
-      index = indexAfterCertInfoLength + certInfoLength;
-      index = expectASN1Seq(data, index).index;
-      const { oid, index: indexAfterOID } = readASN1OID(data, index);
-      switch (oid) {
-        // RSA
-        case "1.2.840.113549.1.1.4":
-          return "MD5";
-        case "1.2.840.113549.1.1.5":
-          return "SHA-1";
-        case "1.2.840.113549.1.1.11":
-          return "SHA-256";
-        case "1.2.840.113549.1.1.12":
-          return "SHA-384";
-        case "1.2.840.113549.1.1.13":
-          return "SHA-512";
-        case "1.2.840.113549.1.1.14":
-          return "SHA-224";
-        case "1.2.840.113549.1.1.15":
-          return "SHA512-224";
-        case "1.2.840.113549.1.1.16":
-          return "SHA512-256";
-        // ECDSA
-        case "1.2.840.10045.4.1":
-          return "SHA-1";
-        case "1.2.840.10045.4.3.1":
-          return "SHA-224";
-        case "1.2.840.10045.4.3.2":
-          return "SHA-256";
-        case "1.2.840.10045.4.3.3":
-          return "SHA-384";
-        case "1.2.840.10045.4.3.4":
-          return "SHA-512";
-        // RSASSA-PSS: hash is indicated separately
-        case "1.2.840.113549.1.1.10": {
-          index = indexAfterOID;
-          index = expectASN1Seq(data, index).index;
-          if (data[index++] !== 160) throw x509Error("non-tag data", data);
-          index = readASN1Length(data, index).index;
-          index = expectASN1Seq(data, index).index;
-          const { oid: hashOID } = readASN1OID(data, index);
-          switch (hashOID) {
-            // standalone hash OIDs
-            case "1.2.840.113549.2.5":
-              return "MD5";
-            case "1.3.14.3.2.26":
-              return "SHA-1";
-            case "2.16.840.1.101.3.4.2.1":
-              return "SHA-256";
-            case "2.16.840.1.101.3.4.2.2":
-              return "SHA-384";
-            case "2.16.840.1.101.3.4.2.3":
-              return "SHA-512";
-          }
-          throw x509Error("unknown hash OID " + hashOID, data);
-        }
-        // Ed25519 -- see https://github.com/openssl/openssl/issues/15477
-        case "1.3.101.110":
-        case "1.3.101.112":
-          return "SHA-512";
-        // Ed448 -- still not in pg 17.2 (if supported, digest would be SHAKE256 x 64 bytes)
-        case "1.3.101.111":
-        case "1.3.101.113":
-          throw x509Error("Ed448 certificate channel binding is not currently supported by Postgres");
-      }
-      throw x509Error("unknown OID " + oid, data);
-    }
-    module.exports = { signatureAlgorithmHashFromCertificate };
-  }
-});
-
-// node_modules/pg/lib/crypto/sasl.js
-var require_sasl = __commonJS({
-  "node_modules/pg/lib/crypto/sasl.js"(exports, module) {
-    "use strict";
-    var crypto3 = require_utils2();
-    var { signatureAlgorithmHashFromCertificate } = require_cert_signatures();
-    function saslprep(password) {
-      const nonAsciiSpace = /[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000]/g;
-      const mappedToNothing = /[\u00AD\u034F\u1806\u180B\u180C\u180D\u200C\u200D\u2060\uFE00-\uFE0F\uFEFF]/g;
-      return password.replace(nonAsciiSpace, " ").replace(mappedToNothing, "").normalize("NFKC");
-    }
-    var DEFAULT_MAX_SCRAM_ITERATIONS = 1e5;
-    function startSession(mechanisms, stream4, scramMaxIterations = DEFAULT_MAX_SCRAM_ITERATIONS) {
-      const candidates = ["SCRAM-SHA-256"];
-      if (stream4) candidates.unshift("SCRAM-SHA-256-PLUS");
-      const mechanism = candidates.find((candidate) => mechanisms.includes(candidate));
-      if (!mechanism) {
-        throw new Error("SASL: Only mechanism(s) " + candidates.join(" and ") + " are supported");
-      }
-      if (mechanism === "SCRAM-SHA-256-PLUS" && typeof stream4.getPeerCertificate !== "function") {
-        throw new Error("SASL: Mechanism SCRAM-SHA-256-PLUS requires a certificate");
-      }
-      const clientNonce = crypto3.randomBytes(18).toString("base64");
-      const gs2Header = mechanism === "SCRAM-SHA-256-PLUS" ? "p=tls-server-end-point" : stream4 ? "y" : "n";
-      return {
-        mechanism,
-        clientNonce,
-        response: gs2Header + ",,n=*,r=" + clientNonce,
-        message: "SASLInitialResponse",
-        scramMaxIterations
-      };
-    }
-    async function continueSession(session, password, serverData, stream4) {
-      if (session.message !== "SASLInitialResponse") {
-        throw new Error("SASL: Last message was not SASLInitialResponse");
-      }
-      if (typeof password !== "string") {
-        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: client password must be a string");
-      }
-      if (password === "") {
-        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: client password must be a non-empty string");
-      }
-      if (typeof serverData !== "string") {
-        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: serverData must be a string");
-      }
-      const sv = parseServerFirstMessage(serverData);
-      if (!sv.nonce.startsWith(session.clientNonce)) {
-        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: server nonce does not start with client nonce");
-      } else if (sv.nonce.length === session.clientNonce.length) {
-        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: server nonce is too short");
-      }
-      const scramMaxIterations = typeof session.scramMaxIterations === "number" ? session.scramMaxIterations : DEFAULT_MAX_SCRAM_ITERATIONS;
-      if (scramMaxIterations !== 0 && sv.iteration > scramMaxIterations) {
-        throw new Error(
-          "SASL: SCRAM-SERVER-FIRST-MESSAGE: iteration count " + sv.iteration + " exceeds scramMaxIterations of " + scramMaxIterations
-        );
-      }
-      const clientFirstMessageBare = "n=*,r=" + session.clientNonce;
-      const serverFirstMessage = "r=" + sv.nonce + ",s=" + sv.salt + ",i=" + sv.iteration;
-      let channelBinding = stream4 ? "eSws" : "biws";
-      if (session.mechanism === "SCRAM-SHA-256-PLUS") {
-        const peerCert = stream4.getPeerCertificate().raw;
-        let hashName = signatureAlgorithmHashFromCertificate(peerCert);
-        if (hashName === "MD5" || hashName === "SHA-1") hashName = "SHA-256";
-        const certHash = await crypto3.hashByName(hashName, peerCert);
-        const bindingData = Buffer.concat([Buffer.from("p=tls-server-end-point,,"), Buffer.from(certHash)]);
-        channelBinding = bindingData.toString("base64");
-      }
-      const clientFinalMessageWithoutProof = "c=" + channelBinding + ",r=" + sv.nonce;
-      const authMessage = clientFirstMessageBare + "," + serverFirstMessage + "," + clientFinalMessageWithoutProof;
-      const saltBytes = Buffer.from(sv.salt, "base64");
-      const saltedPassword = await crypto3.deriveKey(saslprep(password), saltBytes, sv.iteration);
-      const clientKey = await crypto3.hmacSha256(saltedPassword, "Client Key");
-      const storedKey = await crypto3.sha256(clientKey);
-      const clientSignature = await crypto3.hmacSha256(storedKey, authMessage);
-      const clientProof = xorBuffers(Buffer.from(clientKey), Buffer.from(clientSignature)).toString("base64");
-      const serverKey = await crypto3.hmacSha256(saltedPassword, "Server Key");
-      const serverSignatureBytes = await crypto3.hmacSha256(serverKey, authMessage);
-      session.message = "SASLResponse";
-      session.serverSignature = Buffer.from(serverSignatureBytes).toString("base64");
-      session.response = clientFinalMessageWithoutProof + ",p=" + clientProof;
-    }
-    function finalizeSession(session, serverData) {
-      if (session.message !== "SASLResponse") {
-        throw new Error("SASL: Last message was not SASLResponse");
-      }
-      if (typeof serverData !== "string") {
-        throw new Error("SASL: SCRAM-SERVER-FINAL-MESSAGE: serverData must be a string");
-      }
-      const { serverSignature } = parseServerFinalMessage(serverData);
-      if (serverSignature !== session.serverSignature) {
-        throw new Error("SASL: SCRAM-SERVER-FINAL-MESSAGE: server signature does not match");
-      }
-    }
-    function isPrintableChars(text) {
-      if (typeof text !== "string") {
-        throw new TypeError("SASL: text must be a string");
-      }
-      return text.split("").map((_, i) => text.charCodeAt(i)).every((c) => c >= 33 && c <= 43 || c >= 45 && c <= 126);
-    }
-    function isBase64(text) {
-      return /^(?:[a-zA-Z0-9+/]{4})*(?:[a-zA-Z0-9+/]{2}==|[a-zA-Z0-9+/]{3}=)?$/.test(text);
-    }
-    function parseAttributePairs(text) {
-      if (typeof text !== "string") {
-        throw new TypeError("SASL: attribute pairs text must be a string");
-      }
-      return new Map(
-        text.split(",").map((attrValue) => {
-          if (!/^.=/.test(attrValue)) {
-            throw new Error("SASL: Invalid attribute pair entry");
-          }
-          const name = attrValue[0];
-          const value = attrValue.substring(2);
-          return [name, value];
-        })
-      );
-    }
-    function parseServerFirstMessage(data) {
-      const attrPairs = parseAttributePairs(data);
-      const nonce2 = attrPairs.get("r");
-      if (!nonce2) {
-        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: nonce missing");
-      } else if (!isPrintableChars(nonce2)) {
-        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: nonce must only contain printable characters");
-      }
-      const salt2 = attrPairs.get("s");
-      if (!salt2) {
-        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: salt missing");
-      } else if (!isBase64(salt2)) {
-        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: salt must be base64");
-      }
-      const iterationText = attrPairs.get("i");
-      if (!iterationText) {
-        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: iteration missing");
-      } else if (!/^[1-9][0-9]*$/.test(iterationText)) {
-        throw new Error("SASL: SCRAM-SERVER-FIRST-MESSAGE: invalid iteration count");
-      }
-      const iteration = parseInt(iterationText, 10);
-      return {
-        nonce: nonce2,
-        salt: salt2,
-        iteration
-      };
-    }
-    function parseServerFinalMessage(serverData) {
-      const attrPairs = parseAttributePairs(serverData);
-      const error62 = attrPairs.get("e");
-      const serverSignature = attrPairs.get("v");
-      if (error62) {
-        throw new Error(`SASL: SCRAM-SERVER-FINAL-MESSAGE: server returned error: "${error62}"`);
-      }
-      if (!serverSignature) {
-        throw new Error("SASL: SCRAM-SERVER-FINAL-MESSAGE: server signature is missing");
-      } else if (!isBase64(serverSignature)) {
-        throw new Error("SASL: SCRAM-SERVER-FINAL-MESSAGE: server signature must be base64");
-      }
-      return {
-        serverSignature
-      };
-    }
-    function xorBuffers(a, b) {
-      if (!Buffer.isBuffer(a)) {
-        throw new TypeError("first argument must be a Buffer");
-      }
-      if (!Buffer.isBuffer(b)) {
-        throw new TypeError("second argument must be a Buffer");
-      }
-      if (a.length !== b.length) {
-        throw new Error("Buffer lengths must match");
-      }
-      if (a.length === 0) {
-        throw new Error("Buffers cannot be empty");
-      }
-      return Buffer.from(a.map((_, i) => a[i] ^ b[i]));
-    }
-    module.exports = {
-      startSession,
-      continueSession,
-      finalizeSession,
-      DEFAULT_MAX_SCRAM_ITERATIONS
-    };
-  }
-});
-
-// node_modules/pg/lib/type-overrides.js
-var require_type_overrides = __commonJS({
-  "node_modules/pg/lib/type-overrides.js"(exports, module) {
-    "use strict";
-    var types2 = require_pg_types();
-    function TypeOverrides2(userTypes) {
-      this._types = userTypes || types2;
-      this.text = {};
-      this.binary = {};
-    }
-    TypeOverrides2.prototype.getOverrides = function(format) {
-      switch (format) {
-        case "text":
-          return this.text;
-        case "binary":
-          return this.binary;
-        default:
-          return {};
-      }
-    };
-    TypeOverrides2.prototype.setTypeParser = function(oid, format, parseFn) {
-      if (typeof format === "function") {
-        parseFn = format;
-        format = "text";
-      }
-      this.getOverrides(format)[oid] = parseFn;
-    };
-    TypeOverrides2.prototype.getTypeParser = function(oid, format) {
-      format = format || "text";
-      return this.getOverrides(format)[oid] || this._types.getTypeParser(oid, format);
-    };
-    module.exports = TypeOverrides2;
-  }
-});
-
-// node_modules/pg-connection-string/index.js
-var require_pg_connection_string = __commonJS({
-  "node_modules/pg-connection-string/index.js"(exports, module) {
-    "use strict";
-    function parse3(str, options = {}) {
-      if (str.charAt(0) === "/") {
-        const config3 = str.split(" ");
-        return { host: config3[0], database: config3[1] };
-      }
-      const config2 = /* @__PURE__ */ Object.create(null);
-      let result;
-      let dummyHost = false;
-      if (/ |%[^a-f0-9]|%[a-f0-9][^a-f0-9]/i.test(str)) {
-        str = encodeURI(str).replace(/%25(\d\d)/g, "%$1");
-      }
-      try {
-        try {
-          result = new URL(str, "postgres://base");
-        } catch (e2) {
-          result = new URL(str.replace("@/", "@___DUMMY___/"), "postgres://base");
-          dummyHost = true;
-        }
-      } catch (err4) {
-        err4.input && (err4.input = "*****REDACTED*****");
-        throw err4;
-      }
-      for (const entry of result.searchParams.entries()) {
-        config2[entry[0]] = entry[1];
-      }
-      config2.user = config2.user || decodeURIComponent(result.username);
-      config2.password = config2.password || decodeURIComponent(result.password);
-      if (result.protocol == "socket:") {
-        config2.host = decodeURI(result.pathname);
-        config2.database = result.searchParams.get("db");
-        config2.client_encoding = result.searchParams.get("encoding");
-        return config2;
-      }
-      const hostname3 = (dummyHost ? "" : result.hostname).replace(/^\[(.+)\]$/, "$1");
-      if (!config2.host) {
-        config2.host = decodeURIComponent(hostname3);
-      } else if (hostname3 && /^%2f/i.test(hostname3)) {
-        result.pathname = hostname3 + result.pathname;
-      }
-      if (!config2.port) {
-        config2.port = result.port;
-      }
-      const pathname = result.pathname.slice(1) || null;
-      config2.database = pathname ? decodeURI(pathname) : null;
-      if (config2.ssl === "true" || config2.ssl === "1") {
-        config2.ssl = true;
-      }
-      if (config2.ssl === "0") {
-        config2.ssl = false;
-      }
-      if (config2.sslcert || config2.sslkey || config2.sslrootcert || config2.sslmode) {
-        config2.ssl = {};
-      }
-      if (config2.sslnegotiation === "direct" && config2.ssl === void 0) {
-        config2.ssl = true;
-      }
-      const fs = config2.sslcert || config2.sslkey || config2.sslrootcert ? __require("fs") : null;
-      if (config2.sslcert) {
-        config2.ssl.cert = fs.readFileSync(config2.sslcert).toString();
-      }
-      if (config2.sslkey) {
-        config2.ssl.key = fs.readFileSync(config2.sslkey).toString();
-      }
-      if (config2.sslrootcert) {
-        config2.ssl.ca = fs.readFileSync(config2.sslrootcert).toString();
-      }
-      if (options.useLibpqCompat && config2.uselibpqcompat) {
-        throw new Error("Both useLibpqCompat and uselibpqcompat are set. Please use only one of them.");
-      }
-      if (config2.uselibpqcompat === "true" || options.useLibpqCompat) {
-        switch (config2.sslmode) {
-          case "disable": {
-            config2.ssl = false;
-            break;
-          }
-          case "prefer": {
-            config2.ssl.rejectUnauthorized = false;
-            break;
-          }
-          case "require": {
-            if (config2.sslrootcert) {
-              config2.ssl.checkServerIdentity = function() {
-              };
-            } else {
-              config2.ssl.rejectUnauthorized = false;
-            }
-            break;
-          }
-          case "verify-ca": {
-            if (!config2.ssl.ca) {
-              throw new Error(
-                "SECURITY WARNING: Using sslmode=verify-ca requires specifying a CA with sslrootcert. If a public CA is used, verify-ca allows connections to a server that somebody else may have registered with the CA, making you vulnerable to Man-in-the-Middle attacks. Either specify a custom CA certificate with sslrootcert parameter or use sslmode=verify-full for proper security."
-              );
-            }
-            config2.ssl.checkServerIdentity = function() {
-            };
-            break;
-          }
-          case "verify-full": {
-            break;
-          }
-        }
-      } else {
-        switch (config2.sslmode) {
-          case "disable": {
-            config2.ssl = false;
-            break;
-          }
-          case "prefer":
-          case "require":
-          case "verify-ca":
-          case "verify-full": {
-            if (config2.sslmode !== "verify-full") {
-              deprecatedSslModeWarning(config2.sslmode);
-            }
-            break;
-          }
-          case "no-verify": {
-            config2.ssl.rejectUnauthorized = false;
-            break;
-          }
-        }
-      }
-      return config2;
-    }
-    function toConnectionOptions(sslConfig) {
-      const connectionOptions = Object.entries(sslConfig).reduce((c, [key, value]) => {
-        if (value !== void 0 && value !== null) {
-          c[key] = value;
-        }
-        return c;
-      }, /* @__PURE__ */ Object.create(null));
-      return connectionOptions;
-    }
-    function toClientConfig(config2) {
-      const poolConfig = Object.entries(config2).reduce((c, [key, value]) => {
-        if (key === "ssl") {
-          const sslConfig = value;
-          if (typeof sslConfig === "boolean") {
-            c[key] = sslConfig;
-          }
-          if (typeof sslConfig === "object") {
-            c[key] = toConnectionOptions(sslConfig);
-          }
-        } else if (value !== void 0 && value !== null) {
-          if (key === "port") {
-            if (value !== "") {
-              const v = parseInt(value, 10);
-              if (isNaN(v)) {
-                throw new Error(`Invalid ${key}: ${value}`);
-              }
-              c[key] = v;
-            }
-          } else {
-            c[key] = value;
-          }
-        }
-        return c;
-      }, /* @__PURE__ */ Object.create(null));
-      return poolConfig;
-    }
-    function parseIntoClientConfig(str) {
-      return toClientConfig(parse3(str));
-    }
-    function deprecatedSslModeWarning(sslmode) {
-      if (!deprecatedSslModeWarning.warned && typeof process !== "undefined" && process.emitWarning) {
-        deprecatedSslModeWarning.warned = true;
-        process.emitWarning(`SECURITY WARNING: The SSL modes 'prefer', 'require', and 'verify-ca' are treated as aliases for 'verify-full'.
-In the next major version (pg-connection-string v3.0.0 and pg v9.0.0), these modes will adopt standard libpq semantics, which have weaker security guarantees.
-
-To prepare for this change:
-- If you want the current behavior, explicitly use 'sslmode=verify-full'
-- If you want libpq compatibility now, use 'uselibpqcompat=true&sslmode=${sslmode}'
-
-See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode definitions.`);
-      }
-    }
-    module.exports = parse3;
-    parse3.parse = parse3;
-    parse3.toClientConfig = toClientConfig;
-    parse3.parseIntoClientConfig = parseIntoClientConfig;
-  }
-});
-
-// node_modules/pg/lib/connection-parameters.js
-var require_connection_parameters = __commonJS({
-  "node_modules/pg/lib/connection-parameters.js"(exports, module) {
-    "use strict";
-    var dns = __require("dns");
-    var defaults3 = require_defaults();
-    var parse3 = require_pg_connection_string().parse;
-    var val = function(key, config2, envVar) {
-      if (config2[key]) {
-        return config2[key];
-      }
-      if (envVar === void 0) {
-        envVar = process.env["PG" + key.toUpperCase()];
-      } else if (envVar === false) {
-      } else {
-        envVar = process.env[envVar];
-      }
-      return envVar || defaults3[key];
-    };
-    var readSSLConfigFromEnvironment = function() {
-      switch (process.env.PGSSLMODE) {
-        case "disable":
-          return false;
-        case "prefer":
-        case "require":
-        case "verify-ca":
-        case "verify-full":
-          return true;
-        case "no-verify":
-          return { rejectUnauthorized: false };
-      }
-      return defaults3.ssl;
-    };
-    var quoteParamValue = function(value) {
-      return "'" + ("" + value).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
-    };
-    var add = function(params, config2, paramName) {
-      const value = config2[paramName];
-      if (value !== void 0 && value !== null) {
-        params.push(paramName + "=" + quoteParamValue(value));
-      }
-    };
-    var ConnectionParameters = class {
-      constructor(config2) {
-        config2 = typeof config2 === "string" ? parse3(config2) : config2 || {};
-        if (config2.connectionString) {
-          config2 = Object.assign({}, config2, parse3(config2.connectionString));
-        }
-        this.user = val("user", config2);
-        this.database = val("database", config2);
-        if (this.database === void 0) {
-          this.database = this.user;
-        }
-        this.port = parseInt(val("port", config2), 10);
-        this.host = val("host", config2);
-        Object.defineProperty(this, "password", {
-          configurable: true,
-          enumerable: false,
-          writable: true,
-          value: val("password", config2)
-        });
-        this.binary = val("binary", config2);
-        this.options = val("options", config2);
-        this.ssl = typeof config2.ssl === "undefined" ? readSSLConfigFromEnvironment() : config2.ssl;
-        if (typeof this.ssl === "string") {
-          if (this.ssl === "true") {
-            this.ssl = true;
-          }
-        }
-        if (this.ssl === "no-verify") {
-          this.ssl = { rejectUnauthorized: false };
-        }
-        if (this.ssl && this.ssl.key) {
-          Object.defineProperty(this.ssl, "key", {
-            enumerable: false
-          });
-        }
-        this.sslnegotiation = val("sslnegotiation", config2, "PGSSLNEGOTIATION");
-        if (this.sslnegotiation !== void 0 && this.sslnegotiation !== "postgres" && this.sslnegotiation !== "direct") {
-          throw new Error(
-            `Invalid sslnegotiation value: "${this.sslnegotiation}". Valid values are "postgres" and "direct".`
-          );
-        }
-        if (this.sslnegotiation === "direct" && !this.ssl) {
-          throw new Error("sslnegotiation=direct requires SSL to be enabled");
-        }
-        this.client_encoding = val("client_encoding", config2);
-        this.replication = val("replication", config2);
-        this.isDomainSocket = !(this.host || "").indexOf("/");
-        this.application_name = val("application_name", config2, "PGAPPNAME");
-        this.fallback_application_name = val("fallback_application_name", config2, false);
-        this.statement_timeout = val("statement_timeout", config2, false);
-        this.lock_timeout = val("lock_timeout", config2, false);
-        this.idle_in_transaction_session_timeout = val("idle_in_transaction_session_timeout", config2, false);
-        this.query_timeout = val("query_timeout", config2, false);
-        if (config2.connectionTimeoutMillis === void 0) {
-          this.connect_timeout = process.env.PGCONNECT_TIMEOUT || 0;
-        } else {
-          this.connect_timeout = Math.floor(config2.connectionTimeoutMillis / 1e3);
-        }
-        if (config2.keepAlive === false) {
-          this.keepalives = 0;
-        } else if (config2.keepAlive === true) {
-          this.keepalives = 1;
-        }
-        if (typeof config2.keepAliveInitialDelayMillis === "number") {
-          this.keepalives_idle = Math.floor(config2.keepAliveInitialDelayMillis / 1e3);
-        }
-      }
-      getLibpqConnectionString(cb) {
-        const params = [];
-        add(params, this, "user");
-        add(params, this, "password");
-        add(params, this, "port");
-        add(params, this, "application_name");
-        add(params, this, "fallback_application_name");
-        add(params, this, "connect_timeout");
-        add(params, this, "options");
-        const ssl = typeof this.ssl === "object" ? this.ssl : this.ssl ? { sslmode: this.ssl } : {};
-        add(params, ssl, "sslmode");
-        add(params, ssl, "sslca");
-        add(params, ssl, "sslkey");
-        add(params, ssl, "sslcert");
-        add(params, ssl, "sslrootcert");
-        add(params, this, "sslnegotiation");
-        if (this.database) {
-          params.push("dbname=" + quoteParamValue(this.database));
-        }
-        if (this.replication) {
-          params.push("replication=" + quoteParamValue(this.replication));
-        }
-        if (this.host) {
-          params.push("host=" + quoteParamValue(this.host));
-        }
-        if (this.isDomainSocket) {
-          return cb(null, params.join(" "));
-        }
-        if (this.client_encoding) {
-          params.push("client_encoding=" + quoteParamValue(this.client_encoding));
-        }
-        dns.lookup(this.host, function(err4, address) {
-          if (err4) return cb(err4, null);
-          params.push("hostaddr=" + quoteParamValue(address));
-          return cb(null, params.join(" "));
-        });
-      }
-    };
-    module.exports = ConnectionParameters;
-  }
-});
-
-// node_modules/pg/lib/result.js
-var require_result = __commonJS({
-  "node_modules/pg/lib/result.js"(exports, module) {
-    "use strict";
-    var types2 = require_pg_types();
-    var matchRegexp = /^([A-Za-z]+)(?: (\d+))?(?: (\d+))?/;
-    var Result2 = class {
-      constructor(rowMode, types3) {
-        this.command = null;
-        this.rowCount = null;
-        this.oid = null;
-        this.rows = [];
-        this.fields = [];
-        this._parsers = void 0;
-        this._types = types3;
-        this.RowCtor = null;
-        this.rowAsArray = rowMode === "array";
-        if (this.rowAsArray) {
-          this.parseRow = this._parseRowAsArray;
-        }
-        this._prebuiltEmptyResultObject = null;
-      }
-      // adds a command complete message
-      addCommandComplete(msg) {
-        let match;
-        if (msg.text) {
-          match = matchRegexp.exec(msg.text);
-        } else {
-          match = matchRegexp.exec(msg.command);
-        }
-        if (match) {
-          this.command = match[1];
-          if (match[3]) {
-            this.oid = parseInt(match[2], 10);
-            this.rowCount = parseInt(match[3], 10);
-          } else if (match[2]) {
-            this.rowCount = parseInt(match[2], 10);
-          }
-        }
-      }
-      _parseRowAsArray(rowData) {
-        const row = new Array(rowData.length);
-        for (let i = 0, len = rowData.length; i < len; i++) {
-          const rawValue = rowData[i];
-          if (rawValue !== null) {
-            row[i] = this._parsers[i](rawValue);
-          } else {
-            row[i] = null;
-          }
-        }
-        return row;
-      }
-      parseRow(rowData) {
-        const row = { ...this._prebuiltEmptyResultObject };
-        for (let i = 0, len = rowData.length; i < len; i++) {
-          const rawValue = rowData[i];
-          const field = this.fields[i].name;
-          if (rawValue !== null) {
-            const v = this.fields[i].format === "binary" ? Buffer.from(rawValue) : rawValue;
-            row[field] = this._parsers[i](v);
-          } else {
-            row[field] = null;
-          }
-        }
-        return row;
-      }
-      addRow(row) {
-        this.rows.push(row);
-      }
-      addFields(fieldDescriptions) {
-        this.fields = fieldDescriptions;
-        if (this.fields.length) {
-          this._parsers = new Array(fieldDescriptions.length);
-        }
-        const row = /* @__PURE__ */ Object.create(null);
-        for (let i = 0; i < fieldDescriptions.length; i++) {
-          const desc = fieldDescriptions[i];
-          row[desc.name] = null;
-          if (this._types) {
-            this._parsers[i] = this._types.getTypeParser(desc.dataTypeID, desc.format || "text");
-          } else {
-            this._parsers[i] = types2.getTypeParser(desc.dataTypeID, desc.format || "text");
-          }
-        }
-        this._prebuiltEmptyResultObject = { ...row };
-      }
-    };
-    module.exports = Result2;
-  }
-});
-
-// node_modules/pg/lib/query.js
-var require_query = __commonJS({
-  "node_modules/pg/lib/query.js"(exports, module) {
-    "use strict";
-    var { EventEmitter: EventEmitter2 } = __require("events");
-    var Result2 = require_result();
-    var utils = require_utils();
-    var Query2 = class extends EventEmitter2 {
-      constructor(config2, values, callback) {
-        super();
-        config2 = utils.normalizeQueryConfig(config2, values, callback);
-        this.text = config2.text;
-        this.values = config2.values;
-        this.rows = config2.rows;
-        this.types = config2.types;
-        this.name = config2.name;
-        this.queryMode = config2.queryMode;
-        this.binary = config2.binary;
-        this.portal = config2.portal || "";
-        this.callback = config2.callback;
-        this._rowMode = config2.rowMode;
-        if (process.domain && config2.callback) {
-          this.callback = process.domain.bind(config2.callback);
-        }
-        this._result = new Result2(this._rowMode, this.types);
-        this._results = this._result;
-        this._canceledDueToError = false;
-      }
-      requiresPreparation() {
-        if (this.queryMode === "extended") {
-          return true;
-        }
-        if (this.name) {
-          return true;
-        }
-        if (this.rows) {
-          return true;
-        }
-        if (!this.text) {
-          return false;
-        }
-        if (!this.values) {
-          return false;
-        }
-        return this.values.length > 0;
-      }
-      _checkForMultirow() {
-        if (this._result.command) {
-          if (!Array.isArray(this._results)) {
-            this._results = [this._result];
-          }
-          this._result = new Result2(this._rowMode, this._result._types);
-          this._results.push(this._result);
-        }
-      }
-      // associates row metadata from the supplied
-      // message with this query object
-      // metadata used when parsing row results
-      handleRowDescription(msg) {
-        this._checkForMultirow();
-        this._result.addFields(msg.fields);
-        this._accumulateRows = this.callback || !this.listeners("row").length;
-      }
-      handleDataRow(msg) {
-        let row;
-        if (this._canceledDueToError) {
-          return;
-        }
-        try {
-          row = this._result.parseRow(msg.fields);
-        } catch (err4) {
-          this._canceledDueToError = err4;
-          return;
-        }
-        this.emit("row", row, this._result);
-        if (this._accumulateRows) {
-          this._result.addRow(row);
-        }
-      }
-      handleCommandComplete(msg, connection) {
-        this._checkForMultirow();
-        this._result.addCommandComplete(msg);
-        if (this.rows) {
-          connection.sync();
-        }
-      }
-      // if a named prepared statement is created with empty query text
-      // the backend will send an emptyQuery message but *not* a command complete message
-      // since we pipeline sync immediately after execute we don't need to do anything here
-      // unless we have rows specified, in which case we did not pipeline the initial sync call
-      handleEmptyQuery(connection) {
-        if (this.rows) {
-          connection.sync();
-        }
-      }
-      handleError(err4, connection) {
-        if (this._canceledDueToError) {
-          err4 = this._canceledDueToError;
-          this._canceledDueToError = false;
-        }
-        if (this.callback) {
-          return this.callback(err4);
-        }
-        this.emit("error", err4);
-      }
-      handleReadyForQuery(con) {
-        if (this._canceledDueToError) {
-          return this.handleError(this._canceledDueToError, con);
-        }
-        if (this.callback) {
-          try {
-            this.callback(null, this._results);
-          } catch (err4) {
-            process.nextTick(() => {
-              throw err4;
-            });
-          }
-        }
-        this.emit("end", this._results);
-      }
-      submit(connection) {
-        if (typeof this.text !== "string" && typeof this.name !== "string") {
-          return new Error("A query must have either text or a name. Supplying neither is unsupported.");
-        }
-        const previous = connection.parsedStatements[this.name] || connection.submittedNamedStatements[this.name];
-        if (this.text && previous && this.text !== previous) {
-          return new Error(`Prepared statements must be unique - '${this.name}' was used for a different statement`);
-        }
-        if (this.values && !Array.isArray(this.values)) {
-          return new Error("Query values must be an array");
-        }
-        if (this.requiresPreparation()) {
-          connection.stream.cork && connection.stream.cork();
-          try {
-            this.prepare(connection);
-          } finally {
-            connection.stream.uncork && connection.stream.uncork();
-          }
-        } else {
-          connection.query(this.text);
-        }
-        return null;
-      }
-      hasBeenParsed(connection) {
-        return this.name && (connection.parsedStatements[this.name] !== void 0 || connection.submittedNamedStatements[this.name] !== void 0);
-      }
-      handlePortalSuspended(connection) {
-        this._getRows(connection, this.rows);
-      }
-      _getRows(connection, rows) {
-        connection.execute({
-          portal: this.portal,
-          rows
-        });
-        if (!rows) {
-          connection.sync();
-        } else {
-          connection.flush();
-        }
-      }
-      // http://developer.postgresql.org/pgdocs/postgres/protocol-flow.html#PROTOCOL-FLOW-EXT-QUERY
-      prepare(connection) {
-        if (!this.hasBeenParsed(connection)) {
-          connection.parse({
-            text: this.text,
-            name: this.name,
-            types: this.types
-          });
-          if (this.name) {
-            connection.submittedNamedStatements[this.name] = this.text;
-          }
-        }
-        try {
-          connection.bind({
-            portal: this.portal,
-            statement: this.name,
-            values: this.values,
-            binary: this.binary,
-            valueMapper: utils.prepareValue
-          });
-        } catch (err4) {
-          connection.close({ type: "S", name: this.name });
-          connection.sync();
-          this.handleError(err4, connection);
-          return;
-        }
-        connection.describe({
-          type: "P",
-          name: this.portal || ""
-        });
-        this._getRows(connection, this.rows);
-      }
-      handleCopyInResponse(connection) {
-        connection.sendCopyFail("No source stream defined");
-      }
-      handleCopyData(msg, connection) {
-      }
-    };
-    module.exports = Query2;
-  }
-});
-
-// node_modules/pg-protocol/dist/messages.js
-var require_messages = __commonJS({
-  "node_modules/pg-protocol/dist/messages.js"(exports) {
-    "use strict";
-    Object.defineProperty(exports, "__esModule", { value: true });
-    exports.NoticeMessage = exports.DataRowMessage = exports.CommandCompleteMessage = exports.ReadyForQueryMessage = exports.NotificationResponseMessage = exports.BackendKeyDataMessage = exports.AuthenticationMD5Password = exports.ParameterStatusMessage = exports.ParameterDescriptionMessage = exports.RowDescriptionMessage = exports.Field = exports.CopyResponse = exports.CopyDataMessage = exports.DatabaseError = exports.copyDone = exports.emptyQuery = exports.replicationStart = exports.portalSuspended = exports.noData = exports.closeComplete = exports.bindComplete = exports.parseComplete = void 0;
-    exports.parseComplete = {
-      name: "parseComplete",
-      length: 5
-    };
-    exports.bindComplete = {
-      name: "bindComplete",
-      length: 5
-    };
-    exports.closeComplete = {
-      name: "closeComplete",
-      length: 5
-    };
-    exports.noData = {
-      name: "noData",
-      length: 5
-    };
-    exports.portalSuspended = {
-      name: "portalSuspended",
-      length: 5
-    };
-    exports.replicationStart = {
-      name: "replicationStart",
-      length: 4
-    };
-    exports.emptyQuery = {
-      name: "emptyQuery",
-      length: 4
-    };
-    exports.copyDone = {
-      name: "copyDone",
-      length: 4
-    };
-    var DatabaseError2 = class extends Error {
-      constructor(message3, length, name) {
-        super(message3);
-        this.length = length;
-        this.name = name;
-      }
-    };
-    exports.DatabaseError = DatabaseError2;
-    var CopyDataMessage = class {
-      constructor(length, chunk) {
-        this.length = length;
-        this.chunk = chunk;
-        this.name = "copyData";
-      }
-    };
-    exports.CopyDataMessage = CopyDataMessage;
-    var CopyResponse = class {
-      constructor(length, name, binary, columnCount) {
-        this.length = length;
-        this.name = name;
-        this.binary = binary;
-        this.columnTypes = new Array(columnCount);
-      }
-    };
-    exports.CopyResponse = CopyResponse;
-    var Field = class {
-      constructor(name, tableID, columnID, dataTypeID, dataTypeSize, dataTypeModifier, format) {
-        this.name = name;
-        this.tableID = tableID;
-        this.columnID = columnID;
-        this.dataTypeID = dataTypeID;
-        this.dataTypeSize = dataTypeSize;
-        this.dataTypeModifier = dataTypeModifier;
-        this.format = format;
-      }
-    };
-    exports.Field = Field;
-    var RowDescriptionMessage = class {
-      constructor(length, fieldCount) {
-        this.length = length;
-        this.fieldCount = fieldCount;
-        this.name = "rowDescription";
-        this.fields = new Array(this.fieldCount);
-      }
-    };
-    exports.RowDescriptionMessage = RowDescriptionMessage;
-    var ParameterDescriptionMessage = class {
-      constructor(length, parameterCount) {
-        this.length = length;
-        this.parameterCount = parameterCount;
-        this.name = "parameterDescription";
-        this.dataTypeIDs = new Array(this.parameterCount);
-      }
-    };
-    exports.ParameterDescriptionMessage = ParameterDescriptionMessage;
-    var ParameterStatusMessage = class {
-      constructor(length, parameterName, parameterValue) {
-        this.length = length;
-        this.parameterName = parameterName;
-        this.parameterValue = parameterValue;
-        this.name = "parameterStatus";
-      }
-    };
-    exports.ParameterStatusMessage = ParameterStatusMessage;
-    var AuthenticationMD5Password = class {
-      constructor(length, salt2) {
-        this.length = length;
-        this.salt = salt2;
-        this.name = "authenticationMD5Password";
-      }
-    };
-    exports.AuthenticationMD5Password = AuthenticationMD5Password;
-    var BackendKeyDataMessage = class {
-      constructor(length, processID, secretKey) {
-        this.length = length;
-        this.processID = processID;
-        this.secretKey = secretKey;
-        this.name = "backendKeyData";
-      }
-    };
-    exports.BackendKeyDataMessage = BackendKeyDataMessage;
-    var NotificationResponseMessage = class {
-      constructor(length, processId, channel, payload) {
-        this.length = length;
-        this.processId = processId;
-        this.channel = channel;
-        this.payload = payload;
-        this.name = "notification";
-      }
-    };
-    exports.NotificationResponseMessage = NotificationResponseMessage;
-    var ReadyForQueryMessage = class {
-      constructor(length, status) {
-        this.length = length;
-        this.status = status;
-        this.name = "readyForQuery";
-      }
-    };
-    exports.ReadyForQueryMessage = ReadyForQueryMessage;
-    var CommandCompleteMessage = class {
-      constructor(length, text) {
-        this.length = length;
-        this.text = text;
-        this.name = "commandComplete";
-      }
-    };
-    exports.CommandCompleteMessage = CommandCompleteMessage;
-    var DataRowMessage = class {
-      constructor(length, fields) {
-        this.length = length;
-        this.fields = fields;
-        this.name = "dataRow";
-        this.fieldCount = fields.length;
-      }
-    };
-    exports.DataRowMessage = DataRowMessage;
-    var NoticeMessage = class {
-      constructor(length, message3) {
-        this.length = length;
-        this.message = message3;
-        this.name = "notice";
-      }
-    };
-    exports.NoticeMessage = NoticeMessage;
-  }
-});
-
-// node_modules/pg-protocol/dist/buffer-writer.js
-var require_buffer_writer = __commonJS({
-  "node_modules/pg-protocol/dist/buffer-writer.js"(exports) {
-    "use strict";
-    Object.defineProperty(exports, "__esModule", { value: true });
-    exports.Writer = void 0;
-    var Writer = class {
-      constructor(size2 = 256) {
-        this.size = size2;
-        this.offset = 5;
-        this.headerPosition = 0;
-        this.buffer = Buffer.allocUnsafe(size2);
-      }
-      ensure(size2) {
-        const remaining = this.buffer.length - this.offset;
-        if (remaining < size2) {
-          const oldBuffer = this.buffer;
-          const newSize = oldBuffer.length + (oldBuffer.length >> 1) + size2;
-          this.buffer = Buffer.allocUnsafe(newSize);
-          oldBuffer.copy(this.buffer, 0, 0, this.offset);
-        }
-      }
-      addInt32(num) {
-        this.ensure(4);
-        this.buffer[this.offset++] = num >>> 24 & 255;
-        this.buffer[this.offset++] = num >>> 16 & 255;
-        this.buffer[this.offset++] = num >>> 8 & 255;
-        this.buffer[this.offset++] = num >>> 0 & 255;
-        return this;
-      }
-      addInt16(num) {
-        this.ensure(2);
-        this.buffer[this.offset++] = num >>> 8 & 255;
-        this.buffer[this.offset++] = num >>> 0 & 255;
-        return this;
-      }
-      addCString(string4) {
-        if (!string4) {
-          this.ensure(1);
-        } else {
-          const len = Buffer.byteLength(string4);
-          this.ensure(len + 1);
-          this.buffer.write(string4, this.offset, "utf-8");
-          this.offset += len;
-        }
-        this.buffer[this.offset++] = 0;
-        return this;
-      }
-      addString(string4 = "") {
-        const len = Buffer.byteLength(string4);
-        this.ensure(len);
-        this.buffer.write(string4, this.offset);
-        this.offset += len;
-        return this;
-      }
-      // Write an Int32 byte-length prefix immediately followed by the string's UTF-8
-      // bytes. Postgres' Bind wire format prefixes every parameter with its length,
-      // and doing it in one method computes Buffer.byteLength ONCE — the previous
-      // `addInt32(Buffer.byteLength(s)).addString(s)` pairing scanned the string
-      // three times (byteLength for the prefix, byteLength again inside addString,
-      // then the encode), which is costly for large text parameters.
-      addInt32PrefixedString(string4) {
-        const len = Buffer.byteLength(string4);
-        this.ensure(4 + len);
-        const buffer = this.buffer;
-        let offset = this.offset;
-        buffer[offset++] = len >>> 24 & 255;
-        buffer[offset++] = len >>> 16 & 255;
-        buffer[offset++] = len >>> 8 & 255;
-        buffer[offset++] = len >>> 0 & 255;
-        buffer.write(string4, offset, "utf-8");
-        this.offset = offset + len;
-        return this;
-      }
-      add(otherBuffer) {
-        this.ensure(otherBuffer.length);
-        otherBuffer.copy(this.buffer, this.offset);
-        this.offset += otherBuffer.length;
-        return this;
-      }
-      /**
-       * Appends an uninitialized block of {@link size} bytes to the buffer and returns its offset.
-       */
-      reserveUnsafe(size2) {
-        const offset = this.offset;
-        this.ensure(size2);
-        this.offset += size2;
-        return offset;
-      }
-      join(code) {
-        if (code) {
-          this.buffer[this.headerPosition] = code;
-          const length = this.offset - (this.headerPosition + 1);
-          this.buffer.writeInt32BE(length, this.headerPosition + 1);
-        }
-        return this.buffer.slice(code ? 0 : 5, this.offset);
-      }
-      flush(code) {
-        const result = this.join(code);
-        this.offset = 5;
-        this.headerPosition = 0;
-        this.buffer = Buffer.allocUnsafe(this.size);
-        return result;
-      }
-      clear() {
-        this.offset = 5;
-        this.headerPosition = 0;
-      }
-    };
-    exports.Writer = Writer;
-  }
-});
-
-// node_modules/pg-protocol/dist/serializer.js
-var require_serializer = __commonJS({
-  "node_modules/pg-protocol/dist/serializer.js"(exports) {
-    "use strict";
-    Object.defineProperty(exports, "__esModule", { value: true });
-    exports.serialize = void 0;
-    var buffer_writer_1 = require_buffer_writer();
-    var writer = new buffer_writer_1.Writer();
-    var startup = (opts) => {
-      writer.addInt16(3).addInt16(0);
-      for (const key of Object.keys(opts)) {
-        writer.addCString(key).addCString(opts[key]);
-      }
-      writer.addCString("client_encoding").addCString("UTF8");
-      const bodyBuffer = writer.addCString("").flush();
-      const length = bodyBuffer.length + 4;
-      return new buffer_writer_1.Writer().addInt32(length).add(bodyBuffer).flush();
-    };
-    var requestSsl = () => {
-      const response = Buffer.allocUnsafe(8);
-      response.writeInt32BE(8, 0);
-      response.writeInt32BE(80877103, 4);
-      return response;
-    };
-    var password = (password2) => {
-      return writer.addCString(password2).flush(
-        112
-        /* code.startup */
-      );
-    };
-    var sendSASLInitialResponseMessage = function(mechanism, initialResponse) {
-      writer.addCString(mechanism).addInt32PrefixedString(initialResponse);
-      return writer.flush(
-        112
-        /* code.startup */
-      );
-    };
-    var sendSCRAMClientFinalMessage = function(additionalData) {
-      return writer.addString(additionalData).flush(
-        112
-        /* code.startup */
-      );
-    };
-    var query = (text) => {
-      return writer.addCString(text).flush(
-        81
-        /* code.query */
-      );
-    };
-    var emptyArray = [];
-    var parse3 = (query2) => {
-      const name = query2.name || "";
-      if (name.length > 63) {
-        console.error("Warning! Postgres only supports 63 characters for query names.");
-        console.error("You supplied %s (%s)", name, name.length);
-        console.error("This can cause conflicts and silent errors executing queries");
-      }
-      const types2 = query2.types || emptyArray;
-      const len = types2.length;
-      const buffer = writer.addCString(name).addCString(query2.text).addInt16(len);
-      for (let i = 0; i < len; i++) {
-        buffer.addInt32(types2[i]);
-      }
-      return writer.flush(
-        80
-        /* code.parse */
-      );
-    };
-    var writeValues = function(values, valueMapper, formatsOffset) {
-      const len = values.length;
-      for (let i = 0; i < len; i++) {
-        const mappedVal = valueMapper ? valueMapper(values[i], i) : values[i];
-        let formatByte = 0;
-        if (mappedVal == null) {
-          writer.addInt32(-1);
-        } else if (mappedVal instanceof Buffer) {
-          formatByte = 1;
-          writer.addInt32(mappedVal.length);
-          writer.add(mappedVal);
-        } else {
-          writer.addInt32PrefixedString(mappedVal);
-        }
-        const buf = writer.buffer;
-        buf[formatsOffset++] = 0;
-        buf[formatsOffset++] = formatByte;
-      }
-    };
-    var bind2 = (config2 = {}) => {
-      const portal = config2.portal || "";
-      const statement = config2.statement || "";
-      const binary = config2.binary || false;
-      const values = config2.values || emptyArray;
-      const len = values.length;
-      writer.addCString(portal).addCString(statement);
-      writer.addInt16(len);
-      const formatsOffset = writer.reserveUnsafe(len * 2);
-      writer.addInt16(len);
-      try {
-        writeValues(values, config2.valueMapper, formatsOffset);
-      } catch (err4) {
-        writer.clear();
-        throw err4;
-      }
-      writer.addInt16(1);
-      writer.addInt16(
-        binary ? 1 : 0
-        /* ParamType.STRING */
-      );
-      return writer.flush(
-        66
-        /* code.bind */
-      );
-    };
-    var emptyExecute = Buffer.from([69, 0, 0, 0, 9, 0, 0, 0, 0, 0]);
-    var execute = (config2) => {
-      if (!config2 || !config2.portal && !config2.rows) {
-        return emptyExecute;
-      }
-      const portal = config2.portal || "";
-      const rows = config2.rows || 0;
-      const portalLength = Buffer.byteLength(portal);
-      const len = 4 + portalLength + 1 + 4;
-      const buff = Buffer.allocUnsafe(1 + len);
-      buff[0] = 69;
-      buff.writeInt32BE(len, 1);
-      buff.write(portal, 5, "utf-8");
-      buff[portalLength + 5] = 0;
-      buff.writeUInt32BE(rows, buff.length - 4);
-      return buff;
-    };
-    var cancel = (processID, secretKey) => {
-      const buffer = Buffer.allocUnsafe(16);
-      buffer.writeInt32BE(16, 0);
-      buffer.writeInt16BE(1234, 4);
-      buffer.writeInt16BE(5678, 6);
-      buffer.writeInt32BE(processID, 8);
-      buffer.writeInt32BE(secretKey, 12);
-      return buffer;
-    };
-    var cstringMessage = (code, string4) => {
-      const stringLen = Buffer.byteLength(string4);
-      const len = 4 + stringLen + 1;
-      const buffer = Buffer.allocUnsafe(1 + len);
-      buffer[0] = code;
-      buffer.writeInt32BE(len, 1);
-      buffer.write(string4, 5, "utf-8");
-      buffer[len] = 0;
-      return buffer;
-    };
-    var emptyDescribePortal = writer.addCString("P").flush(
-      68
-      /* code.describe */
-    );
-    var emptyDescribeStatement = writer.addCString("S").flush(
-      68
-      /* code.describe */
-    );
-    var describe3 = (msg) => {
-      return msg.name ? cstringMessage(68, `${msg.type}${msg.name || ""}`) : msg.type === "P" ? emptyDescribePortal : emptyDescribeStatement;
-    };
-    var close = (msg) => {
-      const text = `${msg.type}${msg.name || ""}`;
-      return cstringMessage(67, text);
-    };
-    var copyData = (chunk) => {
-      return writer.add(chunk).flush(
-        100
-        /* code.copyFromChunk */
-      );
-    };
-    var copyFail = (message3) => {
-      return cstringMessage(102, message3);
-    };
-    var codeOnlyBuffer = (code) => Buffer.from([code, 0, 0, 0, 4]);
-    var flushBuffer = codeOnlyBuffer(
-      72
-      /* code.flush */
-    );
-    var syncBuffer = codeOnlyBuffer(
-      83
-      /* code.sync */
-    );
-    var endBuffer = codeOnlyBuffer(
-      88
-      /* code.end */
-    );
-    var copyDoneBuffer = codeOnlyBuffer(
-      99
-      /* code.copyDone */
-    );
-    var serialize = {
-      startup,
-      password,
-      requestSsl,
-      sendSASLInitialResponseMessage,
-      sendSCRAMClientFinalMessage,
-      query,
-      parse: parse3,
-      bind: bind2,
-      execute,
-      describe: describe3,
-      close,
-      flush: () => flushBuffer,
-      sync: () => syncBuffer,
-      end: () => endBuffer,
-      copyData,
-      copyDone: () => copyDoneBuffer,
-      copyFail,
-      cancel
-    };
-    exports.serialize = serialize;
-  }
-});
-
-// node_modules/pg-protocol/dist/buffer-reader.js
-var require_buffer_reader = __commonJS({
-  "node_modules/pg-protocol/dist/buffer-reader.js"(exports) {
-    "use strict";
-    Object.defineProperty(exports, "__esModule", { value: true });
-    exports.BufferReader = void 0;
-    var BufferReader = class {
-      constructor(offset = 0) {
-        this.offset = offset;
-        this.buffer = Buffer.allocUnsafe(0);
-        this.encoding = "utf-8";
-      }
-      setBuffer(offset, buffer) {
-        this.offset = offset;
-        this.buffer = buffer;
-      }
-      int16() {
-        const result = this.buffer.readInt16BE(this.offset);
-        this.offset += 2;
-        return result;
-      }
-      byte() {
-        const result = this.buffer[this.offset];
-        this.offset++;
-        return result;
-      }
-      int32() {
-        const result = this.buffer.readInt32BE(this.offset);
-        this.offset += 4;
-        return result;
-      }
-      uint32() {
-        const result = this.buffer.readUInt32BE(this.offset);
-        this.offset += 4;
-        return result;
-      }
-      string(length) {
-        const result = this.buffer.toString(this.encoding, this.offset, this.offset + length);
-        this.offset += length;
-        return result;
-      }
-      cstring() {
-        const start = this.offset;
-        let end = start;
-        while (this.buffer[end++]) {
-        }
-        this.offset = end;
-        return this.buffer.toString(this.encoding, start, end - 1);
-      }
-      bytes(length) {
-        const result = this.buffer.slice(this.offset, this.offset + length);
-        this.offset += length;
-        return result;
-      }
-    };
-    exports.BufferReader = BufferReader;
-  }
-});
-
-// node_modules/pg-protocol/dist/parser.js
-var require_parser = __commonJS({
-  "node_modules/pg-protocol/dist/parser.js"(exports) {
-    "use strict";
-    Object.defineProperty(exports, "__esModule", { value: true });
-    exports.Parser = void 0;
-    var messages_1 = require_messages();
-    var buffer_reader_1 = require_buffer_reader();
-    var CODE_LENGTH = 1;
-    var LEN_LENGTH = 4;
-    var HEADER_LENGTH = CODE_LENGTH + LEN_LENGTH;
-    var LATEINIT_LENGTH = -1;
-    var emptyBuffer = Buffer.allocUnsafe(0);
-    var Parser = class {
-      constructor(opts) {
-        this.buffer = emptyBuffer;
-        this.bufferLength = 0;
-        this.bufferOffset = 0;
-        this.reader = new buffer_reader_1.BufferReader();
-        if ((opts === null || opts === void 0 ? void 0 : opts.mode) === "binary") {
-          throw new Error("Binary mode not supported yet");
-        }
-        this.mode = (opts === null || opts === void 0 ? void 0 : opts.mode) || "text";
-      }
-      parse(buffer, callback) {
-        this.mergeBuffer(buffer);
-        const bufferFullLength = this.bufferOffset + this.bufferLength;
-        let offset = this.bufferOffset;
-        while (offset + HEADER_LENGTH <= bufferFullLength) {
-          const code = this.buffer[offset];
-          const length = this.buffer.readUInt32BE(offset + CODE_LENGTH);
-          const fullMessageLength = CODE_LENGTH + length;
-          if (fullMessageLength + offset <= bufferFullLength) {
-            const message3 = this.handlePacket(offset + HEADER_LENGTH, code, length, this.buffer);
-            callback(message3);
-            offset += fullMessageLength;
-          } else {
-            break;
-          }
-        }
-        if (offset === bufferFullLength) {
-          this.buffer = emptyBuffer;
-          this.bufferLength = 0;
-          this.bufferOffset = 0;
-        } else {
-          this.bufferLength = bufferFullLength - offset;
-          this.bufferOffset = offset;
-        }
-      }
-      mergeBuffer(buffer) {
-        if (this.bufferLength > 0) {
-          const newLength = this.bufferLength + buffer.byteLength;
-          const newFullLength = newLength + this.bufferOffset;
-          if (newFullLength > this.buffer.byteLength) {
-            let newBuffer;
-            if (newLength <= this.buffer.byteLength && this.bufferOffset >= this.bufferLength) {
-              newBuffer = this.buffer;
-            } else {
-              let newBufferLength = this.buffer.byteLength * 2;
-              while (newLength >= newBufferLength) {
-                newBufferLength *= 2;
-              }
-              newBuffer = Buffer.allocUnsafe(newBufferLength);
-            }
-            this.buffer.copy(newBuffer, 0, this.bufferOffset, this.bufferOffset + this.bufferLength);
-            this.buffer = newBuffer;
-            this.bufferOffset = 0;
-          }
-          buffer.copy(this.buffer, this.bufferOffset + this.bufferLength);
-          this.bufferLength = newLength;
-        } else {
-          this.buffer = buffer;
-          this.bufferOffset = 0;
-          this.bufferLength = buffer.byteLength;
-        }
-      }
-      handlePacket(offset, code, length, bytes) {
-        const { reader } = this;
-        reader.setBuffer(offset, bytes);
-        let message3;
-        switch (code) {
-          case 50:
-            message3 = messages_1.bindComplete;
-            break;
-          case 49:
-            message3 = messages_1.parseComplete;
-            break;
-          case 51:
-            message3 = messages_1.closeComplete;
-            break;
-          case 110:
-            message3 = messages_1.noData;
-            break;
-          case 115:
-            message3 = messages_1.portalSuspended;
-            break;
-          case 99:
-            message3 = messages_1.copyDone;
-            break;
-          case 87:
-            message3 = messages_1.replicationStart;
-            break;
-          case 73:
-            message3 = messages_1.emptyQuery;
-            break;
-          case 68:
-            message3 = parseDataRowMessage(reader);
-            break;
-          case 67:
-            message3 = parseCommandCompleteMessage(reader);
-            break;
-          case 90:
-            message3 = parseReadyForQueryMessage(reader);
-            break;
-          case 65:
-            message3 = parseNotificationMessage(reader);
-            break;
-          case 82:
-            message3 = parseAuthenticationResponse(reader, length);
-            break;
-          case 83:
-            message3 = parseParameterStatusMessage(reader);
-            break;
-          case 75:
-            message3 = parseBackendKeyData(reader);
-            break;
-          case 69:
-            message3 = parseErrorMessage(reader, "error");
-            break;
-          case 78:
-            message3 = parseErrorMessage(reader, "notice");
-            break;
-          case 84:
-            message3 = parseRowDescriptionMessage(reader);
-            break;
-          case 116:
-            message3 = parseParameterDescriptionMessage(reader);
-            break;
-          case 71:
-            message3 = parseCopyInMessage(reader);
-            break;
-          case 72:
-            message3 = parseCopyOutMessage(reader);
-            break;
-          case 100:
-            message3 = parseCopyData(reader, length);
-            break;
-          default:
-            return new messages_1.DatabaseError("received invalid response: " + code.toString(16), length, "error");
-        }
-        reader.setBuffer(0, emptyBuffer);
-        message3.length = length;
-        return message3;
-      }
-    };
-    exports.Parser = Parser;
-    var parseReadyForQueryMessage = (reader) => {
-      const status = reader.string(1);
-      return new messages_1.ReadyForQueryMessage(LATEINIT_LENGTH, status);
-    };
-    var parseCommandCompleteMessage = (reader) => {
-      const text = reader.cstring();
-      return new messages_1.CommandCompleteMessage(LATEINIT_LENGTH, text);
-    };
-    var parseCopyData = (reader, length) => {
-      const chunk = reader.bytes(length - 4);
-      return new messages_1.CopyDataMessage(LATEINIT_LENGTH, chunk);
-    };
-    var parseCopyInMessage = (reader) => parseCopyMessage(reader, "copyInResponse");
-    var parseCopyOutMessage = (reader) => parseCopyMessage(reader, "copyOutResponse");
-    var parseCopyMessage = (reader, messageName) => {
-      const isBinary = reader.byte() !== 0;
-      const columnCount = reader.int16();
-      const message3 = new messages_1.CopyResponse(LATEINIT_LENGTH, messageName, isBinary, columnCount);
-      for (let i = 0; i < columnCount; i++) {
-        message3.columnTypes[i] = reader.int16();
-      }
-      return message3;
-    };
-    var parseNotificationMessage = (reader) => {
-      const processId = reader.int32();
-      const channel = reader.cstring();
-      const payload = reader.cstring();
-      return new messages_1.NotificationResponseMessage(LATEINIT_LENGTH, processId, channel, payload);
-    };
-    var parseRowDescriptionMessage = (reader) => {
-      const fieldCount = reader.int16();
-      const message3 = new messages_1.RowDescriptionMessage(LATEINIT_LENGTH, fieldCount);
-      for (let i = 0; i < fieldCount; i++) {
-        message3.fields[i] = parseField(reader);
-      }
-      return message3;
-    };
-    var parseField = (reader) => {
-      const name = reader.cstring();
-      const tableID = reader.uint32();
-      const columnID = reader.int16();
-      const dataTypeID = reader.uint32();
-      const dataTypeSize = reader.int16();
-      const dataTypeModifier = reader.int32();
-      const mode = reader.int16() === 0 ? "text" : "binary";
-      return new messages_1.Field(name, tableID, columnID, dataTypeID, dataTypeSize, dataTypeModifier, mode);
-    };
-    var parseParameterDescriptionMessage = (reader) => {
-      const parameterCount = reader.int16();
-      const message3 = new messages_1.ParameterDescriptionMessage(LATEINIT_LENGTH, parameterCount);
-      for (let i = 0; i < parameterCount; i++) {
-        message3.dataTypeIDs[i] = reader.uint32();
-      }
-      return message3;
-    };
-    var parseDataRowMessage = (reader) => {
-      const fieldCount = reader.int16();
-      const fields = new Array(fieldCount);
-      for (let i = 0; i < fieldCount; i++) {
-        const len = reader.int32();
-        fields[i] = len === -1 ? null : reader.string(len);
-      }
-      return new messages_1.DataRowMessage(LATEINIT_LENGTH, fields);
-    };
-    var parseParameterStatusMessage = (reader) => {
-      const name = reader.cstring();
-      const value = reader.cstring();
-      return new messages_1.ParameterStatusMessage(LATEINIT_LENGTH, name, value);
-    };
-    var parseBackendKeyData = (reader) => {
-      const processID = reader.int32();
-      const secretKey = reader.int32();
-      return new messages_1.BackendKeyDataMessage(LATEINIT_LENGTH, processID, secretKey);
-    };
-    var parseAuthenticationResponse = (reader, length) => {
-      const code = reader.int32();
-      const message3 = {
-        name: "authenticationOk",
-        length
-      };
-      switch (code) {
-        case 0:
-          break;
-        case 3:
-          if (message3.length === 8) {
-            message3.name = "authenticationCleartextPassword";
-          }
-          break;
-        case 5:
-          if (message3.length === 12) {
-            message3.name = "authenticationMD5Password";
-            const salt2 = reader.bytes(4);
-            return new messages_1.AuthenticationMD5Password(LATEINIT_LENGTH, salt2);
-          }
-          break;
-        case 10:
-          {
-            message3.name = "authenticationSASL";
-            message3.mechanisms = [];
-            let mechanism;
-            do {
-              mechanism = reader.cstring();
-              if (mechanism) {
-                message3.mechanisms.push(mechanism);
-              }
-            } while (mechanism);
-          }
-          break;
-        case 11:
-          message3.name = "authenticationSASLContinue";
-          message3.data = reader.string(length - 8);
-          break;
-        case 12:
-          message3.name = "authenticationSASLFinal";
-          message3.data = reader.string(length - 8);
-          break;
-        default:
-          throw new Error("Unknown authenticationOk message type " + code);
-      }
-      return message3;
-    };
-    var parseErrorMessage = (reader, name) => {
-      const fields = {};
-      let fieldType = reader.string(1);
-      while (fieldType !== "\0") {
-        fields[fieldType] = reader.cstring();
-        fieldType = reader.string(1);
-      }
-      const messageValue = fields.M;
-      const message3 = name === "notice" ? new messages_1.NoticeMessage(LATEINIT_LENGTH, messageValue) : new messages_1.DatabaseError(messageValue, LATEINIT_LENGTH, name);
-      message3.severity = fields.S;
-      message3.code = fields.C;
-      message3.detail = fields.D;
-      message3.hint = fields.H;
-      message3.position = fields.P;
-      message3.internalPosition = fields.p;
-      message3.internalQuery = fields.q;
-      message3.where = fields.W;
-      message3.schema = fields.s;
-      message3.table = fields.t;
-      message3.column = fields.c;
-      message3.dataType = fields.d;
-      message3.constraint = fields.n;
-      message3.file = fields.F;
-      message3.line = fields.L;
-      message3.routine = fields.R;
-      return message3;
-    };
-  }
-});
-
-// node_modules/pg-protocol/dist/index.js
-var require_dist = __commonJS({
-  "node_modules/pg-protocol/dist/index.js"(exports) {
-    "use strict";
-    Object.defineProperty(exports, "__esModule", { value: true });
-    exports.DatabaseError = exports.serialize = void 0;
-    exports.parse = parse3;
-    var messages_1 = require_messages();
-    Object.defineProperty(exports, "DatabaseError", { enumerable: true, get: function() {
-      return messages_1.DatabaseError;
-    } });
-    var serializer_1 = require_serializer();
-    Object.defineProperty(exports, "serialize", { enumerable: true, get: function() {
-      return serializer_1.serialize;
-    } });
-    var parser_1 = require_parser();
-    function parse3(stream4, callback) {
-      const parser = new parser_1.Parser();
-      stream4.on("data", (buffer) => parser.parse(buffer, callback));
-      return new Promise((resolve) => stream4.on("end", () => resolve()));
-    }
-  }
-});
-
-// node_modules/pg-cloudflare/dist/empty.js
-var require_empty = __commonJS({
-  "node_modules/pg-cloudflare/dist/empty.js"(exports) {
-    "use strict";
-    Object.defineProperty(exports, "__esModule", { value: true });
-    exports.default = {};
-  }
-});
-
-// node_modules/pg/lib/stream.js
-var require_stream = __commonJS({
-  "node_modules/pg/lib/stream.js"(exports, module) {
-    var { getStream, getSecureStream } = getStreamFuncs();
-    module.exports = {
-      /**
-       * Get a socket stream compatible with the current runtime environment.
-       * @returns {Duplex}
-       */
-      getStream,
-      /**
-       * Get a TLS secured socket, compatible with the current environment,
-       * using the socket and other settings given in `options`.
-       * @returns {Duplex}
-       */
-      getSecureStream
-    };
-    function getNodejsStreamFuncs() {
-      function getStream2(ssl) {
-        const net = __require("net");
-        return new net.Socket();
-      }
-      function getSecureStream2(options) {
-        const tls2 = __require("tls");
-        return tls2.connect(options);
-      }
-      return {
-        getStream: getStream2,
-        getSecureStream: getSecureStream2
-      };
-    }
-    function getCloudflareStreamFuncs() {
-      function getStream2(ssl) {
-        const { CloudflareSocket } = require_empty();
-        return new CloudflareSocket(ssl);
-      }
-      function getSecureStream2(options) {
-        options.socket.startTls(options);
-        return options.socket;
-      }
-      return {
-        getStream: getStream2,
-        getSecureStream: getSecureStream2
-      };
-    }
-    function isCloudflareRuntime() {
-      if (typeof navigator === "object" && navigator !== null && typeof navigator.userAgent === "string") {
-        return navigator.userAgent === "Cloudflare-Workers";
-      }
-      if (typeof Response === "function") {
-        const resp = new Response(null, { cf: { thing: true } });
-        if (typeof resp.cf === "object" && resp.cf !== null && resp.cf.thing) {
-          return true;
-        }
-      }
-      return false;
-    }
-    function getStreamFuncs() {
-      if (isCloudflareRuntime()) {
-        return getCloudflareStreamFuncs();
-      }
-      return getNodejsStreamFuncs();
-    }
-  }
-});
-
-// node_modules/pg/lib/connection.js
-var require_connection = __commonJS({
-  "node_modules/pg/lib/connection.js"(exports, module) {
-    "use strict";
-    var EventEmitter2 = __require("events").EventEmitter;
-    var { parse: parse3, serialize } = require_dist();
-    var stream4 = require_stream();
-    var { getStream } = stream4;
-    var flushBuffer = serialize.flush();
-    var syncBuffer = serialize.sync();
-    var endBuffer = serialize.end();
-    var Connection2 = class extends EventEmitter2 {
-      constructor(config2) {
-        super();
-        config2 = config2 || {};
-        this.stream = config2.stream || getStream(config2.ssl);
-        if (typeof this.stream === "function") {
-          this.stream = this.stream(config2);
-        }
-        this._keepAlive = config2.keepAlive;
-        this._keepAliveInitialDelayMillis = config2.keepAliveInitialDelayMillis;
-        this.parsedStatements = {};
-        this.submittedNamedStatements = {};
-        this.ssl = config2.ssl || false;
-        this.sslNegotiation = config2.sslNegotiation || "postgres";
-        this._ending = false;
-        this._emitMessage = false;
-        const self2 = this;
-        this.on("newListener", function(eventName) {
-          if (eventName === "message") {
-            self2._emitMessage = true;
-          }
-        });
-      }
-      connect(port, host) {
-        const self2 = this;
-        this._connecting = true;
-        this.stream.setNoDelay(true);
-        this.stream.connect(port, host);
-        this.stream.once("connect", function() {
-          if (self2._keepAlive) {
-            self2.stream.setKeepAlive(true, self2._keepAliveInitialDelayMillis);
-          }
-          self2.emit("connect");
-        });
-        const reportStreamError = function(error62) {
-          if (self2._ending && (error62.code === "ECONNRESET" || error62.code === "EPIPE")) {
-            return;
-          }
-          self2.emit("error", error62);
-        };
-        this.stream.on("error", reportStreamError);
-        this.stream.on("close", function() {
-          self2.emit("end");
-        });
-        if (!this.ssl) {
-          return this.attachListeners(this.stream);
-        }
-        if (this.sslNegotiation === "direct") {
-          return this.stream.once("connect", function() {
-            self2.upgradeToSSL(host, reportStreamError);
-          });
-        }
-        this.stream.once("data", function(buffer) {
-          const responseCode = buffer.toString("utf8");
-          switch (responseCode) {
-            case "S":
-              break;
-            case "N":
-              self2.stream.end();
-              return self2.emit("error", new Error("The server does not support SSL connections"));
-            default:
-              self2.stream.end();
-              return self2.emit("error", new Error("There was an error establishing an SSL connection"));
-          }
-          self2.upgradeToSSL(host, reportStreamError);
-        });
-      }
-      upgradeToSSL(host, reportStreamError) {
-        const self2 = this;
-        const options = {
-          socket: self2.stream,
-          // tls.connect checks the server identity against `servername`, falling
-          // back to `host` and then to 'localhost'. `servername` must stay unset
-          // for IP addresses (see below), so `host` is needed to keep certificate
-          // validation working when connecting to an IP address.
-          host
-        };
-        if (self2.ssl !== true) {
-          Object.assign(options, self2.ssl);
-          if ("key" in self2.ssl) {
-            options.key = self2.ssl.key;
-          }
-        }
-        if (self2.sslNegotiation === "direct") {
-          options.ALPNProtocols = ["postgresql"];
-        }
-        const net = __require("net");
-        if (net.isIP && net.isIP(host) === 0) {
-          options.servername = host;
-        }
-        try {
-          self2.stream = stream4.getSecureStream(options);
-        } catch (err4) {
-          return self2.emit("error", err4);
-        }
-        self2.attachListeners(self2.stream);
-        self2.stream.on("error", reportStreamError);
-        self2.emit("sslconnect");
-      }
-      attachListeners(stream5) {
-        parse3(stream5, (msg) => {
-          const eventName = msg.name === "error" ? "errorMessage" : msg.name;
-          if (this._emitMessage) {
-            this.emit("message", msg);
-          }
-          this.emit(eventName, msg);
-        });
-      }
-      requestSsl() {
-        this.stream.write(serialize.requestSsl());
-      }
-      startup(config2) {
-        this.stream.write(serialize.startup(config2));
-      }
-      cancel(processID, secretKey) {
-        this._send(serialize.cancel(processID, secretKey));
-      }
-      password(password) {
-        this._send(serialize.password(password));
-      }
-      sendSASLInitialResponseMessage(mechanism, initialResponse) {
-        this._send(serialize.sendSASLInitialResponseMessage(mechanism, initialResponse));
-      }
-      sendSCRAMClientFinalMessage(additionalData) {
-        this._send(serialize.sendSCRAMClientFinalMessage(additionalData));
-      }
-      _send(buffer) {
-        if (!this.stream.writable) {
-          return false;
-        }
-        return this.stream.write(buffer);
-      }
-      query(text) {
-        this._send(serialize.query(text));
-      }
-      // send parse message
-      parse(query) {
-        this._send(serialize.parse(query));
-      }
-      // send bind message
-      bind(config2) {
-        this._send(serialize.bind(config2));
-      }
-      // send execute message
-      execute(config2) {
-        this._send(serialize.execute(config2));
-      }
-      flush() {
-        if (this.stream.writable) {
-          this.stream.write(flushBuffer);
-        }
-      }
-      sync() {
-        this._send(syncBuffer);
-      }
-      ref() {
-        this.stream.ref();
-      }
-      unref() {
-        this.stream.unref();
-      }
-      end() {
-        this._ending = true;
-        if (!this._connecting || !this.stream.writable) {
-          this.stream.end();
-          return;
-        }
-        return this.stream.write(endBuffer, () => {
-          this.stream.end();
-        });
-      }
-      close(msg) {
-        this._send(serialize.close(msg));
-      }
-      describe(msg) {
-        this._send(serialize.describe(msg));
-      }
-      sendCopyFromChunk(chunk) {
-        this._send(serialize.copyData(chunk));
-      }
-      endCopyFrom() {
-        this._send(serialize.copyDone());
-      }
-      sendCopyFail(msg) {
-        this._send(serialize.copyFail(msg));
-      }
-    };
-    module.exports = Connection2;
-  }
-});
-
-// node_modules/split2/index.js
-var require_split2 = __commonJS({
-  "node_modules/split2/index.js"(exports, module) {
-    "use strict";
-    var { Transform } = __require("stream");
-    var { StringDecoder } = __require("string_decoder");
-    var kLast = /* @__PURE__ */ Symbol("last");
-    var kDecoder = /* @__PURE__ */ Symbol("decoder");
-    function transform2(chunk, enc, cb) {
-      let list;
-      if (this.overflow) {
-        const buf = this[kDecoder].write(chunk);
-        list = buf.split(this.matcher);
-        if (list.length === 1) return cb();
-        list.shift();
-        this.overflow = false;
-      } else {
-        this[kLast] += this[kDecoder].write(chunk);
-        list = this[kLast].split(this.matcher);
-      }
-      this[kLast] = list.pop();
-      for (let i = 0; i < list.length; i++) {
-        try {
-          push(this, this.mapper(list[i]));
-        } catch (error62) {
-          return cb(error62);
-        }
-      }
-      this.overflow = this[kLast].length > this.maxLength;
-      if (this.overflow && !this.skipOverflow) {
-        cb(new Error("maximum buffer reached"));
-        return;
-      }
-      cb();
-    }
-    function flush(cb) {
-      this[kLast] += this[kDecoder].end();
-      if (this[kLast]) {
-        try {
-          push(this, this.mapper(this[kLast]));
-        } catch (error62) {
-          return cb(error62);
-        }
-      }
-      cb();
-    }
-    function push(self2, val) {
-      if (val !== void 0) {
-        self2.push(val);
-      }
-    }
-    function noop2(incoming) {
-      return incoming;
-    }
-    function split2(matcher, mapper, options) {
-      matcher = matcher || /\r?\n/;
-      mapper = mapper || noop2;
-      options = options || {};
-      switch (arguments.length) {
-        case 1:
-          if (typeof matcher === "function") {
-            mapper = matcher;
-            matcher = /\r?\n/;
-          } else if (typeof matcher === "object" && !(matcher instanceof RegExp) && !matcher[Symbol.split]) {
-            options = matcher;
-            matcher = /\r?\n/;
-          }
-          break;
-        case 2:
-          if (typeof matcher === "function") {
-            options = mapper;
-            mapper = matcher;
-            matcher = /\r?\n/;
-          } else if (typeof mapper === "object") {
-            options = mapper;
-            mapper = noop2;
-          }
-      }
-      options = Object.assign({}, options);
-      options.autoDestroy = true;
-      options.transform = transform2;
-      options.flush = flush;
-      options.readableObjectMode = true;
-      const stream4 = new Transform(options);
-      stream4[kLast] = "";
-      stream4[kDecoder] = new StringDecoder("utf8");
-      stream4.matcher = matcher;
-      stream4.mapper = mapper;
-      stream4.maxLength = options.maxLength;
-      stream4.skipOverflow = options.skipOverflow || false;
-      stream4.overflow = false;
-      stream4._destroy = function(err4, cb) {
-        this._writableState.errorEmitted = false;
-        cb(err4);
-      };
-      return stream4;
-    }
-    module.exports = split2;
-  }
-});
-
-// node_modules/pgpass/lib/helper.js
-var require_helper = __commonJS({
-  "node_modules/pgpass/lib/helper.js"(exports, module) {
-    "use strict";
-    var path = __require("path");
-    var Stream = __require("stream").Stream;
-    var split2 = require_split2();
-    var util4 = __require("util");
-    var defaultPort = 5432;
-    var isWin = process.platform === "win32";
-    var warnStream = process.stderr;
-    var S_IRWXG = 56;
-    var S_IRWXO = 7;
-    var S_IFMT = 61440;
-    var S_IFREG = 32768;
-    function isRegFile(mode) {
-      return (mode & S_IFMT) == S_IFREG;
-    }
-    var fieldNames = ["host", "port", "database", "user", "password"];
-    var nrOfFields = fieldNames.length;
-    var passKey = fieldNames[nrOfFields - 1];
-    function warn() {
-      var isWritable = warnStream instanceof Stream && true === warnStream.writable;
-      if (isWritable) {
-        var args = Array.prototype.slice.call(arguments).concat("\n");
-        warnStream.write(util4.format.apply(util4, args));
-      }
-    }
-    Object.defineProperty(module.exports, "isWin", {
-      get: function() {
-        return isWin;
-      },
-      set: function(val) {
-        isWin = val;
-      }
-    });
-    module.exports.warnTo = function(stream4) {
-      var old = warnStream;
-      warnStream = stream4;
-      return old;
-    };
-    module.exports.getFileName = function(rawEnv) {
-      var env = rawEnv || process.env;
-      var file2 = env.PGPASSFILE || (isWin ? path.join(env.APPDATA || "./", "postgresql", "pgpass.conf") : path.join(env.HOME || "./", ".pgpass"));
-      return file2;
-    };
-    module.exports.usePgPass = function(stats2, fname) {
-      if (Object.prototype.hasOwnProperty.call(process.env, "PGPASSWORD")) {
-        return false;
-      }
-      if (isWin) {
-        return true;
-      }
-      fname = fname || "<unkn>";
-      if (!isRegFile(stats2.mode)) {
-        warn('WARNING: password file "%s" is not a plain file', fname);
-        return false;
-      }
-      if (stats2.mode & (S_IRWXG | S_IRWXO)) {
-        warn('WARNING: password file "%s" has group or world access; permissions should be u=rw (0600) or less', fname);
-        return false;
-      }
-      return true;
-    };
-    var matcher = module.exports.match = function(connInfo, entry) {
-      return fieldNames.slice(0, -1).reduce(function(prev, field, idx) {
-        if (idx == 1) {
-          if (Number(connInfo[field] || defaultPort) === Number(entry[field])) {
-            return prev && true;
-          }
-        }
-        return prev && (entry[field] === "*" || entry[field] === connInfo[field]);
-      }, true);
-    };
-    module.exports.getPassword = function(connInfo, stream4, cb) {
-      var pass;
-      var lineStream = stream4.pipe(split2());
-      function onLine(line) {
-        var entry = parseLine(line);
-        if (entry && isValidEntry(entry) && matcher(connInfo, entry)) {
-          pass = entry[passKey];
-          lineStream.end();
-        }
-      }
-      var onEnd = function() {
-        stream4.destroy();
-        cb(pass);
-      };
-      var onErr = function(err4) {
-        stream4.destroy();
-        warn("WARNING: error on reading file: %s", err4);
-        cb(void 0);
-      };
-      stream4.on("error", onErr);
-      lineStream.on("data", onLine).on("end", onEnd).on("error", onErr);
-    };
-    var parseLine = module.exports.parseLine = function(line) {
-      if (line.length < 11 || line.match(/^\s+#/)) {
-        return null;
-      }
-      var curChar = "";
-      var prevChar = "";
-      var fieldIdx = 0;
-      var startIdx = 0;
-      var endIdx = 0;
-      var obj = {};
-      var isLastField = false;
-      var addToObj = function(idx, i0, i1) {
-        var field = line.substring(i0, i1);
-        if (!Object.hasOwnProperty.call(process.env, "PGPASS_NO_DEESCAPE")) {
-          field = field.replace(/\\([:\\])/g, "$1");
-        }
-        obj[fieldNames[idx]] = field;
-      };
-      for (var i = 0; i < line.length - 1; i += 1) {
-        curChar = line.charAt(i + 1);
-        prevChar = line.charAt(i);
-        isLastField = fieldIdx == nrOfFields - 1;
-        if (isLastField) {
-          addToObj(fieldIdx, startIdx);
-          break;
-        }
-        if (i >= 0 && curChar == ":" && prevChar !== "\\") {
-          addToObj(fieldIdx, startIdx, i + 1);
-          startIdx = i + 2;
-          fieldIdx += 1;
-        }
-      }
-      obj = Object.keys(obj).length === nrOfFields ? obj : null;
-      return obj;
-    };
-    var isValidEntry = module.exports.isValidEntry = function(entry) {
-      var rules = {
-        // host
-        0: function(x) {
-          return x.length > 0;
-        },
-        // port
-        1: function(x) {
-          if (x === "*") {
-            return true;
-          }
-          x = Number(x);
-          return isFinite(x) && x > 0 && x < 9007199254740992 && Math.floor(x) === x;
-        },
-        // database
-        2: function(x) {
-          return x.length > 0;
-        },
-        // username
-        3: function(x) {
-          return x.length > 0;
-        },
-        // password
-        4: function(x) {
-          return x.length > 0;
-        }
-      };
-      for (var idx = 0; idx < fieldNames.length; idx += 1) {
-        var rule = rules[idx];
-        var value = entry[fieldNames[idx]] || "";
-        var res = rule(value);
-        if (!res) {
-          return false;
-        }
-      }
-      return true;
-    };
-  }
-});
-
-// node_modules/pgpass/lib/index.js
-var require_lib = __commonJS({
-  "node_modules/pgpass/lib/index.js"(exports, module) {
-    "use strict";
-    var path = __require("path");
-    var fs = __require("fs");
-    var helper = require_helper();
-    module.exports = function(connInfo, cb) {
-      var file2 = helper.getFileName();
-      fs.stat(file2, function(err4, stat) {
-        if (err4 || !helper.usePgPass(stat, file2)) {
-          return cb(void 0);
-        }
-        var st = fs.createReadStream(file2);
-        helper.getPassword(connInfo, st, cb);
-      });
-    };
-    module.exports.warnTo = helper.warnTo;
-  }
-});
-
-// node_modules/pg/lib/client.js
-var require_client = __commonJS({
-  "node_modules/pg/lib/client.js"(exports, module) {
-    var EventEmitter2 = __require("events").EventEmitter;
-    var utils = require_utils();
-    var nodeUtils = __require("util");
-    var sasl = require_sasl();
-    var TypeOverrides2 = require_type_overrides();
-    var ConnectionParameters = require_connection_parameters();
-    var Query2 = require_query();
-    var defaults3 = require_defaults();
-    var Connection2 = require_connection();
-    var crypto3 = require_utils2();
-    var activeQueryDeprecationNotice = nodeUtils.deprecate(
-      () => {
-      },
-      "Client.activeQuery is deprecated and will be removed in pg@9.0"
-    );
-    var queryQueueDeprecationNotice = nodeUtils.deprecate(
-      () => {
-      },
-      "Client.queryQueue is deprecated and will be removed in pg@9.0."
-    );
-    var pgPassDeprecationNotice = nodeUtils.deprecate(
-      () => {
-      },
-      "pgpass support is deprecated and will be removed in pg@9.0. You can provide an async function as the password property to the Client/Pool constructor that returns a password instead. Within this function you can call the pgpass module in your own code."
-    );
-    var byoPromiseDeprecationNotice = nodeUtils.deprecate(
-      () => {
-      },
-      "Passing a custom Promise implementation to the Client/Pool constructor is deprecated and will be removed in pg@9.0."
-    );
-    var queryQueueLengthDeprecationNotice = nodeUtils.deprecate(
-      () => {
-      },
-      "Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead."
-    );
-    function coerceNumberOrDefault(value, defaultValue) {
-      if (typeof value === "number") {
-        return Number.isFinite(value) ? value : defaultValue;
-      }
-      if (typeof value === "string" && value.trim() !== "") {
-        const n2 = Number(value);
-        return Number.isFinite(n2) ? n2 : defaultValue;
-      }
-      return defaultValue;
-    }
-    var Client2 = class extends EventEmitter2 {
-      constructor(config2) {
-        super();
-        this.connectionParameters = new ConnectionParameters(config2);
-        this.user = this.connectionParameters.user;
-        this.database = this.connectionParameters.database;
-        this.port = this.connectionParameters.port;
-        this.host = this.connectionParameters.host;
-        Object.defineProperty(this, "password", {
-          configurable: true,
-          enumerable: false,
-          writable: true,
-          value: this.connectionParameters.password
-        });
-        this.replication = this.connectionParameters.replication;
-        const c = config2 || {};
-        if (c.Promise) {
-          byoPromiseDeprecationNotice();
-        }
-        this._Promise = c.Promise || global.Promise;
-        this._types = new TypeOverrides2(c.types);
-        this._ending = false;
-        this._ended = false;
-        this._connecting = false;
-        this._connected = false;
-        this._connectionError = false;
-        this._queryable = true;
-        this._activeQuery = null;
-        this._txStatus = null;
-        this.enableChannelBinding = Boolean(c.enableChannelBinding);
-        this.scramMaxIterations = coerceNumberOrDefault(c.scramMaxIterations, sasl.DEFAULT_MAX_SCRAM_ITERATIONS);
-        this.connection = c.connection || new Connection2({
-          stream: c.stream,
-          ssl: this.connectionParameters.ssl,
-          sslNegotiation: this.connectionParameters.sslnegotiation,
-          keepAlive: c.keepAlive || false,
-          keepAliveInitialDelayMillis: c.keepAliveInitialDelayMillis || 0,
-          encoding: this.connectionParameters.client_encoding || "utf8"
-        });
-        this._queryQueue = [];
-        this._sentQueryQueue = [];
-        this.pipeline = Boolean(c.pipeline);
-        this.binary = c.binary || defaults3.binary;
-        this.processID = null;
-        this.secretKey = null;
-        this.ssl = this.connectionParameters.ssl || false;
-        this.sslNegotiation = this.connectionParameters.sslnegotiation || "postgres";
-        if (this.ssl && this.ssl.key) {
-          Object.defineProperty(this.ssl, "key", {
-            enumerable: false
-          });
-        }
-        this._connectionTimeoutMillis = c.connectionTimeoutMillis || 0;
-      }
-      get activeQuery() {
-        activeQueryDeprecationNotice();
-        return this._activeQuery;
-      }
-      set activeQuery(val) {
-        activeQueryDeprecationNotice();
-        this._activeQuery = val;
-      }
-      _getActiveQuery() {
-        return this._activeQuery;
-      }
-      _errorAllQueries(err4) {
-        const enqueueError = (query) => {
-          process.nextTick(() => {
-            query.handleError(err4, this.connection);
-          });
-        };
-        const activeQuery = this._getActiveQuery();
-        if (activeQuery) {
-          enqueueError(activeQuery);
-          this._activeQuery = null;
-        }
-        this._sentQueryQueue.forEach(enqueueError);
-        this._sentQueryQueue.length = 0;
-        this._queryQueue.forEach(enqueueError);
-        this._queryQueue.length = 0;
-      }
-      _connect(callback) {
-        const self2 = this;
-        const con = this.connection;
-        this._connectionCallback = callback;
-        if (this._connecting || this._connected) {
-          const err4 = new Error("Client has already been connected. You cannot reuse a client.");
-          process.nextTick(() => {
-            callback(err4);
-          });
-          return;
-        }
-        this._connecting = true;
-        if (this._connectionTimeoutMillis > 0) {
-          this.connectionTimeoutHandle = setTimeout(() => {
-            con._ending = true;
-            con.stream.destroy(new Error("timeout expired"));
-          }, this._connectionTimeoutMillis);
-          if (this.connectionTimeoutHandle.unref) {
-            this.connectionTimeoutHandle.unref();
-          }
-        }
-        if (this.host && this.host.indexOf("/") === 0) {
-          con.connect(this.host + "/.s.PGSQL." + this.port);
-        } else {
-          con.connect(this.port, this.host);
-        }
-        con.on("connect", function() {
-          if (self2.ssl) {
-            if (self2.sslNegotiation !== "direct") {
-              con.requestSsl();
-            }
-          } else {
-            con.startup(self2.getStartupConf());
-          }
-        });
-        con.on("sslconnect", function() {
-          con.startup(self2.getStartupConf());
-        });
-        this._attachListeners(con);
-        con.once("end", () => {
-          const error62 = this._ending ? new Error("Connection terminated") : new Error("Connection terminated unexpectedly");
-          clearTimeout(this.connectionTimeoutHandle);
-          this._errorAllQueries(error62);
-          this._ended = true;
-          if (!this._ending) {
-            if (this._connecting && !this._connectionError) {
-              if (this._connectionCallback) {
-                this._connectionCallback(error62);
-              } else {
-                this._handleErrorEvent(error62);
-              }
-            } else if (!this._connectionError) {
-              this._handleErrorEvent(error62);
-            }
-          }
-          process.nextTick(() => {
-            this.emit("end");
-          });
-        });
-      }
-      connect(callback) {
-        if (callback) {
-          this._connect(callback);
-          return;
-        }
-        return new this._Promise((resolve, reject) => {
-          this._connect((error62) => {
-            if (error62) {
-              reject(error62);
-            } else {
-              resolve(this);
-            }
-          });
-        });
-      }
-      _attachListeners(con) {
-        con.on("authenticationCleartextPassword", this._handleAuthCleartextPassword.bind(this));
-        con.on("authenticationMD5Password", this._handleAuthMD5Password.bind(this));
-        con.on("authenticationSASL", this._handleAuthSASL.bind(this));
-        con.on("authenticationSASLContinue", this._handleAuthSASLContinue.bind(this));
-        con.on("authenticationSASLFinal", this._handleAuthSASLFinal.bind(this));
-        con.on("backendKeyData", this._handleBackendKeyData.bind(this));
-        con.on("error", this._handleErrorEvent.bind(this));
-        con.on("errorMessage", this._handleErrorMessage.bind(this));
-        con.on("readyForQuery", this._handleReadyForQuery.bind(this));
-        con.on("notice", this._handleNotice.bind(this));
-        con.on("rowDescription", this._handleRowDescription.bind(this));
-        con.on("dataRow", this._handleDataRow.bind(this));
-        con.on("portalSuspended", this._handlePortalSuspended.bind(this));
-        con.on("emptyQuery", this._handleEmptyQuery.bind(this));
-        con.on("commandComplete", this._handleCommandComplete.bind(this));
-        con.on("parseComplete", this._handleParseComplete.bind(this));
-        con.on("copyInResponse", this._handleCopyInResponse.bind(this));
-        con.on("copyData", this._handleCopyData.bind(this));
-        con.on("notification", this._handleNotification.bind(this));
-      }
-      _getPassword(cb) {
-        const con = this.connection;
-        if (typeof this.password === "function") {
-          this._Promise.resolve().then(() => this.password(this.connectionParameters)).then((pass) => {
-            if (pass !== void 0) {
-              if (typeof pass !== "string") {
-                con.emit("error", new TypeError("Password must be a string"));
-                return;
-              }
-              this.connectionParameters.password = this.password = pass;
-            } else {
-              this.connectionParameters.password = this.password = null;
-            }
-            cb();
-          }).catch((err4) => {
-            con.emit("error", err4);
-          });
-        } else if (this.password !== null) {
-          cb();
-        } else {
-          try {
-            const pgPass = require_lib();
-            pgPass(this.connectionParameters, (pass) => {
-              if (void 0 !== pass) {
-                pgPassDeprecationNotice();
-                this.connectionParameters.password = this.password = pass;
-              }
-              cb();
-            });
-          } catch (e2) {
-            this.emit("error", e2);
-          }
-        }
-      }
-      _handleAuthCleartextPassword(msg) {
-        this._getPassword(() => {
-          this.connection.password(this.password);
-        });
-      }
-      _handleAuthMD5Password(msg) {
-        this._getPassword(async () => {
-          try {
-            const hashedPassword = await crypto3.postgresMd5PasswordHash(this.user, this.password, msg.salt);
-            this.connection.password(hashedPassword);
-          } catch (e2) {
-            this.emit("error", e2);
-          }
-        });
-      }
-      _handleAuthSASL(msg) {
-        this._getPassword(() => {
-          try {
-            this.saslSession = sasl.startSession(
-              msg.mechanisms,
-              this.enableChannelBinding && this.connection.stream,
-              this.scramMaxIterations
-            );
-            this.connection.sendSASLInitialResponseMessage(this.saslSession.mechanism, this.saslSession.response);
-          } catch (err4) {
-            this.connection.emit("error", err4);
-          }
-        });
-      }
-      async _handleAuthSASLContinue(msg) {
-        try {
-          await sasl.continueSession(
-            this.saslSession,
-            this.password,
-            msg.data,
-            this.enableChannelBinding && this.connection.stream
-          );
-          this.connection.sendSCRAMClientFinalMessage(this.saslSession.response);
-        } catch (err4) {
-          this.connection.emit("error", err4);
-        }
-      }
-      _handleAuthSASLFinal(msg) {
-        try {
-          sasl.finalizeSession(this.saslSession, msg.data);
-          this.saslSession = null;
-        } catch (err4) {
-          this.connection.emit("error", err4);
-        }
-      }
-      _handleBackendKeyData(msg) {
-        this.processID = msg.processID;
-        this.secretKey = msg.secretKey;
-      }
-      _handleReadyForQuery(msg) {
-        if (this._connecting) {
-          this._connecting = false;
-          this._connected = true;
-          clearTimeout(this.connectionTimeoutHandle);
-          if (this._connectionCallback) {
-            this._connectionCallback(null, this);
-            this._connectionCallback = null;
-          }
-          this.emit("connect");
-        }
-        const activeQuery = this._getActiveQuery();
-        this._activeQuery = null;
-        this._txStatus = msg?.status ?? null;
-        this.readyForQuery = true;
-        if (activeQuery) {
-          activeQuery.handleReadyForQuery(this.connection);
-        }
-        this._pulseQueryQueue();
-      }
-      // if we receive an error event or error message
-      // during the connection process we handle it here
-      _handleErrorWhileConnecting(err4) {
-        if (this._connectionError) {
-          return;
-        }
-        this._connectionError = true;
-        clearTimeout(this.connectionTimeoutHandle);
-        if (this._connectionCallback) {
-          return this._connectionCallback(err4);
-        }
-        this.emit("error", err4);
-      }
-      // if we're connected and we receive an error event from the connection
-      // this means the socket is dead - do a hard abort of all queries and emit
-      // the socket error on the client as well
-      _handleErrorEvent(err4) {
-        if (this._connecting) {
-          return this._handleErrorWhileConnecting(err4);
-        }
-        this._queryable = false;
-        this._errorAllQueries(err4);
-        this.emit("error", err4);
-      }
-      // handle error messages from the postgres backend
-      _handleErrorMessage(msg) {
-        if (this._connecting) {
-          return this._handleErrorWhileConnecting(msg);
-        }
-        const activeQuery = this._getActiveQuery();
-        if (!activeQuery) {
-          this._handleErrorEvent(msg);
-          return;
-        }
-        this._activeQuery = null;
-        if (activeQuery.name) {
-          delete this.connection.submittedNamedStatements[activeQuery.name];
-        }
-        activeQuery.handleError(msg, this.connection);
-      }
-      _handleRowDescription(msg) {
-        const activeQuery = this._getActiveQuery();
-        if (activeQuery == null) {
-          const error62 = new Error("Received unexpected rowDescription message from backend.");
-          this._handleErrorEvent(error62);
-          return;
-        }
-        activeQuery.handleRowDescription(msg);
-      }
-      _handleDataRow(msg) {
-        const activeQuery = this._getActiveQuery();
-        if (activeQuery == null) {
-          const error62 = new Error("Received unexpected dataRow message from backend.");
-          this._handleErrorEvent(error62);
-          return;
-        }
-        activeQuery.handleDataRow(msg);
-      }
-      _handlePortalSuspended(msg) {
-        const activeQuery = this._getActiveQuery();
-        if (activeQuery == null) {
-          const error62 = new Error("Received unexpected portalSuspended message from backend.");
-          this._handleErrorEvent(error62);
-          return;
-        }
-        activeQuery.handlePortalSuspended(this.connection);
-      }
-      _handleEmptyQuery(msg) {
-        const activeQuery = this._getActiveQuery();
-        if (activeQuery == null) {
-          const error62 = new Error("Received unexpected emptyQuery message from backend.");
-          this._handleErrorEvent(error62);
-          return;
-        }
-        activeQuery.handleEmptyQuery(this.connection);
-      }
-      _handleCommandComplete(msg) {
-        const activeQuery = this._getActiveQuery();
-        if (activeQuery == null) {
-          const error62 = new Error("Received unexpected commandComplete message from backend.");
-          this._handleErrorEvent(error62);
-          return;
-        }
-        activeQuery.handleCommandComplete(msg, this.connection);
-      }
-      _handleParseComplete() {
-        const activeQuery = this._getActiveQuery();
-        if (activeQuery == null) {
-          const error62 = new Error("Received unexpected parseComplete message from backend.");
-          this._handleErrorEvent(error62);
-          return;
-        }
-        if (activeQuery.name) {
-          this.connection.parsedStatements[activeQuery.name] = activeQuery.text;
-          delete this.connection.submittedNamedStatements[activeQuery.name];
-        }
-      }
-      _handleCopyInResponse(msg) {
-        const activeQuery = this._getActiveQuery();
-        if (activeQuery == null) {
-          const error62 = new Error("Received unexpected copyInResponse message from backend.");
-          this._handleErrorEvent(error62);
-          return;
-        }
-        activeQuery.handleCopyInResponse(this.connection);
-      }
-      _handleCopyData(msg) {
-        const activeQuery = this._getActiveQuery();
-        if (activeQuery == null) {
-          const error62 = new Error("Received unexpected copyData message from backend.");
-          this._handleErrorEvent(error62);
-          return;
-        }
-        activeQuery.handleCopyData(msg, this.connection);
-      }
-      _handleNotification(msg) {
-        this.emit("notification", msg);
-      }
-      _handleNotice(msg) {
-        this.emit("notice", msg);
-      }
-      getStartupConf() {
-        const params = this.connectionParameters;
-        const data = {
-          user: params.user,
-          database: params.database
-        };
-        const appName = params.application_name || params.fallback_application_name;
-        if (appName) {
-          data.application_name = appName;
-        }
-        if (params.replication) {
-          data.replication = "" + params.replication;
-        }
-        if (params.statement_timeout) {
-          data.statement_timeout = String(parseInt(params.statement_timeout, 10));
-        }
-        if (params.lock_timeout) {
-          data.lock_timeout = String(parseInt(params.lock_timeout, 10));
-        }
-        if (params.idle_in_transaction_session_timeout) {
-          data.idle_in_transaction_session_timeout = String(parseInt(params.idle_in_transaction_session_timeout, 10));
-        }
-        if (params.options) {
-          data.options = params.options;
-        }
-        return data;
-      }
-      cancel(client, query) {
-        if (client.activeQuery === query) {
-          const con = this.connection;
-          if (this.host && this.host.indexOf("/") === 0) {
-            con.connect(this.host + "/.s.PGSQL." + this.port);
-          } else {
-            con.connect(this.port, this.host);
-          }
-          con.on("connect", function() {
-            con.cancel(client.processID, client.secretKey);
-          });
-        } else if (client._queryQueue.indexOf(query) !== -1) {
-          client._queryQueue.splice(client._queryQueue.indexOf(query), 1);
-        } else if (client._sentQueryQueue.indexOf(query) !== -1) {
-          query.callback = () => {
-          };
-        }
-      }
-      setTypeParser(oid, format, parseFn) {
-        return this._types.setTypeParser(oid, format, parseFn);
-      }
-      getTypeParser(oid, format) {
-        return this._types.getTypeParser(oid, format);
-      }
-      // escapeIdentifier and escapeLiteral moved to utility functions & exported
-      // on PG
-      // re-exported here for backwards compatibility
-      escapeIdentifier(str) {
-        return utils.escapeIdentifier(str);
-      }
-      escapeLiteral(str) {
-        return utils.escapeLiteral(str);
-      }
-      _pulseQueryQueue() {
-        if (this.pipeline) {
-          this._pulsePipelinedQueryQueue();
-          return;
-        }
-        if (this.readyForQuery === true) {
-          this._activeQuery = this._queryQueue.shift();
-          const activeQuery = this._getActiveQuery();
-          if (activeQuery) {
-            this.readyForQuery = false;
-            this.hasExecuted = true;
-            const queryError = activeQuery.submit(this.connection);
-            if (queryError) {
-              process.nextTick(() => {
-                activeQuery.handleError(queryError, this.connection);
-                this.readyForQuery = true;
-                this._pulseQueryQueue();
-              });
-            }
-          } else if (this.hasExecuted) {
-            this._activeQuery = null;
-            this.emit("drain");
-          }
-        }
-      }
-      _pulsePipelinedQueryQueue() {
-        if (!this._connected || !this._queryable) {
-          return;
-        }
-        while (this._queryQueue.length > 0) {
-          const query = this._queryQueue.shift();
-          this.hasExecuted = true;
-          const queryError = query.submit(this.connection);
-          if (queryError) {
-            process.nextTick(() => {
-              query.handleError(queryError, this.connection);
-            });
-            continue;
-          }
-          this._sentQueryQueue.push(query);
-        }
-        if (this.readyForQuery && !this._activeQuery && this._sentQueryQueue.length > 0) {
-          this._activeQuery = this._sentQueryQueue.shift();
-          this.readyForQuery = false;
-        }
-        if (!this._activeQuery && this._sentQueryQueue.length === 0 && this._queryQueue.length === 0 && this.hasExecuted) {
-          this.emit("drain");
-        }
-      }
-      query(config2, values, callback) {
-        let query;
-        let result;
-        if (config2 == null) {
-          throw new TypeError("Client was passed a null or undefined query");
-        }
-        if (typeof config2.submit === "function") {
-          result = query = config2;
-          if (!query.callback) {
-            if (typeof values === "function") {
-              query.callback = values;
-            } else if (callback) {
-              query.callback = callback;
-            }
-          }
-        } else {
-          query = new Query2(config2, values, callback);
-          if (!query.callback) {
-            result = new this._Promise((resolve, reject) => {
-              query.callback = (err4, res) => err4 ? reject(err4) : resolve(res);
-            }).catch((err4) => {
-              Error.captureStackTrace(err4);
-              throw err4;
-            });
-          } else if (typeof query.callback !== "function") {
-            throw new TypeError("callback is not a function");
-          }
-        }
-        const readTimeout = config2.query_timeout || this.connectionParameters.query_timeout;
-        if (readTimeout) {
-          const queryCallback = query.callback || (() => {
-          });
-          const readTimeoutTimer = setTimeout(() => {
-            const error62 = new Error("Query read timeout");
-            process.nextTick(() => {
-              query.handleError(error62, this.connection);
-            });
-            queryCallback(error62);
-            query.callback = () => {
-            };
-            const index = this._queryQueue.indexOf(query);
-            if (index > -1) {
-              this._queryQueue.splice(index, 1);
-            } else if (this.pipeline) {
-              this.connection.stream.destroy();
-              return;
-            }
-            this._pulseQueryQueue();
-          }, readTimeout);
-          query.callback = (err4, res) => {
-            clearTimeout(readTimeoutTimer);
-            queryCallback(err4, res);
-          };
-        }
-        if (this.binary && !query.binary) {
-          query.binary = true;
-        }
-        if (query._result && !query._result._types) {
-          query._result._types = this._types;
-        }
-        if (this.pipeline) {
-          const portalQuery = typeof config2.submit === "function" && !(query instanceof Query2) ? "Custom query classes such as pg-cursor and pg-query-stream are" : query.rows ? "The `rows` option is" : null;
-          if (portalQuery) {
-            process.nextTick(() => {
-              query.handleError(new Error(`${portalQuery} not supported in pipeline mode`), this.connection);
-            });
-            return result;
-          }
-        }
-        if (!this._queryable) {
-          process.nextTick(() => {
-            query.handleError(new Error("Client has encountered a connection error and is not queryable"), this.connection);
-          });
-          return result;
-        }
-        if (this._ending) {
-          process.nextTick(() => {
-            query.handleError(new Error("Client was closed and is not queryable"), this.connection);
-          });
-          return result;
-        }
-        if (this._queryQueue.length > 0 && !this.pipeline) {
-          queryQueueLengthDeprecationNotice();
-        }
-        this._queryQueue.push(query);
-        this._pulseQueryQueue();
-        return result;
-      }
-      ref() {
-        this.connection.ref();
-      }
-      unref() {
-        this.connection.unref();
-      }
-      getTransactionStatus() {
-        return this._txStatus;
-      }
-      end(cb) {
-        this._ending = true;
-        if (!this.connection._connecting || this._ended) {
-          if (cb) {
-            cb();
-            return;
-          } else {
-            return this._Promise.resolve();
-          }
-        }
-        if (!this._queryable) {
-          this.connection.stream.destroy();
-        } else if (this.pipeline && (this._getActiveQuery() || this._sentQueryQueue.length > 0 || this._queryQueue.length > 0)) {
-          this.once("drain", () => this.connection.end());
-        } else if (this._getActiveQuery()) {
-          this.connection.stream.destroy();
-        } else {
-          this.connection.end();
-        }
-        if (cb) {
-          this.connection.once("end", cb);
-        } else {
-          return new this._Promise((resolve) => {
-            this.connection.once("end", resolve);
-          });
-        }
-      }
-      get queryQueue() {
-        queryQueueDeprecationNotice();
-        return this._queryQueue;
-      }
-    };
-    Client2.Query = Query2;
-    module.exports = Client2;
-  }
-});
-
-// node_modules/pg-pool/index.js
-var require_pg_pool = __commonJS({
-  "node_modules/pg-pool/index.js"(exports, module) {
-    "use strict";
-    var EventEmitter2 = __require("events").EventEmitter;
-    var NOOP = function() {
-    };
-    var removeWhere = (list, predicate) => {
-      const i = list.findIndex(predicate);
-      return i === -1 ? void 0 : list.splice(i, 1)[0];
-    };
-    var IdleItem = class {
-      constructor(client, idleListener, timeoutId) {
-        this.client = client;
-        this.idleListener = idleListener;
-        this.timeoutId = timeoutId;
-      }
-    };
-    var PendingItem = class {
-      constructor(callback) {
-        this.callback = callback;
-      }
-    };
-    function throwOnDoubleRelease() {
-      throw new Error("Release called on client which has already been released to the pool.");
-    }
-    function promisify(Promise2, callback) {
-      if (callback) {
-        return { callback, result: void 0 };
-      }
-      let rej;
-      let res;
-      const cb = function(err4, client) {
-        err4 ? rej(err4) : res(client);
-      };
-      const result = new Promise2(function(resolve, reject) {
-        res = resolve;
-        rej = reject;
-      }).catch((err4) => {
-        Error.captureStackTrace(err4);
-        throw err4;
-      });
-      return { callback: cb, result };
-    }
-    function makeIdleListener(pool, client) {
-      return function idleListener(err4) {
-        err4.client = client;
-        client.removeListener("error", idleListener);
-        client.on("error", () => {
-          pool.log("additional client error after disconnection due to error", err4);
-        });
-        pool._remove(client);
-        pool.emit("error", err4, client);
-      };
-    }
-    var Pool2 = class extends EventEmitter2 {
-      constructor(options, Client2) {
-        super();
-        this.options = Object.assign({}, options);
-        if (options != null && "password" in options) {
-          Object.defineProperty(this.options, "password", {
-            configurable: true,
-            enumerable: false,
-            writable: true,
-            value: options.password
-          });
-        }
-        if (options != null && options.ssl && options.ssl.key) {
-          Object.defineProperty(this.options.ssl, "key", {
-            enumerable: false
-          });
-        }
-        this.options.max = this.options.max || this.options.poolSize || 10;
-        this.options.min = this.options.min || 0;
-        this.options.maxUses = this.options.maxUses || Infinity;
-        this.options.allowExitOnIdle = this.options.allowExitOnIdle || false;
-        this.options.maxLifetimeSeconds = this.options.maxLifetimeSeconds || 0;
-        this.log = this.options.log || function() {
-        };
-        this.Client = this.options.Client || Client2 || require_lib2().Client;
-        this.Promise = this.options.Promise || global.Promise;
-        if (typeof this.options.idleTimeoutMillis === "undefined") {
-          this.options.idleTimeoutMillis = 1e4;
-        }
-        this._clients = [];
-        this._idle = [];
-        this._expired = /* @__PURE__ */ new WeakSet();
-        this._pendingQueue = [];
-        this._endCallback = void 0;
-        this.ending = false;
-        this.ended = false;
-      }
-      _promiseTry(f) {
-        const Promise2 = this.Promise;
-        if (typeof Promise2.try === "function") {
-          return Promise2.try(f);
-        }
-        return new Promise2((resolve) => resolve(f()));
-      }
-      _isFull() {
-        return this._clients.length >= this.options.max;
-      }
-      _isAboveMin() {
-        return this._clients.length > this.options.min;
-      }
-      _pulseQueue() {
-        this.log("pulse queue");
-        if (this.ended) {
-          this.log("pulse queue ended");
-          return;
-        }
-        if (this.ending) {
-          this.log("pulse queue on ending");
-          if (this._idle.length) {
-            this._idle.slice().map((item2) => {
-              this._remove(item2.client);
-            });
-          }
-          if (!this._clients.length) {
-            this.ended = true;
-            this._endCallback();
-          }
-          return;
-        }
-        if (!this._pendingQueue.length) {
-          this.log("no queued requests");
-          return;
-        }
-        if (!this._idle.length && this._isFull()) {
-          return;
-        }
-        const pendingItem = this._pendingQueue.shift();
-        if (this._idle.length) {
-          const idleItem = this._idle.pop();
-          clearTimeout(idleItem.timeoutId);
-          const client = idleItem.client;
-          client.ref && client.ref();
-          const idleListener = idleItem.idleListener;
-          return this._acquireClient(client, pendingItem, idleListener, false);
-        }
-        if (!this._isFull()) {
-          return this.newClient(pendingItem);
-        }
-        throw new Error("unexpected condition");
-      }
-      _remove(client, callback) {
-        const removed = removeWhere(this._idle, (item2) => item2.client === client);
-        if (removed !== void 0) {
-          clearTimeout(removed.timeoutId);
-        }
-        this._clients = this._clients.filter((c) => c !== client);
-        const context = this;
-        client.end(() => {
-          context.emit("remove", client);
-          if (typeof callback === "function") {
-            callback();
-          }
-        });
-      }
-      connect(cb) {
-        if (this.ending) {
-          const err4 = new Error("Cannot use a pool after calling end on the pool");
-          return cb ? cb(err4) : this.Promise.reject(err4);
-        }
-        const response = promisify(this.Promise, cb);
-        const result = response.result;
-        if (this._isFull() || this._idle.length) {
-          if (this._idle.length) {
-            process.nextTick(() => this._pulseQueue());
-          }
-          if (!this.options.connectionTimeoutMillis) {
-            this._pendingQueue.push(new PendingItem(response.callback));
-            return result;
-          }
-          const queueCallback = (err4, res, done) => {
-            clearTimeout(tid);
-            response.callback(err4, res, done);
-          };
-          const pendingItem = new PendingItem(queueCallback);
-          const tid = setTimeout(() => {
-            removeWhere(this._pendingQueue, (i) => i.callback === queueCallback);
-            pendingItem.timedOut = true;
-            response.callback(new Error("timeout exceeded when trying to connect"));
-          }, this.options.connectionTimeoutMillis);
-          if (tid.unref) {
-            tid.unref();
-          }
-          this._pendingQueue.push(pendingItem);
-          return result;
-        }
-        this.newClient(new PendingItem(response.callback));
-        return result;
-      }
-      newClient(pendingItem) {
-        const client = new this.Client(this.options);
-        this._clients.push(client);
-        const idleListener = makeIdleListener(this, client);
-        this.log("checking client timeout");
-        let tid;
-        let timeoutHit = false;
-        if (this.options.connectionTimeoutMillis) {
-          tid = setTimeout(() => {
-            if (client.connection) {
-              this.log("ending client due to timeout");
-              timeoutHit = true;
-              client.connection.stream.destroy();
-            } else if (!client.isConnected()) {
-              this.log("ending client due to timeout");
-              timeoutHit = true;
-              client.end();
-            }
-          }, this.options.connectionTimeoutMillis);
-        }
-        this.log("connecting new client");
-        client.connect((err4) => {
-          if (tid) {
-            clearTimeout(tid);
-          }
-          client.on("error", idleListener);
-          if (err4) {
-            this.log("client failed to connect", err4);
-            this._clients = this._clients.filter((c) => c !== client);
-            if (timeoutHit) {
-              err4 = new Error("Connection terminated due to connection timeout", { cause: err4 });
-            }
-            this._pulseQueue();
-            if (!pendingItem.timedOut) {
-              pendingItem.callback(err4, void 0, NOOP);
-            }
-          } else {
-            this.log("new client connected");
-            if (this.options.onConnect) {
-              this._promiseTry(() => this.options.onConnect(client)).then(
-                () => {
-                  this._afterConnect(client, pendingItem, idleListener);
-                },
-                (hookErr) => {
-                  this._clients = this._clients.filter((c) => c !== client);
-                  client.end(() => {
-                    this._pulseQueue();
-                    if (!pendingItem.timedOut) {
-                      pendingItem.callback(hookErr, void 0, NOOP);
-                    }
-                  });
-                }
-              );
-              return;
-            }
-            return this._afterConnect(client, pendingItem, idleListener);
-          }
-        });
-      }
-      _afterConnect(client, pendingItem, idleListener) {
-        if (this.options.maxLifetimeSeconds !== 0) {
-          const maxLifetimeTimeout = setTimeout(() => {
-            this.log("ending client due to expired lifetime");
-            this._expired.add(client);
-            const idleIndex = this._idle.findIndex((idleItem) => idleItem.client === client);
-            if (idleIndex !== -1) {
-              this._acquireClient(
-                client,
-                new PendingItem((err4, client2, clientRelease) => clientRelease()),
-                idleListener,
-                false
-              );
-            }
-          }, this.options.maxLifetimeSeconds * 1e3);
-          maxLifetimeTimeout.unref();
-          client.once("end", () => clearTimeout(maxLifetimeTimeout));
-        }
-        return this._acquireClient(client, pendingItem, idleListener, true);
-      }
-      // acquire a client for a pending work item
-      _acquireClient(client, pendingItem, idleListener, isNew) {
-        if (isNew) {
-          this.emit("connect", client);
-        }
-        this.emit("acquire", client);
-        client.release = this._releaseOnce(client, idleListener);
-        client.removeListener("error", idleListener);
-        if (!pendingItem.timedOut) {
-          if (isNew && this.options.verify) {
-            this.options.verify(client, (err4) => {
-              if (err4) {
-                client.release(err4);
-                return pendingItem.callback(err4, void 0, NOOP);
-              }
-              pendingItem.callback(void 0, client, client.release);
-            });
-          } else {
-            pendingItem.callback(void 0, client, client.release);
-          }
-        } else {
-          if (isNew && this.options.verify) {
-            this.options.verify(client, client.release);
-          } else {
-            client.release();
-          }
-        }
-      }
-      // returns a function that wraps _release and throws if called more than once
-      _releaseOnce(client, idleListener) {
-        let released = false;
-        return (err4) => {
-          if (released) {
-            throwOnDoubleRelease();
-          }
-          released = true;
-          this._release(client, idleListener, err4);
-        };
-      }
-      // release a client back to the poll, include an error
-      // to remove it from the pool
-      _release(client, idleListener, err4) {
-        client.on("error", idleListener);
-        client._poolUseCount = (client._poolUseCount || 0) + 1;
-        this.emit("release", err4, client);
-        if (err4 || this.ending || !client._queryable || client._ending || client._poolUseCount >= this.options.maxUses) {
-          if (client._poolUseCount >= this.options.maxUses) {
-            this.log("remove expended client");
-          }
-          return this._remove(client, this._pulseQueue.bind(this));
-        }
-        const isExpired = this._expired.has(client);
-        if (isExpired) {
-          this.log("remove expired client");
-          this._expired.delete(client);
-          return this._remove(client, this._pulseQueue.bind(this));
-        }
-        let tid;
-        if (this.options.idleTimeoutMillis && this._isAboveMin()) {
-          tid = setTimeout(() => {
-            if (this._isAboveMin()) {
-              this.log("remove idle client");
-              this._remove(client, this._pulseQueue.bind(this));
-            }
-          }, this.options.idleTimeoutMillis);
-          if (this.options.allowExitOnIdle) {
-            tid.unref();
-          }
-        }
-        if (this.options.allowExitOnIdle) {
-          client.unref();
-        }
-        this._idle.push(new IdleItem(client, idleListener, tid));
-        this._pulseQueue();
-      }
-      query(text, values, cb) {
-        if (typeof text === "function") {
-          const response2 = promisify(this.Promise, text);
-          setImmediate(function() {
-            return response2.callback(new Error("Passing a function as the first parameter to pool.query is not supported"));
-          });
-          return response2.result;
-        }
-        if (typeof values === "function") {
-          cb = values;
-          values = void 0;
-        }
-        const response = promisify(this.Promise, cb);
-        cb = response.callback;
-        this.connect((err4, client) => {
-          if (err4) {
-            return cb(err4);
-          }
-          let clientReleased = false;
-          const onError = (err5) => {
-            if (clientReleased) {
-              return;
-            }
-            clientReleased = true;
-            client.release(err5);
-            cb(err5);
-          };
-          client.once("error", onError);
-          this.log("dispatching query");
-          try {
-            client.query(text, values, (err5, res) => {
-              this.log("query dispatched");
-              client.removeListener("error", onError);
-              if (clientReleased) {
-                return;
-              }
-              clientReleased = true;
-              client.release(err5);
-              if (err5) {
-                return cb(err5);
-              }
-              return cb(void 0, res);
-            });
-          } catch (err5) {
-            client.release(err5);
-            return cb(err5);
-          }
-        });
-        return response.result;
-      }
-      end(cb) {
-        this.log("ending");
-        if (this.ending) {
-          const err4 = new Error("Called end on pool more than once");
-          return cb ? cb(err4) : this.Promise.reject(err4);
-        }
-        this.ending = true;
-        const promised = promisify(this.Promise, cb);
-        this._endCallback = promised.callback;
-        this._pulseQueue();
-        return promised.result;
-      }
-      get waitingCount() {
-        return this._pendingQueue.length;
-      }
-      get idleCount() {
-        return this._idle.length;
-      }
-      get expiredCount() {
-        return this._clients.reduce((acc, client) => acc + (this._expired.has(client) ? 1 : 0), 0);
-      }
-      get totalCount() {
-        return this._clients.length;
-      }
-    };
-    module.exports = Pool2;
-  }
-});
-
-// node_modules/pg/lib/native/query.js
-var require_query2 = __commonJS({
-  "node_modules/pg/lib/native/query.js"(exports, module) {
-    "use strict";
-    var EventEmitter2 = __require("events").EventEmitter;
-    var util4 = __require("util");
-    var utils = require_utils();
-    var NativeQuery = module.exports = function(config2, values, callback) {
-      EventEmitter2.call(this);
-      config2 = utils.normalizeQueryConfig(config2, values, callback);
-      this.text = config2.text;
-      this.values = config2.values;
-      this.name = config2.name;
-      this.queryMode = config2.queryMode;
-      this.callback = config2.callback;
-      this.state = "new";
-      this._arrayMode = config2.rowMode === "array";
-      this._emitRowEvents = false;
-      this.on(
-        "newListener",
-        function(event) {
-          if (event === "row") this._emitRowEvents = true;
-        }.bind(this)
-      );
-    };
-    util4.inherits(NativeQuery, EventEmitter2);
-    var errorFieldMap = {
-      sqlState: "code",
-      statementPosition: "position",
-      messagePrimary: "message",
-      messageDetail: "detail",
-      messageHint: "hint",
-      context: "where",
-      schemaName: "schema",
-      tableName: "table",
-      columnName: "column",
-      dataTypeName: "dataType",
-      constraintName: "constraint",
-      sourceFile: "file",
-      sourceLine: "line",
-      sourceFunction: "routine"
-    };
-    NativeQuery.prototype.handleError = function(err4) {
-      const fields = this.native && this.native.pq.resultErrorFields();
-      if (fields) {
-        for (const key in fields) {
-          const normalizedFieldName = errorFieldMap[key] || key;
-          err4[normalizedFieldName] = fields[key];
-        }
-      }
-      if (this.callback) {
-        this.callback(err4);
-      } else {
-        this.emit("error", err4);
-      }
-      this.state = "error";
-    };
-    NativeQuery.prototype.then = function(onSuccess, onFailure) {
-      return this._getPromise().then(onSuccess, onFailure);
-    };
-    NativeQuery.prototype.catch = function(callback) {
-      return this._getPromise().catch(callback);
-    };
-    NativeQuery.prototype._getPromise = function() {
-      if (this._promise) return this._promise;
-      this._promise = new Promise(
-        function(resolve, reject) {
-          this._once("end", resolve);
-          this._once("error", reject);
-        }.bind(this)
-      );
-      return this._promise;
-    };
-    NativeQuery.prototype.submit = function(client) {
-      this.state = "running";
-      const self2 = this;
-      this.native = client.native;
-      client.native.arrayMode = this._arrayMode;
-      let after = function(err4, rows, results) {
-        client.native.arrayMode = false;
-        setImmediate(function() {
-          self2.emit("_done");
-        });
-        if (err4) {
-          return self2.handleError(err4);
-        }
-        if (self2._emitRowEvents) {
-          if (results.length > 1) {
-            rows.forEach((rowOfRows, i) => {
-              rowOfRows.forEach((row) => {
-                self2.emit("row", row, results[i]);
-              });
-            });
-          } else {
-            rows.forEach(function(row) {
-              self2.emit("row", row, results);
-            });
-          }
-        }
-        self2.state = "end";
-        self2.emit("end", results);
-        if (self2.callback) {
-          self2.callback(null, results);
-        }
-      };
-      if (process.domain) {
-        after = process.domain.bind(after);
-      }
-      if (this.name) {
-        if (this.name.length > 63) {
-          console.error("Warning! Postgres only supports 63 characters for query names.");
-          console.error("You supplied %s (%s)", this.name, this.name.length);
-          console.error("This can cause conflicts and silent errors executing queries");
-        }
-        const values = (this.values || []).map(utils.prepareValue);
-        if (client.namedQueries[this.name] !== void 0) {
-          if (this.text && client.namedQueries[this.name] !== this.text) {
-            const err4 = new Error(`Prepared statements must be unique - '${this.name}' was used for a different statement`);
-            return after(err4);
-          }
-          return client.native.execute(this.name, values, after);
-        }
-        return client.native.prepare(this.name, this.text, values.length, function(err4) {
-          if (err4) return after(err4);
-          client.namedQueries[self2.name] = self2.text;
-          return self2.native.execute(self2.name, values, after);
-        });
-      } else if (this.values) {
-        if (!Array.isArray(this.values)) {
-          const err4 = new Error("Query values must be an array");
-          return after(err4);
-        }
-        const vals = this.values.map(utils.prepareValue);
-        client.native.query(this.text, vals, after);
-      } else if (this.queryMode === "extended") {
-        client.native.query(this.text, [], after);
-      } else {
-        client.native.query(this.text, after);
-      }
-    };
-  }
-});
-
-// node_modules/pg/lib/native/client.js
-var require_client2 = __commonJS({
-  "node_modules/pg/lib/native/client.js"(exports, module) {
-    var nodeUtils = __require("util");
-    var Native;
-    try {
-      Native = __require("pg-native");
-    } catch (e2) {
-      throw e2;
-    }
-    var TypeOverrides2 = require_type_overrides();
-    var EventEmitter2 = __require("events").EventEmitter;
-    var util4 = __require("util");
-    var ConnectionParameters = require_connection_parameters();
-    var NativeQuery = require_query2();
-    var queryQueueLengthDeprecationNotice = nodeUtils.deprecate(
-      () => {
-      },
-      "Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead."
-    );
-    var Client2 = module.exports = function(config2) {
-      EventEmitter2.call(this);
-      config2 = config2 || {};
-      this._Promise = config2.Promise || global.Promise;
-      this._types = new TypeOverrides2(config2.types);
-      this.native = new Native({
-        types: this._types
-      });
-      this._queryQueue = [];
-      this._ending = false;
-      this._connecting = false;
-      this._connected = false;
-      this._queryable = true;
-      this.pipeline = Boolean(config2.pipeline);
-      this._pipelineInFlight = false;
-      const cp = this.connectionParameters = new ConnectionParameters(config2);
-      if (config2.nativeConnectionString) cp.nativeConnectionString = config2.nativeConnectionString;
-      this.user = cp.user;
-      Object.defineProperty(this, "password", {
-        configurable: true,
-        enumerable: false,
-        writable: true,
-        value: cp.password
-      });
-      this.database = cp.database;
-      this.host = cp.host;
-      this.port = cp.port;
-      this.namedQueries = {};
-    };
-    Client2.Query = NativeQuery;
-    util4.inherits(Client2, EventEmitter2);
-    Client2.prototype._errorAllQueries = function(err4) {
-      const enqueueError = (query) => {
-        process.nextTick(() => {
-          query.native = this.native;
-          query.handleError(err4);
-        });
-      };
-      if (this._hasActiveQuery()) {
-        enqueueError(this._activeQuery);
-        this._activeQuery = null;
-      }
-      this._queryQueue.forEach(enqueueError);
-      this._queryQueue.length = 0;
-    };
-    Client2.prototype._connect = function(cb) {
-      const self2 = this;
-      if (this._connecting) {
-        process.nextTick(() => cb(new Error("Client has already been connected. You cannot reuse a client.")));
-        return;
-      }
-      this._connecting = true;
-      this.connectionParameters.getLibpqConnectionString(function(err4, conString) {
-        if (self2.connectionParameters.nativeConnectionString) conString = self2.connectionParameters.nativeConnectionString;
-        if (err4) return cb(err4);
-        self2.native.connect(conString, function(err5) {
-          if (err5) {
-            self2.native.end();
-            return cb(err5);
-          }
-          self2._connected = true;
-          self2.native.on("error", function(err6) {
-            self2._queryable = false;
-            self2._errorAllQueries(err6);
-            self2.emit("error", err6);
-          });
-          self2.native.on("notification", function(msg) {
-            self2.emit("notification", {
-              channel: msg.relname,
-              payload: msg.extra
-            });
-          });
-          self2.emit("connect");
-          self2._pulseQueryQueue(true);
-          cb(null, this);
-        });
-      });
-    };
-    Client2.prototype.connect = function(callback) {
-      if (callback) {
-        this._connect(callback);
-        return;
-      }
-      return new this._Promise((resolve, reject) => {
-        this._connect((error62) => {
-          if (error62) {
-            reject(error62);
-          } else {
-            resolve(this);
-          }
-        });
-      });
-    };
-    Client2.prototype.query = function(config2, values, callback) {
-      let query;
-      let result;
-      let readTimeout;
-      let readTimeoutTimer;
-      let queryCallback;
-      if (config2 === null || config2 === void 0) {
-        throw new TypeError("Client was passed a null or undefined query");
-      } else if (typeof config2.submit === "function") {
-        readTimeout = config2.query_timeout || this.connectionParameters.query_timeout;
-        result = query = config2;
-        if (typeof values === "function") {
-          config2.callback = values;
-        }
-      } else {
-        readTimeout = config2.query_timeout || this.connectionParameters.query_timeout;
-        query = new NativeQuery(config2, values, callback);
-        if (!query.callback) {
-          let resolveOut, rejectOut;
-          result = new this._Promise((resolve, reject) => {
-            resolveOut = resolve;
-            rejectOut = reject;
-          }).catch((err4) => {
-            Error.captureStackTrace(err4);
-            throw err4;
-          });
-          query.callback = (err4, res) => err4 ? rejectOut(err4) : resolveOut(res);
-        }
-      }
-      if (readTimeout) {
-        queryCallback = query.callback || (() => {
-        });
-        readTimeoutTimer = setTimeout(() => {
-          const error62 = new Error("Query read timeout");
-          process.nextTick(() => {
-            query.handleError(error62, this.connection);
-          });
-          queryCallback(error62);
-          query.callback = () => {
-          };
-          const index = this._queryQueue.indexOf(query);
-          if (index > -1) {
-            this._queryQueue.splice(index, 1);
-          }
-          this._pulseQueryQueue();
-        }, readTimeout);
-        query.callback = (err4, res) => {
-          clearTimeout(readTimeoutTimer);
-          queryCallback(err4, res);
-        };
-      }
-      if (!this._queryable) {
-        query.native = this.native;
-        process.nextTick(() => {
-          query.handleError(new Error("Client has encountered a connection error and is not queryable"));
-        });
-        return result;
-      }
-      if (this._ending) {
-        query.native = this.native;
-        process.nextTick(() => {
-          query.handleError(new Error("Client was closed and is not queryable"));
-        });
-        return result;
-      }
-      if (this._queryQueue.length > 0 && !this.pipeline) {
-        queryQueueLengthDeprecationNotice();
-      }
-      this._queryQueue.push(query);
-      this._pulseQueryQueue();
-      return result;
-    };
-    Client2.prototype.end = function(cb) {
-      const self2 = this;
-      this._ending = true;
-      if (this._connecting && !this._connected) {
-        this.once("connect", () => {
-          this.end(() => {
-          });
-        });
-      }
-      let result;
-      if (!cb) {
-        result = new this._Promise(function(resolve, reject) {
-          cb = (err4) => err4 ? reject(err4) : resolve();
-        });
-      }
-      const doEnd = function() {
-        self2.native.end(function() {
-          self2._connected = false;
-          self2._errorAllQueries(new Error("Connection terminated"));
-          process.nextTick(() => {
-            self2.emit("end");
-            if (cb) cb();
-          });
-        });
-      };
-      if (this.pipeline && (this._pipelineInFlight || this._queryQueue.length > 0)) {
-        this.once("drain", doEnd);
-      } else {
-        doEnd();
-      }
-      return result;
-    };
-    Client2.prototype._hasActiveQuery = function() {
-      return this._activeQuery && this._activeQuery.state !== "error" && this._activeQuery.state !== "end";
-    };
-    Client2.prototype._pulseQueryQueue = function(initialConnection) {
-      if (!this._connected) {
-        return;
-      }
-      if (this.pipeline && !initialConnection) {
-        return this._pulsePipelinedQueryQueue();
-      }
-      if (this._hasActiveQuery()) {
-        return;
-      }
-      const query = this._queryQueue.shift();
-      if (!query) {
-        if (!initialConnection) {
-          this.emit("drain");
-        }
-        return;
-      }
-      this._activeQuery = query;
-      query.submit(this);
-      const self2 = this;
-      query.once("_done", function() {
-        self2._pulseQueryQueue();
-      });
-    };
-    Client2.prototype._pulsePipelinedQueryQueue = function() {
-      if (!this._connected || this._pipelineInFlight) {
-        return;
-      }
-      if (this._queryQueue.length === 0) {
-        if (this.hasExecuted) {
-          this.emit("drain");
-        }
-        return;
-      }
-      this._pipelineInFlight = true;
-      const self2 = this;
-      const queries = [];
-      const nativeQueries = [];
-      const utils = require_utils();
-      while (this._queryQueue.length > 0) {
-        const query = this._queryQueue.shift();
-        this.hasExecuted = true;
-        nativeQueries.push(query);
-        const values = query.values ? query.values.map(utils.prepareValue) : null;
-        const pipelineEntry = { text: query.text, name: query.name, arrayMode: query._arrayMode };
-        if (values) {
-          pipelineEntry.values = values;
-        }
-        if (query.name && this.namedQueries[query.name]) {
-          pipelineEntry._alreadyPrepared = true;
-        }
-        queries.push(pipelineEntry);
-      }
-      this.native.pipeline(queries, function(err4, results) {
-        self2._pipelineInFlight = false;
-        if (err4) {
-          self2._connected = false;
-          self2._queryable = false;
-          for (let i = 0; i < nativeQueries.length; i++) {
-            const q = nativeQueries[i];
-            q.native = self2.native;
-            q.handleError(err4);
-          }
-          self2._errorAllQueries(err4);
-          self2.emit("error", err4);
-          self2.emit("end");
-          return;
-        }
-        for (let i = 0; i < nativeQueries.length; i++) {
-          const q = nativeQueries[i];
-          const r = results[i];
-          q.native = self2.native;
-          if (r.err) {
-            q.handleError(r.err);
-          } else {
-            if (q.name) {
-              self2.namedQueries[q.name] = q.text;
-            }
-            q.state = "end";
-            q.emit("end", r.result);
-            if (q.callback) {
-              q.callback(null, r.result);
-            }
-          }
-          setImmediate(function() {
-            q.emit("_done");
-          });
-        }
-        self2._pulsePipelinedQueryQueue();
-      });
-    };
-    Client2.prototype.cancel = function(query) {
-      if (this._activeQuery === query) {
-        this.native.cancel(function() {
-        });
-      } else if (this._queryQueue.indexOf(query) !== -1) {
-        this._queryQueue.splice(this._queryQueue.indexOf(query), 1);
-      }
-    };
-    Client2.prototype.ref = function() {
-    };
-    Client2.prototype.unref = function() {
-    };
-    Client2.prototype.setTypeParser = function(oid, format, parseFn) {
-      return this._types.setTypeParser(oid, format, parseFn);
-    };
-    Client2.prototype.getTypeParser = function(oid, format) {
-      return this._types.getTypeParser(oid, format);
-    };
-    Client2.prototype.isConnected = function() {
-      return this._connected;
-    };
-    Client2.prototype.getTransactionStatus = function() {
-      return this.native.getTransactionStatus();
-    };
-  }
-});
-
-// node_modules/pg/lib/native/index.js
-var require_native = __commonJS({
-  "node_modules/pg/lib/native/index.js"(exports, module) {
-    "use strict";
-    module.exports = require_client2();
-  }
-});
-
-// node_modules/pg/lib/index.js
-var require_lib2 = __commonJS({
-  "node_modules/pg/lib/index.js"(exports, module) {
-    "use strict";
-    var Client2 = require_client();
-    var defaults3 = require_defaults();
-    var Connection2 = require_connection();
-    var Result2 = require_result();
-    var utils = require_utils();
-    var Pool2 = require_pg_pool();
-    var TypeOverrides2 = require_type_overrides();
-    var { DatabaseError: DatabaseError2 } = require_dist();
-    var { escapeIdentifier: escapeIdentifier2, escapeLiteral: escapeLiteral2 } = require_utils();
-    var poolFactory = (Client3) => {
-      return class BoundPool extends Pool2 {
-        constructor(options) {
-          super(options, Client3);
-        }
-      };
-    };
-    var PG = function(clientConstructor2) {
-      this.defaults = defaults3;
-      this.Client = clientConstructor2;
-      this.Query = this.Client.Query;
-      this.Pool = poolFactory(this.Client);
-      this._pools = [];
-      this.Connection = Connection2;
-      this.types = require_pg_types();
-      this.DatabaseError = DatabaseError2;
-      this.TypeOverrides = TypeOverrides2;
-      this.escapeIdentifier = escapeIdentifier2;
-      this.escapeLiteral = escapeLiteral2;
-      this.Result = Result2;
-      this.utils = utils;
-    };
-    var clientConstructor = Client2;
-    var forceNative = false;
-    try {
-      forceNative = !!process.env.NODE_PG_FORCE_NATIVE;
-    } catch {
-    }
-    if (forceNative) {
-      clientConstructor = require_native();
-    }
-    module.exports = new PG(clientConstructor);
-    Object.defineProperty(module.exports, "native", {
-      configurable: true,
-      enumerable: false,
-      get() {
-        let native = null;
-        try {
-          native = new PG(require_native());
-        } catch (err4) {
-          if (err4.code !== "MODULE_NOT_FOUND") {
-            throw err4;
-          }
-        }
-        Object.defineProperty(module.exports, "native", {
-          value: native
-        });
-        return native;
-      }
-    });
-  }
-});
-
 // node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
   "node_modules/ajv/dist/compile/codegen/code.js"(exports) {
@@ -10391,21 +10391,21 @@ var require_errors = __commonJS({
     function extendErrors({ gen: gen2, keyword, schemaValue, data, errsCount, it }) {
       if (errsCount === void 0)
         throw new Error("ajv implementation error");
-      const err4 = gen2.name("err");
+      const err5 = gen2.name("err");
       gen2.forRange("i", errsCount, names_1.default.errors, (i) => {
-        gen2.const(err4, (0, codegen_1._)`${names_1.default.vErrors}[${i}]`);
-        gen2.if((0, codegen_1._)`${err4}.instancePath === undefined`, () => gen2.assign((0, codegen_1._)`${err4}.instancePath`, (0, codegen_1.strConcat)(names_1.default.instancePath, it.errorPath)));
-        gen2.assign((0, codegen_1._)`${err4}.schemaPath`, (0, codegen_1.str)`${it.errSchemaPath}/${keyword}`);
+        gen2.const(err5, (0, codegen_1._)`${names_1.default.vErrors}[${i}]`);
+        gen2.if((0, codegen_1._)`${err5}.instancePath === undefined`, () => gen2.assign((0, codegen_1._)`${err5}.instancePath`, (0, codegen_1.strConcat)(names_1.default.instancePath, it.errorPath)));
+        gen2.assign((0, codegen_1._)`${err5}.schemaPath`, (0, codegen_1.str)`${it.errSchemaPath}/${keyword}`);
         if (it.opts.verbose) {
-          gen2.assign((0, codegen_1._)`${err4}.schema`, schemaValue);
-          gen2.assign((0, codegen_1._)`${err4}.data`, data);
+          gen2.assign((0, codegen_1._)`${err5}.schema`, schemaValue);
+          gen2.assign((0, codegen_1._)`${err5}.data`, data);
         }
       });
     }
     exports.extendErrors = extendErrors;
     function addError(gen2, errObj) {
-      const err4 = gen2.const("err", errObj);
-      gen2.if((0, codegen_1._)`${names_1.default.vErrors} === null`, () => gen2.assign(names_1.default.vErrors, (0, codegen_1._)`[${err4}]`), (0, codegen_1._)`${names_1.default.vErrors}.push(${err4})`);
+      const err5 = gen2.const("err", errObj);
+      gen2.if((0, codegen_1._)`${names_1.default.vErrors} === null`, () => gen2.assign(names_1.default.vErrors, (0, codegen_1._)`[${err5}]`), (0, codegen_1._)`${names_1.default.vErrors}.push(${err5})`);
       gen2.code((0, codegen_1._)`${names_1.default.errors}++`);
     }
     function returnErrors(it, errs) {
@@ -10606,8 +10606,8 @@ var require_dataType = __commonJS({
       return types2;
     }
     exports.getSchemaTypes = getSchemaTypes;
-    function getJSONTypes(ts2) {
-      const types2 = Array.isArray(ts2) ? ts2 : ts2 ? [ts2] : [];
+    function getJSONTypes(ts3) {
+      const types2 = Array.isArray(ts3) ? ts3 : ts3 ? [ts3] : [];
       if (types2.every(rules_1.isJSONType))
         return types2;
       throw new Error("type must be JSONType or JSONType[]: " + types2.join(","));
@@ -11649,18 +11649,18 @@ var require_validate = __commonJS({
       });
       narrowSchemaTypes(it, types2);
     }
-    function checkMultipleTypes(it, ts2) {
-      if (ts2.length > 1 && !(ts2.length === 2 && ts2.includes("null"))) {
+    function checkMultipleTypes(it, ts3) {
+      if (ts3.length > 1 && !(ts3.length === 2 && ts3.includes("null"))) {
         strictTypesError(it, "use allowUnionTypes to allow union type keyword");
       }
     }
-    function checkKeywordTypes(it, ts2) {
+    function checkKeywordTypes(it, ts3) {
       const rules = it.self.RULES.all;
       for (const keyword in rules) {
         const rule = rules[keyword];
         if (typeof rule == "object" && (0, applicability_1.shouldUseRule)(it.schema, rule)) {
           const { type } = rule.definition;
-          if (type.length && !type.some((t) => hasApplicableType(ts2, t))) {
+          if (type.length && !type.some((t) => hasApplicableType(ts3, t))) {
             strictTypesError(it, `missing type "${type.join(",")}" for keyword "${keyword}"`);
           }
         }
@@ -11669,18 +11669,18 @@ var require_validate = __commonJS({
     function hasApplicableType(schTs, kwdT) {
       return schTs.includes(kwdT) || kwdT === "number" && schTs.includes("integer");
     }
-    function includesType(ts2, t) {
-      return ts2.includes(t) || t === "integer" && ts2.includes("number");
+    function includesType(ts3, t) {
+      return ts3.includes(t) || t === "integer" && ts3.includes("number");
     }
     function narrowSchemaTypes(it, withTypes) {
-      const ts2 = [];
+      const ts3 = [];
       for (const t of it.dataTypes) {
         if (includesType(withTypes, t))
-          ts2.push(t);
+          ts3.push(t);
         else if (withTypes.includes("integer") && t === "number")
-          ts2.push("integer");
+          ts3.push("integer");
       }
-      it.dataTypes = ts2;
+      it.dataTypes = ts3;
     }
     function strictTypesError(it, msg) {
       const schemaPath = it.schemaEnv.baseId + it.errSchemaPath;
@@ -17312,10 +17312,10 @@ function defineLazyInternal(inst, key, compute) {
           Object.defineProperty(this, key, { configurable: true, writable: true, value });
         broke = broke || outer;
         return value;
-      } catch (err4) {
+      } catch (err5) {
         delete this[key];
         broke = broke || outer;
-        throw err4;
+        throw err5;
       }
     },
     set(value) {
@@ -29492,9 +29492,9 @@ function compile3(schema, options) {
     const clone2 = withParser(schema, parser);
     clone2._zod.bag.validator = compileValidator(schema, parser);
     return clone2;
-  } catch (err4) {
+  } catch (err5) {
     if (options?.strict)
-      throw err4;
+      throw err5;
     return schema;
   }
 }
@@ -29584,8 +29584,8 @@ ${code}
   try {
     const factory2 = new F(...constantNames, factoryCode);
     fn = factory2(...constantValues);
-  } catch (err4) {
-    throw new ZodCompileUnsupportedError(`this schema (generated code failed to evaluate: ${err4.message})`);
+  } catch (err5) {
+    throw new ZodCompileUnsupportedError(`this schema (generated code failed to evaluate: ${err5.message})`);
   }
   if (options?.debug) {
     fn.code = fullCode;
@@ -29623,9 +29623,9 @@ function compileChild(doc, ctx, schema, accessor, needsValue = true) {
   const varCounter = ctx.varCounter;
   try {
     return generateCheck(doc, ctx, schema, accessor, needsValue);
-  } catch (err4) {
-    if (!(err4 instanceof ZodCompileUnsupportedError) || !err4.islandable)
-      throw err4;
+  } catch (err5) {
+    if (!(err5 instanceof ZodCompileUnsupportedError) || !err5.islandable)
+      throw err5;
     doc.content.length = contentLen;
     if (ctx.constants.size > constantCount) {
       const trailing = Array.from(ctx.constants.keys()).slice(constantCount);
@@ -41204,9 +41204,9 @@ function validateDiscoveryExtension(extension) {
     if (valid) {
       return { valid: true };
     }
-    const errors = validate2.errors?.map((err4) => {
-      const path = err4.instancePath || "(root)";
-      return `${path}: ${err4.message}`;
+    const errors = validate2.errors?.map((err5) => {
+      const path = err5.instancePath || "(root)";
+      return `${path}: ${err5.message}`;
     }) || ["Unknown validation error"];
     return { valid: false, errors };
   } catch (error62) {
@@ -43317,7 +43317,7 @@ function redactConfig(config2, redactKeys) {
 function stringifySafely(value) {
   try {
     return String(value);
-  } catch (err4) {
+  } catch (err5) {
     return "";
   }
 }
@@ -43325,7 +43325,7 @@ function aggregateErrorMessage(error62) {
   const message3 = error62.errors.map((entry) => {
     try {
       return entry && entry.message ? stringifySafely(entry.message) : stringifySafely(entry);
-    } catch (err4) {
+    } catch (err5) {
       return "";
     }
   }).filter(Boolean).join("; ");
@@ -43651,8 +43651,8 @@ var require_combined_stream = __commonJS({
     };
     CombinedStream.prototype._handleErrors = function(stream4) {
       var self2 = this;
-      stream4.on("error", function(err4) {
-        self2._emitError(err4);
+      stream4.on("error", function(err5) {
+        self2._emitError(err5);
       });
     };
     CombinedStream.prototype.write = function(data) {
@@ -43708,9 +43708,9 @@ var require_combined_stream = __commonJS({
         this.dataSize += this._currentStream.dataSize;
       }
     };
-    CombinedStream.prototype._emitError = function(err4) {
+    CombinedStream.prototype._emitError = function(err5) {
       this._reset();
-      this.emit("error", err4);
+      this.emit("error", err5);
     };
   }
 });
@@ -52362,12 +52362,12 @@ var require_async = __commonJS({
       defer(function() {
         isAsync = true;
       });
-      return function async_callback(err4, result) {
+      return function async_callback(err5, result) {
         if (isAsync) {
-          callback(err4, result);
+          callback(err5, result);
         } else {
           defer(function nextTick_callback() {
-            callback(err4, result);
+            callback(err5, result);
           });
         }
       };
@@ -53488,9 +53488,9 @@ var require_form_data = __commonJS({
         if (value.end != void 0 && value.end != Infinity && value.start != void 0) {
           callback(null, value.end + 1 - (value.start ? value.start : 0));
         } else {
-          fs.stat(value.path, function(err4, stat) {
-            if (err4) {
-              callback(err4);
+          fs.stat(value.path, function(err5, stat) {
+            if (err5) {
+              callback(err5);
               return;
             }
             var fileSize = stat.size - (value.start ? value.start : 0);
@@ -53657,9 +53657,9 @@ var require_form_data = __commonJS({
         process.nextTick(cb.bind(this, null, knownLength));
         return;
       }
-      asynckit.parallel(this._valuesToMeasure, this._lengthRetriever, function(err4, values) {
-        if (err4) {
-          cb(err4);
+      asynckit.parallel(this._valuesToMeasure, this._lengthRetriever, function(err5, values) {
+        if (err5) {
+          cb(err5);
           return;
         }
         values.forEach(function(length) {
@@ -53692,9 +53692,9 @@ var require_form_data = __commonJS({
       } else {
         request = http3.request(options);
       }
-      this.getLength(function(err4, length) {
-        if (err4 && err4 !== "Unknown stream") {
-          this._error(err4);
+      this.getLength(function(err5, length) {
+        if (err5 && err5 !== "Unknown stream") {
+          this._error(err5);
           return;
         }
         if (length) {
@@ -53715,11 +53715,11 @@ var require_form_data = __commonJS({
       }.bind(this));
       return request;
     };
-    FormData3.prototype._error = function(err4) {
+    FormData3.prototype._error = function(err5) {
       if (!this.error) {
-        this.error = err4;
+        this.error = err5;
         this.pause();
-        this.emit("error", err4);
+        this.emit("error", err5);
       }
     };
     FormData3.prototype.toString = function() {
@@ -54702,7 +54702,7 @@ var init_buildFullPath = __esm({
 function parseUrl(urlString) {
   try {
     return new URL(urlString);
-  } catch (err4) {
+  } catch (err5) {
     return null;
   }
 }
@@ -55435,9 +55435,9 @@ var require_promisify = __commonJS({
     function promisify(fn) {
       return function(req, opts) {
         return new Promise((resolve, reject) => {
-          fn.call(this, req, opts, (err4, rtn) => {
-            if (err4) {
-              reject(err4);
+          fn.call(this, req, opts, (err5, rtn) => {
+            if (err5) {
+              reject(err5);
             } else {
               resolve(rtn);
             }
@@ -55548,27 +55548,27 @@ var require_src2 = __commonJS({
           let timedOut = false;
           let timeoutId = null;
           const timeoutMs = opts.timeout || this.timeout;
-          const onerror = (err4) => {
+          const onerror = (err5) => {
             if (req._hadError)
               return;
-            req.emit("error", err4);
+            req.emit("error", err5);
             req._hadError = true;
           };
           const ontimeout = () => {
             timeoutId = null;
             timedOut = true;
-            const err4 = new Error(`A "socket" was not created for HTTP request before ${timeoutMs}ms`);
-            err4.code = "ETIMEOUT";
-            onerror(err4);
+            const err5 = new Error(`A "socket" was not created for HTTP request before ${timeoutMs}ms`);
+            err5.code = "ETIMEOUT";
+            onerror(err5);
           };
-          const callbackError = (err4) => {
+          const callbackError = (err5) => {
             if (timedOut)
               return;
             if (timeoutId !== null) {
               clearTimeout(timeoutId);
               timeoutId = null;
             }
-            onerror(err4);
+            onerror(err5);
           };
           const onsocket = (socket) => {
             if (timedOut)
@@ -55589,8 +55589,8 @@ var require_src2 = __commonJS({
               req.onSocket(socket);
               return;
             }
-            const err4 = new Error(`no Duplex stream was returned to agent-base for \`${req.method} ${req.path}\``);
-            onerror(err4);
+            const err5 = new Error(`no Duplex stream was returned to agent-base for \`${req.method} ${req.path}\``);
+            onerror(err5);
           };
           if (typeof this.callback !== "function") {
             onerror(new Error("`callback` is not defined"));
@@ -55613,8 +55613,8 @@ var require_src2 = __commonJS({
           try {
             debug("Resolving socket for %o request: %o", opts.protocol, `${req.method} ${req.path}`);
             Promise.resolve(this.promisifiedCallback(req, opts)).then(onsocket, callbackError);
-          } catch (err4) {
-            Promise.reject(err4).catch(callbackError);
+          } catch (err5) {
+            Promise.reject(err5).catch(callbackError);
           }
         }
         freeSocket(socket, opts) {
@@ -55659,16 +55659,16 @@ var require_parse_proxy_response = __commonJS({
           socket.removeListener("close", onclose);
           socket.removeListener("readable", read);
         }
-        function onclose(err4) {
-          debug("onclose had error %o", err4);
+        function onclose(err5) {
+          debug("onclose had error %o", err5);
         }
         function onend() {
           debug("onend");
         }
-        function onerror(err4) {
+        function onerror(err5) {
           cleanup();
-          debug("onerror %o", err4);
-          reject(err4);
+          debug("onerror %o", err5);
+          reject(err5);
         }
         function ondata(b) {
           buffers.push(b);
@@ -56618,9 +56618,9 @@ var init_AxiosTransformStream = __esm({
             } : _callback
           );
         };
-        transformChunk(chunk, function transformNextChunk(err4, _chunk) {
-          if (err4) {
-            return callback(err4);
+        transformChunk(chunk, function transformNextChunk(err5, _chunk) {
+          if (err5) {
+            return callback(err5);
           }
           if (_chunk) {
             transformChunk(_chunk, transformNextChunk);
@@ -56878,8 +56878,8 @@ var init_callbackify = __esm({
         fn.apply(this, args).then((value) => {
           try {
             reducer ? cb(null, ...reducer(value)) : cb(null, value);
-          } catch (err4) {
-            cb(err4);
+          } catch (err5) {
+            cb(err5);
           }
         }, cb);
       } : fn;
@@ -57506,10 +57506,10 @@ import {
 import zlib from "zlib";
 import stream3 from "stream";
 import { EventEmitter } from "events";
-function handleSocketError(err4) {
+function handleSocketError(err5) {
   const current = this[kAxiosCurrentReq];
   if (current && !current.destroyed) {
-    current.destroy(err4);
+    current.destroy(err5);
   }
 }
 function isNodeNativeEnvProxySupported(nodeVersion = process.versions && process.versions.node) {
@@ -57782,7 +57782,7 @@ function setProxy(options, configProxy, location, isRedirect, configHttpsAgent, 
     proxy || configProxy !== false && allowEnvProxy && isNodeEnvProxyEnabled(proxyEnvAgent)
   );
 }
-var import_https_proxy_agent, import_follow_redirects, zlibOptions, brotliOptions, zstdOptions, isBrotliSupported, isZstdSupported, ACCEPT_ENCODING, ACCEPT_ENCODING_WITH_ZSTD, scheduleProgress, httpFollow, httpsFollow, isHttps, kAxiosSocketListener, kAxiosCurrentReq, kAxiosInstalledTunnel, tunnelingAgentCache, tunnelingAgentCacheUser, directAgents, directAgentHooks, nativeAgentPoolHooks, NODE_NATIVE_ENV_PROXY_SUPPORT, MAX_SOCKET_PATH_BYTES, supportedProtocols, decodeURIComponentSafe, flushOnFinish, http2Sessions, REDIRECT_OPTION_KEYS, RESPONSE_OPTION_KEYS, isHttpAdapterSupported, wrapAsync, resolveFamily, buildAddressEntry, normalizedLookupCache, normalizeLookup, http2Transport, http_default;
+var import_https_proxy_agent, import_follow_redirects, zlibOptions, brotliOptions, zstdOptions, isBrotliSupported, isZstdSupported, ACCEPT_ENCODING, ACCEPT_ENCODING_WITH_ZSTD, scheduleProgress, httpFollow, httpsFollow, isHttps, kAxiosSocketListener, kAxiosCurrentReq, kAxiosInstalledTunnel, tunnelingAgentCache, tunnelingAgentCacheUser, directAgents, directAgentHooks, nativeAgentPoolHooks, NODE_NATIVE_ENV_PROXY_SUPPORT, MAX_SOCKET_PATH_BYTES, supportedProtocols, decodeURIComponentSafe2, flushOnFinish, http2Sessions, REDIRECT_OPTION_KEYS, RESPONSE_OPTION_KEYS, isHttpAdapterSupported, wrapAsync, resolveFamily, buildAddressEntry, normalizedLookupCache, normalizeLookup, http2Transport, http_default;
 var init_http2 = __esm({
   "node_modules/axios/lib/adapters/http.js"() {
     init_utils3();
@@ -57855,7 +57855,7 @@ var init_http2 = __esm({
     supportedProtocols = platform_default.protocols.map((protocol) => {
       return protocol + ":";
     });
-    decodeURIComponentSafe = (value) => {
+    decodeURIComponentSafe2 = (value) => {
       if (!utils_default.isString(value)) {
         return value;
       }
@@ -57923,9 +57923,9 @@ var init_http2 = __esm({
       }
       const callbackLookup = callbackify_default(lookup, (value) => utils_default.isArray(value) ? value : [value]);
       normalized = (hostname3, opt, cb) => {
-        callbackLookup(hostname3, opt, (err4, arg0, arg1) => {
-          if (err4) {
-            return cb(err4);
+        callbackLookup(hostname3, opt, (err5, arg0, arg1) => {
+          if (err5) {
+            return cb(err5);
           }
           let addresses;
           try {
@@ -57933,7 +57933,7 @@ var init_http2 = __esm({
           } catch (error62) {
             return cb(error62);
           }
-          opt.all ? cb(err4, addresses) : cb(err4, addresses[0].address, addresses[0].family);
+          opt.all ? cb(err5, addresses) : cb(err5, addresses[0].address, addresses[0].family);
         });
       };
       normalizedLookupCache.set(lookup, normalized);
@@ -57994,7 +57994,7 @@ var init_http2 = __esm({
         let connectPhaseTimer;
         try {
           httpVersion = +httpVersion;
-        } catch (err4) {
+        } catch (err5) {
           throw new AxiosError_default(
             "Invalid protocol version: value is not a number",
             AxiosError_default.ERR_BAD_OPTION_VALUE,
@@ -58026,7 +58026,7 @@ var init_http2 = __esm({
               "abort",
               !reason || reason.type ? new CanceledError_default(null, config2, req) : reason
             );
-          } catch (err4) {
+          } catch (err5) {
           }
         }
         function clearConnectPhaseTimer() {
@@ -58114,8 +58114,8 @@ var init_http2 = __esm({
             convertedData = fromDataURI(own3("url"), responseType === "blob", {
               Blob: config2.env && config2.env.Blob
             });
-          } catch (err4) {
-            throw AxiosError_default.from(err4, AxiosError_default.ERR_BAD_REQUEST, config2);
+          } catch (err5) {
+            throw AxiosError_default.from(err5, AxiosError_default.ERR_BAD_REQUEST, config2);
           }
           if (maxContentLength > -1 && (responseType === "blob" ? convertedData.size : convertedData.length) > maxContentLength) {
             return reject(
@@ -58219,8 +58219,8 @@ var init_http2 = __esm({
           auth = username + ":" + password;
         }
         if (!auth && (parsed.username || parsed.password)) {
-          const urlUsername = decodeURIComponentSafe(parsed.username);
-          const urlPassword = decodeURIComponentSafe(parsed.password);
+          const urlUsername = decodeURIComponentSafe2(parsed.username);
+          const urlPassword = decodeURIComponentSafe2(parsed.password);
           auth = urlUsername + ":" + urlPassword;
         }
         auth && headers2.delete("authorization");
@@ -58231,9 +58231,9 @@ var init_http2 = __esm({
             own3("params"),
             own3("paramsSerializer")
           ).replace(/^\?/, "");
-        } catch (err4) {
+        } catch (err5) {
           return reject(
-            AxiosError_default.from(err4, AxiosError_default.ERR_BAD_REQUEST, config2, null, null, {
+            AxiosError_default.from(err5, AxiosError_default.ERR_BAD_REQUEST, config2, null, null, {
               url: own3("url"),
               exists: true
             })
@@ -58550,19 +58550,19 @@ var init_http2 = __esm({
               if (rejected) {
                 return;
               }
-              const err4 = new AxiosError_default(
+              const err5 = new AxiosError_default(
                 "stream has been aborted",
                 AxiosError_default.ERR_BAD_RESPONSE,
                 config2,
                 lastRequest,
                 response
               );
-              responseStream.destroy(err4);
-              reject(err4);
+              responseStream.destroy(err5);
+              reject(err5);
             });
-            responseStream.on("error", function handleStreamError(err4) {
+            responseStream.on("error", function handleStreamError(err5) {
               if (rejected) return;
-              reject(AxiosError_default.from(err4, null, config2, lastRequest, response));
+              reject(AxiosError_default.from(err5, null, config2, lastRequest, response));
             });
             responseStream.on("end", function handleStreamEnd() {
               try {
@@ -58574,28 +58574,28 @@ var init_http2 = __esm({
                   }
                 }
                 response.data = responseData;
-              } catch (err4) {
-                return reject(AxiosError_default.from(err4, null, config2, response.request, response));
+              } catch (err5) {
+                return reject(AxiosError_default.from(err5, null, config2, response.request, response));
               }
               settle2(resolve, reject, response);
             });
           }
-          abortEmitter.once("abort", (err4) => {
+          abortEmitter.once("abort", (err5) => {
             if (!responseStream.destroyed) {
-              responseStream.emit("error", err4);
+              responseStream.emit("error", err5);
               responseStream.destroy();
             }
           });
         });
-        abortEmitter.once("abort", (err4) => {
+        abortEmitter.once("abort", (err5) => {
           if (req.close) {
             req.close();
           } else {
-            req.destroy(err4);
+            req.destroy(err5);
           }
         });
-        req.on("error", function handleRequestError(err4) {
-          reject(AxiosError_default.from(err4, null, config2, req));
+        req.on("error", function handleRequestError(err5) {
+          reject(AxiosError_default.from(err5, null, config2, req));
         });
         const boundSockets = /* @__PURE__ */ new Set();
         req.on("socket", function handleRequestSocket(socket) {
@@ -58648,9 +58648,9 @@ var init_http2 = __esm({
           data.on("end", () => {
             ended = true;
           });
-          data.once("error", (err4) => {
+          data.once("error", (err5) => {
             errored = true;
-            req.destroy(err4);
+            req.destroy(err5);
           });
           data.on("close", () => {
             if (!ended && !errored) {
@@ -58683,8 +58683,8 @@ var init_http2 = __esm({
               ],
               utils_default.noop
             );
-            uploadStream.on("error", (err4) => {
-              if (!req.destroyed) req.destroy(err4);
+            uploadStream.on("error", (err5) => {
+              if (!req.destroyed) req.destroy(err5);
             });
           }
           uploadStream.pipe(req);
@@ -59146,16 +59146,16 @@ var init_xhr = __esm({
           clearTimeout(timeoutId);
           try {
             flushUpload && flushUpload();
-          } catch (err4) {
+          } catch (err5) {
             setTimeout(() => {
-              throw err4;
+              throw err5;
             });
           }
           try {
             flushDownload && flushDownload();
-          } catch (err4) {
+          } catch (err5) {
             setTimeout(() => {
-              throw err4;
+              throw err5;
             });
           }
           if (request) {
@@ -59187,9 +59187,9 @@ var init_xhr = __esm({
             } else {
               flushDownload && flushDownload();
             }
-          } catch (err4) {
+          } catch (err5) {
             setTimeout(() => {
-              throw err4;
+              throw err5;
             });
           }
           if (!request) {
@@ -59212,8 +59212,8 @@ var init_xhr = __esm({
               resolve(value);
               done();
             },
-            function _reject(err4) {
-              reject(err4);
+            function _reject(err5) {
+              reject(err5);
               done();
             },
             response
@@ -59243,9 +59243,9 @@ var init_xhr = __esm({
         };
         request.onerror = function handleError2(event) {
           const msg = event && event.message ? event.message : "Network Error";
-          const err4 = new AxiosError_default(msg, AxiosError_default.ERR_NETWORK, config2, request);
-          err4.event = event || null;
-          reject(err4);
+          const err5 = new AxiosError_default(msg, AxiosError_default.ERR_NETWORK, config2, request);
+          err5.event = event || null;
+          reject(err5);
           done();
           request = null;
         };
@@ -59391,9 +59391,9 @@ var init_composeSignals = __esm({
         if (!aborted2) {
           aborted2 = true;
           unsubscribe();
-          const err4 = reason instanceof Error ? reason : this.reason;
+          const err5 = reason instanceof Error ? reason : this.reason;
           controller.abort(
-            err4 instanceof AxiosError_default ? err4 : new CanceledError_default(err4 instanceof Error ? err4.message : err4)
+            err5 instanceof AxiosError_default ? err5 : new CanceledError_default(err5 instanceof Error ? err5.message : err5)
           );
         }
       };
@@ -59498,11 +59498,11 @@ var init_trackStream = __esm({
                 onProgress(loadedBytes);
               }
               controller.enqueue(new Uint8Array(value));
-            } catch (err4) {
+            } catch (err5) {
               iterator2.return().catch(() => {
               });
-              _onFinish(err4);
-              throw err4;
+              _onFinish(err5);
+              throw err5;
             }
           },
           cancel(reason) {
@@ -59637,7 +59637,7 @@ var init_createMultipartBody = __esm({
 });
 
 // node_modules/axios/lib/adapters/fetch.js
-var DEFAULT_CHUNK_SIZE, DEFAULT_REQUEST_OPTIONS, isFunction2, encodeUTF82, decodeURIComponentSafe2, test, ignoreRejection, cancelProbeBody, maybeWithAuthCredentials, factory, seedCache, createdAdapters, createAdapter, isFetchAdapter, getFetch, adapter;
+var DEFAULT_CHUNK_SIZE, DEFAULT_REQUEST_OPTIONS, isFunction2, encodeUTF82, decodeURIComponentSafe3, test, ignoreRejection, cancelProbeBody, maybeWithAuthCredentials, factory, seedCache, createdAdapters, createAdapter, isFetchAdapter, getFetch, adapter;
 var init_fetch = __esm({
   "node_modules/axios/lib/adapters/fetch.js"() {
     init_platform();
@@ -59670,7 +59670,7 @@ var init_fetch = __esm({
       /%([0-9A-F]{2})/gi,
       (_, hex4) => String.fromCharCode(parseInt(hex4, 16))
     );
-    decodeURIComponentSafe2 = (value) => {
+    decodeURIComponentSafe3 = (value) => {
       if (!utils_default.isString(value)) {
         return value;
       }
@@ -59867,8 +59867,8 @@ var init_fetch = __esm({
           if (maybeWithAuthCredentials(url3)) {
             parsedURL = new URL(url3, platform_default.origin);
             if (!auth && (parsedURL.username || parsedURL.password)) {
-              const urlUsername = decodeURIComponentSafe2(parsedURL.username);
-              const urlPassword = decodeURIComponentSafe2(parsedURL.password);
+              const urlUsername = decodeURIComponentSafe3(parsedURL.username);
+              const urlPassword = decodeURIComponentSafe3(parsedURL.password);
               auth = {
                 username: urlUsername,
                 password: urlPassword
@@ -60097,16 +60097,16 @@ var init_fetch = __esm({
               request
             });
           });
-        } catch (err4) {
+        } catch (err5) {
           unsubscribe && unsubscribe();
           if (composedSignal && composedSignal.aborted && composedSignal.reason instanceof AxiosError_default) {
             const canceledError = composedSignal.reason;
             canceledError.config = config2;
             request && (canceledError.request = request);
-            if (err4 !== canceledError) {
+            if (err5 !== canceledError) {
               Object.defineProperty(canceledError, "cause", {
                 __proto__: null,
-                value: err4,
+                value: err5,
                 writable: true,
                 enumerable: false,
                 configurable: true
@@ -60121,28 +60121,28 @@ var init_fetch = __esm({
           if (pendingResponseError) {
             throw pendingResponseError;
           }
-          if (err4 instanceof AxiosError_default) {
-            request && !err4.request && (err4.request = request);
-            throw err4;
+          if (err5 instanceof AxiosError_default) {
+            request && !err5.request && (err5.request = request);
+            throw err5;
           }
-          if (err4 && err4.name === "TypeError" && /Load failed|fetch/i.test(err4.message)) {
+          if (err5 && err5.name === "TypeError" && /Load failed|fetch/i.test(err5.message)) {
             const networkError = new AxiosError_default(
               "Network Error",
               AxiosError_default.ERR_NETWORK,
               config2,
               request,
-              err4 && err4.response
+              err5 && err5.response
             );
             Object.defineProperty(networkError, "cause", {
               __proto__: null,
-              value: err4.cause || err4,
+              value: err5.cause || err5,
               writable: true,
               enumerable: false,
               configurable: true
             });
             throw networkError;
           }
-          throw AxiosError_default.from(err4, err4 && err4.code, config2, request, err4 && err4.response);
+          throw AxiosError_default.from(err5, err5 && err5.code, config2, request, err5 && err5.response);
         }
       };
     };
@@ -60503,8 +60503,8 @@ var init_Axios = __esm({
       async request(configOrUrl, config2) {
         try {
           return await this._request(configOrUrl, config2);
-        } catch (err4) {
-          if (err4 instanceof Error) {
+        } catch (err5) {
+          if (err5 instanceof Error) {
             try {
               let dummy = {};
               Error.captureStackTrace ? Error.captureStackTrace(dummy) : dummy = new Error();
@@ -60514,24 +60514,24 @@ var init_Axios = __esm({
                 const firstNewlineIndex = dummyStack.indexOf("\n");
                 stack = firstNewlineIndex === -1 ? "" : dummyStack.slice(firstNewlineIndex + 1);
               }
-              if (!err4.stack) {
-                err4.stack = stack;
+              if (!err5.stack) {
+                err5.stack = stack;
               } else if (stack) {
                 const firstNewlineIndex = stack.indexOf("\n");
                 const secondNewlineIndex = firstNewlineIndex === -1 ? -1 : stack.indexOf("\n", firstNewlineIndex + 1);
                 const duplicateCheckSuffix = secondNewlineIndex === -1 ? stack : stack.slice(secondNewlineIndex + 1);
-                const currentStack = String(err4.stack);
-                const causeIndex = getCauseStackIndex(err4, currentStack);
+                const currentStack = String(err5.stack);
+                const causeIndex = getCauseStackIndex(err5, currentStack);
                 const stackHead = causeIndex === -1 ? currentStack : currentStack.slice(0, causeIndex);
                 const causeSection = causeIndex === -1 ? "" : currentStack.slice(causeIndex);
                 if (!stackHead.endsWith(duplicateCheckSuffix)) {
-                  err4.stack = stackHead + "\n" + stack + causeSection;
+                  err5.stack = stackHead + "\n" + stack + causeSection;
                 }
               }
             } catch (e2) {
             }
           }
-          throw err4;
+          throw err5;
         }
       }
       _request(configOrUrl, config2) {
@@ -60797,8 +60797,8 @@ var init_CancelToken = __esm({
       }
       toAbortSignal() {
         const controller = new AbortController();
-        const abort = (err4) => {
-          controller.abort(err4);
+        const abort = (err5) => {
+          controller.abort(err5);
         };
         this.subscribe(abort);
         controller.signal.unsubscribe = () => this.unsubscribe(abort);
@@ -63085,871 +63085,8 @@ var init_server2 = __esm({
 // src/api/server.ts
 import { timingSafeEqual as timingSafeEqual2 } from "node:crypto";
 
-// src/api/stockid.ts
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
-// src/api/dex.ts
-init_esm();
-
-// src/config.ts
-var CHAIN_ID = 8453;
-var RPC_URL = process.env.BASE_RPC_URL || "https://mainnet.base.org";
-var VERIFY_RPC_URL = process.env.VERIFY_RPC_URL || "https://mainnet.base.org";
-var RPC_AUTH_HEADERS = process.env.BASE_RPC_BEARER ? { authorization: `Bearer ${process.env.BASE_RPC_BEARER}` } : {};
-var RPC_PUBLIC_LABEL = new URL(RPC_URL).origin;
-var ALLOWED_HOSTS = /* @__PURE__ */ new Set([
-  "mainnet.base.org",
-  "api.coinbase.com",
-  "data.sec.gov",
-  "efts.sec.gov",
-  "www.sec.gov",
-  "api.supabase.com",
-  ...process.env.BASE_RPC_URL ? [new URL(process.env.BASE_RPC_URL).host] : []
-]);
-var SEC_USER_AGENT = process.env.SEC_USER_AGENT || "Keldrin-Phase1-Research/0.1 (contact pending)";
-var WAD = 10n ** 18n;
-var LIMITS = {
-  maxResponseBytes: 32 * 1024 * 1024,
-  httpTimeoutMs: 3e4,
-  maxAttempts: 4,
-  rpcMinIntervalMs: 120,
-  // throttle against the public RPC's request limit
-  secMinIntervalMs: 250,
-  // SEC fair access: well under 10 req/s
-  samplePoints: 8
-  // extra multiplier samples per token to catch A→B→A changes
-};
-var SCHEMA_VERSION = "0.2";
-
-// src/lib/retry.ts
-async function retryOnce(fn, pauseMs = 250) {
-  try {
-    return await fn();
-  } catch {
-    await new Promise((r) => setTimeout(r, pauseMs + Math.floor(Math.random() * pauseMs)));
-    return fn();
-  }
-}
-async function mapLimit(items, limit, fn) {
-  const out = new Array(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return out;
-}
-
-// src/api/dex.ts
-var DEX_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.base.org";
-var MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
-var STATE_VIEW = "0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71";
-var UNI_V3_FACTORY = "0x33128a8fC17869897dcE68Ed026d694621f6FDfD";
-var WETH = "0x4200000000000000000000000000000000000006";
-var USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
-var ETH_USD_POOL = "0xd0b53D9277642d899DF5C87A3966A349A798F224";
-var MIN_DEPTH_USD = 100;
-var THIN_DEPTH_USD = 1e3;
-var MAX_FEE_PPM = 1e4;
-var AGREE_PCT = 2;
-var BAND_PCT = 20;
-var MAX_DECIMALS = 36;
-var CACHE_MS = 8e3;
-var PREP_CONCURRENCY = 3;
-var SQRT_102_MINUS_1 = Math.sqrt(1.02) - 1;
-var Q96 = 2n ** 96n;
-var ABI = parseAbi([
-  "function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])",
-  "function slot0() view returns (uint160, int24, uint16, uint16, uint16, uint8, bool)",
-  "function liquidity() view returns (uint128)",
-  "function fee() view returns (uint24)",
-  "function getReserves() view returns (uint256, uint256, uint256)",
-  "function decimals() view returns (uint8)",
-  "function balanceOf(address) view returns (uint256)",
-  "function getSlot0(bytes32) view returns (uint160, int24, uint24, uint24)",
-  "function getLiquidity(bytes32) view returns (uint128)",
-  "function getPool(address,address,uint24) view returns (address)",
-  "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)"
-]);
-var firstWord = (hex4) => BigInt("0x" + hex4.slice(2, 66));
-var publicRpc = (method, params) => retryOnce(() => rpcOnce(method, params));
-var rpcAt = (url3, headers2 = {}, timeoutMs = 6e3) => (method, params) => retryOnce(() => rpcOnceAt(url3, method, params, headers2, timeoutMs));
-var rpcOnce = (method, params) => rpcOnceAt(DEX_RPC_URL, method, params);
-var rpcOnceAt = async (url3, method, params, headers2 = {}, timeoutMs = 6e3) => {
-  const r = await fetch(url3, { method: "POST", signal: AbortSignal.timeout(timeoutMs), headers: { ...headers2, "content-type": "application/json", "user-agent": "Keldrin-API/0.6" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
-  const j = await r.json();
-  if (j.error || j.result === void 0) throw new Error("rpc_unavailable");
-  return j.result;
-};
-async function multicall(rpc, calls, block) {
-  const data = encodeFunctionData({ abi: ABI, functionName: "aggregate3", args: [calls.map((c) => ({ target: c.target, allowFailure: true, callData: encodeFunctionData({ abi: ABI, functionName: c.fn, args: c.args ?? [] }) }))] });
-  const raw = await rpc("eth_call", [{ to: MULTICALL3, data }, "0x" + block.toString(16)]);
-  const res = decodeFunctionResult({ abi: ABI, functionName: "aggregate3", data: raw });
-  return res.map((r) => r.success && r.returnData !== "0x" ? r.returnData : null);
-}
-function priceFromSqrt(sqrtP, stockIsToken0, decStock, decQuote) {
-  const S = 10n ** 18n;
-  const sq = sqrtP * sqrtP;
-  const shift = decStock - decQuote;
-  const up = shift >= 0 ? 10n ** BigInt(shift) : 1n;
-  const down = shift < 0 ? 10n ** BigInt(-shift) : 1n;
-  const v = stockIsToken0 ? sq * S * up / (2n ** 192n * down) : 2n ** 192n * S * up / (sq * down);
-  return fmt18(v);
-}
-function fmt18(v) {
-  const s = v.toString().padStart(19, "0");
-  const f = s.slice(-18).replace(/0+$/, "");
-  return s.slice(0, -18) + (f ? "." + f : "");
-}
-function depth2pctConcentrated(L, sqrtP, stockIsToken0, decQuote) {
-  if (L === 0n || sqrtP === 0n) return 0;
-  const raw = stockIsToken0 ? Number(L) * Number(sqrtP) * SQRT_102_MINUS_1 / Number(Q96) : Number(L) * Number(Q96) * SQRT_102_MINUS_1 / Number(sqrtP);
-  return raw / 10 ** decQuote;
-}
-function selectMain(out) {
-  for (const x of out) if (x.status === "ok" && (x.depth_2pct_usd ?? 0) < MIN_DEPTH_USD) x.status = "too_thin";
-  const eligible = out.filter((x) => x.status === "ok");
-  const capped = eligible.filter((x) => x.depth_capped_by_balance);
-  const refPrices = (capped.length ? capped : eligible).map((x) => Number(x.price_usd)).sort((a, b) => a - b);
-  const median = refPrices.length ? refPrices[Math.floor(refPrices.length / 2)] : null;
-  for (const x of eligible) if (median !== null && Math.abs(Number(x.price_usd) / median - 1) * 100 > BAND_PCT) x.status = "outlier";
-  const ok2 = out.filter((x) => x.status === "ok");
-  const corroborated = (x) => ok2.some((y) => y !== x && Math.abs(Number(y.price_usd) / Number(x.price_usd) - 1) * 100 <= AGREE_PCT);
-  const candidates = ok2.filter((x) => x.depth_capped_by_balance || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
-  const m = candidates[0];
-  if (!m) return { main: null, reason: ok2.length ? "uncorroborated_uncapped_pools_only" : "no_pool_with_usable_depth" };
-  return { main: { ...m, corroborated: corroborated(m), single_pool: ok2.length === 1 } };
-}
-var cache = /* @__PURE__ */ new Map();
-async function liveDex(db2, contract, rpc = publicRpc) {
-  const key = contract.toLowerCase();
-  const useCache = rpc === publicRpc;
-  const hit = useCache ? cache.get(key) : void 0;
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
-  const value = await liveDexUncached(db2, contract, rpc);
-  const d = value.body?.data;
-  if (useCache && value.status === 200 && d?.block) {
-    if (cache.size > 500) cache.clear();
-    cache.set(key, { at: Date.now(), value });
-  }
-  return value;
-}
-async function liveDexUncached(db2, contract, rpc) {
-  const prep = await prepareDex(db2, contract);
-  if ("done" in prep) return prep.done;
-  let block;
-  let raw;
-  try {
-    block = BigInt(await rpc("eth_blockNumber", []));
-    raw = await multicall(rpc, prep.calls, block);
-  } catch {
-    return { status: 200, body: { data: { ...prep.base, main: null, pools: [], unavailable_reason: "rpc_unavailable" } } };
-  }
-  return finishDex(prep, raw, block);
-}
-async function prepareDex(db2, contract) {
-  const asset = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
-  if (!asset) return { done: { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } } };
-  const rev = (await db2.query(
-    "SELECT verdict, detail, checked_at::text AS checked_at FROM dex_reviews WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY checked_at DESC LIMIT 1",
-    [CHAIN_ID, contract]
-  )).rows[0];
-  const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail) : rev?.detail;
-  const base = { token: asset.contract_address, symbol: asset.symbol };
-  if (!rev || rev.verdict !== "CONFIRMED" || !Array.isArray(detail?.covered) || detail.covered.length === 0) return { done: { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: rev ? "pools_not_verified" : "no_verified_pools" } } } };
-  const covered2 = new Set(detail.covered.map((x) => x.toLowerCase()));
-  const pools = (await db2.query(
-    "SELECT venue, pool_ref, currency0, currency1, quote, fee, stable FROM dex_pools WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY venue, pool_ref",
-    [CHAIN_ID, contract]
-  )).rows.filter((p) => covered2.has(`${p.venue}:${p.pool_ref}`.toLowerCase()));
-  const calls = [
-    { target: asset.contract_address, fn: "decimals" },
-    { target: UNI_V3_FACTORY, fn: "getPool", args: [WETH, USDC, 500] },
-    { target: ETH_USD_POOL, fn: "slot0", raw: true }
-  ];
-  const idx = [];
-  for (const p of pools) {
-    idx.push(calls.length);
-    const bal = { target: asset.contract_address, fn: "balanceOf", args: [p.pool_ref] };
-    if (p.venue === "uniswap_v4") calls.push({ target: STATE_VIEW, fn: "getSlot0", args: [p.pool_ref] }, { target: STATE_VIEW, fn: "getLiquidity", args: [p.pool_ref] });
-    else if (p.venue === "aerodrome_v2") calls.push({ target: p.pool_ref, fn: "getReserves" }, bal);
-    else calls.push({ target: p.pool_ref, fn: "slot0", raw: true }, { target: p.pool_ref, fn: "liquidity" }, bal);
-    if (p.venue === "aerodrome_cl") calls.push({ target: p.pool_ref, fn: "fee" });
-  }
-  return { asset, base, pools, calls, idx, checkedAt: rev.checked_at };
-}
-function finishDex(prep, raw, block) {
-  const { asset, base, pools, idx } = prep;
-  const rev = { checked_at: prep.checkedAt };
-  const decRaw = raw[0] ? firstWord(raw[0]) : null;
-  if (decRaw === null) return { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: "rpc_unavailable" } } };
-  if (decRaw > BigInt(MAX_DECIMALS)) return { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: "token_decimals_out_of_range" } } };
-  const dec = Number(decRaw);
-  const refOk = raw[1] !== null && "0x" + raw[1].slice(-40).toLowerCase() === ETH_USD_POOL.toLowerCase() && raw[2] !== null;
-  const ethUsd = refOk ? priceFromSqrt(firstWord(raw[2]), true, 18, 6) : null;
-  const out = pools.map((p0, i) => {
-    let p = p0;
-    const stockIsToken0 = p.currency0.toLowerCase() === asset.contract_address.toLowerCase();
-    const decQuote = p.quote === "USDC" ? 6 : 18;
-    const usdPer = p.quote === "USDC" ? 1 : ethUsd === null ? null : Number(ethUsd);
-    const q = { venue: p.venue, pool: p.pool_ref, quote: p.quote, fee: p.fee, price_quote: null, price_usd: null, depth_2pct_usd: null, depth_capped_by_balance: false, status: "unreadable" };
-    if (p.venue === "aerodrome_cl") {
-      const f = raw[idx[i] + 3];
-      if (f === null || f === void 0) return { ...q, note: "fee() unreadable: the 1% rule cannot be applied" };
-      q.fee = Number(firstWord(f));
-      p = { ...p, fee: q.fee };
-    }
-    if (p.fee !== null && p.fee > MAX_FEE_PPM) return { ...q, status: "high_fee", note: `fee ${(p.fee / 1e4).toFixed(2)}% is above 1%: not a market price` };
-    const a = raw[idx[i]];
-    const b = raw[idx[i] + 1];
-    if (a === null || b === null) return q;
-    if (usdPer === null) return { ...q, status: "no_eth_usd", note: "ETH/USD reference pool unreadable at this block" };
-    let stockBal = null;
-    if (p.venue === "aerodrome_v2") {
-      if (p.stable) return { ...q, status: "unsupported", note: "stable-curve pool: price is not x*y" };
-      const r0 = firstWord(a);
-      const r1 = BigInt("0x" + a.slice(66, 130));
-      const [rs, rq] = stockIsToken0 ? [r0, r1] : [r1, r0];
-      if (rs === 0n || rq === 0n) return { ...q, status: "too_thin" };
-      const v = rq * 10n ** 18n * 10n ** BigInt(dec) / (rs * 10n ** BigInt(decQuote));
-      q.price_quote = fmt18(v);
-      q.depth_2pct_usd = Number(rq) / 10 ** decQuote * SQRT_102_MINUS_1 * usdPer;
-      stockBal = firstWord(b);
-    } else {
-      const sqrtP = firstWord(a);
-      const L = firstWord(b);
-      if (sqrtP === 0n) return { ...q, status: "too_thin" };
-      q.price_quote = priceFromSqrt(sqrtP, stockIsToken0, dec, decQuote);
-      q.depth_2pct_usd = depth2pctConcentrated(L, sqrtP, stockIsToken0, decQuote) * usdPer;
-      const c = raw[idx[i] + 2];
-      if (p.venue !== "uniswap_v4" && c !== null && c !== void 0) stockBal = firstWord(c);
-    }
-    q.price_usd = (Number(q.price_quote) * usdPer).toFixed(8);
-    if (stockBal !== null) {
-      const heldUsd = Number(stockBal) / 10 ** dec * Number(q.price_usd);
-      if (heldUsd < (q.depth_2pct_usd ?? 0)) q.depth_2pct_usd = heldUsd;
-      q.depth_capped_by_balance = true;
-    }
-    q.status = "ok";
-    return q;
-  });
-  const { main, reason } = selectMain(out);
-  out.sort((x, y) => (y.depth_2pct_usd ?? -1) - (x.depth_2pct_usd ?? -1));
-  return {
-    status: 200,
-    body: {
-      data: {
-        ...base,
-        block: block.toString(),
-        main: main ? { ...main, thin_market: (main.depth_2pct_usd ?? 0) < THIN_DEPTH_USD } : null,
-        ...main ? {} : { unavailable_reason: reason },
-        eth_usd: ethUsd,
-        pools: out.slice(0, 10),
-        pools_total: out.length,
-        pool_status_counts: out.reduce((m, x) => (m[x.status] = (m[x.status] ?? 0) + 1, m), {}),
-        method: `Read onchain at block ${block} (Base public RPC). Price per token from slot0/getReserves; depth_2pct_usd = estimated quote needed to move the price up 2% (assumes constant active liquidity over the move), capped by the pool's real stock balance where readable (not Uniswap v4, whose pools share one balance). Pools above 1% fee are excluded. Main market = deepest pool with depth >= $${MIN_DEPTH_USD}, within \xB1${BAND_PCT}% of the median of balance-capped pools, and, if its depth is uncapped, corroborated by another pool within \xB1${AGREE_PCT}%. Pools come from canonical factories and plain (no-hook) Uniswap v4 pools, independently re-derived (review ${rev.checked_at}).`
-      }
-    }
-  };
-}
-async function batchRead(db2, tokens, feeds, rpc = publicRpc) {
-  const preps = new Array(tokens.length);
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(PREP_CONCURRENCY, tokens.length) }, async () => {
-    while (next < tokens.length) {
-      const i = next++;
-      preps[i] = await prepareDex(db2, tokens[i]);
-    }
-  }));
-  const calls = [];
-  const offsets = [];
-  for (const pr of preps) {
-    offsets.push(calls.length);
-    if (!("done" in pr)) calls.push(...pr.calls);
-  }
-  const navAt = calls.length;
-  for (const f of feeds) calls.push({ target: f, fn: "latestRoundData" });
-  const block = BigInt(await rpc("eth_blockNumber", []));
-  const raw = await multicall(rpc, calls, block);
-  const dex = /* @__PURE__ */ new Map();
-  preps.forEach((pr, i) => {
-    const key = tokens[i].toLowerCase();
-    if ("done" in pr) dex.set(key, pr.done);
-    else dex.set(key, finishDex(pr, raw.slice(offsets[i], offsets[i] + pr.calls.length), block));
-  });
-  const rounds = /* @__PURE__ */ new Map();
-  const readAt = (/* @__PURE__ */ new Date()).toISOString();
-  feeds.forEach((f, i) => {
-    const r = raw[navAt + i];
-    if (!r || r.length < 2 + 64 * 5) return;
-    const w = (n2) => BigInt("0x" + r.slice(2 + n2 * 64, 2 + (n2 + 1) * 64));
-    const a = w(1);
-    rounds.set(f.toLowerCase(), { round_id: w(0).toString(), answer_raw: (a >= 1n << 255n ? a - (1n << 256n) : a).toString(), updated_unix: Number(w(3)), read_at: readAt });
-  });
-  return { block, dex, rounds };
-}
-
-// src/pipeline/walletKind.ts
-var ENTRY_POINT_SELECTOR = "0xb0d691fe";
-var SAFE_THRESHOLD_SELECTOR = "0xe75235b8";
-function kindFromCode(code) {
-  if (!code || code === "0x") return "wallet";
-  if (code.toLowerCase().startsWith("0xef0100")) return "wallet";
-  return "check";
-}
-async function walletKind(rpc, address, blockTag = "latest") {
-  const k = kindFromCode(String(await rpc("eth_getCode", [address, blockTag])));
-  if (k !== "check") return k;
-  try {
-    const r = String(await rpc("eth_call", [{ to: address, data: ENTRY_POINT_SELECTOR }, blockTag]));
-    if (/^0x0{24}[0-9a-fA-F]{40}$/.test(r) && !/^0x0+$/.test(r)) return "wallet";
-  } catch {
-  }
-  try {
-    const t = String(await rpc("eth_call", [{ to: address, data: SAFE_THRESHOLD_SELECTOR }, blockTag]));
-    if (/^0x[0-9a-fA-F]{64}$/.test(t) && BigInt(t) >= 1n && BigInt(t) <= 100n) return "wallet";
-  } catch {
-  }
-  return "contract";
-}
-
-// src/api/stockid.ts
-var GENESIS = { launch_block: 49874556, launch_time: "2026-08-12T12:40:59Z", pioneer_days: 7, edition: "Genesis Edition" };
-var DAY = 864e5;
-var COLOURS = {
-  pioneer: "#1400FF",
-  builder: "#0B1E6E",
-  diversified: "#5A2BE6",
-  holder: "#2F45D8",
-  specialist: "#123A9C",
-  former: "#3B3550",
-  explorer: "#24242B",
-  contract: "#33333B",
-  burn: "#2A2A30"
-};
-var LABELS = {
-  burn: { title: "BURN ADDRESS", rule: "A well-known address that tokens are sent to in order to destroy them. Nobody controls it.", line: "Tokens sent here are gone for good. Nobody holds this address." },
-  contract: { title: "CONTRACT", rule: "The address is an app contract (exchange, router, vault or pool), not a wallet. Smart wallets (EIP-7702, ERC-4337 accounts such as Coinbase Smart Wallet, and Safe multisigs) count as wallets.", line: "This address is an app contract, not a personal wallet." },
-  builder: { title: "STOCK BUILDER", rule: "Started at least one stock-paired token launch on Clanker v5 or BaseStonk (verified pools), from this wallet or its own smart wallet. Being named as creator on a launch another wallet started does not count.", line: "Launched tokens paired with tokenized stocks on Base." },
-  pioneer: { title: "EQUITY PIONEER", rule: `First received a tokenized stock within ${GENESIS.pioneer_days} days of the first mint on Base (12 Aug 2026).`, line: "Among the first addresses to hold tokenized stocks on Base." },
-  diversified: { title: "DIVERSIFIED HOLDER", rule: "Holds 5 or more tokenized stocks now.", line: "Holds a portfolio of tokenized stocks on Base." },
-  holder: { title: "EQUITY HOLDER", rule: "Holds 2 to 4 tokenized stocks now.", line: "Part of the programmable equity economy on Base." },
-  specialist: { title: "EQUITY SPECIALIST", rule: "Holds exactly 1 tokenized stock now.", line: "Conviction in one stock, onchain." },
-  former: { title: "FORMER HOLDER", rule: "Received tokenized stocks before but holds none now.", line: "Was here early. The economy is still being built." },
-  explorer: { title: "EARLY EXPLORER", rule: "Has never received a tokenized stock in this address.", line: "No tokenized stocks here yet. The economy is just getting started." }
-};
-var ADDR = /^0x[0-9a-fA-F]{40}$/;
-var BURN = /* @__PURE__ */ new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
-var short = (a) => a.slice(0, 6) + "\u2026" + a.slice(-4);
-var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var fmtDate = (iso5) => {
-  const t = new Date(iso5);
-  return `${t.getUTCDate()} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}`;
-};
-async function stockId(db2, address, rpc = publicRpc) {
-  if (!ADDR.test(address)) return { status: 400, body: { error: { code: "BAD_ADDRESS", message: "paste a Base wallet address (0x followed by 40 hex characters)" } } };
-  const a = address.toLowerCase();
-  const steps = [];
-  const step = async (id, text, fn, result) => {
-    const t = Date.now();
-    const v = await fn();
-    steps.push({ id, text, result: result(v), ms: Date.now() - t });
-    return v;
-  };
-  const registered = (await db2.query("SELECT count(*)::int n FROM assets")).rows[0].n;
-  const toks = (await db2.query(
-    `SELECT a.contract_address c, a.symbol, a.multiplier_wad::text m, COALESCE((a.identity->>'decimals_onchain')::int, 8) dec,
-            (SELECT r.answer::text FROM nav_feeds f JOIN nav_rounds r ON r.feed_address = f.feed_address WHERE lower(f.token_address) = lower(a.contract_address) ORDER BY r.updated_at DESC LIMIT 1) nav,
-            (SELECT f.decimals FROM nav_feeds f WHERE lower(f.token_address) = lower(a.contract_address) LIMIT 1) ndec
-       FROM assets a WHERE COALESCE((a.identity->>'total_supply_raw')::numeric, 0) > 0 OR a.identity->>'total_supply_raw' IS NULL ORDER BY a.symbol`
-  )).rows;
-  const block = BigInt(await rpc("eth_blockNumber", []));
-  const kind = await step("wallet", "Checking the address on Base", async () => walletKind(rpc, a, "0x" + block.toString(16)), (k) => k === "contract" ? "a contract (app, vault or router)" : "a wallet");
-  const isContract = kind === "contract";
-  const bals = await step("holdings", `Reading ${toks.length} tokenized stocks on Base`, async () => multicall(rpc, toks.map((t) => ({ target: t.c, fn: "balanceOf", args: [a] })), block), (r) => {
-    const n2 = r.filter((x) => x && BigInt(x) > 0n).length;
-    return n2 ? `found ${n2}` : "none held";
-  });
-  const held = toks.map((t, i) => ({ ...t, bal: bals[i] ? BigInt(bals[i]) : 0n })).filter((t) => t.bal > 0n);
-  const value = (t) => t.nav && t.ndec !== null ? Number(t.bal) / 10 ** t.dec * (Number(BigInt(t.m) / 10n ** 12n) / 1e6) * (Number(t.nav) / 10 ** t.ndec) : null;
-  const priced = held.filter((t) => value(t) !== null).sort((x, y) => value(y) - value(x));
-  const top = priced[0] ?? [...held].sort((x, y) => y.bal > x.bal ? 1 : -1)[0] ?? null;
-  const idx = await step(
-    "history",
-    "Checking history since 12 Aug 2026",
-    async () => (await db2.query(`SELECT first_block::text, to_char(first_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') first_time, first_token, is_contract FROM holder_index WHERE address = $1`, [a])).rows[0] ?? null,
-    (r) => r ? `first stock received ${fmtDate(r.first_time)}` : "no stock received before the index block"
-  );
-  const meta3 = (await db2.query(`SELECT to_block::text, to_char(to_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') to_time, wallets_ever, wallets_now FROM holder_index_runs ORDER BY to_block DESC LIMIT 1`)).rows[0] ?? null;
-  const rank = await step("rank", `Ranking among ${meta3 ? meta3.wallets_ever.toLocaleString("en-US") : "all"} wallets`, async () => {
-    if (!idx || idx.is_contract || BURN.has(a) || !meta3) return null;
-    const r = (await db2.query("SELECT count(*)::int n FROM holder_index WHERE NOT is_contract AND first_block < $1", [idx.first_block])).rows[0];
-    let pct2 = null;
-    if (held.length) {
-      const d = (await db2.query("SELECT count(*) FILTER (WHERE stocks_now < $1)::int below, count(*)::int total FROM holder_index WHERE NOT is_contract AND stocks_now > 0", [held.length])).rows[0];
-      pct2 = d.total ? Math.floor(d.below / d.total * 100) : null;
-    }
-    return { holder_rank: r.n + 1, of: meta3.wallets_ever, more_stocks_than_pct: pct2 };
-  }, (r) => r ? `Holder #${r.holder_rank.toLocaleString("en-US")}` : isContract ? "contracts are not ranked" : "not ranked (no stock received before the index block)");
-  const lc = await step(
-    "builder",
-    "Checking Clanker, BaseStonk and Sento launches",
-    async () => (await db2.query(
-      "SELECT count(*) FILTER (WHERE EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int started, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int named FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk', 'sento') AND lower(l.creator) = $1 AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'",
-      [a]
-    )).rows[0],
-    (r) => r.started ? `${r.started} stock-paired launch${r.started === 1 ? "" : "es"}` : r.named ? `named as creator on ${r.named} launch${r.named === 1 ? "" : "es"} another wallet started` : "none"
-  );
-  const launches = lc.started;
-  const firstMs = idx ? Date.parse(idx.first_time) : null;
-  const dayJoined = firstMs ? Math.round((Date.parse(new Date(firstMs).toISOString().slice(0, 10)) - Date.parse(GENESIS.launch_time.slice(0, 10))) / DAY) + 1 : null;
-  const contractFinal = idx ? idx.is_contract : isContract;
-  const label = BURN.has(a) ? "burn" : contractFinal ? "contract" : launches > 0 ? "builder" : dayJoined !== null && dayJoined <= GENESIS.pioneer_days ? "pioneer" : held.length >= 5 ? "diversified" : held.length >= 2 ? "holder" : held.length === 1 ? "specialist" : idx ? "former" : "explorer";
-  steps.push({ id: "card", text: "Drawing your Stock ID", result: LABELS[label].title, ms: 0 });
-  return {
-    status: 200,
-    body: {
-      data: {
-        address: a,
-        address_short: short(a),
-        label,
-        title: LABELS[label].title,
-        line: LABELS[label].line,
-        rule: LABELS[label].rule,
-        stocks_held: held.length,
-        held: held.map((t) => t.symbol),
-        top_holding: top?.symbol ?? null,
-        first_held: idx?.first_time ?? null,
-        first_token_symbol: idx ? toks.find((t) => t.c.toLowerCase() === idx.first_token)?.symbol ?? null : null,
-        day_joined: dayJoined,
-        holder_rank: rank?.holder_rank ?? null,
-        ranked_wallets: rank?.of ?? null,
-        more_stocks_than_pct: rank?.more_stocks_than_pct ?? null,
-        clanker_launches: launches,
-        clanker_named_by_others: lc.named,
-        is_contract: contractFinal,
-        registry: { registered, issued_on_base: toks.length },
-        as_of: { holdings_block: block.toString(), index_block: meta3?.to_block ?? null, index_time: meta3?.to_time ?? null },
-        steps
-      },
-      meta: {
-        edition: GENESIS.edition,
-        method: {
-          stocks_held: "balanceOf for every issued Coinbase tokenized stock on Base, one multicall at holdings_block (live).",
-          top_holding: "Largest value at the latest official Chainlink NAV among holdings that have one; otherwise the largest token balance. Amounts are never shown or stored.",
-          first_held: "Earliest block this address received any tokenized stock (value > 0), from every Transfer since the first mint (block 49,874,556).",
-          day_joined: "Calendar day (UTC) of first_held counted from the first tokenized-stock mint on Base: 12 Aug 2026 is day 1.",
-          holder_rank: "1 + the number of wallets that first received a tokenized stock in an earlier block. Wallets: no code, EIP-7702 accounts, ERC-4337 smart accounts (answer entryPoint()) or Safe multisigs (answer getThreshold()); app contracts are excluded. Ties share a rank.",
-          more_stocks_than_pct: "Share of wallets holding at least one tokenized stock at index_block that hold fewer stocks than this address holds now.",
-          clanker_launches: "Verified Clanker v5, BaseStonk and Sento launches (CONFIRMED pools) this address started: it sent the launch transaction, or its own ERC-4337 smart wallet did. Bankr does not record creators.",
-          clanker_named_by_others: "Verified Clanker v5, BaseStonk and Sento launches that name this address as creator but were started by another wallet. Clanker lets a launcher name any wallet, so these are not counted as launches by this address.",
-          labels: Object.fromEntries(Object.entries(LABELS).map(([k, v]) => [k, v.rule]))
-        },
-        context: "Base reported 100,000+ addresses holding tokenized stocks (Base, 28 Nov 2026). An address is not a person.",
-        privacy: "Public chain data only. No amounts shown or stored; the looked-up address is not stored.",
-        not_advice: "Facts from public chain data, not investment advice."
-      }
-    }
-  };
-}
-var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-function orbit(seed, dot, empty) {
-  let h = 0;
-  for (const ch of seed) h = h * 31 + ch.charCodeAt(0) >>> 0;
-  const rnd = () => (h = h * 1664525 + 1013904223 >>> 0) / 4294967296;
-  const n2 = 10 + Math.floor(rnd() * 8), base = rnd() * 180, rx = 300 + rnd() * 80, ry = 70 + rnd() * 40;
-  let g = "";
-  for (let i = 0; i < n2; i++) g += `<ellipse cx="0" cy="0" rx="${(rx - i * (rx - 120) / n2).toFixed(1)}" ry="${(ry + i * 6).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity="${(0.35 + 0.6 * i / n2).toFixed(2)}" stroke-width="2" transform="rotate(${(base + i * (160 / n2)).toFixed(1)})"/>`;
-  g += empty ? `<circle r="38" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 8"/>` : `<circle r="${46 + Math.min(dot, 10) * 2}" fill="#fff"/>`;
-  return g;
-}
-function cardSvg(d) {
-  const n2 = (v) => typeof v === "number" ? v.toLocaleString("en-US") : "\u2014";
-  const stats2 = d.label === "explorer" ? [[n2(d.registry?.registered), "Stocks registered"], [n2(d.registry?.issued_on_base), "Issued on Base"], ["0", "Held here"]] : d.label === "contract" || d.label === "burn" ? [[n2(d.stocks_held), "Stocks held"], ["\u2014", "Not ranked"], ["\u2014", d.label === "burn" ? "Burn address" : "Contract"]] : d.label === "builder" ? [[n2(d.clanker_launches), d.clanker_launches === 1 ? "Stock launched" : "Stocks launched"], [d.holder_rank ? "#" + n2(d.holder_rank) : "\u2014", "Holder rank"], [n2(d.stocks_held), "Stocks held"]] : [[d.holder_rank ? "#" + n2(d.holder_rank) : "\u2014", d.holder_rank ? "Holder rank" : "Rank pending"], [d.day_joined ? "Day " + n2(d.day_joined) : "\u2014", "Joined"], [n2(d.stocks_held), "Stocks held"]];
-  const extra = [d.top_holding ? `Top holding ${d.top_holding}` : null, typeof d.more_stocks_than_pct === "number" && d.stocks_held > 0 && d.more_stocks_than_pct >= 50 ? `More stocks than ${d.more_stocks_than_pct}% of holders` : null, d.first_held ? `First held ${fmtDate(d.first_held)}` : null].filter(Boolean).join("  \xB7  ");
-  const line = String(d.line);
-  const words = line.split(" ");
-  const lines = [];
-  let cur = "";
-  for (const w of words) {
-    if ((cur + " " + w).trim().length > 46) {
-      lines.push(cur.trim());
-      cur = w;
-    } else cur += " " + w;
-  }
-  if (cur.trim()) lines.push(cur.trim());
-  const asOf = d.as_of?.index_time ? fmtDate(d.as_of.index_time) : fmtDate((/* @__PURE__ */ new Date()).toISOString());
-  const titleSize = d.title.length > 17 ? 58 : d.title.length > 14 ? 64 : 72;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#000"/>
-<rect x="20" y="20" width="1160" height="590" rx="32" fill="${COLOURS[d.label] ?? "#1400FF"}"/>
-<defs><clipPath id="o"><rect x="700" y="20" width="480" height="590" rx="32"/></clipPath></defs>
-<g clip-path="url(#o)"><g transform="translate(948,300) scale(0.82)">${orbit(d.address, d.stocks_held, d.label === "explorer")}</g></g>
-<text x="72" y="92" font-family="JetBrains Mono" font-size="18" letter-spacing="2" fill="#fff" fill-opacity="0.85">STOCK ID \xB7 GENESIS EDITION</text>
-<text x="72" y="134" font-family="JetBrains Mono" font-size="20" fill="#fff" fill-opacity="0.7">${esc(d.address_short)}</text>
-<text x="70" y="${134 + titleSize + 18}" font-family="Inter" font-weight="700" font-size="${titleSize}" letter-spacing="-2" fill="#fff">${esc(d.title)}</text>
-${lines.slice(0, 3).map((l, i) => `<text x="72" y="${134 + titleSize + 62 + i * 32}" font-family="Inter" font-size="24" fill="#fff" fill-opacity="0.9">${esc(l)}</text>`).join("")}
-${stats2.map(([v, l], i) => {
-    const x = 72 + i * 202;
-    return `<rect x="${x}" y="356" width="190" height="104" rx="14" fill="#fff" fill-opacity="0.1" stroke="#fff" stroke-opacity="0.22"/><text x="${x + 20}" y="388" font-family="JetBrains Mono" font-size="13" letter-spacing="1.5" fill="#fff" fill-opacity="0.75">${esc(l.toUpperCase())}</text><text x="${x + 20}" y="436" font-family="Inter" font-weight="600" font-size="${v.length > 6 ? 30 : 34}" letter-spacing="-0.5" fill="#fff">${esc(v)}</text>`;
-  }).join("")}
-${extra ? `<text x="72" y="500" font-family="Inter" font-size="16" fill="#fff" fill-opacity="0.8">${esc(extra)}</text>` : ""}
-<text x="72" y="566" font-family="Inter" font-weight="600" font-size="26" letter-spacing="-0.8" fill="#fff">keldrin</text>
-<text x="180" y="566" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.6">Base \xB7 as of ${esc(asOf)} \xB7 usekeldrin.co/stockid</text>
-</svg>`;
-}
-var ready = null;
-function assets() {
-  ready ??= (async () => {
-    const dir = join(process.cwd(), "assets", "stockid");
-    const mod = await Promise.resolve().then(() => (init_resvg_wasm(), resvg_wasm_exports));
-    await mod.initWasm(readFileSync(join(dir, "resvg.wasm")));
-    const fonts = ["Inter_400Regular.ttf", "Inter_600SemiBold.ttf", "Inter_700Bold.ttf", "JetBrainsMono_400Regular.ttf"].map((f) => new Uint8Array(readFileSync(join(dir, f))));
-    return { Resvg: mod.Resvg, fonts };
-  })();
-  return ready;
-}
-async function svgToPng(svg) {
-  const { Resvg: Resvg3, fonts } = await assets();
-  return new Resvg3(svg, { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
-}
-async function cardPng(d) {
-  const { Resvg: Resvg3, fonts } = await assets();
-  const r = new Resvg3(cardSvg(d), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } });
-  return r.render().asPng();
-}
-function campaignSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#1400FF"/>
-<g transform="translate(985,315) scale(0.86)">${orbit("stock-id-genesis-edition", 4, false)}</g>
-<text x="72" y="92" font-family="Inter" font-weight="700" font-size="30" letter-spacing="2" fill="#fff">STOCK ID</text>
-<text x="72" y="126" font-family="JetBrains Mono" font-size="18" fill="#fff" fill-opacity="0.8">GENESIS EDITION \xB7 BASE \xB7 2026</text>
-<text x="72" y="300" font-family="Inter" font-weight="700" font-size="84" letter-spacing="-2" fill="#fff">100,000+</text>
-<text x="72" y="356" font-family="Inter" font-size="34" fill="#fff">addresses hold tokenized stocks on Base.</text>
-<text x="72" y="440" font-family="Inter" font-weight="700" font-size="54" letter-spacing="-1" fill="#fff">Are you one of them?</text>
-<text x="72" y="560" font-family="Inter" font-weight="700" font-size="30" fill="#fff">keldrin</text>
-<text x="210" y="560" font-family="Inter" font-size="22" fill="#fff" fill-opacity="0.85">usekeldrin.co/stockid</text>
-<text x="72" y="596" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.6">"100,000+" as reported by Base (28 Nov 2026). Public chain data. Not investment advice.</text>
-</svg>`;
-}
-async function campaignPng() {
-  const { Resvg: Resvg3, fonts } = await assets();
-  return new Resvg3(campaignSvg(), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
-}
-
-// src/api/research.ts
-var MON2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var day = (iso5) => {
-  const d = new Date(iso5);
-  return `${d.getUTCDate()} ${MON2[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-};
-var n = (v) => typeof v === "number" && isFinite(v) ? v.toLocaleString("en-US") : "\u2014";
-var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-function hookTitles(p) {
-  const out = [];
-  const h = p.headline ?? {};
-  const liq = p.liquidity ?? {}, top = liq.top?.[0];
-  const total = Number(liq.total_depth_2pct_usd ?? (liq.top ?? []).reduce((s, x) => s + Number(x.depth_2pct_usd || 0), 0));
-  if (top && total > 0) {
-    const share = Math.round(Number(top.depth_2pct_usd) / total * 100);
-    if (share >= 25) out.push({ score: share, t: `One stock holds ${share}% of all tokenized-stock liquidity on Base` });
-  }
-  const lead = p.adoption?.most_used_stocks_7d?.[0];
-  const trades7 = Object.values(p.adoption?.by_platform ?? {}).reduce((s, v) => s + Number(v.swaps_7d || 0), 0);
-  if (lead && trades7 > 0) {
-    const share = Math.round(Number(lead.swaps_7d) / trades7 * 100);
-    if (share >= 40) out.push({ score: share - 5, t: `${lead.symbol} took ${share}% of this week's stock-paired trades on Base` });
-  }
-  if (h.issued && h.with_official_nav !== void 0) out.push({ score: 30, t: `Only ${n(h.with_official_nav)} of ${n(h.issued)} issued tokenized stocks have an official price feed` });
-  if (h.corporate_actions_upcoming_30d) out.push({ score: 28, t: `${n(h.corporate_actions_upcoming_30d)} dividends land on Base in the next 30 days` });
-  if (h.stock_paired_launches && h.stocks_with_launches) out.push({ score: 26, t: `${n(h.stock_paired_launches)} launches on ${n(h.stocks_with_launches)} stocks: who is building on tokenized equities` });
-  const c = p.change_vs_previous ?? {};
-  if (typeof c.stock_paired_launches === "number" && c.stock_paired_launches > 0) out.push({ score: 35, t: `${n(c.stock_paired_launches)} new stock-paired launches on Base this week` });
-  out.push({ score: 0, t: `State of Tokenized Equities on Base: ${day(p.period?.end ?? p.generated_at)}` });
-  return [...new Set(out.sort((a, b) => b.score - a.score).map((x) => x.t))];
-}
-var CSS = `:root{--blue:#0000FF;--ink:#0B0B0F;--mute:#6B6B73;--line:#E3E6EC;--soft:#F5F5F8;--text:#44444C;--mono:"JetBrains Mono",ui-monospace,monospace}
-*{box-sizing:border-box;margin:0;padding:0}body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:#fff;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-a{color:inherit}.wrap{max-width:980px;margin:0 auto;padding:0 20px}
-nav{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}nav .wrap{display:flex;justify-content:space-between;align-items:center;height:60px}
-.brand{display:flex;gap:9px;align-items:center;font-weight:700;font-size:19px;letter-spacing:-.02em;text-decoration:none}.links{display:flex;gap:22px;font-size:14px}.links a{text-decoration:none;color:#333}.links a.on{color:var(--blue)}
-@media(max-width:760px){.links a:not(.on):not(.keep){display:none}}
-.label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);display:inline-flex;gap:8px;align-items:center}.label::before{content:"";width:7px;height:7px;background:var(--blue)}
-h1{font-size:clamp(30px,5vw,48px);font-weight:600;letter-spacing:-.04em;line-height:1.05;margin-top:14px}
-.meta{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--mute);margin-top:16px}
-.draft{background:#FFF4D6;border-bottom:1px solid #F0D98A;font-size:14px;padding:12px 0}.draft b{color:#8A5A00}
-.alts{margin-top:10px;font-size:13.5px;color:var(--text)}.alts li{margin-left:18px;margin-top:4px}
-.note-box{margin-top:26px;border-left:3px solid var(--blue);background:var(--soft);padding:16px 18px;border-radius:0 12px 12px 0}
-.note-box b{font-size:12px;font-family:var(--mono);letter-spacing:.08em;color:var(--blue)}.note-box p{margin-top:8px;color:var(--text);line-height:1.6;white-space:pre-line}
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:24px}
-.tile{border:1px solid var(--line);border-radius:14px;padding:16px}.tile b{display:block;font-size:28px;font-weight:600;letter-spacing:-.03em;color:var(--blue)}.tile span{font-size:13px;color:var(--mute)}
-h2{font-size:22px;letter-spacing:-.02em;margin-top:44px}.h2sub{color:var(--mute);font-size:14px;margin-top:4px;line-height:1.5}
-.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}th{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);text-align:left;padding:8px;border-bottom:1px solid var(--ink);white-space:nowrap}td{padding:10px 8px;border-bottom:1px solid var(--line)}td a{color:var(--blue)}
-.bar{height:10px;background:var(--blue);border-radius:0 4px 4px 0;min-width:2px}
-.limits{margin-top:44px;background:var(--soft);border-radius:16px;padding:20px;font-size:13.5px;color:var(--text);line-height:1.6}.limits li{margin-left:18px}
-.share{display:flex;gap:8px;margin-top:30px;flex-wrap:wrap}.share a,.share button{font:600 13px Inter,sans-serif;border:1px solid var(--ink);padding:9px 14px;border-radius:10px;text-decoration:none;background:#fff;color:var(--ink);cursor:pointer}
-footer{margin-top:60px;border-top:1px solid var(--line);padding:22px 0 40px;font-size:12.5px;color:var(--mute)}footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}footer a{color:var(--mute)}
-@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}}`;
-var SEC = /^https:\/\/(www\.)?sec\.gov\//;
-function renderEdition(p, o) {
-  const titles = hookTitles(p), title = o.title || titles[0];
-  const h = p.headline ?? {}, url3 = `https://usekeldrin.co/research/${o.edition}`;
-  const plat = Object.entries(p.adoption?.by_platform ?? {});
-  const most = (p.adoption?.most_used_stocks_7d ?? []).slice(0, 8);
-  const liq = p.liquidity ?? {}, ltop = (liq.top ?? []).slice(0, 8), lmax = Math.max(1, ...ltop.map((t) => Number(t.depth_2pct_usd) || 0));
-  const div = p.nav_dex_divergence ?? {};
-  const ca = p.corporate_actions ?? {};
-  const up = (ca.upcoming_30d ?? []).slice().sort((a, b) => String(a.expected_adjustment_date).localeCompare(String(b.expected_adjustment_date)));
-  const applied = ca.applied_in_period ?? ca.applied ?? [];
-  const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-  const secLink = (u) => typeof u === "string" && SEC.test(u) ? `<a href="${esc2(u)}" target="_blank" rel="noopener">SEC filing</a>` : "\u2014";
-  const desc = `${n(h.issued)} of ${n(h.registered)} registered tokenized stocks issued on Base, ${n(h.with_official_nav)} with an official NAV, ${n(h.stock_paired_launches)} stock-paired launches, ${n(h.corporate_actions_upcoming_30d)} dividends expected in 30 days. Facts with provenance, not advice.`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc2(title)} \xB7 keldrin Research</title>
-<meta name="description" content="${esc2(desc)}">
-${o.draft ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="canonical" href="${url3}"><meta property="og:type" content="article"><meta property="og:url" content="${url3}"><meta property="og:title" content="${esc2(title)}"><meta property="og:description" content="${esc2(desc)}"><meta property="og:image" content="${url3}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${url3}.png">`}
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>${CSS}</style></head><body>
-<nav id="nav"></nav><script type="module">import { nav } from "/site.js"; nav("Research");</script>
-${o.draft ? `<div class="draft"><div class="wrap"><b>DRAFT \xB7 not published.</b> Private preview for review. Nothing here is public until the founder says "publish edition ${esc2(o.edition)}".<div class="alts">Hook title options (the founder may pick or reword one):<ul>${titles.slice(0, 4).map((t) => `<li>${esc2(t)}</li>`).join("")}</ul></div></div></div>` : ""}
-<main class="wrap" style="padding-top:44px">
-  <span class="label">keldrin Research \xB7 Edition ${esc2(o.edition)}</span>
-  <h1>${esc2(title)}</h1>
-  <div class="meta"><span>State of Tokenized Equities on Base</span><span>Period ${esc2(day(p.period?.start))} \u2013 ${esc2(day(p.period?.end))}</span><span>Generated ${esc2(String(p.generated_at ?? "").slice(0, 16).replace("T", " "))} UTC</span><span>Facts with provenance, not advice</span></div>
-  ${o.note ? `<div class="note-box"><b>FOUNDER'S NOTE \xB7 OPINION</b><p>${esc2(o.note)}</p></div>` : ""}
-  <div class="tiles">
-    <div class="tile"><b>${n(h.issued)}</b><span>issued of ${n(h.registered)} registered</span></div>
-    <div class="tile"><b>${n(h.with_official_nav)}</b><span>with an official Chainlink NAV</span></div>
-    <div class="tile"><b>${n(h.stock_paired_launches)}</b><span>stock-paired launches (${esc2(plat.map(([k]) => k).join(" + ") || "launch platforms")})</span></div>
-    <div class="tile"><b>${n(h.corporate_actions_upcoming_30d)}</b><span>dividends expected in 30 days</span></div>
-  </div>
-  <p class="h2sub" style="margin-top:12px">${p.change_vs_previous?.previous_edition ? `Changes are versus the edition of ${esc2(p.change_vs_previous.previous_edition)}.` : "First edition: no comparison yet."}</p>
-
-  <h2>Launch activity</h2><p class="h2sub">Verified stock-paired pools on ${esc2(plat.map(([k]) => k).join(", ").replace(/, ([^,]*)$/, " and $1") || "launch platforms")}.</p>
-  <div class="scroll"><table><thead><tr><th>Platform</th><th>Launches (7d)</th><th>Trades (7d)</th><th>Launches (all)</th><th>Trades (all)</th><th>Stocks</th></tr></thead><tbody>
-  ${plat.map(([k, v]) => `<tr><td><b>${esc2(k)}</b></td><td>${n(v.launches_7d)}</td><td>${n(v.swaps_7d)}</td><td>${n(v.launches_all)}</td><td>${n(v.swaps_all)}</td><td>${n(v.stocks)}</td></tr>`).join("")}</tbody></table></div>
-
-  <h2>Most used stocks this week</h2>
-  <div class="scroll"><table><thead><tr><th>Stock</th><th>Trades (7d)</th><th>Launches (7d)</th><th>Platforms</th></tr></thead><tbody>
-  ${most.map((s) => `<tr><td><b><a href="/explorer?token=${encodeURIComponent(s.symbol)}" style="color:inherit">${esc2(s.symbol)}</a></b></td><td>${n(s.swaps_7d)}</td><td>${n(s.launches_7d)}</td><td>${esc2((s.platforms ?? []).join(", "))}</td></tr>`).join("")}</tbody></table></div>
-
-  <h2>Liquidity</h2><p class="h2sub">Estimated USD depth for a 2% price move in each stock's main verified pool${liq.observed_block ? `, at block ${n(Number(liq.observed_block))}` : ""}. ${n(liq.tokens_priceable)} of ${n(liq.tokens_with_verified_pools)} stocks with verified pools were priceable.</p>
-  <div class="scroll"><table><tbody>${ltop.map((t) => `<tr><td style="width:100px"><b>${esc2(t.symbol)}</b></td><td><div class="bar" style="width:${(Number(t.depth_2pct_usd) || 0) / lmax * 100}%"></div></td><td style="width:100px;text-align:right">$${n(Number(t.depth_2pct_usd))}</td></tr>`).join("")}</tbody></table></div>
-
-  <h2>NAV vs DEX</h2><p class="h2sub">${esc2(div.method ?? "")}</p>
-  ${(div.stocks ?? []).length ? `<div class="scroll"><table><thead><tr><th>Stock</th><th>Official NAV</th><th>DEX price</th><th>Gap</th></tr></thead><tbody>${(div.stocks ?? []).slice().sort((a, b) => Math.abs(b.gap_pct ?? 0) - Math.abs(a.gap_pct ?? 0)).slice(0, 8).map((s) => `<tr><td><b>${esc2(s.symbol)}</b></td><td>$${Number(s.nav).toFixed(2)}</td><td>${s.dex_price_usd ? "$" + Number(s.dex_price_usd).toFixed(2) : "\u2014"}</td><td>${typeof s.gap_pct === "number" ? (s.gap_pct >= 0 ? "+" : "") + s.gap_pct.toFixed(2) + "%" : "withheld"}</td></tr>`).join("")}</tbody></table></div>` : ""}
-
-  <h2>Dividends</h2>
-  ${applied.length ? `<p class="h2sub">Applied this period</p><div class="scroll"><table><tbody>${applied.map((a) => `<tr><td><b>${esc2(a.ticker)}</b></td><td>${esc2(a.event_type ?? "dividend")}${a.per_share ? " $" + esc2(a.per_share) + "/share" : ""}</td><td>${esc2(String(a.adjusted_at ?? "").slice(0, 10))}</td><td>${secLink(a.sec_filing_url)}</td></tr>`).join("")}</tbody></table></div>` : ""}
-  <p class="h2sub" style="margin-top:14px">Expected in the next 30 days (or overdue)</p>
-  <div class="scroll"><table><thead><tr><th>Stock</th><th>Per share</th><th>Expected</th><th>Source</th></tr></thead><tbody>
-  ${up.length ? up.map((a) => `<tr><td><b>${esc2(a.ticker)}</b></td><td>${a.per_share ? "$" + esc2(a.per_share) : "\u2014"}</td><td>${esc2(day(String(a.expected_adjustment_date) + "T00:00:00Z"))}${String(a.expected_adjustment_date) < today ? " \xB7 overdue" : ""}</td><td>${secLink(a.sec_filing_url)}</td></tr>`).join("") : `<tr><td colspan="4">None on keldrin's calendar.</td></tr>`}</tbody></table></div>
-
-  ${o.draft ? "" : `<div class="share"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=${encodeURIComponent(title + "\n\nkeldrin Research, edition " + o.edition + ". Facts with provenance, not advice.")}&url=${encodeURIComponent(url3)}">Share on X</a><button type="button" onclick="navigator.clipboard.writeText('${url3}').then(()=>this.textContent='Copied')">Copy link</button><a href="/research/${esc2(o.edition)}.json">JSON</a><a href="/research/${esc2(o.edition)}.md">Markdown</a></div>`}
-
-  <div class="limits"><b>Verification, sources and limits</b><p style="margin-top:8px">${esc2(p.verification ?? "")}</p><ul style="margin-top:8px">${(p.limitations ?? []).map((l) => `<li>${esc2(l.replace(/\s*\(docs\/research\/[A-Z_]+\.md\)/, ""))}</li>`).join("")}</ul>
-  <p style="margin-top:8px">Sources: ${(p.sources ?? []).map((s) => s.startsWith("https://usekeldrin.co/") ? `<a href="${esc2(s)}">${esc2(s.replace("https://usekeldrin.co", ""))}</a>` : esc2(s)).join(" \xB7 ")}. Methodology: <a href="/docs#verification">/docs#verification</a>. Edition sha256 <span style="font-family:var(--mono)">${esc2(o.sha.slice(0, 16))}</span>.</p></div>
-</main>
-<footer><div class="wrap"><span><a href="/research">All editions</a> \xB7 <a href="/">keldrin</a> \xB7 <a href="/legal#privacy">Privacy</a></span><span>${esc2(p.not_advice ?? "Facts with provenance, not investment advice.")} The only official $KELD address is at <a href="/token">usekeldrin.co/token</a>.</span></div></footer>
-</body></html>`;
-}
-function editionCardSvg(p, edition, title) {
-  const h = p.headline ?? {};
-  const words = title.split(" "), lines = [];
-  let cur = "";
-  for (const w of words) {
-    if ((cur + " " + w).trim().length > 34) {
-      lines.push(cur.trim());
-      cur = w;
-    } else cur += " " + w;
-  }
-  if (cur.trim()) lines.push(cur.trim());
-  const size2 = lines.length > 3 ? 46 : 54;
-  const tiles = [[n(h.issued), "issued stocks"], [n(h.with_official_nav), "with official NAV"], [n(h.stock_paired_launches), "stock-paired launches"], [n(h.corporate_actions_upcoming_30d), "dividends in 30 days"]];
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#fff"/><rect width="1200" height="10" fill="#0000FF"/>
-<path transform="translate(64,58) scale(1.2)" fill="#0000FF" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/>
-<text x="110" y="88" font-family="Inter" font-weight="700" font-size="30" letter-spacing="-1" fill="#0B0B0F">keldrin</text>
-<text x="1136" y="86" text-anchor="end" font-family="JetBrains Mono" font-size="17" letter-spacing="2" fill="#6B6B73">RESEARCH \xB7 EDITION ${esc2(edition)}</text>
-${lines.slice(0, 4).map((l, i) => `<text x="64" y="${190 + i * (size2 + 10)}" font-family="Inter" font-weight="600" font-size="${size2}" letter-spacing="-2" fill="#0B0B0F">${esc2(l)}</text>`).join("")}
-${tiles.map(([v, l], i) => `<rect x="${64 + i * 272}" y="436" width="256" height="112" rx="16" fill="#F5F5F8"/><text x="${88 + i * 272}" y="490" font-family="Inter" font-weight="600" font-size="38" letter-spacing="-1" fill="#0000FF">${esc2(v)}</text><text x="${88 + i * 272}" y="524" font-family="Inter" font-size="17" fill="#6B6B73">${esc2(l)}</text>`).join("")}
-<text x="64" y="594" font-family="JetBrains Mono" font-size="16" fill="#6B6B73">State of Tokenized Equities on Base \xB7 usekeldrin.co/research \xB7 facts with provenance, not advice</text>
-</svg>`;
-}
-var editionCardPng = (p, edition, title) => svgToPng(editionCardSvg(p, edition, title));
-
-// src/pipeline/compare.ts
-var TOLERANCES = {
-  supply: "exact at Coinbase's published precision: its total_supply is a JSON number, so a difference within half a unit of its last published decimal place (half a token for a whole number, whose trailing zeros JSON drops) is not counted",
-  multiplier: "exact: Coinbase's multiplier must equal the onchain WAD / 1e18 (keldrin's identity rule)",
-  nav: "0.5%, compared only when Coinbase's nav_price_updated_at and Chainlink's updatedAt are within 1 hour of each other",
-  lasting_after_min: 60
-};
-
-// src/api/comparisons.ts
-var COMPARISON_NOTE = "keldrin compares Coinbase's tokenized-stock list, the Base chain, Chainlink's verified NAV feeds and its own stored records every 15 minutes. Each item is one disagreement: values from each source when it opened, and when the sources agreed again (ended_at null = still open). lasting = open at least 60 minutes; brief ones are often a source catching up (for example a list snapshot during a mint). A disagreement is a fact about the sources, not a statement that one of them is wrong, and not a trading signal.";
-var FIELDS = ["supply", "multiplier", "symbol", "decimals", "isin", "nav", "keldrin_issued", "keldrin_multiplier"];
-async function episodes(db2, days, now = /* @__PURE__ */ new Date()) {
-  const since = new Date(now.getTime() - days * 864e5).toISOString();
-  const cols = `id::text, contract_address, symbol, field, sources, event, "values", observed_block::text, to_char(detected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS detected_at`;
-  const inWindow = (await db2.query(`SELECT ${cols} FROM source_disagreements WHERE detected_at > $1 ORDER BY id DESC LIMIT 20000`, [since])).rows;
-  const spanning = (await db2.query(
-    `SELECT ${cols} FROM source_disagreements d WHERE d.detected_at <= $1 AND d.event = 'opened'
-        AND d.id = (SELECT max(z.id) FROM source_disagreements z WHERE lower(z.contract_address) = lower(d.contract_address) AND z.field = d.field AND z.detected_at <= $1)`,
-    [since]
-  )).rows;
-  const rows = [...spanning, ...inWindow].sort((x, y) => Number(x.id) - Number(y.id));
-  const open2 = /* @__PURE__ */ new Map();
-  const out = [];
-  for (const r of rows) {
-    const k = `${r.contract_address.toLowerCase()}|${r.field}`;
-    if (r.event === "opened") {
-      const ep = { symbol: r.symbol, contract_address: r.contract_address, field: r.field, sources: r.sources, opened_at: r.detected_at, opened_block: r.observed_block, ended_at: null, ended_block: null, values_at_open: typeof r.values === "string" ? JSON.parse(r.values) : r.values };
-      open2.set(k, ep);
-      out.push(ep);
-    } else {
-      const ep = open2.get(k);
-      if (ep) {
-        ep.ended_at = r.detected_at;
-        ep.ended_block = r.observed_block;
-        open2.delete(k);
-      }
-    }
-  }
-  const nowMs = now.getTime();
-  return out.map((e2) => {
-    const min = Math.round(((e2.ended_at ? Date.parse(e2.ended_at) : nowMs) - Date.parse(e2.opened_at)) / 6e4);
-    return { ...e2, open: e2.ended_at === null, duration_min: min, lasting: min >= TOLERANCES.lasting_after_min };
-  }).filter((e2) => e2.open || Date.parse(e2.ended_at) > Date.parse(since)).sort((a, b) => Number(b.open) - Number(a.open) || Number(b.lasting) - Number(a.lasting) || Date.parse(b.opened_at) - Date.parse(a.opened_at));
-}
-async function comparisons(db2, q, now = /* @__PURE__ */ new Date()) {
-  const bad2 = (code, message3) => ({ status: 400, body: { error: { code, message: message3, hint: "see /openapi.json#/paths/~1v1~1comparisons" } } });
-  if (q.field !== null && !FIELDS.includes(q.field)) return bad2("BAD_FIELD", `field must be one of ${FIELDS.join(", ")}`);
-  if (q.state !== null && !["open", "ended", "all"].includes(q.state)) return bad2("BAD_STATE", "state must be open, ended or all");
-  const days = q.days === null ? 30 : Number(q.days);
-  if (!(Number.isInteger(days) && days >= 1 && days <= 90)) return bad2("BAD_DAYS", "days must be an integer 1..90");
-  try {
-    const last = (await db2.query(`SELECT to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at, outcome, summary FROM runs WHERE kind = 'comparison' ORDER BY started_at DESC LIMIT 1`)).rows[0];
-    const sum = last ? typeof last.summary === "string" ? JSON.parse(last.summary) : last.summary : null;
-    const items = (await episodes(db2, days, now)).filter((e2) => !q.contract || e2.contract_address.toLowerCase() === q.contract.toLowerCase()).filter((e2) => !q.field || e2.field === q.field).filter((e2) => !q.state || q.state === "all" || (q.state === "open" ? e2.open : !e2.open));
-    return { status: 200, body: { data: items, meta: {
-      as_of: now.toISOString(),
-      count: items.length,
-      days,
-      open_now: items.filter((e2) => e2.open).length,
-      last_comparison: last ? { finished_at: last.at, outcome: last.outcome, tokens: sum?.tokens ?? null, values_compared: sum?.compared ?? null, nav_compared: sum?.nav_compared ?? null } : null,
-      tolerances: TOLERANCES,
-      note: COMPARISON_NOTE
-    } } };
-  } catch (e2) {
-    console.error("keldrin comparisons:", e2?.message ?? e2);
-    return { status: 503, body: { error: { code: "COMPARISONS_UNAVAILABLE", message: "the comparison log cannot be read right now", hint: "try again shortly; GET /health shows freshness.comparison" } } };
-  }
-}
-
-// src/ops/statusRecord.ts
-var RUN_STORED = "run stored";
-
-// src/api/statusHistory.ts
-var HISTORY_WINDOW_DAYS = 30;
-var EXPECTED_EVERY_HOURS = 6;
-var NO_RUN_HOURS = 8;
-var REPO_RUNS = "https://github.com/danbuildss/Keldrin/actions/runs/";
-var DETAIL_CUT = 200;
-var EXT = /^unexpectedly stale: [A-Za-z0-9.]{1,20} \(extended hours\)(, [A-Za-z0-9.]{1,20} \(extended hours\))*$/;
-var ONE_OVERDUE = String.raw`[A-Za-z0-9.]{1,15} [a-z_]{1,30} payable \d{4}-\d{2}-\d{2}`;
-var OVERDUE = new RegExp(`^${ONE_OVERDUE}(?:; ${ONE_OVERDUE})* not applied onchain$`);
-function failedKind(f) {
-  if (f.detail.length >= DETAIL_CUT) return "system";
-  if (f.name.toLowerCase() === "no nav feed unexpectedly stale" && EXT.test(f.detail)) return "data_flag";
-  if (f.name.toLowerCase() === "no corporate action overdue" && OVERDUE.test(f.detail)) return "data_flag";
-  return "system";
-}
-var METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A failed check is a data_flag (not a system failure) only when it is the NAV staleness check and every token it names is stale in US extended hours, or the corporate-action check and every item it names is a dated action the issuer has not yet applied onchain (an issuer delay that keldrin reports); summary.percent_system_passed counts runs whose only failures are data flags as passed, percent_all_passed does not. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
-var iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
-var hours = (a, b) => Number(((Date.parse(b) - Date.parse(a)) / 36e5).toFixed(1));
-function groupRuns(rows) {
-  const by = /* @__PURE__ */ new Map();
-  for (const r of rows) by.set(r.run_id, [...by.get(r.run_id) ?? [], r]);
-  const runs = [];
-  let partial2 = 0;
-  for (const [run_id, rs] of by) {
-    const end = rs.filter((r) => r.name === RUN_STORED);
-    const results = rs.filter((r) => r.name !== RUN_STORED);
-    if (end.length !== 1 || Number(end[0].value) !== results.length) {
-      partial2++;
-      continue;
-    }
-    const gh = /^gh-(\d{1,20})-\d{1,4}$/.exec(run_id);
-    runs.push({
-      run_id,
-      checked_at: rs.map((r) => r.t).sort()[0],
-      all_passed: results.every((r) => r.ok),
-      system_passed: results.every((r) => r.ok || failedKind(r) === "data_flag"),
-      checks: results.length,
-      failed: results.filter((r) => !r.ok).map((r) => ({ name: r.name, detail: r.detail, kind: failedKind(r) })),
-      log_url: gh ? REPO_RUNS + gh[1] : null
-    });
-  }
-  runs.sort((a, b) => a.checked_at < b.checked_at ? 1 : a.checked_at > b.checked_at ? -1 : 0);
-  return { runs, partial: partial2 };
-}
-function findGaps(runs, nowIso) {
-  const gaps = [];
-  if (runs.length && hours(runs[0].checked_at, nowIso) > NO_RUN_HOURS) gaps.push({ from: runs[0].checked_at, to: null, hours: hours(runs[0].checked_at, nowIso) });
-  for (let i = 0; i + 1 < runs.length; i++) {
-    const h = hours(runs[i + 1].checked_at, runs[i].checked_at);
-    if (h > NO_RUN_HOURS) gaps.push({ from: runs[i + 1].checked_at, to: runs[i].checked_at, hours: h });
-  }
-  return gaps;
-}
-async function statusHistory(db2, now = /* @__PURE__ */ new Date()) {
-  const nowIso = iso(now);
-  const base = { window_days: HISTORY_WINDOW_DAYS, expected_every_hours: EXPECTED_EVERY_HOURS, no_run_after_hours: NO_RUN_HOURS, method: METHOD, as_of: nowIso };
-  let rows;
-  try {
-    rows = (await db2.query(
-      // newest first, so a row limit can only ever drop the oldest runs; whole runs only: a run whose first row falls
-      // before the window edge is left out entirely instead of being counted as partly stored
-      `SELECT run_id, name, ok, detail, value::text AS value, to_char(checked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS t
-         FROM status_checks WHERE kind = 'status' AND run_id IN (
-           SELECT run_id FROM status_checks WHERE kind = 'status' GROUP BY run_id
-           HAVING min(checked_at) > $1::timestamptz - make_interval(days => $2))
-        ORDER BY checked_at DESC, id DESC LIMIT 10000`,
-      [nowIso, HISTORY_WINDOW_DAYS]
-    )).rows;
-  } catch {
-    return { status: 503, body: { error: { code: "UNAVAILABLE", message: "status history is unavailable right now; see /health" } } };
-  }
-  const { runs, partial: partial2 } = groupRuns(rows);
-  if (!runs.length) return { status: 200, body: { data: { state: "not_yet_measured", reason: "no completely stored status-check run in the window", runs: [], gaps: [], partial_runs: partial2, summary: { runs: 0, runs_all_passed: 0, percent_all_passed: null, runs_system_passed: 0, percent_system_passed: null }, ...base } } };
-  const last = runs[0];
-  const age = hours(last.checked_at, nowIso);
-  const passed = runs.filter((r) => r.all_passed).length;
-  const sysPassed = runs.filter((r) => r.system_passed).length;
-  const state = age > NO_RUN_HOURS ? "no_recent_run" : last.all_passed ? "all_passed" : last.system_passed ? "data_flag" : "failing";
-  return {
-    status: 200,
-    body: {
-      data: {
-        state,
-        last_run: last,
-        last_run_age_hours: age,
-        summary: { runs: runs.length, runs_all_passed: passed, percent_all_passed: Number((passed / runs.length * 100).toFixed(2)), runs_system_passed: sysPassed, percent_system_passed: Number((sysPassed / runs.length * 100).toFixed(2)), first_run: runs[runs.length - 1].checked_at, last_run: last.checked_at },
-        runs,
-        gaps: findGaps(runs, nowIso),
-        partial_runs: partial2,
-        ...base
-      }
-    }
-  };
-}
+// src/api/investigations.ts
+import { createHash as createHash2 } from "node:crypto";
 
 // node_modules/pg/esm/index.mjs
 var import_lib = __toESM(require_lib2(), 1);
@@ -63987,7 +63124,9 @@ var CONTACT_SQL = "SELECT contact_submit($1, $2, $3, $4, $5, $6, $7) AS result";
 var CAMPAIGN_LOG_SQL = "SELECT stockid_campaign_log($1, $2, $3, $4, $5, $6::jsonb) AS n";
 var CAMPAIGN_REVEAL_SQL = "SELECT stockid_campaign_reveal($1) AS n";
 var CONTENT_DESK_MARK_SQL = "SELECT content_desk_mark($1, $2, $3, $4, $5, $6) AS result";
-var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, REQUEST_LOG_V1_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL, CONTENT_DESK_MARK_SQL]);
+var INVESTIGATION_SUBMIT_SQL = "SELECT investigation_submit($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) AS result";
+var INVESTIGATION_MODERATE_SQL = "SELECT investigation_moderate($1, $2, $3, $4, $5, $6) AS result";
+var WRITE_ALLOWED = /* @__PURE__ */ new Set([TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, REQUEST_LOG_V1_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL, CONTENT_DESK_MARK_SQL, INVESTIGATION_SUBMIT_SQL, INVESTIGATION_MODERATE_SQL]);
 function openPg(connectionString) {
   if (!connectionString) throw new Error("DATABASE_URL is not set");
   const ssl = tls();
@@ -64024,6 +63163,36 @@ function openPg(connectionString) {
     }
   };
 }
+
+// src/config.ts
+var CHAIN_ID = 8453;
+var RPC_URL = process.env.BASE_RPC_URL || "https://mainnet.base.org";
+var VERIFY_RPC_URL = process.env.VERIFY_RPC_URL || "https://mainnet.base.org";
+var RPC_AUTH_HEADERS = process.env.BASE_RPC_BEARER ? { authorization: `Bearer ${process.env.BASE_RPC_BEARER}` } : {};
+var RPC_PUBLIC_LABEL = new URL(RPC_URL).origin;
+var ALLOWED_HOSTS = /* @__PURE__ */ new Set([
+  "mainnet.base.org",
+  "api.coinbase.com",
+  "data.sec.gov",
+  "efts.sec.gov",
+  "www.sec.gov",
+  "api.supabase.com",
+  ...process.env.BASE_RPC_URL ? [new URL(process.env.BASE_RPC_URL).host] : []
+]);
+var SEC_USER_AGENT = process.env.SEC_USER_AGENT || "Keldrin-Phase1-Research/0.1 (contact pending)";
+var WAD = 10n ** 18n;
+var LIMITS = {
+  maxResponseBytes: 32 * 1024 * 1024,
+  httpTimeoutMs: 3e4,
+  maxAttempts: 4,
+  rpcMinIntervalMs: 120,
+  // throttle against the public RPC's request limit
+  secMinIntervalMs: 250,
+  // SEC fair access: well under 10 req/s
+  samplePoints: 8
+  // extra multiplier samples per token to catch A→B→A changes
+};
+var SCHEMA_VERSION = "0.2";
 
 // src/api/helpErrors.ts
 var SYMBOL = /^[A-Za-z][A-Za-z0-9.]{0,11}$/;
@@ -64425,9 +63594,9 @@ function dailyCloses(rows, from, to, nowSec = Math.floor(Date.now() / 1e3), inde
   return { closes, missing_trading_days, not_covered_days, not_yet_indexed_days, before_coverage_days };
 }
 var e = (status, code, message3, hint) => ({ status, body: { error: { code, message: message3, ...hint ? { hint } : {} } } });
-var DAY2 = /^\d{4}-\d{2}-\d{2}$/;
-var validDay = (d) => DAY2.test(d) && !Number.isNaN(Date.parse(d + "T00:00:00Z")) && (/* @__PURE__ */ new Date(d + "T00:00:00Z")).toISOString().slice(0, 10) === d;
-var iso2 = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
+var DAY = /^\d{4}-\d{2}-\d{2}$/;
+var validDay = (d) => DAY.test(d) && !Number.isNaN(Date.parse(d + "T00:00:00Z")) && (/* @__PURE__ */ new Date(d + "T00:00:00Z")).toISOString().slice(0, 10) === d;
+var iso = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
 var isoMs = `'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'`;
 async function navHistory(db2, contract, q, now = /* @__PURE__ */ new Date()) {
   const interval = q.get("interval") ?? "daily";
@@ -64467,8 +63636,8 @@ async function navHistory(db2, contract, q, now = /* @__PURE__ */ new Date()) {
   const ph = phCte("$5");
   const liveExpr = "(ph.live_from_time IS NULL OR r.updated_at >= ph.live_from_time) AND (ph.live_to_time IS NULL OR r.updated_at < ph.live_to_time)";
   const cols = `r.round_id::text AS round_id, r.phase_id, r.aggregator_round_id::text AS aggregator_round_id, r.aggregator_address, r.answer::text AS answer, r.decimals,
-    to_char(r.started_at AT TIME ZONE 'UTC', ${iso2}) AS started_at, to_char(r.updated_at AT TIME ZONE 'UTC', ${iso2}) AS updated_at, r.answered_in_round::text AS answered_in_round,
-    to_char(r.retrieved_at AT TIME ZONE 'UTC', ${iso2}) AS retrieved_at, r.retrieved_block::text AS retrieved_block, extract(epoch from r.updated_at)::bigint::text AS updated_unix,
+    to_char(r.started_at AT TIME ZONE 'UTC', ${iso}) AS started_at, to_char(r.updated_at AT TIME ZONE 'UTC', ${iso}) AS updated_at, r.answered_in_round::text AS answered_in_round,
+    to_char(r.retrieved_at AT TIME ZONE 'UTC', ${iso}) AS retrieved_at, r.retrieved_block::text AS retrieved_block, extract(epoch from r.updated_at)::bigint::text AS updated_unix,
     (${liveExpr}) AS proxy_live, ph.dec_ok AS decimals_ok, ph.aggregator_decimals AS aggregator_decimals`;
   const coveredExpr = "r.round_id <= (SELECT (c->>'max_round_id')::numeric FROM jsonb_array_elements($5::jsonb) c WHERE (c->>'phase')::int = r.phase_id)";
   const officialExpr = `(${liveExpr}) AND ph.dec_ok`;
@@ -64518,13 +63687,13 @@ async function navHistory(db2, contract, q, now = /* @__PURE__ */ new Date()) {
     };
   };
   const span = (await db2.query(
-    `WITH ${phCte("$3")} SELECT to_char(min(r.updated_at) AT TIME ZONE 'UTC', ${iso2}) AS first, to_char(max(r.updated_at) AT TIME ZONE 'UTC', ${iso2}) AS last, count(*)::int AS n
+    `WITH ${phCte("$3")} SELECT to_char(min(r.updated_at) AT TIME ZONE 'UTC', ${iso}) AS first, to_char(max(r.updated_at) AT TIME ZONE 'UTC', ${iso}) AS last, count(*)::int AS n
      FROM nav_rounds r JOIN ph ON ph.phase_id = r.phase_id WHERE r.chain_id=$1 AND r.feed_address=$2 AND ${coveredExpr.replace("$5", "$3")} AND ${officialExpr}`,
     [CHAIN_ID, feed.feed_address, covered2]
   )).rows[0];
   const phases = (await db2.query(
     `SELECT DISTINCT ON (phase_id) phase_id, aggregator_address AS aggregator, aggregator_decimals, proxy_decimals, live_from_block::text AS live_from_block,
-            to_char(live_from_time AT TIME ZONE 'UTC', ${iso2}) AS live_from, live_to_block::text AS live_to_block, to_char(live_to_time AT TIME ZONE 'UTC', ${iso2}) AS live_to
+            to_char(live_from_time AT TIME ZONE 'UTC', ${iso}) AS live_from, live_to_block::text AS live_to_block, to_char(live_to_time AT TIME ZONE 'UTC', ${iso}) AS live_to
      FROM nav_phases WHERE chain_id=$1 AND feed_address=$2 ORDER BY phase_id, observed_block DESC`,
     [CHAIN_ID, feed.feed_address]
   )).rows;
@@ -64571,6 +63740,28 @@ async function navHistory(db2, contract, q, now = /* @__PURE__ */ new Date()) {
   meta3.calendar_version = CALENDAR_VERSION;
   meta3.daily_rule = "last official round inside each New York trading day's regular session (09:30 to 16:00, or 13:00 on early closes); weekends and NYSE holidays excluded; a day with no official in-session round is listed in quality.missing_trading_days; provisional=true while that session has not closed yet; limit and cursor do not apply";
   return { status: 200, body: { data: d.closes.map((c) => ({ session_day: c.session_day, session_close: c.session_close, provisional: c.provisional, ...item2(c.row, false) })), meta: { ...meta3, count: d.closes.length, quality } } };
+}
+
+// src/lib/retry.ts
+async function retryOnce(fn, pauseMs = 250) {
+  try {
+    return await fn();
+  } catch {
+    await new Promise((r) => setTimeout(r, pauseMs + Math.floor(Math.random() * pauseMs)));
+    return fn();
+  }
+}
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
 }
 
 // src/lib/marketSession.ts
@@ -64716,6 +63907,256 @@ function extendedSession(nowSec) {
   return { extended_session: p.weekday === "Sat" || p.weekday === "Sun" ? "weekend" : "holiday", overnight_session };
 }
 
+// src/api/dex.ts
+init_esm();
+var DEX_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.base.org";
+var MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
+var STATE_VIEW = "0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71";
+var UNI_V3_FACTORY = "0x33128a8fC17869897dcE68Ed026d694621f6FDfD";
+var WETH = "0x4200000000000000000000000000000000000006";
+var USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+var ETH_USD_POOL = "0xd0b53D9277642d899DF5C87A3966A349A798F224";
+var MIN_DEPTH_USD = 100;
+var THIN_DEPTH_USD = 1e3;
+var MAX_FEE_PPM = 1e4;
+var AGREE_PCT = 2;
+var BAND_PCT = 20;
+var MAX_DECIMALS = 36;
+var CACHE_MS = 8e3;
+var PREP_CONCURRENCY = 3;
+var SQRT_102_MINUS_1 = Math.sqrt(1.02) - 1;
+var Q96 = 2n ** 96n;
+var ABI = parseAbi([
+  "function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])",
+  "function slot0() view returns (uint160, int24, uint16, uint16, uint16, uint8, bool)",
+  "function liquidity() view returns (uint128)",
+  "function fee() view returns (uint24)",
+  "function getReserves() view returns (uint256, uint256, uint256)",
+  "function decimals() view returns (uint8)",
+  "function balanceOf(address) view returns (uint256)",
+  "function getSlot0(bytes32) view returns (uint160, int24, uint24, uint24)",
+  "function getLiquidity(bytes32) view returns (uint128)",
+  "function getPool(address,address,uint24) view returns (address)",
+  "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)"
+]);
+var firstWord = (hex4) => BigInt("0x" + hex4.slice(2, 66));
+var publicRpc = (method, params) => retryOnce(() => rpcOnce(method, params));
+var rpcAt = (url3, headers2 = {}, timeoutMs = 6e3) => (method, params) => retryOnce(() => rpcOnceAt(url3, method, params, headers2, timeoutMs));
+var rpcOnce = (method, params) => rpcOnceAt(DEX_RPC_URL, method, params);
+var rpcOnceAt = async (url3, method, params, headers2 = {}, timeoutMs = 6e3) => {
+  const r = await fetch(url3, { method: "POST", signal: AbortSignal.timeout(timeoutMs), headers: { ...headers2, "content-type": "application/json", "user-agent": "Keldrin-API/0.6" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const j = await r.json();
+  if (j.error || j.result === void 0) throw new Error("rpc_unavailable");
+  return j.result;
+};
+async function multicall(rpc, calls, block) {
+  const data = encodeFunctionData({ abi: ABI, functionName: "aggregate3", args: [calls.map((c) => ({ target: c.target, allowFailure: true, callData: encodeFunctionData({ abi: ABI, functionName: c.fn, args: c.args ?? [] }) }))] });
+  const raw = await rpc("eth_call", [{ to: MULTICALL3, data }, "0x" + block.toString(16)]);
+  const res = decodeFunctionResult({ abi: ABI, functionName: "aggregate3", data: raw });
+  return res.map((r) => r.success && r.returnData !== "0x" ? r.returnData : null);
+}
+function priceFromSqrt(sqrtP, stockIsToken0, decStock, decQuote) {
+  const S = 10n ** 18n;
+  const sq = sqrtP * sqrtP;
+  const shift = decStock - decQuote;
+  const up = shift >= 0 ? 10n ** BigInt(shift) : 1n;
+  const down = shift < 0 ? 10n ** BigInt(-shift) : 1n;
+  const v = stockIsToken0 ? sq * S * up / (2n ** 192n * down) : 2n ** 192n * S * up / (sq * down);
+  return fmt18(v);
+}
+function fmt18(v) {
+  const s = v.toString().padStart(19, "0");
+  const f = s.slice(-18).replace(/0+$/, "");
+  return s.slice(0, -18) + (f ? "." + f : "");
+}
+function depth2pctConcentrated(L, sqrtP, stockIsToken0, decQuote) {
+  if (L === 0n || sqrtP === 0n) return 0;
+  const raw = stockIsToken0 ? Number(L) * Number(sqrtP) * SQRT_102_MINUS_1 / Number(Q96) : Number(L) * Number(Q96) * SQRT_102_MINUS_1 / Number(sqrtP);
+  return raw / 10 ** decQuote;
+}
+function selectMain(out) {
+  for (const x of out) if (x.status === "ok" && (x.depth_2pct_usd ?? 0) < MIN_DEPTH_USD) x.status = "too_thin";
+  const eligible = out.filter((x) => x.status === "ok");
+  const capped = eligible.filter((x) => x.depth_capped_by_balance);
+  const refPrices = (capped.length ? capped : eligible).map((x) => Number(x.price_usd)).sort((a, b) => a - b);
+  const median = refPrices.length ? refPrices[Math.floor(refPrices.length / 2)] : null;
+  for (const x of eligible) if (median !== null && Math.abs(Number(x.price_usd) / median - 1) * 100 > BAND_PCT) x.status = "outlier";
+  const ok2 = out.filter((x) => x.status === "ok");
+  const corroborated = (x) => ok2.some((y) => y !== x && Math.abs(Number(y.price_usd) / Number(x.price_usd) - 1) * 100 <= AGREE_PCT);
+  const candidates = ok2.filter((x) => x.depth_capped_by_balance || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
+  const m = candidates[0];
+  if (!m) return { main: null, reason: ok2.length ? "uncorroborated_uncapped_pools_only" : "no_pool_with_usable_depth" };
+  return { main: { ...m, corroborated: corroborated(m), single_pool: ok2.length === 1 } };
+}
+var cache = /* @__PURE__ */ new Map();
+async function liveDex(db2, contract, rpc = publicRpc) {
+  const key = contract.toLowerCase();
+  const useCache = rpc === publicRpc;
+  const hit = useCache ? cache.get(key) : void 0;
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  const value = await liveDexUncached(db2, contract, rpc);
+  const d = value.body?.data;
+  if (useCache && value.status === 200 && d?.block) {
+    if (cache.size > 500) cache.clear();
+    cache.set(key, { at: Date.now(), value });
+  }
+  return value;
+}
+async function liveDexUncached(db2, contract, rpc) {
+  const prep = await prepareDex(db2, contract);
+  if ("done" in prep) return prep.done;
+  let block;
+  let raw;
+  try {
+    block = BigInt(await rpc("eth_blockNumber", []));
+    raw = await multicall(rpc, prep.calls, block);
+  } catch {
+    return { status: 200, body: { data: { ...prep.base, main: null, pools: [], unavailable_reason: "rpc_unavailable" } } };
+  }
+  return finishDex(prep, raw, block);
+}
+async function prepareDex(db2, contract) {
+  const asset = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
+  if (!asset) return { done: { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } } };
+  const rev = (await db2.query(
+    "SELECT verdict, detail, checked_at::text AS checked_at FROM dex_reviews WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY checked_at DESC LIMIT 1",
+    [CHAIN_ID, contract]
+  )).rows[0];
+  const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail) : rev?.detail;
+  const base = { token: asset.contract_address, symbol: asset.symbol };
+  if (!rev || rev.verdict !== "CONFIRMED" || !Array.isArray(detail?.covered) || detail.covered.length === 0) return { done: { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: rev ? "pools_not_verified" : "no_verified_pools" } } } };
+  const covered2 = new Set(detail.covered.map((x) => x.toLowerCase()));
+  const pools = (await db2.query(
+    "SELECT venue, pool_ref, currency0, currency1, quote, fee, stable FROM dex_pools WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY venue, pool_ref",
+    [CHAIN_ID, contract]
+  )).rows.filter((p) => covered2.has(`${p.venue}:${p.pool_ref}`.toLowerCase()));
+  const calls = [
+    { target: asset.contract_address, fn: "decimals" },
+    { target: UNI_V3_FACTORY, fn: "getPool", args: [WETH, USDC, 500] },
+    { target: ETH_USD_POOL, fn: "slot0", raw: true }
+  ];
+  const idx = [];
+  for (const p of pools) {
+    idx.push(calls.length);
+    const bal = { target: asset.contract_address, fn: "balanceOf", args: [p.pool_ref] };
+    if (p.venue === "uniswap_v4") calls.push({ target: STATE_VIEW, fn: "getSlot0", args: [p.pool_ref] }, { target: STATE_VIEW, fn: "getLiquidity", args: [p.pool_ref] });
+    else if (p.venue === "aerodrome_v2") calls.push({ target: p.pool_ref, fn: "getReserves" }, bal);
+    else calls.push({ target: p.pool_ref, fn: "slot0", raw: true }, { target: p.pool_ref, fn: "liquidity" }, bal);
+    if (p.venue === "aerodrome_cl") calls.push({ target: p.pool_ref, fn: "fee" });
+  }
+  return { asset, base, pools, calls, idx, checkedAt: rev.checked_at };
+}
+function finishDex(prep, raw, block) {
+  const { asset, base, pools, idx } = prep;
+  const rev = { checked_at: prep.checkedAt };
+  const decRaw = raw[0] ? firstWord(raw[0]) : null;
+  if (decRaw === null) return { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: "rpc_unavailable" } } };
+  if (decRaw > BigInt(MAX_DECIMALS)) return { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: "token_decimals_out_of_range" } } };
+  const dec = Number(decRaw);
+  const refOk = raw[1] !== null && "0x" + raw[1].slice(-40).toLowerCase() === ETH_USD_POOL.toLowerCase() && raw[2] !== null;
+  const ethUsd = refOk ? priceFromSqrt(firstWord(raw[2]), true, 18, 6) : null;
+  const out = pools.map((p0, i) => {
+    let p = p0;
+    const stockIsToken0 = p.currency0.toLowerCase() === asset.contract_address.toLowerCase();
+    const decQuote = p.quote === "USDC" ? 6 : 18;
+    const usdPer = p.quote === "USDC" ? 1 : ethUsd === null ? null : Number(ethUsd);
+    const q = { venue: p.venue, pool: p.pool_ref, quote: p.quote, fee: p.fee, price_quote: null, price_usd: null, depth_2pct_usd: null, depth_capped_by_balance: false, status: "unreadable" };
+    if (p.venue === "aerodrome_cl") {
+      const f = raw[idx[i] + 3];
+      if (f === null || f === void 0) return { ...q, note: "fee() unreadable: the 1% rule cannot be applied" };
+      q.fee = Number(firstWord(f));
+      p = { ...p, fee: q.fee };
+    }
+    if (p.fee !== null && p.fee > MAX_FEE_PPM) return { ...q, status: "high_fee", note: `fee ${(p.fee / 1e4).toFixed(2)}% is above 1%: not a market price` };
+    const a = raw[idx[i]];
+    const b = raw[idx[i] + 1];
+    if (a === null || b === null) return q;
+    if (usdPer === null) return { ...q, status: "no_eth_usd", note: "ETH/USD reference pool unreadable at this block" };
+    let stockBal = null;
+    if (p.venue === "aerodrome_v2") {
+      if (p.stable) return { ...q, status: "unsupported", note: "stable-curve pool: price is not x*y" };
+      const r0 = firstWord(a);
+      const r1 = BigInt("0x" + a.slice(66, 130));
+      const [rs, rq] = stockIsToken0 ? [r0, r1] : [r1, r0];
+      if (rs === 0n || rq === 0n) return { ...q, status: "too_thin" };
+      const v = rq * 10n ** 18n * 10n ** BigInt(dec) / (rs * 10n ** BigInt(decQuote));
+      q.price_quote = fmt18(v);
+      q.depth_2pct_usd = Number(rq) / 10 ** decQuote * SQRT_102_MINUS_1 * usdPer;
+      stockBal = firstWord(b);
+    } else {
+      const sqrtP = firstWord(a);
+      const L = firstWord(b);
+      if (sqrtP === 0n) return { ...q, status: "too_thin" };
+      q.price_quote = priceFromSqrt(sqrtP, stockIsToken0, dec, decQuote);
+      q.depth_2pct_usd = depth2pctConcentrated(L, sqrtP, stockIsToken0, decQuote) * usdPer;
+      const c = raw[idx[i] + 2];
+      if (p.venue !== "uniswap_v4" && c !== null && c !== void 0) stockBal = firstWord(c);
+    }
+    q.price_usd = (Number(q.price_quote) * usdPer).toFixed(8);
+    if (stockBal !== null) {
+      const heldUsd = Number(stockBal) / 10 ** dec * Number(q.price_usd);
+      if (heldUsd < (q.depth_2pct_usd ?? 0)) q.depth_2pct_usd = heldUsd;
+      q.depth_capped_by_balance = true;
+    }
+    q.status = "ok";
+    return q;
+  });
+  const { main, reason } = selectMain(out);
+  out.sort((x, y) => (y.depth_2pct_usd ?? -1) - (x.depth_2pct_usd ?? -1));
+  return {
+    status: 200,
+    body: {
+      data: {
+        ...base,
+        block: block.toString(),
+        main: main ? { ...main, thin_market: (main.depth_2pct_usd ?? 0) < THIN_DEPTH_USD } : null,
+        ...main ? {} : { unavailable_reason: reason },
+        eth_usd: ethUsd,
+        pools: out.slice(0, 10),
+        pools_total: out.length,
+        pool_status_counts: out.reduce((m, x) => (m[x.status] = (m[x.status] ?? 0) + 1, m), {}),
+        method: `Read onchain at block ${block} (Base public RPC). Price per token from slot0/getReserves; depth_2pct_usd = estimated quote needed to move the price up 2% (assumes constant active liquidity over the move), capped by the pool's real stock balance where readable (not Uniswap v4, whose pools share one balance). Pools above 1% fee are excluded. Main market = deepest pool with depth >= $${MIN_DEPTH_USD}, within \xB1${BAND_PCT}% of the median of balance-capped pools, and, if its depth is uncapped, corroborated by another pool within \xB1${AGREE_PCT}%. Pools come from canonical factories and plain (no-hook) Uniswap v4 pools, independently re-derived (review ${rev.checked_at}).`
+      }
+    }
+  };
+}
+async function batchRead(db2, tokens, feeds, rpc = publicRpc) {
+  const preps = new Array(tokens.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(PREP_CONCURRENCY, tokens.length) }, async () => {
+    while (next < tokens.length) {
+      const i = next++;
+      preps[i] = await prepareDex(db2, tokens[i]);
+    }
+  }));
+  const calls = [];
+  const offsets = [];
+  for (const pr of preps) {
+    offsets.push(calls.length);
+    if (!("done" in pr)) calls.push(...pr.calls);
+  }
+  const navAt = calls.length;
+  for (const f of feeds) calls.push({ target: f, fn: "latestRoundData" });
+  const block = BigInt(await rpc("eth_blockNumber", []));
+  const raw = await multicall(rpc, calls, block);
+  const dex = /* @__PURE__ */ new Map();
+  preps.forEach((pr, i) => {
+    const key = tokens[i].toLowerCase();
+    if ("done" in pr) dex.set(key, pr.done);
+    else dex.set(key, finishDex(pr, raw.slice(offsets[i], offsets[i] + pr.calls.length), block));
+  });
+  const rounds = /* @__PURE__ */ new Map();
+  const readAt = (/* @__PURE__ */ new Date()).toISOString();
+  feeds.forEach((f, i) => {
+    const r = raw[navAt + i];
+    if (!r || r.length < 2 + 64 * 5) return;
+    const w = (n2) => BigInt("0x" + r.slice(2 + n2 * 64, 2 + (n2 + 1) * 64));
+    const a = w(1);
+    rounds.set(f.toLowerCase(), { round_id: w(0).toString(), answer_raw: (a >= 1n << 255n ? a - (1n << 256n) : a).toString(), updated_unix: Number(w(3)), read_at: readAt });
+  });
+  return { block, dex, rounds };
+}
+
 // src/api/marketContext.ts
 var PUBLIC_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.base.org";
 var cache2 = /* @__PURE__ */ new Map();
@@ -64842,7 +64283,7 @@ var PAID = {
   snapshot: "https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot",
   report: "https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-report"
 };
-var ADDR2 = /^0x[0-9a-fA-F]{40}$/;
+var ADDR = /^0x[0-9a-fA-F]{40}$/;
 var TRANSIENT = /* @__PURE__ */ new Set(["rpc_unavailable", "rpc_result_invalid"]);
 var UNVERIFIED = /* @__PURE__ */ new Set(["feed_not_verified", "phase_not_reviewed", "aggregator_decimals_differ_from_proxy", "feed_review_stale"]);
 var err = (status, code, message3, hint) => ({ status, body: { error: { code, message: message3, ...hint ? { hint } : {} } } });
@@ -64933,9 +64374,9 @@ async function snapshot(db2, now = /* @__PURE__ */ new Date(), readRound = liveL
 async function report(db2, token, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
   const t = token.trim();
   if (!t || t.length > 64) return err(400, "TOKEN_REQUIRED", "pass ?token=<ticker or 0x contract address>, e.g. NVDAc or NVDA");
-  const m = ADDR2.test(t) ? null : await lookupTicker(db2, t, true);
+  const m = ADDR.test(t) ? null : await lookupTicker(db2, t, true);
   if (m === "ambiguous") return err(409, "AMBIGUOUS_SYMBOL", `more than one tracked token has the ticker ${t.slice(0, 40)}`, "pass the contract address");
-  const rows = m ? [{ contract_address: m.contract, symbol: m.symbol }] : (await db2.query(ADDR2.test(t) ? "SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)" : "SELECT contract_address, symbol FROM assets WHERE symbol=$1", [t])).rows;
+  const rows = m ? [{ contract_address: m.contract, symbol: m.symbol }] : (await db2.query(ADDR.test(t) ? "SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)" : "SELECT contract_address, symbol FROM assets WHERE symbol=$1", [t])).rows;
   if (rows.length === 0) return err(404, "UNKNOWN_ASSET", `no tracked token ${t.slice(0, 64)}`, "GET /v1/assets lists tracked tokens");
   if (rows.length > 1) return err(409, "AMBIGUOUS_SYMBOL", `${rows.length} tokens use symbol ${t.slice(0, 40)}`, "pass the contract address");
   const a = rows[0];
@@ -64963,6 +64404,809 @@ async function report(db2, token, now = /* @__PURE__ */ new Date(), readRound = 
   } catch (e2) {
     return incomplete(e2.message);
   }
+}
+
+// src/api/investigations.ts
+var err2 = (status, code, message3) => ({ status, body: { error: { code, message: message3 } } });
+var ts = (c) => `to_char(${c} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+var CATEGORIES = {
+  missing_stock: "Missing tokenized stock",
+  wrong_asset_info: "Incorrect asset information",
+  nav_dex_gap: "Unusual NAV and DEX price difference",
+  missing_corporate_action: "Missing dividend or stock split",
+  stale_price_feed: "Stale price feed",
+  suspected_fake_token: "Suspected fake stock token",
+  other_data_issue: "Other data issue or edge case"
+};
+var STATUSES = {
+  submitted: "Submitted",
+  under_review: "Under review",
+  investigating: "Investigating",
+  awaiting_evidence: "Awaiting evidence",
+  resolved: "Resolved",
+  unable_to_verify: "Unable to verify",
+  rejected: "Rejected"
+};
+var CLOSED = /* @__PURE__ */ new Set(["resolved", "unable_to_verify", "rejected"]);
+var EVIDENCE_HOSTS = ["sec.gov", "basescan.org", "coinbase.com", "chain.link", "usekeldrin.co"];
+var ID_RE = /^KI-[0-9]{4,8}$/;
+function cleanText(v, max) {
+  if (typeof v !== "string") return "";
+  const t = v.normalize("NFKC").replace(/[\p{Cc}\p{Cf}\u{E0000}-\u{E007F}]/gu, (c) => c === "\n" || c === "	" || c === "\r" ? " " : "").replace(/\s+/g, " ").trim();
+  return [...t].slice(0, max + 1).join("");
+}
+var decodeURIComponentSafe = (v) => {
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return v;
+  }
+};
+var EMAIL_RE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+var PHONE_RE = /(\+\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\+\d{1,3}([\s.-]?\d){7,12}\b/;
+function cleanLink(v) {
+  if (v === void 0 || v === null || typeof v === "string" && !v.trim()) return null;
+  if (typeof v !== "string" || v.length > 300) return false;
+  let u;
+  try {
+    u = new URL(v.trim());
+  } catch {
+    return false;
+  }
+  if (u.protocol !== "https:" || u.username || u.password || !/[a-z]/i.test(u.hostname) || /^[\d.]+$/.test(u.hostname) || u.hostname.includes(":")) return false;
+  const s = u.toString();
+  return s.length <= 300 && !/\s/.test(s) ? s : false;
+}
+var trustedLink = (url3) => {
+  try {
+    const h = new URL(url3).hostname.toLowerCase();
+    return EVIDENCE_HOSTS.some((d) => h === d || h.endsWith("." + d));
+  } catch {
+    return false;
+  }
+};
+var sha16 = (s) => createHash2("sha256").update(s).digest("hex").slice(0, 16);
+async function submitInvestigation(db2, raw, client) {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return err2(400, "BAD_REQUEST", "send a JSON object");
+  const b = raw;
+  if (typeof b.website === "string" && b.website.trim()) return { status: 200, body: { data: { received: true } } };
+  const category = typeof b.category === "string" ? b.category : "";
+  if (!CATEGORIES[category]) return err2(400, "BAD_CATEGORY", "Please choose what kind of issue it is.");
+  const asset = typeof b.asset === "string" ? b.asset.trim() : "";
+  let contract = "", ticker = "";
+  if (/^0x[0-9a-fA-F]{40}$/.test(asset)) contract = asset.toLowerCase();
+  else if (/^\$?[A-Za-z0-9.]{1,12}$/.test(asset)) ticker = asset.replace(/^\$/, "");
+  else return err2(400, "BAD_ASSET", "Enter a token contract (0x\u2026) or a ticker such as NVDAc.");
+  const description = cleanText(b.description, 600);
+  const chars = [...description].length;
+  if (chars < 20) return err2(400, "TOO_SHORT", "Please describe the issue in at least 20 characters.");
+  if (chars > 600) return err2(400, "TOO_LONG", "Please keep the description under 600 characters.");
+  if (!/[A-Za-z]{3}/.test(description)) return err2(400, "TOO_SHORT", "Please describe the issue in words.");
+  if (EMAIL_RE.test(description) || PHONE_RE.test(description)) return err2(400, "PERSONAL_INFO", "Please remove email addresses and phone numbers. Investigations are public once reviewed.");
+  const links = Array.isArray(b.links) ? b.links : [b.link1, b.link2];
+  if (links.length > 2) return err2(400, "TOO_MANY_LINKS", "Add at most 2 evidence links.");
+  const clean2 = links.map(cleanLink);
+  if (clean2.some((l) => l === false)) return err2(400, "BAD_LINK", "Evidence links must be full https:// addresses.");
+  const [link1, link2] = clean2.filter((l) => typeof l === "string");
+  if ([link1, link2].some((l) => l && EMAIL_RE.test(decodeURIComponentSafe(l)))) return err2(400, "PERSONAL_INFO", "Please remove email addresses from the links. Investigations are public once reviewed.");
+  const x = typeof b.x === "string" ? b.x.trim().replace(/^@/, "") : "";
+  if (x && !/^[A-Za-z0-9_]{1,15}$/.test(x)) return err2(400, "BAD_X_HANDLE", "An X handle is up to 15 letters, numbers or underscores.");
+  const credit = b.credit === true && !!x;
+  if (ticker) {
+    try {
+      const r = (await db2.query("SELECT lower(contract_address) AS c FROM assets WHERE chain_id = 8453 AND lower(symbol) = lower($1)", [ticker])).rows;
+      if (r.length === 1) contract = r[0].c;
+    } catch {
+    }
+  }
+  const dedupe = `${category}:${contract || "ticker:" + ticker.toUpperCase()}`;
+  try {
+    const args = [category, contract, contract ? "" : ticker, description, link1 ?? "", link2 ?? "", x, credit, dedupe, sha16(description.toLowerCase()), clientHash(client)];
+    const r = db2.writeOne ? await db2.writeOne(INVESTIGATION_SUBMIT_SQL, args) : await db2.query(INVESTIGATION_SUBMIT_SQL, args);
+    const res = String(r.rows[0]?.result ?? "");
+    if (res === "rate_limited") return err2(429, "RATE_LIMITED", "You've sent 3 today. Please try again tomorrow.");
+    if (res === "busy") return err2(429, "QUEUE_FULL", "The queue is full for today. Please try again tomorrow.");
+    const m = /^(ok|duplicate|repeat):(KI-[0-9]{4,8})$/.exec(res);
+    if (!m) return err2(503, "INVESTIGATIONS_UNAVAILABLE", "Could not save right now.");
+    const kind = m[1] === "ok" ? "new" : m[1] === "duplicate" ? "already_open" : "already_sent";
+    const message3 = kind === "new" ? "Received. It stays private until reviewed." : kind === "already_open" ? "This is already being looked at; your report was added to it." : "You already sent this one.";
+    return { status: m[1] === "ok" ? 201 : 200, body: { data: { id: m[2], result: kind, message: message3, url: `/investigations?id=${m[2]}` } } };
+  } catch (e2) {
+    console.warn("investigation not stored:", e2.message);
+    return err2(503, "INVESTIGATIONS_UNAVAILABLE", "Investigations aren't open yet. Please try again soon.");
+  }
+}
+var STATUS_JOIN = `LEFT JOIN LATERAL (SELECT e.status, e.public_text FROM investigation_events e WHERE e.investigation_id = i.id AND e.status IS NOT NULL ORDER BY e.id DESC LIMIT 1) s ON true`;
+var APPROVED = `EXISTS (SELECT 1 FROM investigation_events e WHERE e.investigation_id = i.id AND e.kind = 'status' AND e.status NOT IN ('submitted', 'rejected'))`;
+var BASE = `
+  SELECT i.id, i.public_id, ${ts("i.created_at")} AS created_at, i.category, i.contract_address, i.ticker, i.description, i.link1, i.link2,
+         i.x_handle, i.credit, a.symbol, s.status, s.public_text AS status_text,
+         (SELECT priority FROM investigation_events e WHERE e.investigation_id = i.id AND e.priority IS NOT NULL ORDER BY e.id DESC LIMIT 1) AS priority,
+         ${APPROVED} AS approved,
+         (SELECT count(*)::int FROM investigation_events e WHERE e.investigation_id = i.id AND e.kind = 'also_reported') AS also_reported,
+         (SELECT ${ts("max(e.created_at)")} FROM investigation_events e WHERE e.investigation_id = i.id AND e.kind IN ('submitted', 'status', 'finding', 'evidence')) AS updated_at
+    FROM investigations i
+    ${STATUS_JOIN}
+    LEFT JOIN assets a ON a.chain_id = 8453 AND lower(a.contract_address) = i.contract_address`;
+var visible = (r) => r.approved === true && r.status !== "rejected";
+var linkOut = (u) => ({ url: u, trusted: trustedLink(u) });
+function publicItem(r) {
+  const base = { id: r.public_id, status: r.status, status_label: STATUSES[r.status] ?? r.status, url: `/investigations?id=${r.public_id}` };
+  if (!visible(r)) return { ...base, public: false, reason: r.status === "rejected" ? r.status_text ?? null : null };
+  return {
+    ...base,
+    public: true,
+    category: r.category,
+    category_label: CATEGORIES[r.category],
+    opened_at: r.created_at,
+    updated_at: r.updated_at,
+    asset: { contract: r.contract_address ?? null, ticker: r.ticker ?? null, symbol: r.symbol ?? null, keldrin_check: r.contract_address && r.symbol ? `/v1/assets/${r.contract_address}/check` : null },
+    description: r.description,
+    links: [r.link1, r.link2].filter(Boolean).map(linkOut),
+    also_reported: r.also_reported,
+    reported_by: r.credit && r.x_handle ? r.x_handle : null,
+    resolution: CLOSED.has(r.status) ? r.status_text ?? null : null
+  };
+}
+var NOTE = "Community reports, reviewed by keldrin. A report is a question, not a fact: keldrin's own checks establish the facts, and an investigation never changes a record by itself. Links marked unchecked were not checked by keldrin.";
+async function listInvestigations(db2, q) {
+  if (q.status && !STATUSES[q.status]) return err2(400, "BAD_STATUS", `status is one of ${Object.keys(STATUSES).join(", ")}`);
+  if (q.category && !CATEGORIES[q.category]) return err2(400, "BAD_CATEGORY", `category is one of ${Object.keys(CATEGORIES).join(", ")}`);
+  const limit = Math.min(Math.max(Number(q.limit) || 100, 1), 200);
+  let rows, byStatus;
+  try {
+    rows = (await db2.query(`${BASE} WHERE ${APPROVED} AND s.status <> 'rejected' AND ($1::text IS NULL OR s.status = $1) AND ($2::text IS NULL OR i.category = $2) ORDER BY i.id DESC LIMIT $3`, [q.status || null, q.category || null, limit])).rows;
+    byStatus = (await db2.query(`SELECT s.status, count(*)::int AS n FROM investigations i ${STATUS_JOIN} GROUP BY s.status`)).rows;
+  } catch (e2) {
+    return /does not exist/i.test(String(e2.message)) ? err2(503, "NOT_SET_UP", "Investigations are not open yet.") : err2(503, "UNAVAILABLE", "Investigations are unavailable right now.");
+  }
+  const counts = Object.fromEntries(Object.keys(STATUSES).map((k) => [k, 0]));
+  for (const r of byStatus) if (r.status) counts[r.status] = Number(r.n);
+  const items = rows.map(publicItem);
+  return { status: 200, body: { data: items, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), counts_by_status: counts, total: Object.values(counts).reduce((x, y) => x + y, 0), private_waiting_review: counts.submitted, statuses: STATUSES, categories: CATEGORIES, evidence_hosts: EVIDENCE_HOSTS, note: NOTE } } };
+}
+async function getInvestigation(db2, id) {
+  if (!ID_RE.test(id)) return err2(400, "BAD_ID", "an investigation ID looks like KI-0001");
+  let r, ev = [];
+  try {
+    r = (await db2.query(`${BASE} WHERE i.public_id = $1`, [id])).rows[0];
+    if (r && visible(r)) ev = (await db2.query(`SELECT ${ts("created_at")} AS at, kind, status, public_text, evidence_url FROM investigation_events WHERE investigation_id = $1 AND kind NOT IN ('also_reported', 'priority') ORDER BY id`, [r.id])).rows;
+  } catch (e2) {
+    return /does not exist/i.test(String(e2.message)) ? err2(503, "NOT_SET_UP", "Investigations are not open yet.") : err2(503, "UNAVAILABLE", "Investigations are unavailable right now.");
+  }
+  if (!r) return err2(404, "NOT_FOUND", `no investigation ${id}`);
+  const item2 = publicItem(r);
+  if (item2.public) item2.timeline = ev.map((e2) => ({ at: e2.at, kind: e2.kind, status: e2.status ?? null, status_label: e2.status ? STATUSES[e2.status] : null, text: e2.public_text ?? null, evidence: e2.evidence_url ? linkOut(e2.evidence_url) : null }));
+  return { status: 200, body: { data: item2, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), note: NOTE } } };
+}
+async function adminInvestigations(db2) {
+  try {
+    const rows = [
+      ...(await db2.query(`${BASE} WHERE s.status = 'submitted' ORDER BY i.id ASC LIMIT 300`)).rows,
+      ...(await db2.query(`${BASE} WHERE s.status NOT IN ('submitted', 'resolved', 'unable_to_verify', 'rejected') ORDER BY i.id DESC LIMIT 300`)).rows,
+      ...(await db2.query(`${BASE} WHERE s.status IN ('resolved', 'unable_to_verify', 'rejected') ORDER BY i.id DESC LIMIT 100`)).rows
+    ];
+    return { status: 200, body: { data: rows.map((r) => ({
+      id: r.public_id,
+      status: r.status,
+      status_label: STATUSES[r.status],
+      priority: r.priority ?? "normal",
+      category: r.category,
+      category_label: CATEGORIES[r.category],
+      asset: { contract: r.contract_address ?? null, ticker: r.ticker ?? null, symbol: r.symbol ?? null },
+      description: r.description,
+      links: [r.link1, r.link2].filter(Boolean).map(linkOut),
+      x_handle: r.x_handle ?? null,
+      credit: r.credit,
+      also_reported: r.also_reported,
+      public: visible(r),
+      opened_at: r.created_at,
+      updated_at: r.updated_at,
+      last_note: r.status_text ?? null
+    })), meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), statuses: STATUSES } } };
+  } catch (e2) {
+    return /does not exist/i.test(String(e2.message)) ? err2(503, "NOT_SET_UP", "not set up yet (one database step)") : err2(503, "UNAVAILABLE", "unavailable right now");
+  }
+}
+async function moderateInvestigation(db2, raw) {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return err2(400, "BAD_REQUEST", "send a JSON object");
+  const b = raw;
+  const id = typeof b.id === "string" ? b.id : "";
+  if (!ID_RE.test(id)) return err2(400, "BAD_ID", "an investigation ID looks like KI-0001");
+  const action = String(b.action ?? "");
+  const text = cleanText(b.text, 800);
+  if ([...text].length > 800) return err2(400, "TOO_LONG", "keep the note under 800 characters");
+  const url3 = cleanLink(b.url);
+  if (url3 === false) return err2(400, "BAD_LINK", "evidence links must be full https:// addresses");
+  let args;
+  if (action === "status") {
+    const st = String(b.status ?? "");
+    if (!STATUSES[st] || st === "submitted") return err2(400, "BAD_STATUS", "choose a status after Submitted");
+    if (["rejected", "resolved", "unable_to_verify", "awaiting_evidence"].includes(st) && !text) return err2(400, "NOTE_REQUIRED", "this status needs a public note saying why");
+    if (st === "resolved" && !url3) return err2(400, "EVIDENCE_REQUIRED", "a resolution links to keldrin's evidence (a check, record or pull request)");
+    args = [id, "status", st, "", text, url3 ?? ""];
+  } else if (action === "priority") {
+    const pr = String(b.priority ?? "");
+    if (!["low", "normal", "high"].includes(pr)) return err2(400, "BAD_PRIORITY", "low, normal or high");
+    args = [id, "priority", "", pr, "", ""];
+  } else if (action === "finding" || action === "evidence") {
+    if (!text) return err2(400, "NOTE_REQUIRED", "write what was found");
+    if (action === "evidence" && !url3) return err2(400, "EVIDENCE_REQUIRED", "add the evidence link");
+    args = [id, action, "", "", text, url3 ?? ""];
+  } else return err2(400, "BAD_ACTION", "action is status, priority, finding or evidence");
+  try {
+    const r = db2.writeOne ? await db2.writeOne(INVESTIGATION_MODERATE_SQL, args) : await db2.query(INVESTIGATION_MODERATE_SQL, args);
+    const res = String(r.rows[0]?.result ?? "");
+    if (res === "not_found") return err2(404, "NOT_FOUND", `no investigation ${id}`);
+    if (res === "rate_limited") return err2(429, "RATE_LIMITED", "too many changes today");
+    if (res !== "ok") return err2(503, "UNAVAILABLE", "could not save");
+    return { status: 200, body: { data: { saved: true, id } } };
+  } catch (e2) {
+    console.warn("investigation change not stored:", e2.message);
+    return err2(503, "UNAVAILABLE", "could not save (is the database step done?)");
+  }
+}
+
+// src/api/stockid.ts
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+// src/pipeline/walletKind.ts
+var ENTRY_POINT_SELECTOR = "0xb0d691fe";
+var SAFE_THRESHOLD_SELECTOR = "0xe75235b8";
+function kindFromCode(code) {
+  if (!code || code === "0x") return "wallet";
+  if (code.toLowerCase().startsWith("0xef0100")) return "wallet";
+  return "check";
+}
+async function walletKind(rpc, address, blockTag = "latest") {
+  const k = kindFromCode(String(await rpc("eth_getCode", [address, blockTag])));
+  if (k !== "check") return k;
+  try {
+    const r = String(await rpc("eth_call", [{ to: address, data: ENTRY_POINT_SELECTOR }, blockTag]));
+    if (/^0x0{24}[0-9a-fA-F]{40}$/.test(r) && !/^0x0+$/.test(r)) return "wallet";
+  } catch {
+  }
+  try {
+    const t = String(await rpc("eth_call", [{ to: address, data: SAFE_THRESHOLD_SELECTOR }, blockTag]));
+    if (/^0x[0-9a-fA-F]{64}$/.test(t) && BigInt(t) >= 1n && BigInt(t) <= 100n) return "wallet";
+  } catch {
+  }
+  return "contract";
+}
+
+// src/api/stockid.ts
+var GENESIS = { launch_block: 49874556, launch_time: "2026-08-12T12:40:59Z", pioneer_days: 7, edition: "Genesis Edition" };
+var DAY2 = 864e5;
+var COLOURS = {
+  pioneer: "#1400FF",
+  builder: "#0B1E6E",
+  diversified: "#5A2BE6",
+  holder: "#2F45D8",
+  specialist: "#123A9C",
+  former: "#3B3550",
+  explorer: "#24242B",
+  contract: "#33333B",
+  burn: "#2A2A30"
+};
+var LABELS = {
+  burn: { title: "BURN ADDRESS", rule: "A well-known address that tokens are sent to in order to destroy them. Nobody controls it.", line: "Tokens sent here are gone for good. Nobody holds this address." },
+  contract: { title: "CONTRACT", rule: "The address is an app contract (exchange, router, vault or pool), not a wallet. Smart wallets (EIP-7702, ERC-4337 accounts such as Coinbase Smart Wallet, and Safe multisigs) count as wallets.", line: "This address is an app contract, not a personal wallet." },
+  builder: { title: "STOCK BUILDER", rule: "Started at least one stock-paired token launch on Clanker v5 or BaseStonk (verified pools), from this wallet or its own smart wallet. Being named as creator on a launch another wallet started does not count.", line: "Launched tokens paired with tokenized stocks on Base." },
+  pioneer: { title: "EQUITY PIONEER", rule: `First received a tokenized stock within ${GENESIS.pioneer_days} days of the first mint on Base (12 Aug 2026).`, line: "Among the first addresses to hold tokenized stocks on Base." },
+  diversified: { title: "DIVERSIFIED HOLDER", rule: "Holds 5 or more tokenized stocks now.", line: "Holds a portfolio of tokenized stocks on Base." },
+  holder: { title: "EQUITY HOLDER", rule: "Holds 2 to 4 tokenized stocks now.", line: "Part of the programmable equity economy on Base." },
+  specialist: { title: "EQUITY SPECIALIST", rule: "Holds exactly 1 tokenized stock now.", line: "Conviction in one stock, onchain." },
+  former: { title: "FORMER HOLDER", rule: "Received tokenized stocks before but holds none now.", line: "Was here early. The economy is still being built." },
+  explorer: { title: "EARLY EXPLORER", rule: "Has never received a tokenized stock in this address.", line: "No tokenized stocks here yet. The economy is just getting started." }
+};
+var ADDR2 = /^0x[0-9a-fA-F]{40}$/;
+var BURN = /* @__PURE__ */ new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
+var short = (a) => a.slice(0, 6) + "\u2026" + a.slice(-4);
+var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var fmtDate = (iso5) => {
+  const t = new Date(iso5);
+  return `${t.getUTCDate()} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}`;
+};
+async function stockId(db2, address, rpc = publicRpc) {
+  if (!ADDR2.test(address)) return { status: 400, body: { error: { code: "BAD_ADDRESS", message: "paste a Base wallet address (0x followed by 40 hex characters)" } } };
+  const a = address.toLowerCase();
+  const steps = [];
+  const step = async (id, text, fn, result) => {
+    const t = Date.now();
+    const v = await fn();
+    steps.push({ id, text, result: result(v), ms: Date.now() - t });
+    return v;
+  };
+  const registered = (await db2.query("SELECT count(*)::int n FROM assets")).rows[0].n;
+  const toks = (await db2.query(
+    `SELECT a.contract_address c, a.symbol, a.multiplier_wad::text m, COALESCE((a.identity->>'decimals_onchain')::int, 8) dec,
+            (SELECT r.answer::text FROM nav_feeds f JOIN nav_rounds r ON r.feed_address = f.feed_address WHERE lower(f.token_address) = lower(a.contract_address) ORDER BY r.updated_at DESC LIMIT 1) nav,
+            (SELECT f.decimals FROM nav_feeds f WHERE lower(f.token_address) = lower(a.contract_address) LIMIT 1) ndec
+       FROM assets a WHERE COALESCE((a.identity->>'total_supply_raw')::numeric, 0) > 0 OR a.identity->>'total_supply_raw' IS NULL ORDER BY a.symbol`
+  )).rows;
+  const block = BigInt(await rpc("eth_blockNumber", []));
+  const kind = await step("wallet", "Checking the address on Base", async () => walletKind(rpc, a, "0x" + block.toString(16)), (k) => k === "contract" ? "a contract (app, vault or router)" : "a wallet");
+  const isContract = kind === "contract";
+  const bals = await step("holdings", `Reading ${toks.length} tokenized stocks on Base`, async () => multicall(rpc, toks.map((t) => ({ target: t.c, fn: "balanceOf", args: [a] })), block), (r) => {
+    const n2 = r.filter((x) => x && BigInt(x) > 0n).length;
+    return n2 ? `found ${n2}` : "none held";
+  });
+  const held = toks.map((t, i) => ({ ...t, bal: bals[i] ? BigInt(bals[i]) : 0n })).filter((t) => t.bal > 0n);
+  const value = (t) => t.nav && t.ndec !== null ? Number(t.bal) / 10 ** t.dec * (Number(BigInt(t.m) / 10n ** 12n) / 1e6) * (Number(t.nav) / 10 ** t.ndec) : null;
+  const priced = held.filter((t) => value(t) !== null).sort((x, y) => value(y) - value(x));
+  const top = priced[0] ?? [...held].sort((x, y) => y.bal > x.bal ? 1 : -1)[0] ?? null;
+  const idx = await step(
+    "history",
+    "Checking history since 12 Aug 2026",
+    async () => (await db2.query(`SELECT first_block::text, to_char(first_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') first_time, first_token, is_contract FROM holder_index WHERE address = $1`, [a])).rows[0] ?? null,
+    (r) => r ? `first stock received ${fmtDate(r.first_time)}` : "no stock received before the index block"
+  );
+  const meta3 = (await db2.query(`SELECT to_block::text, to_char(to_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') to_time, wallets_ever, wallets_now FROM holder_index_runs ORDER BY to_block DESC LIMIT 1`)).rows[0] ?? null;
+  const rank = await step("rank", `Ranking among ${meta3 ? meta3.wallets_ever.toLocaleString("en-US") : "all"} wallets`, async () => {
+    if (!idx || idx.is_contract || BURN.has(a) || !meta3) return null;
+    const r = (await db2.query("SELECT count(*)::int n FROM holder_index WHERE NOT is_contract AND first_block < $1", [idx.first_block])).rows[0];
+    let pct2 = null;
+    if (held.length) {
+      const d = (await db2.query("SELECT count(*) FILTER (WHERE stocks_now < $1)::int below, count(*)::int total FROM holder_index WHERE NOT is_contract AND stocks_now > 0", [held.length])).rows[0];
+      pct2 = d.total ? Math.floor(d.below / d.total * 100) : null;
+    }
+    return { holder_rank: r.n + 1, of: meta3.wallets_ever, more_stocks_than_pct: pct2 };
+  }, (r) => r ? `Holder #${r.holder_rank.toLocaleString("en-US")}` : isContract ? "contracts are not ranked" : "not ranked (no stock received before the index block)");
+  const lc = await step(
+    "builder",
+    "Checking Clanker, BaseStonk and Sento launches",
+    async () => (await db2.query(
+      "SELECT count(*) FILTER (WHERE EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int started, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started))::int named FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk', 'sento') AND lower(l.creator) = $1 AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED'",
+      [a]
+    )).rows[0],
+    (r) => r.started ? `${r.started} stock-paired launch${r.started === 1 ? "" : "es"}` : r.named ? `named as creator on ${r.named} launch${r.named === 1 ? "" : "es"} another wallet started` : "none"
+  );
+  const launches = lc.started;
+  const firstMs = idx ? Date.parse(idx.first_time) : null;
+  const dayJoined = firstMs ? Math.round((Date.parse(new Date(firstMs).toISOString().slice(0, 10)) - Date.parse(GENESIS.launch_time.slice(0, 10))) / DAY2) + 1 : null;
+  const contractFinal = idx ? idx.is_contract : isContract;
+  const label = BURN.has(a) ? "burn" : contractFinal ? "contract" : launches > 0 ? "builder" : dayJoined !== null && dayJoined <= GENESIS.pioneer_days ? "pioneer" : held.length >= 5 ? "diversified" : held.length >= 2 ? "holder" : held.length === 1 ? "specialist" : idx ? "former" : "explorer";
+  steps.push({ id: "card", text: "Drawing your Stock ID", result: LABELS[label].title, ms: 0 });
+  return {
+    status: 200,
+    body: {
+      data: {
+        address: a,
+        address_short: short(a),
+        label,
+        title: LABELS[label].title,
+        line: LABELS[label].line,
+        rule: LABELS[label].rule,
+        stocks_held: held.length,
+        held: held.map((t) => t.symbol),
+        top_holding: top?.symbol ?? null,
+        first_held: idx?.first_time ?? null,
+        first_token_symbol: idx ? toks.find((t) => t.c.toLowerCase() === idx.first_token)?.symbol ?? null : null,
+        day_joined: dayJoined,
+        holder_rank: rank?.holder_rank ?? null,
+        ranked_wallets: rank?.of ?? null,
+        more_stocks_than_pct: rank?.more_stocks_than_pct ?? null,
+        clanker_launches: launches,
+        clanker_named_by_others: lc.named,
+        is_contract: contractFinal,
+        registry: { registered, issued_on_base: toks.length },
+        as_of: { holdings_block: block.toString(), index_block: meta3?.to_block ?? null, index_time: meta3?.to_time ?? null },
+        steps
+      },
+      meta: {
+        edition: GENESIS.edition,
+        method: {
+          stocks_held: "balanceOf for every issued Coinbase tokenized stock on Base, one multicall at holdings_block (live).",
+          top_holding: "Largest value at the latest official Chainlink NAV among holdings that have one; otherwise the largest token balance. Amounts are never shown or stored.",
+          first_held: "Earliest block this address received any tokenized stock (value > 0), from every Transfer since the first mint (block 49,874,556).",
+          day_joined: "Calendar day (UTC) of first_held counted from the first tokenized-stock mint on Base: 12 Aug 2026 is day 1.",
+          holder_rank: "1 + the number of wallets that first received a tokenized stock in an earlier block. Wallets: no code, EIP-7702 accounts, ERC-4337 smart accounts (answer entryPoint()) or Safe multisigs (answer getThreshold()); app contracts are excluded. Ties share a rank.",
+          more_stocks_than_pct: "Share of wallets holding at least one tokenized stock at index_block that hold fewer stocks than this address holds now.",
+          clanker_launches: "Verified Clanker v5, BaseStonk and Sento launches (CONFIRMED pools) this address started: it sent the launch transaction, or its own ERC-4337 smart wallet did. Bankr does not record creators.",
+          clanker_named_by_others: "Verified Clanker v5, BaseStonk and Sento launches that name this address as creator but were started by another wallet. Clanker lets a launcher name any wallet, so these are not counted as launches by this address.",
+          labels: Object.fromEntries(Object.entries(LABELS).map(([k, v]) => [k, v.rule]))
+        },
+        context: "Base reported 100,000+ addresses holding tokenized stocks (Base, 28 Nov 2026). An address is not a person.",
+        privacy: "Public chain data only. No amounts shown or stored; the looked-up address is not stored.",
+        not_advice: "Facts from public chain data, not investment advice."
+      }
+    }
+  };
+}
+var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function orbit(seed, dot, empty) {
+  let h = 0;
+  for (const ch of seed) h = h * 31 + ch.charCodeAt(0) >>> 0;
+  const rnd = () => (h = h * 1664525 + 1013904223 >>> 0) / 4294967296;
+  const n2 = 10 + Math.floor(rnd() * 8), base = rnd() * 180, rx = 300 + rnd() * 80, ry = 70 + rnd() * 40;
+  let g = "";
+  for (let i = 0; i < n2; i++) g += `<ellipse cx="0" cy="0" rx="${(rx - i * (rx - 120) / n2).toFixed(1)}" ry="${(ry + i * 6).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity="${(0.35 + 0.6 * i / n2).toFixed(2)}" stroke-width="2" transform="rotate(${(base + i * (160 / n2)).toFixed(1)})"/>`;
+  g += empty ? `<circle r="38" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 8"/>` : `<circle r="${46 + Math.min(dot, 10) * 2}" fill="#fff"/>`;
+  return g;
+}
+function cardSvg(d) {
+  const n2 = (v) => typeof v === "number" ? v.toLocaleString("en-US") : "\u2014";
+  const stats2 = d.label === "explorer" ? [[n2(d.registry?.registered), "Stocks registered"], [n2(d.registry?.issued_on_base), "Issued on Base"], ["0", "Held here"]] : d.label === "contract" || d.label === "burn" ? [[n2(d.stocks_held), "Stocks held"], ["\u2014", "Not ranked"], ["\u2014", d.label === "burn" ? "Burn address" : "Contract"]] : d.label === "builder" ? [[n2(d.clanker_launches), d.clanker_launches === 1 ? "Stock launched" : "Stocks launched"], [d.holder_rank ? "#" + n2(d.holder_rank) : "\u2014", "Holder rank"], [n2(d.stocks_held), "Stocks held"]] : [[d.holder_rank ? "#" + n2(d.holder_rank) : "\u2014", d.holder_rank ? "Holder rank" : "Rank pending"], [d.day_joined ? "Day " + n2(d.day_joined) : "\u2014", "Joined"], [n2(d.stocks_held), "Stocks held"]];
+  const extra = [d.top_holding ? `Top holding ${d.top_holding}` : null, typeof d.more_stocks_than_pct === "number" && d.stocks_held > 0 && d.more_stocks_than_pct >= 50 ? `More stocks than ${d.more_stocks_than_pct}% of holders` : null, d.first_held ? `First held ${fmtDate(d.first_held)}` : null].filter(Boolean).join("  \xB7  ");
+  const line = String(d.line);
+  const words = line.split(" ");
+  const lines = [];
+  let cur = "";
+  for (const w of words) {
+    if ((cur + " " + w).trim().length > 46) {
+      lines.push(cur.trim());
+      cur = w;
+    } else cur += " " + w;
+  }
+  if (cur.trim()) lines.push(cur.trim());
+  const asOf = d.as_of?.index_time ? fmtDate(d.as_of.index_time) : fmtDate((/* @__PURE__ */ new Date()).toISOString());
+  const titleSize = d.title.length > 17 ? 58 : d.title.length > 14 ? 64 : 72;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#000"/>
+<rect x="20" y="20" width="1160" height="590" rx="32" fill="${COLOURS[d.label] ?? "#1400FF"}"/>
+<defs><clipPath id="o"><rect x="700" y="20" width="480" height="590" rx="32"/></clipPath></defs>
+<g clip-path="url(#o)"><g transform="translate(948,300) scale(0.82)">${orbit(d.address, d.stocks_held, d.label === "explorer")}</g></g>
+<text x="72" y="92" font-family="JetBrains Mono" font-size="18" letter-spacing="2" fill="#fff" fill-opacity="0.85">STOCK ID \xB7 GENESIS EDITION</text>
+<text x="72" y="134" font-family="JetBrains Mono" font-size="20" fill="#fff" fill-opacity="0.7">${esc(d.address_short)}</text>
+<text x="70" y="${134 + titleSize + 18}" font-family="Inter" font-weight="700" font-size="${titleSize}" letter-spacing="-2" fill="#fff">${esc(d.title)}</text>
+${lines.slice(0, 3).map((l, i) => `<text x="72" y="${134 + titleSize + 62 + i * 32}" font-family="Inter" font-size="24" fill="#fff" fill-opacity="0.9">${esc(l)}</text>`).join("")}
+${stats2.map(([v, l], i) => {
+    const x = 72 + i * 202;
+    return `<rect x="${x}" y="356" width="190" height="104" rx="14" fill="#fff" fill-opacity="0.1" stroke="#fff" stroke-opacity="0.22"/><text x="${x + 20}" y="388" font-family="JetBrains Mono" font-size="13" letter-spacing="1.5" fill="#fff" fill-opacity="0.75">${esc(l.toUpperCase())}</text><text x="${x + 20}" y="436" font-family="Inter" font-weight="600" font-size="${v.length > 6 ? 30 : 34}" letter-spacing="-0.5" fill="#fff">${esc(v)}</text>`;
+  }).join("")}
+${extra ? `<text x="72" y="500" font-family="Inter" font-size="16" fill="#fff" fill-opacity="0.8">${esc(extra)}</text>` : ""}
+<text x="72" y="566" font-family="Inter" font-weight="600" font-size="26" letter-spacing="-0.8" fill="#fff">keldrin</text>
+<text x="180" y="566" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.6">Base \xB7 as of ${esc(asOf)} \xB7 usekeldrin.co/stockid</text>
+</svg>`;
+}
+var ready = null;
+function assets() {
+  ready ??= (async () => {
+    const dir = join(process.cwd(), "assets", "stockid");
+    const mod = await Promise.resolve().then(() => (init_resvg_wasm(), resvg_wasm_exports));
+    await mod.initWasm(readFileSync(join(dir, "resvg.wasm")));
+    const fonts = ["Inter_400Regular.ttf", "Inter_600SemiBold.ttf", "Inter_700Bold.ttf", "JetBrainsMono_400Regular.ttf"].map((f) => new Uint8Array(readFileSync(join(dir, f))));
+    return { Resvg: mod.Resvg, fonts };
+  })();
+  return ready;
+}
+async function svgToPng(svg) {
+  const { Resvg: Resvg3, fonts } = await assets();
+  return new Resvg3(svg, { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
+}
+async function cardPng(d) {
+  const { Resvg: Resvg3, fonts } = await assets();
+  const r = new Resvg3(cardSvg(d), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } });
+  return r.render().asPng();
+}
+function campaignSvg() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#1400FF"/>
+<g transform="translate(985,315) scale(0.86)">${orbit("stock-id-genesis-edition", 4, false)}</g>
+<text x="72" y="92" font-family="Inter" font-weight="700" font-size="30" letter-spacing="2" fill="#fff">STOCK ID</text>
+<text x="72" y="126" font-family="JetBrains Mono" font-size="18" fill="#fff" fill-opacity="0.8">GENESIS EDITION \xB7 BASE \xB7 2026</text>
+<text x="72" y="300" font-family="Inter" font-weight="700" font-size="84" letter-spacing="-2" fill="#fff">100,000+</text>
+<text x="72" y="356" font-family="Inter" font-size="34" fill="#fff">addresses hold tokenized stocks on Base.</text>
+<text x="72" y="440" font-family="Inter" font-weight="700" font-size="54" letter-spacing="-1" fill="#fff">Are you one of them?</text>
+<text x="72" y="560" font-family="Inter" font-weight="700" font-size="30" fill="#fff">keldrin</text>
+<text x="210" y="560" font-family="Inter" font-size="22" fill="#fff" fill-opacity="0.85">usekeldrin.co/stockid</text>
+<text x="72" y="596" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.6">"100,000+" as reported by Base (28 Nov 2026). Public chain data. Not investment advice.</text>
+</svg>`;
+}
+async function campaignPng() {
+  const { Resvg: Resvg3, fonts } = await assets();
+  return new Resvg3(campaignSvg(), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
+}
+
+// src/api/research.ts
+var MON2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var day = (iso5) => {
+  const d = new Date(iso5);
+  return `${d.getUTCDate()} ${MON2[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
+var n = (v) => typeof v === "number" && isFinite(v) ? v.toLocaleString("en-US") : "\u2014";
+var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function hookTitles(p) {
+  const out = [];
+  const h = p.headline ?? {};
+  const liq = p.liquidity ?? {}, top = liq.top?.[0];
+  const total = Number(liq.total_depth_2pct_usd ?? (liq.top ?? []).reduce((s, x) => s + Number(x.depth_2pct_usd || 0), 0));
+  if (top && total > 0) {
+    const share = Math.round(Number(top.depth_2pct_usd) / total * 100);
+    if (share >= 25) out.push({ score: share, t: `One stock holds ${share}% of all tokenized-stock liquidity on Base` });
+  }
+  const lead = p.adoption?.most_used_stocks_7d?.[0];
+  const trades7 = Object.values(p.adoption?.by_platform ?? {}).reduce((s, v) => s + Number(v.swaps_7d || 0), 0);
+  if (lead && trades7 > 0) {
+    const share = Math.round(Number(lead.swaps_7d) / trades7 * 100);
+    if (share >= 40) out.push({ score: share - 5, t: `${lead.symbol} took ${share}% of this week's stock-paired trades on Base` });
+  }
+  if (h.issued && h.with_official_nav !== void 0) out.push({ score: 30, t: `Only ${n(h.with_official_nav)} of ${n(h.issued)} issued tokenized stocks have an official price feed` });
+  if (h.corporate_actions_upcoming_30d) out.push({ score: 28, t: `${n(h.corporate_actions_upcoming_30d)} dividends land on Base in the next 30 days` });
+  if (h.stock_paired_launches && h.stocks_with_launches) out.push({ score: 26, t: `${n(h.stock_paired_launches)} launches on ${n(h.stocks_with_launches)} stocks: who is building on tokenized equities` });
+  const c = p.change_vs_previous ?? {};
+  if (typeof c.stock_paired_launches === "number" && c.stock_paired_launches > 0) out.push({ score: 35, t: `${n(c.stock_paired_launches)} new stock-paired launches on Base this week` });
+  out.push({ score: 0, t: `State of Tokenized Equities on Base: ${day(p.period?.end ?? p.generated_at)}` });
+  return [...new Set(out.sort((a, b) => b.score - a.score).map((x) => x.t))];
+}
+var CSS = `:root{--blue:#0000FF;--ink:#0B0B0F;--mute:#6B6B73;--line:#E3E6EC;--soft:#F5F5F8;--text:#44444C;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:#fff;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}.wrap{max-width:980px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}nav .wrap{display:flex;justify-content:space-between;align-items:center;height:60px}
+.brand{display:flex;gap:9px;align-items:center;font-weight:700;font-size:19px;letter-spacing:-.02em;text-decoration:none}.links{display:flex;gap:22px;font-size:14px}.links a{text-decoration:none;color:#333}.links a.on{color:var(--blue)}
+@media(max-width:760px){.links a:not(.on):not(.keep){display:none}}
+.label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);display:inline-flex;gap:8px;align-items:center}.label::before{content:"";width:7px;height:7px;background:var(--blue)}
+h1{font-size:clamp(30px,5vw,48px);font-weight:600;letter-spacing:-.04em;line-height:1.05;margin-top:14px}
+.meta{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--mute);margin-top:16px}
+.draft{background:#FFF4D6;border-bottom:1px solid #F0D98A;font-size:14px;padding:12px 0}.draft b{color:#8A5A00}
+.alts{margin-top:10px;font-size:13.5px;color:var(--text)}.alts li{margin-left:18px;margin-top:4px}
+.note-box{margin-top:26px;border-left:3px solid var(--blue);background:var(--soft);padding:16px 18px;border-radius:0 12px 12px 0}
+.note-box b{font-size:12px;font-family:var(--mono);letter-spacing:.08em;color:var(--blue)}.note-box p{margin-top:8px;color:var(--text);line-height:1.6;white-space:pre-line}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:24px}
+.tile{border:1px solid var(--line);border-radius:14px;padding:16px}.tile b{display:block;font-size:28px;font-weight:600;letter-spacing:-.03em;color:var(--blue)}.tile span{font-size:13px;color:var(--mute)}
+h2{font-size:22px;letter-spacing:-.02em;margin-top:44px}.h2sub{color:var(--mute);font-size:14px;margin-top:4px;line-height:1.5}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}th{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);text-align:left;padding:8px;border-bottom:1px solid var(--ink);white-space:nowrap}td{padding:10px 8px;border-bottom:1px solid var(--line)}td a{color:var(--blue)}
+.bar{height:10px;background:var(--blue);border-radius:0 4px 4px 0;min-width:2px}
+.limits{margin-top:44px;background:var(--soft);border-radius:16px;padding:20px;font-size:13.5px;color:var(--text);line-height:1.6}.limits li{margin-left:18px}
+.share{display:flex;gap:8px;margin-top:30px;flex-wrap:wrap}.share a,.share button{font:600 13px Inter,sans-serif;border:1px solid var(--ink);padding:9px 14px;border-radius:10px;text-decoration:none;background:#fff;color:var(--ink);cursor:pointer}
+footer{margin-top:60px;border-top:1px solid var(--line);padding:22px 0 40px;font-size:12.5px;color:var(--mute)}footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}footer a{color:var(--mute)}
+@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}}`;
+var SEC = /^https:\/\/(www\.)?sec\.gov\//;
+function renderEdition(p, o) {
+  const titles = hookTitles(p), title = o.title || titles[0];
+  const h = p.headline ?? {}, url3 = `https://usekeldrin.co/research/${o.edition}`;
+  const plat = Object.entries(p.adoption?.by_platform ?? {});
+  const most = (p.adoption?.most_used_stocks_7d ?? []).slice(0, 8);
+  const liq = p.liquidity ?? {}, ltop = (liq.top ?? []).slice(0, 8), lmax = Math.max(1, ...ltop.map((t) => Number(t.depth_2pct_usd) || 0));
+  const div = p.nav_dex_divergence ?? {};
+  const ca = p.corporate_actions ?? {};
+  const up = (ca.upcoming_30d ?? []).slice().sort((a, b) => String(a.expected_adjustment_date).localeCompare(String(b.expected_adjustment_date)));
+  const applied = ca.applied_in_period ?? ca.applied ?? [];
+  const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const secLink = (u) => typeof u === "string" && SEC.test(u) ? `<a href="${esc2(u)}" target="_blank" rel="noopener">SEC filing</a>` : "\u2014";
+  const desc = `${n(h.issued)} of ${n(h.registered)} registered tokenized stocks issued on Base, ${n(h.with_official_nav)} with an official NAV, ${n(h.stock_paired_launches)} stock-paired launches, ${n(h.corporate_actions_upcoming_30d)} dividends expected in 30 days. Facts with provenance, not advice.`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc2(title)} \xB7 keldrin Research</title>
+<meta name="description" content="${esc2(desc)}">
+${o.draft ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="canonical" href="${url3}"><meta property="og:type" content="article"><meta property="og:url" content="${url3}"><meta property="og:title" content="${esc2(title)}"><meta property="og:description" content="${esc2(desc)}"><meta property="og:image" content="${url3}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${url3}.png">`}
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>${CSS}</style></head><body>
+<nav id="nav"></nav><script type="module">import { nav } from "/site.js"; nav("Research");</script>
+${o.draft ? `<div class="draft"><div class="wrap"><b>DRAFT \xB7 not published.</b> Private preview for review. Nothing here is public until the founder says "publish edition ${esc2(o.edition)}".<div class="alts">Hook title options (the founder may pick or reword one):<ul>${titles.slice(0, 4).map((t) => `<li>${esc2(t)}</li>`).join("")}</ul></div></div></div>` : ""}
+<main class="wrap" style="padding-top:44px">
+  <span class="label">keldrin Research \xB7 Edition ${esc2(o.edition)}</span>
+  <h1>${esc2(title)}</h1>
+  <div class="meta"><span>State of Tokenized Equities on Base</span><span>Period ${esc2(day(p.period?.start))} \u2013 ${esc2(day(p.period?.end))}</span><span>Generated ${esc2(String(p.generated_at ?? "").slice(0, 16).replace("T", " "))} UTC</span><span>Facts with provenance, not advice</span></div>
+  ${o.note ? `<div class="note-box"><b>FOUNDER'S NOTE \xB7 OPINION</b><p>${esc2(o.note)}</p></div>` : ""}
+  <div class="tiles">
+    <div class="tile"><b>${n(h.issued)}</b><span>issued of ${n(h.registered)} registered</span></div>
+    <div class="tile"><b>${n(h.with_official_nav)}</b><span>with an official Chainlink NAV</span></div>
+    <div class="tile"><b>${n(h.stock_paired_launches)}</b><span>stock-paired launches (${esc2(plat.map(([k]) => k).join(" + ") || "launch platforms")})</span></div>
+    <div class="tile"><b>${n(h.corporate_actions_upcoming_30d)}</b><span>dividends expected in 30 days</span></div>
+  </div>
+  <p class="h2sub" style="margin-top:12px">${p.change_vs_previous?.previous_edition ? `Changes are versus the edition of ${esc2(p.change_vs_previous.previous_edition)}.` : "First edition: no comparison yet."}</p>
+
+  <h2>Launch activity</h2><p class="h2sub">Verified stock-paired pools on ${esc2(plat.map(([k]) => k).join(", ").replace(/, ([^,]*)$/, " and $1") || "launch platforms")}.</p>
+  <div class="scroll"><table><thead><tr><th>Platform</th><th>Launches (7d)</th><th>Trades (7d)</th><th>Launches (all)</th><th>Trades (all)</th><th>Stocks</th></tr></thead><tbody>
+  ${plat.map(([k, v]) => `<tr><td><b>${esc2(k)}</b></td><td>${n(v.launches_7d)}</td><td>${n(v.swaps_7d)}</td><td>${n(v.launches_all)}</td><td>${n(v.swaps_all)}</td><td>${n(v.stocks)}</td></tr>`).join("")}</tbody></table></div>
+
+  <h2>Most used stocks this week</h2>
+  <div class="scroll"><table><thead><tr><th>Stock</th><th>Trades (7d)</th><th>Launches (7d)</th><th>Platforms</th></tr></thead><tbody>
+  ${most.map((s) => `<tr><td><b><a href="/explorer?token=${encodeURIComponent(s.symbol)}" style="color:inherit">${esc2(s.symbol)}</a></b></td><td>${n(s.swaps_7d)}</td><td>${n(s.launches_7d)}</td><td>${esc2((s.platforms ?? []).join(", "))}</td></tr>`).join("")}</tbody></table></div>
+
+  <h2>Liquidity</h2><p class="h2sub">Estimated USD depth for a 2% price move in each stock's main verified pool${liq.observed_block ? `, at block ${n(Number(liq.observed_block))}` : ""}. ${n(liq.tokens_priceable)} of ${n(liq.tokens_with_verified_pools)} stocks with verified pools were priceable.</p>
+  <div class="scroll"><table><tbody>${ltop.map((t) => `<tr><td style="width:100px"><b>${esc2(t.symbol)}</b></td><td><div class="bar" style="width:${(Number(t.depth_2pct_usd) || 0) / lmax * 100}%"></div></td><td style="width:100px;text-align:right">$${n(Number(t.depth_2pct_usd))}</td></tr>`).join("")}</tbody></table></div>
+
+  <h2>NAV vs DEX</h2><p class="h2sub">${esc2(div.method ?? "")}</p>
+  ${(div.stocks ?? []).length ? `<div class="scroll"><table><thead><tr><th>Stock</th><th>Official NAV</th><th>DEX price</th><th>Gap</th></tr></thead><tbody>${(div.stocks ?? []).slice().sort((a, b) => Math.abs(b.gap_pct ?? 0) - Math.abs(a.gap_pct ?? 0)).slice(0, 8).map((s) => `<tr><td><b>${esc2(s.symbol)}</b></td><td>$${Number(s.nav).toFixed(2)}</td><td>${s.dex_price_usd ? "$" + Number(s.dex_price_usd).toFixed(2) : "\u2014"}</td><td>${typeof s.gap_pct === "number" ? (s.gap_pct >= 0 ? "+" : "") + s.gap_pct.toFixed(2) + "%" : "withheld"}</td></tr>`).join("")}</tbody></table></div>` : ""}
+
+  <h2>Dividends</h2>
+  ${applied.length ? `<p class="h2sub">Applied this period</p><div class="scroll"><table><tbody>${applied.map((a) => `<tr><td><b>${esc2(a.ticker)}</b></td><td>${esc2(a.event_type ?? "dividend")}${a.per_share ? " $" + esc2(a.per_share) + "/share" : ""}</td><td>${esc2(String(a.adjusted_at ?? "").slice(0, 10))}</td><td>${secLink(a.sec_filing_url)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+  <p class="h2sub" style="margin-top:14px">Expected in the next 30 days (or overdue)</p>
+  <div class="scroll"><table><thead><tr><th>Stock</th><th>Per share</th><th>Expected</th><th>Source</th></tr></thead><tbody>
+  ${up.length ? up.map((a) => `<tr><td><b>${esc2(a.ticker)}</b></td><td>${a.per_share ? "$" + esc2(a.per_share) : "\u2014"}</td><td>${esc2(day(String(a.expected_adjustment_date) + "T00:00:00Z"))}${String(a.expected_adjustment_date) < today ? " \xB7 overdue" : ""}</td><td>${secLink(a.sec_filing_url)}</td></tr>`).join("") : `<tr><td colspan="4">None on keldrin's calendar.</td></tr>`}</tbody></table></div>
+
+  ${o.draft ? "" : `<div class="share"><a target="_blank" rel="noopener" href="https://x.com/intent/post?text=${encodeURIComponent(title + "\n\nkeldrin Research, edition " + o.edition + ". Facts with provenance, not advice.")}&url=${encodeURIComponent(url3)}">Share on X</a><button type="button" onclick="navigator.clipboard.writeText('${url3}').then(()=>this.textContent='Copied')">Copy link</button><a href="/research/${esc2(o.edition)}.json">JSON</a><a href="/research/${esc2(o.edition)}.md">Markdown</a></div>`}
+
+  <div class="limits"><b>Verification, sources and limits</b><p style="margin-top:8px">${esc2(p.verification ?? "")}</p><ul style="margin-top:8px">${(p.limitations ?? []).map((l) => `<li>${esc2(l.replace(/\s*\(docs\/research\/[A-Z_]+\.md\)/, ""))}</li>`).join("")}</ul>
+  <p style="margin-top:8px">Sources: ${(p.sources ?? []).map((s) => s.startsWith("https://usekeldrin.co/") ? `<a href="${esc2(s)}">${esc2(s.replace("https://usekeldrin.co", ""))}</a>` : esc2(s)).join(" \xB7 ")}. Methodology: <a href="/docs#verification">/docs#verification</a>. Edition sha256 <span style="font-family:var(--mono)">${esc2(o.sha.slice(0, 16))}</span>.</p></div>
+</main>
+<footer><div class="wrap"><span><a href="/research">All editions</a> \xB7 <a href="/">keldrin</a> \xB7 <a href="/legal#privacy">Privacy</a></span><span>${esc2(p.not_advice ?? "Facts with provenance, not investment advice.")} The only official $KELD address is at <a href="/token">usekeldrin.co/token</a>.</span></div></footer>
+</body></html>`;
+}
+function editionCardSvg(p, edition, title) {
+  const h = p.headline ?? {};
+  const words = title.split(" "), lines = [];
+  let cur = "";
+  for (const w of words) {
+    if ((cur + " " + w).trim().length > 34) {
+      lines.push(cur.trim());
+      cur = w;
+    } else cur += " " + w;
+  }
+  if (cur.trim()) lines.push(cur.trim());
+  const size2 = lines.length > 3 ? 46 : 54;
+  const tiles = [[n(h.issued), "issued stocks"], [n(h.with_official_nav), "with official NAV"], [n(h.stock_paired_launches), "stock-paired launches"], [n(h.corporate_actions_upcoming_30d), "dividends in 30 days"]];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#fff"/><rect width="1200" height="10" fill="#0000FF"/>
+<path transform="translate(64,58) scale(1.2)" fill="#0000FF" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/>
+<text x="110" y="88" font-family="Inter" font-weight="700" font-size="30" letter-spacing="-1" fill="#0B0B0F">keldrin</text>
+<text x="1136" y="86" text-anchor="end" font-family="JetBrains Mono" font-size="17" letter-spacing="2" fill="#6B6B73">RESEARCH \xB7 EDITION ${esc2(edition)}</text>
+${lines.slice(0, 4).map((l, i) => `<text x="64" y="${190 + i * (size2 + 10)}" font-family="Inter" font-weight="600" font-size="${size2}" letter-spacing="-2" fill="#0B0B0F">${esc2(l)}</text>`).join("")}
+${tiles.map(([v, l], i) => `<rect x="${64 + i * 272}" y="436" width="256" height="112" rx="16" fill="#F5F5F8"/><text x="${88 + i * 272}" y="490" font-family="Inter" font-weight="600" font-size="38" letter-spacing="-1" fill="#0000FF">${esc2(v)}</text><text x="${88 + i * 272}" y="524" font-family="Inter" font-size="17" fill="#6B6B73">${esc2(l)}</text>`).join("")}
+<text x="64" y="594" font-family="JetBrains Mono" font-size="16" fill="#6B6B73">State of Tokenized Equities on Base \xB7 usekeldrin.co/research \xB7 facts with provenance, not advice</text>
+</svg>`;
+}
+var editionCardPng = (p, edition, title) => svgToPng(editionCardSvg(p, edition, title));
+
+// src/pipeline/compare.ts
+var TOLERANCES = {
+  supply: "exact at Coinbase's published precision: its total_supply is a JSON number, so a difference within half a unit of its last published decimal place (half a token for a whole number, whose trailing zeros JSON drops) is not counted",
+  multiplier: "exact: Coinbase's multiplier must equal the onchain WAD / 1e18 (keldrin's identity rule)",
+  nav: "0.5%, compared only when Coinbase's nav_price_updated_at and Chainlink's updatedAt are within 1 hour of each other",
+  lasting_after_min: 60
+};
+
+// src/api/comparisons.ts
+var COMPARISON_NOTE = "keldrin compares Coinbase's tokenized-stock list, the Base chain, Chainlink's verified NAV feeds and its own stored records every 15 minutes. Each item is one disagreement: values from each source when it opened, and when the sources agreed again (ended_at null = still open). lasting = open at least 60 minutes; brief ones are often a source catching up (for example a list snapshot during a mint). A disagreement is a fact about the sources, not a statement that one of them is wrong, and not a trading signal.";
+var FIELDS = ["supply", "multiplier", "symbol", "decimals", "isin", "nav", "keldrin_issued", "keldrin_multiplier"];
+async function episodes(db2, days, now = /* @__PURE__ */ new Date()) {
+  const since = new Date(now.getTime() - days * 864e5).toISOString();
+  const cols = `id::text, contract_address, symbol, field, sources, event, "values", observed_block::text, to_char(detected_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS detected_at`;
+  const inWindow = (await db2.query(`SELECT ${cols} FROM source_disagreements WHERE detected_at > $1 ORDER BY id DESC LIMIT 20000`, [since])).rows;
+  const spanning = (await db2.query(
+    `SELECT ${cols} FROM source_disagreements d WHERE d.detected_at <= $1 AND d.event = 'opened'
+        AND d.id = (SELECT max(z.id) FROM source_disagreements z WHERE lower(z.contract_address) = lower(d.contract_address) AND z.field = d.field AND z.detected_at <= $1)`,
+    [since]
+  )).rows;
+  const rows = [...spanning, ...inWindow].sort((x, y) => Number(x.id) - Number(y.id));
+  const open2 = /* @__PURE__ */ new Map();
+  const out = [];
+  for (const r of rows) {
+    const k = `${r.contract_address.toLowerCase()}|${r.field}`;
+    if (r.event === "opened") {
+      const ep = { symbol: r.symbol, contract_address: r.contract_address, field: r.field, sources: r.sources, opened_at: r.detected_at, opened_block: r.observed_block, ended_at: null, ended_block: null, values_at_open: typeof r.values === "string" ? JSON.parse(r.values) : r.values };
+      open2.set(k, ep);
+      out.push(ep);
+    } else {
+      const ep = open2.get(k);
+      if (ep) {
+        ep.ended_at = r.detected_at;
+        ep.ended_block = r.observed_block;
+        open2.delete(k);
+      }
+    }
+  }
+  const nowMs = now.getTime();
+  return out.map((e2) => {
+    const min = Math.round(((e2.ended_at ? Date.parse(e2.ended_at) : nowMs) - Date.parse(e2.opened_at)) / 6e4);
+    return { ...e2, open: e2.ended_at === null, duration_min: min, lasting: min >= TOLERANCES.lasting_after_min };
+  }).filter((e2) => e2.open || Date.parse(e2.ended_at) > Date.parse(since)).sort((a, b) => Number(b.open) - Number(a.open) || Number(b.lasting) - Number(a.lasting) || Date.parse(b.opened_at) - Date.parse(a.opened_at));
+}
+async function comparisons(db2, q, now = /* @__PURE__ */ new Date()) {
+  const bad2 = (code, message3) => ({ status: 400, body: { error: { code, message: message3, hint: "see /openapi.json#/paths/~1v1~1comparisons" } } });
+  if (q.field !== null && !FIELDS.includes(q.field)) return bad2("BAD_FIELD", `field must be one of ${FIELDS.join(", ")}`);
+  if (q.state !== null && !["open", "ended", "all"].includes(q.state)) return bad2("BAD_STATE", "state must be open, ended or all");
+  const days = q.days === null ? 30 : Number(q.days);
+  if (!(Number.isInteger(days) && days >= 1 && days <= 90)) return bad2("BAD_DAYS", "days must be an integer 1..90");
+  try {
+    const last = (await db2.query(`SELECT to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at, outcome, summary FROM runs WHERE kind = 'comparison' ORDER BY started_at DESC LIMIT 1`)).rows[0];
+    const sum = last ? typeof last.summary === "string" ? JSON.parse(last.summary) : last.summary : null;
+    const items = (await episodes(db2, days, now)).filter((e2) => !q.contract || e2.contract_address.toLowerCase() === q.contract.toLowerCase()).filter((e2) => !q.field || e2.field === q.field).filter((e2) => !q.state || q.state === "all" || (q.state === "open" ? e2.open : !e2.open));
+    return { status: 200, body: { data: items, meta: {
+      as_of: now.toISOString(),
+      count: items.length,
+      days,
+      open_now: items.filter((e2) => e2.open).length,
+      last_comparison: last ? { finished_at: last.at, outcome: last.outcome, tokens: sum?.tokens ?? null, values_compared: sum?.compared ?? null, nav_compared: sum?.nav_compared ?? null } : null,
+      tolerances: TOLERANCES,
+      note: COMPARISON_NOTE
+    } } };
+  } catch (e2) {
+    console.error("keldrin comparisons:", e2?.message ?? e2);
+    return { status: 503, body: { error: { code: "COMPARISONS_UNAVAILABLE", message: "the comparison log cannot be read right now", hint: "try again shortly; GET /health shows freshness.comparison" } } };
+  }
+}
+
+// src/ops/statusRecord.ts
+var RUN_STORED = "run stored";
+
+// src/api/statusHistory.ts
+var HISTORY_WINDOW_DAYS = 30;
+var EXPECTED_EVERY_HOURS = 6;
+var NO_RUN_HOURS = 8;
+var REPO_RUNS = "https://github.com/danbuildss/Keldrin/actions/runs/";
+var DETAIL_CUT = 200;
+var EXT = /^unexpectedly stale: [A-Za-z0-9.]{1,20} \(extended hours\)(, [A-Za-z0-9.]{1,20} \(extended hours\))*$/;
+var ONE_OVERDUE = String.raw`[A-Za-z0-9.]{1,15} [a-z_]{1,30} payable \d{4}-\d{2}-\d{2}`;
+var OVERDUE = new RegExp(`^${ONE_OVERDUE}(?:; ${ONE_OVERDUE})* not applied onchain$`);
+function failedKind(f) {
+  if (f.detail.length >= DETAIL_CUT) return "system";
+  if (f.name.toLowerCase() === "no nav feed unexpectedly stale" && EXT.test(f.detail)) return "data_flag";
+  if (f.name.toLowerCase() === "no corporate action overdue" && OVERDUE.test(f.detail)) return "data_flag";
+  return "system";
+}
+var METHOD = "Each run of keldrin's status check (every 6 hours: website, API freshness, MCP, agent guide, live chain read, payment terms and data-integrity checks) as stored in keldrin.status_checks. A run counts only when it was completely stored (its last row says how many results came before it). A run fails if any check fails, including data checks such as a late corporate action, so this is stricter than classic uptime. A failed check is a data_flag (not a system failure) only when it is the NAV staleness check and every token it names is stale in US extended hours, or the corporate-action check and every item it names is a dated action the issuer has not yet applied onchain (an issuer delay that keldrin reports); summary.percent_system_passed counts runs whose only failures are data flags as passed, percent_all_passed does not. A gap longer than 8 hours between runs means checks did not run; it is listed, never filled in.";
+var iso2 = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+var hours = (a, b) => Number(((Date.parse(b) - Date.parse(a)) / 36e5).toFixed(1));
+function groupRuns(rows) {
+  const by = /* @__PURE__ */ new Map();
+  for (const r of rows) by.set(r.run_id, [...by.get(r.run_id) ?? [], r]);
+  const runs = [];
+  let partial2 = 0;
+  for (const [run_id, rs] of by) {
+    const end = rs.filter((r) => r.name === RUN_STORED);
+    const results = rs.filter((r) => r.name !== RUN_STORED);
+    if (end.length !== 1 || Number(end[0].value) !== results.length) {
+      partial2++;
+      continue;
+    }
+    const gh = /^gh-(\d{1,20})-\d{1,4}$/.exec(run_id);
+    runs.push({
+      run_id,
+      checked_at: rs.map((r) => r.t).sort()[0],
+      all_passed: results.every((r) => r.ok),
+      system_passed: results.every((r) => r.ok || failedKind(r) === "data_flag"),
+      checks: results.length,
+      failed: results.filter((r) => !r.ok).map((r) => ({ name: r.name, detail: r.detail, kind: failedKind(r) })),
+      log_url: gh ? REPO_RUNS + gh[1] : null
+    });
+  }
+  runs.sort((a, b) => a.checked_at < b.checked_at ? 1 : a.checked_at > b.checked_at ? -1 : 0);
+  return { runs, partial: partial2 };
+}
+function findGaps(runs, nowIso) {
+  const gaps = [];
+  if (runs.length && hours(runs[0].checked_at, nowIso) > NO_RUN_HOURS) gaps.push({ from: runs[0].checked_at, to: null, hours: hours(runs[0].checked_at, nowIso) });
+  for (let i = 0; i + 1 < runs.length; i++) {
+    const h = hours(runs[i + 1].checked_at, runs[i].checked_at);
+    if (h > NO_RUN_HOURS) gaps.push({ from: runs[i + 1].checked_at, to: runs[i].checked_at, hours: h });
+  }
+  return gaps;
+}
+async function statusHistory(db2, now = /* @__PURE__ */ new Date()) {
+  const nowIso = iso2(now);
+  const base = { window_days: HISTORY_WINDOW_DAYS, expected_every_hours: EXPECTED_EVERY_HOURS, no_run_after_hours: NO_RUN_HOURS, method: METHOD, as_of: nowIso };
+  let rows;
+  try {
+    rows = (await db2.query(
+      // newest first, so a row limit can only ever drop the oldest runs; whole runs only: a run whose first row falls
+      // before the window edge is left out entirely instead of being counted as partly stored
+      `SELECT run_id, name, ok, detail, value::text AS value, to_char(checked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS t
+         FROM status_checks WHERE kind = 'status' AND run_id IN (
+           SELECT run_id FROM status_checks WHERE kind = 'status' GROUP BY run_id
+           HAVING min(checked_at) > $1::timestamptz - make_interval(days => $2))
+        ORDER BY checked_at DESC, id DESC LIMIT 10000`,
+      [nowIso, HISTORY_WINDOW_DAYS]
+    )).rows;
+  } catch {
+    return { status: 503, body: { error: { code: "UNAVAILABLE", message: "status history is unavailable right now; see /health" } } };
+  }
+  const { runs, partial: partial2 } = groupRuns(rows);
+  if (!runs.length) return { status: 200, body: { data: { state: "not_yet_measured", reason: "no completely stored status-check run in the window", runs: [], gaps: [], partial_runs: partial2, summary: { runs: 0, runs_all_passed: 0, percent_all_passed: null, runs_system_passed: 0, percent_system_passed: null }, ...base } } };
+  const last = runs[0];
+  const age = hours(last.checked_at, nowIso);
+  const passed = runs.filter((r) => r.all_passed).length;
+  const sysPassed = runs.filter((r) => r.system_passed).length;
+  const state = age > NO_RUN_HOURS ? "no_recent_run" : last.all_passed ? "all_passed" : last.system_passed ? "data_flag" : "failing";
+  return {
+    status: 200,
+    body: {
+      data: {
+        state,
+        last_run: last,
+        last_run_age_hours: age,
+        summary: { runs: runs.length, runs_all_passed: passed, percent_all_passed: Number((passed / runs.length * 100).toFixed(2)), runs_system_passed: sysPassed, percent_system_passed: Number((sysPassed / runs.length * 100).toFixed(2)), first_run: runs[runs.length - 1].checked_at, last_run: last.checked_at },
+        runs,
+        gaps: findGaps(runs, nowIso),
+        partial_runs: partial2,
+        ...base
+      }
+    }
+  };
 }
 
 // src/api/usage.ts
@@ -65113,7 +65357,7 @@ async function stockIdEvent(db2, kind, label, client) {
 
 // src/api/inbox.ts
 var EDITIONS = 12;
-var ts = (c) => `to_char(${c} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+var ts2 = (c) => `to_char(${c} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 async function part(f) {
   try {
     return { ok: true, v: await f() };
@@ -65123,12 +65367,12 @@ async function part(f) {
 }
 async function inbox(db2, now = /* @__PURE__ */ new Date()) {
   const eds = await part(async () => (await db2.query(
-    `SELECT w.report_id, ${ts("w.period_start")} AS period_start, ${ts("w.period_end")} AS period_end, ${ts("w.generated_at")} AS generated_at,
-            w.payload, p.title, ${ts("p.published_at")} AS published_at, v.token
+    `SELECT w.report_id, ${ts2("w.period_start")} AS period_start, ${ts2("w.period_end")} AS period_end, ${ts2("w.generated_at")} AS generated_at,
+            w.payload, p.title, ${ts2("p.published_at")} AS published_at, v.token
        FROM weekly_reports w LEFT JOIN report_publications p ON p.report_id = w.report_id LEFT JOIN report_previews v ON v.report_id = w.report_id
       ORDER BY w.report_id DESC LIMIT ${EDITIONS}`
   )).rows);
-  const sk = await part(async () => new Map((await db2.query(`SELECT report_id, ${ts("skipped_at")} AS skipped_at FROM report_skips`)).rows.map((r) => [r.report_id, r.skipped_at])));
+  const sk = await part(async () => new Map((await db2.query(`SELECT report_id, ${ts2("skipped_at")} AS skipped_at FROM report_skips`)).rows.map((r) => [r.report_id, r.skipped_at])));
   const skipped = sk.ok ? sk.v : /* @__PURE__ */ new Map();
   const st = await part(async () => statusHistory(db2, now));
   const cs = await part(async () => {
@@ -65138,7 +65382,7 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
   const us = await usageSummary(db2, 7, false);
   const cmp = await part(async () => episodes(db2, 2, now));
   const iss = await part(async () => (await db2.query(
-    `SELECT symbol, contract_address, kind, total_supply_raw::text AS total_supply_raw, identity_state, observed_block::text AS observed_block, ${ts("detected_at")} AS detected_at
+    `SELECT symbol, contract_address, kind, total_supply_raw::text AS total_supply_raw, identity_state, observed_block::text AS observed_block, ${ts2("detected_at")} AS detected_at
        FROM issuance_events WHERE detected_at > $1 ORDER BY detected_at DESC, id DESC LIMIT 200`,
     [new Date(now.getTime() - 48 * 36e5).toISOString()]
   )).rows);
@@ -65200,13 +65444,13 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
 }
 
 // src/api/contentDesk.ts
-import { createHash as createHash2 } from "node:crypto";
+import { createHash as createHash3 } from "node:crypto";
 var SKIP_REASONS = ["number_wrong", "not_interesting", "wording", "already_posted", "other"];
 var ACTIONS = ["approved", "skipped", "posted", "reopened"];
 var MARK_SQL = CONTENT_DESK_MARK_SQL;
 var SITE = "usekeldrin.co";
 var TEXT_MAX = 1200;
-var sha16 = (t) => createHash2("sha256").update(t, "utf8").digest("hex").slice(0, 16);
+var sha162 = (t) => createHash3("sha256").update(t, "utf8").digest("hex").slice(0, 16);
 var iso3 = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 var ymd = (d) => d.toISOString().slice(0, 10);
 var M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -65231,7 +65475,7 @@ function deskWeek(now) {
 }
 function item(p) {
   const text = p.text.length > TEXT_MAX ? p.text.slice(0, TEXT_MAX - 1) + "\u2026" : p.text;
-  return { ...p, text, text_sha: sha16(text) };
+  return { ...p, text, text_sha: sha162(text) };
 }
 var evLine = (e2) => {
   const what = e2.event_type === "dividend" ? e2.per_share ? `dividend $${e2.per_share}/share` : "dividend" : e2.event_type.replace(/_/g, " ");
@@ -69369,6 +69613,423 @@ var keldrin_v1_default = {
           }
         }
       }
+    },
+    "/v1/investigations": {
+      get: {
+        operationId: "listInvestigations",
+        summary: "keldrin Investigations: community reports reviewed by keldrin",
+        description: "Approved investigations, newest first. meta.counts_by_status counts all of them, private ones (waiting for review) included. Cached up to about 1 min.",
+        security: [],
+        parameters: [
+          {
+            name: "status",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "submitted",
+                "under_review",
+                "investigating",
+                "awaiting_evidence",
+                "resolved",
+                "unable_to_verify",
+                "rejected"
+              ]
+            }
+          },
+          {
+            name: "category",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "missing_stock",
+                "wrong_asset_info",
+                "nav_dex_gap",
+                "missing_corporate_action",
+                "stale_price_feed",
+                "suspected_fake_token",
+                "other_data_issue"
+              ]
+            }
+          },
+          {
+            name: "limit",
+            in: "query",
+            schema: {
+              type: "integer",
+              minimum: 1,
+              maximum: 200,
+              default: 100
+            }
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Investigations",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "array",
+                      items: {
+                        $ref: "#/components/schemas/Investigation"
+                      }
+                    },
+                    meta: {
+                      type: "object",
+                      properties: {
+                        as_of: {
+                          type: "string"
+                        },
+                        counts_by_status: {
+                          type: "object",
+                          additionalProperties: {
+                            type: "integer"
+                          }
+                        },
+                        total: {
+                          type: "integer"
+                        },
+                        private_waiting_review: {
+                          type: "integer"
+                        },
+                        note: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Bad filter",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            description: "Not open yet or unavailable",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      post: {
+        operationId: "submitInvestigation",
+        summary: "Open an investigation",
+        description: "Ask keldrin to look into a tokenized stock or a data issue. Private until reviewed by keldrin. No email, wallet or IP is stored. 3 per client per day. If the same stock and category is already open, the report is added to it (result already_open).",
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: [
+                  "category",
+                  "asset",
+                  "description"
+                ],
+                properties: {
+                  category: {
+                    type: "string",
+                    enum: [
+                      "missing_stock",
+                      "wrong_asset_info",
+                      "nav_dex_gap",
+                      "missing_corporate_action",
+                      "stale_price_feed",
+                      "suspected_fake_token",
+                      "other_data_issue"
+                    ]
+                  },
+                  asset: {
+                    type: "string",
+                    description: "token contract (0x\u2026) or ticker"
+                  },
+                  description: {
+                    type: "string",
+                    minLength: 20,
+                    maxLength: 600,
+                    description: "plain text; no email addresses or phone numbers"
+                  },
+                  links: {
+                    type: "array",
+                    maxItems: 2,
+                    items: {
+                      type: "string",
+                      pattern: "^https://"
+                    }
+                  },
+                  x: {
+                    type: "string",
+                    description: "optional X handle"
+                  },
+                  credit: {
+                    type: "boolean",
+                    description: "show the X handle on the investigation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          "201": {
+            description: "Opened",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "object",
+                      properties: {
+                        id: {
+                          type: "string"
+                        },
+                        result: {
+                          type: "string",
+                          enum: [
+                            "new",
+                            "already_open",
+                            "already_sent"
+                          ]
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        url: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            description: "Already open or already sent (same shape)"
+          },
+          "400": {
+            description: "Invalid",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            description: "Daily limit",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            description: "Unavailable",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/investigations/{id}": {
+      get: {
+        operationId: "getInvestigation",
+        summary: "One investigation with its public timeline",
+        security: [],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: {
+              type: "string",
+              pattern: "^KI-[0-9]{4,8}$"
+            }
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Investigation",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      $ref: "#/components/schemas/Investigation"
+                    },
+                    meta: {
+                      type: "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Bad ID",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            description: "Not found",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            description: "Not open yet or unavailable",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   components: {
@@ -70030,6 +70691,187 @@ var keldrin_v1_default = {
           basis: {
             type: "string",
             description: "Why that date; not a guarantee"
+          }
+        }
+      },
+      InvestigationLink: {
+        type: "object",
+        properties: {
+          url: {
+            type: "string"
+          },
+          trusted: {
+            type: "boolean",
+            description: "true only for primary evidence sources (sec.gov, basescan.org, coinbase.com, chain.link, usekeldrin.co); other links were not checked by keldrin"
+          }
+        }
+      },
+      Investigation: {
+        type: "object",
+        description: "A community report reviewed by keldrin. A report is a question, not a fact: keldrin's own checks establish the facts and an investigation never changes a record by itself. When public is false only id, status, category, dates and (if rejected) reason are present.",
+        properties: {
+          id: {
+            type: "string",
+            pattern: "^KI-[0-9]{4,8}$"
+          },
+          public: {
+            type: "boolean"
+          },
+          status: {
+            type: "string",
+            enum: [
+              "submitted",
+              "under_review",
+              "investigating",
+              "awaiting_evidence",
+              "resolved",
+              "unable_to_verify",
+              "rejected"
+            ]
+          },
+          status_label: {
+            type: "string"
+          },
+          category: {
+            type: "string",
+            enum: [
+              "missing_stock",
+              "wrong_asset_info",
+              "nav_dex_gap",
+              "missing_corporate_action",
+              "stale_price_feed",
+              "suspected_fake_token",
+              "other_data_issue"
+            ]
+          },
+          category_label: {
+            type: "string"
+          },
+          opened_at: {
+            type: "string",
+            format: "date-time"
+          },
+          updated_at: {
+            type: [
+              "string",
+              "null"
+            ],
+            format: "date-time"
+          },
+          url: {
+            type: "string"
+          },
+          asset: {
+            type: "object",
+            properties: {
+              contract: {
+                type: [
+                  "string",
+                  "null"
+                ]
+              },
+              ticker: {
+                type: [
+                  "string",
+                  "null"
+                ]
+              },
+              symbol: {
+                type: [
+                  "string",
+                  "null"
+                ]
+              },
+              keldrin_check: {
+                type: [
+                  "string",
+                  "null"
+                ],
+                description: "keldrin's Asset Check for a tracked token"
+              }
+            }
+          },
+          description: {
+            type: "string"
+          },
+          links: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/InvestigationLink"
+            }
+          },
+          also_reported: {
+            type: "integer",
+            description: "other people who reported the same stock and issue"
+          },
+          reported_by: {
+            type: [
+              "string",
+              "null"
+            ],
+            description: "X handle, only if the reporter asked for credit"
+          },
+          resolution: {
+            type: [
+              "string",
+              "null"
+            ]
+          },
+          reason: {
+            type: [
+              "string",
+              "null"
+            ],
+            description: "public reason when rejected"
+          },
+          timeline: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                at: {
+                  type: "string",
+                  format: "date-time"
+                },
+                kind: {
+                  type: "string",
+                  enum: [
+                    "submitted",
+                    "status",
+                    "finding",
+                    "evidence"
+                  ]
+                },
+                status: {
+                  type: [
+                    "string",
+                    "null"
+                  ]
+                },
+                status_label: {
+                  type: [
+                    "string",
+                    "null"
+                  ]
+                },
+                text: {
+                  type: [
+                    "string",
+                    "null"
+                  ]
+                },
+                evidence: {
+                  anyOf: [
+                    {
+                      $ref: "#/components/schemas/InvestigationLink"
+                    },
+                    {
+                      type: "null"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -71439,9 +72281,9 @@ async function handleMcp(db2, raw, client = "mcp") {
         if (!isRequest2) return { status: 202, body: null };
         return error62(-32601, `Method not found: ${String(msg.method).slice(0, 80)}`);
     }
-  } catch (err4) {
-    const code = err4.rpc ?? -32603;
-    return isRequest2 ? error62(code, code === -32603 ? "Internal error" : err4.message) : { status: 202, body: null };
+  } catch (err5) {
+    const code = err5.rpc ?? -32603;
+    return isRequest2 ? error62(code, code === -32603 ? "Internal error" : err5.message) : { status: 202, body: null };
   }
 }
 
@@ -71464,12 +72306,12 @@ function signedByPartner(headers2, raw, key, nowS = Math.floor(Date.now() / 1e3)
     const v = headers2[n2];
     return Array.isArray(v) ? v[0] : v;
   };
-  const apiKey = h("x-api-key"), ts2 = h("x-giftedstock-timestamp"), sig2 = h("x-giftedstock-signature");
-  if (!apiKey || !ts2 || !sig2 || !/^\d{9,11}$/.test(ts2) || !/^[0-9a-f]{64}$/i.test(sig2)) return false;
-  if (Math.abs(nowS - Number(ts2)) > REPLAY_WINDOW_S) return false;
+  const apiKey = h("x-api-key"), ts3 = h("x-giftedstock-timestamp"), sig2 = h("x-giftedstock-signature");
+  if (!apiKey || !ts3 || !sig2 || !/^\d{9,11}$/.test(ts3) || !/^[0-9a-f]{64}$/i.test(sig2)) return false;
+  if (Math.abs(nowS - Number(ts3)) > REPLAY_WINDOW_S) return false;
   const a = Buffer.from(apiKey), b = Buffer.from(key);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
-  const want = Buffer.from(createHmac("sha256", key).update(`${ts2}.${raw}`).digest("hex"), "hex");
+  const want = Buffer.from(createHmac("sha256", key).update(`${ts3}.${raw}`).digest("hex"), "hex");
   const got = Buffer.from(sig2, "hex");
   return want.length === got.length && timingSafeEqual(want, got);
 }
@@ -71663,52 +72505,52 @@ async function recordReveal(db2, address) {
 
 // src/api/feedback.ts
 var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-var err2 = (status, code, message3) => ({ status, body: { error: { code, message: message3 } } });
+var err3 = (status, code, message3) => ({ status, body: { error: { code, message: message3 } } });
 async function submitFeedback(db2, raw, client) {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return err2(400, "BAD_REQUEST", "send a JSON object");
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return err3(400, "BAD_REQUEST", "send a JSON object");
   const b = raw;
   if (typeof b.website === "string" && b.website.trim()) return { status: 200, body: { data: { received: true } } };
   const email3 = typeof b.email === "string" ? b.email.trim() : "";
   const x = typeof b.x === "string" ? b.x.trim().replace(/^@/, "") : "";
   const message3 = typeof b.message === "string" ? b.message.trim() : "";
-  if (!EMAIL.test(email3) || email3.length > 200) return err2(400, "BAD_EMAIL", "Please enter a valid email.");
-  if (x && !/^[A-Za-z0-9_]{1,15}$/.test(x)) return err2(400, "BAD_X_HANDLE", "An X handle is up to 15 letters, numbers or underscores.");
-  if (message3.length > 1e3) return err2(400, "TOO_LONG", "Please keep the message under 1,000 characters.");
+  if (!EMAIL.test(email3) || email3.length > 200) return err3(400, "BAD_EMAIL", "Please enter a valid email.");
+  if (x && !/^[A-Za-z0-9_]{1,15}$/.test(x)) return err3(400, "BAD_X_HANDLE", "An X handle is up to 15 letters, numbers or underscores.");
+  if (message3.length > 1e3) return err3(400, "TOO_LONG", "Please keep the message under 1,000 characters.");
   try {
     const args = [email3, x, message3, clientHash(client)];
     const r = db2.writeOne ? await db2.writeOne(FEEDBACK_SQL, args) : await db2.query(FEEDBACK_SQL, args);
     const result = r.rows[0]?.result;
-    if (result === "rate_limited") return err2(429, "RATE_LIMITED", "Thanks, we already have your messages for today.");
-    if (result !== "ok") return err2(503, "FEEDBACK_UNAVAILABLE", "Feedback could not be saved right now.");
+    if (result === "rate_limited") return err3(429, "RATE_LIMITED", "Thanks, we already have your messages for today.");
+    if (result !== "ok") return err3(503, "FEEDBACK_UNAVAILABLE", "Feedback could not be saved right now.");
     return { status: 200, body: { data: { received: true } } };
   } catch (e2) {
     console.warn("feedback not stored:", e2.message);
-    return err2(503, "FEEDBACK_UNAVAILABLE", "Feedback isn't open yet. Please try again soon.");
+    return err3(503, "FEEDBACK_UNAVAILABLE", "Feedback isn't open yet. Please try again soon.");
   }
 }
 var CONTACT_KINDS = ["developer_support", "technical_integration", "ecosystem_partnership", "general"];
 async function submitContact(db2, raw, client) {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return err2(400, "BAD_REQUEST", "send a JSON object");
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return err3(400, "BAD_REQUEST", "send a JSON object");
   const b = raw;
   if (typeof b.website_hp === "string" && b.website_hp.trim()) return { status: 200, body: { data: { received: true } } };
   const str = (k) => typeof b[k] === "string" ? b[k].trim() : "";
   const kind = str("kind"), name = str("name"), email3 = str("email"), company = str("company"), link = str("link"), message3 = str("message");
-  if (!CONTACT_KINDS.includes(kind)) return err2(400, "BAD_KIND", "Please choose what your enquiry is about.");
-  if (!name || name.length > 120) return err2(400, "BAD_NAME", "Please enter your name (up to 120 characters).");
-  if (!EMAIL.test(email3) || email3.length > 200) return err2(400, "BAD_EMAIL", "Please enter a valid email.");
-  if (company.length > 120) return err2(400, "TOO_LONG", "Please keep the company or project name under 120 characters.");
-  if (link.length > 200) return err2(400, "TOO_LONG", "Please keep the website or X handle under 200 characters.");
-  if (!message3 || message3.length > 3e3) return err2(400, "BAD_MESSAGE", "Please write a message (up to 3,000 characters).");
+  if (!CONTACT_KINDS.includes(kind)) return err3(400, "BAD_KIND", "Please choose what your enquiry is about.");
+  if (!name || name.length > 120) return err3(400, "BAD_NAME", "Please enter your name (up to 120 characters).");
+  if (!EMAIL.test(email3) || email3.length > 200) return err3(400, "BAD_EMAIL", "Please enter a valid email.");
+  if (company.length > 120) return err3(400, "TOO_LONG", "Please keep the company or project name under 120 characters.");
+  if (link.length > 200) return err3(400, "TOO_LONG", "Please keep the website or X handle under 200 characters.");
+  if (!message3 || message3.length > 3e3) return err3(400, "BAD_MESSAGE", "Please write a message (up to 3,000 characters).");
   try {
     const args = [kind, name, email3, company, link, message3, clientHash(client)];
     const r = db2.writeOne ? await db2.writeOne(CONTACT_SQL, args) : await db2.query(CONTACT_SQL, args);
     const result = r.rows[0]?.result;
-    if (result === "rate_limited") return err2(429, "RATE_LIMITED", "Thanks, we already have your messages for today.");
-    if (result !== "ok") return err2(503, "CONTACT_UNAVAILABLE", "Your message could not be saved right now.");
+    if (result === "rate_limited") return err3(429, "RATE_LIMITED", "Thanks, we already have your messages for today.");
+    if (result !== "ok") return err3(503, "CONTACT_UNAVAILABLE", "Your message could not be saved right now.");
     return { status: 200, body: { data: { received: true } } };
   } catch (e2) {
     console.warn("contact not stored:", e2.message);
-    return err2(503, "CONTACT_UNAVAILABLE", "The contact form isn't available right now. Please reach us on X @usekeldrin.");
+    return err3(503, "CONTACT_UNAVAILABLE", "The contact form isn't available right now. Please reach us on X @usekeldrin.");
   }
 }
 
@@ -72029,7 +72871,7 @@ ${tile(796, "NEXT ACTION", next[0], next[1])}
 var stockCardPng = (c) => svgToPng(stockCardSvg(c));
 
 // src/api/versioning.ts
-var API_VERSION = "1.1.0";
+var API_VERSION = "1.2.0";
 var NOTICE_DAYS = 90;
 var DEPRECATIONS = [];
 function deprecationHeaders(path, list = DEPRECATIONS) {
@@ -72316,7 +73158,7 @@ function rateLimited(client, now = Date.now(), limit = RATE.limit) {
 }
 var ok = (data, extra = {}) => ({ data, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, served: "independently_confirmed_records_only", ...extra } });
 var withMeta = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...body.meta ?? {} } });
-var err3 = (code, message3, hint) => ({ error: { code, message: message3, ...hint ? { hint } : {} } });
+var err4 = (code, message3, hint) => ({ error: { code, message: message3, ...hint ? { hint } : {} } });
 var OPENAPI = keldrin_v1_default;
 var CAMPAIGN_CHECK_PATH = "/v1/stockid/campaign-check";
 var REVEAL_PATH = "/v1/stockid/reveal";
@@ -72349,6 +73191,9 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /contact \u2014 contact and partnership form (HTML)
 - GET /v1/status/history \u2014 the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, data_flag, failing, no_recent_run). A data_flag is an official NAV updating late in US extended hours, or an issuer not yet applying a declared corporate action onchain (keldrin reports it; keldrin is not failing); it never counts as passed in the strict score (summary.percent_all_passed), and summary.percent_system_passed shows the score without it
 - GET /v1/issuance/events?kind=new_contract|first_supply|supply_to_zero&symbol=|contract=&since=ISO&limit=1..500 \u2014 when keldrin saw each tokenized stock appear on Coinbase's list, get its first supply onchain or go back to zero supply, newest first, with the block and detection time. Issuance is checked every 15 minutes (GET /health \u2192 freshness.issuance)
+- GET /v1/investigations?status=&category=&limit=1..200 \u2014 keldrin Investigations: community reports about a tokenized stock or a data issue, reviewed by keldrin, each with an ID (KI-0001), status (submitted, under_review, investigating, awaiting_evidence, resolved, unable_to_verify, rejected), timeline and evidence links (trusted: true only for primary sources). Only approved investigations are listed; meta.counts_by_status counts all, private ones included. A report is a question, not a fact: keldrin's own checks establish the facts and an investigation never changes a record by itself
+- GET /v1/investigations/{KI-0001} \u2014 one investigation with its public timeline (a private or rejected one shows only its ID, status and public reason)
+- POST /v1/investigations {category, asset (0x contract or ticker), description (20\u2013600 chars, no email or phone), links (up to 2 https), x (optional), credit (optional)} \u2014 open an investigation; private until reviewed; 3 a day per client; the same stock and category already open is added to it ("also reported")
 - GET /v1/comparisons?state=open|ended|all&field=supply|multiplier|symbol|decimals|isin|nav|keldrin_issued|keldrin_multiplier&symbol=|contract=&days=1..90 \u2014 where Coinbase's list, the Base chain, Chainlink's verified NAV feeds and keldrin's own records disagree, checked every 15 minutes: each disagreement with every source's value, when it opened and ended, and whether it lasted over 60 minutes. Facts about the sources, not a statement that one is wrong
 - GET /status \u2014 the status history as a page (HTML; data from /v1/status/history)
 - GET /analytics \u2014 every public metric with its definition, source, last update and how to verify it (HTML; data from /v1/analytics)
@@ -72480,9 +73325,9 @@ async function handleRoute(db2, req, res) {
         const t = await toContract(s, true);
         if (!t) {
           const amb = await lookupTicker(db2, s, true) === "ambiguous";
-          return { error: amb ? [409, err3("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "query by contract address")] : [404, err3("UNKNOWN_SYMBOL", "no identity-verified token has that ticker", "GET /v1/assets lists every tracked token (symbol such as NVDAc, or NVDA)")] };
+          return { error: amb ? [409, err4("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "query by contract address")] : [404, err4("UNKNOWN_SYMBOL", "no identity-verified token has that ticker", "GET /v1/assets lists every tracked token (symbol such as NVDAc, or NVDA)")] };
         }
-        if (out && out.toLowerCase() !== t.toLowerCase()) return { error: [400, err3("CONFLICTING_TOKEN", "contract and symbol name different tokens", "send one of them")] };
+        if (out && out.toLowerCase() !== t.toLowerCase()) return { error: [400, err4("CONFLICTING_TOKEN", "contract and symbol name different tokens", "send one of them")] };
         out = t;
       }
       return { contract: out };
@@ -72492,19 +73337,21 @@ async function handleRoute(db2, req, res) {
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
     const isReveal = p === REVEAL_PATH && req.method === "POST";
     const isDeskMark = p === "/v1/internal/content-desk" && req.method === "POST";
+    const isInvSubmit = p === "/v1/investigations" && req.method === "POST";
+    const isInvModerate = p === "/v1/internal/investigations" && req.method === "POST";
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     if (p === CAMPAIGN_CHECK_PATH) {
-      if (req.method !== "POST") return send(res, 405, err3("METHOD_NOT_ALLOWED", "partner campaign check", "POST, signed by the partner"), void 0, "no-store");
+      if (req.method !== "POST") return send(res, 405, err4("METHOD_NOT_ALLOWED", "partner campaign check", "POST, signed by the partner"), void 0, "no-store");
       const key = process.env.STOCKID_CAMPAIGN_KEY ?? "";
       const rpcUrl = process.env.CAMPAIGN_RPC_URL ?? "";
-      if (key.length < 24 || !rpcUrl) return send(res, 503, err3("NOT_CONFIGURED", "campaign checks are not switched on"), void 0, "no-store");
+      if (key.length < 24 || !rpcUrl) return send(res, 503, err4("NOT_CONFIGURED", "campaign checks are not switched on"), void 0, "no-store");
       const raw = await readRawBody(req, 16 * 1024);
-      if (raw === null) return send(res, 413, err3("TOO_LARGE", "request body over 16 KB"), void 0, "no-store");
-      if (!signedByPartner(req.headers, raw, key)) return send(res, 401, err3("UNSIGNED", "missing or invalid partner signature"), void 0, "no-store");
+      if (raw === null) return send(res, 413, err4("TOO_LARGE", "request body over 16 KB"), void 0, "no-store");
+      if (!signedByPartner(req.headers, raw, key)) return send(res, 401, err4("UNSIGNED", "missing or invalid partner signature"), void 0, "no-store");
       const wait = rateLimited("campaign:" + (fwd || req.socket?.remoteAddress || "unknown"));
       if (wait !== null) {
         res.setHeader("retry-after", String(wait));
-        return send(res, 429, err3("RATE_LIMITED", "too many campaign checks", `retry after ${wait} s`), void 0, "no-store");
+        return send(res, 429, err4("RATE_LIMITED", "too many campaign checks", `retry after ${wait} s`), void 0, "no-store");
       }
       const out = await campaignCheck(db2, rpcAt(rpcUrl), raw);
       return send(res, out.status, out.body, void 0, "no-store");
@@ -72512,7 +73359,7 @@ async function handleRoute(db2, req, res) {
     const retry = paidInner.has(req) ? null : rateLimited(fwd || req.socket?.remoteAddress || "unknown");
     if (retry !== null) {
       res.setHeader("retry-after", String(retry));
-      return send(res, 429, err3("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
+      return send(res, 429, err4("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
     }
     if (isHeavyPath(p) && (req.method === "GET" || req.method === "HEAD")) {
       if (url3.search) {
@@ -72522,24 +73369,36 @@ async function handleRoute(db2, req, res) {
       const wait = rateLimited("heavy:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), HEAVY_LIMIT);
       if (wait !== null) {
         res.setHeader("retry-after", String(wait));
-        return send(res, 429, err3("RATE_LIMITED", `more than ${HEAVY_LIMIT} image or share-page requests per minute`, `retry after ${wait} s`));
+        return send(res, 429, err4("RATE_LIMITED", `more than ${HEAVY_LIMIT} image or share-page requests per minute`, `retry after ${wait} s`));
       }
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), void 0, "no-store");
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isDeskMark) return send(res, 405, err3("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isDeskMark && !isInvSubmit && !isInvModerate) return send(res, 405, err4("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db2, req, res, p, url3);
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
       const raw = await readBody(req, max);
-      if (raw === null) return send(res, 413, err3("TOO_LARGE", `request body over ${max / 1024} KB`), void 0, "no-store");
+      if (raw === null) return send(res, 413, err4("TOO_LARGE", `request body over ${max / 1024} KB`), void 0, "no-store");
       let body;
       try {
         body = JSON.parse(raw);
       } catch {
-        return send(res, 400, err3("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+        return send(res, 400, err4("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
       }
       const who = fwd || req.socket?.remoteAddress || "unknown";
       const out = p === "/v1/contact" ? await submitContact(db2, body, who) : await submitFeedback(db2, body, who);
+      return send(res, out.status, out.body, void 0, "no-store");
+    }
+    if (isInvSubmit) {
+      const raw = await readBody(req, 8 * 1024);
+      if (raw === null) return send(res, 413, err4("TOO_LARGE", "request body over 8 KB"), void 0, "no-store");
+      let body;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        return send(res, 400, err4("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+      }
+      const out = await submitInvestigation(db2, body, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, out.status, out.body, void 0, "no-store");
     }
     if (isMcp) {
@@ -72558,23 +73417,23 @@ async function handleRoute(db2, req, res) {
       if (out.body === null) return send(res, 202, "", "text/plain", "no-store");
       return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");
     }
-    if (p === "/mcp") return send(res, 405, err3("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/v1/comparisons", "/v1/reason-codes", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/mcp") return send(res, 405, err4("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/v1/comparisons", "/v1/reason-codes", "/v1/investigations", "/v1/investigations/{id}", "POST /v1/investigations", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const cp = await contractParam();
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
       const contract = cp.contract;
       const status = url3.searchParams.get("status");
-      if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err3("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
+      if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err4("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
       let since = null;
       if (p === "/v1/changes") {
         const s = url3.searchParams.get("since");
         since = s ? Date.parse(s) : NaN;
-        if (!s || Number.isNaN(since)) return send(res, 400, err3("BAD_SINCE", "since must be an ISO 8601 timestamp", "use meta.as_of from your previous call"));
+        if (!s || Number.isNaN(since)) return send(res, 400, err4("BAD_SINCE", "since must be an ISO 8601 timestamp", "use meta.as_of from your previous call"));
       }
       const wd = url3.searchParams.get("within_days");
       const within = wd === null ? null : Number(wd);
-      if (within !== null && !(Number.isInteger(within) && within >= 0 && within <= 365)) return send(res, 400, err3("BAD_WITHIN_DAYS", "within_days must be an integer 0..365"));
+      if (within !== null && !(Number.isInteger(within) && within >= 0 && within <= 365)) return send(res, 400, err4("BAD_WITHIN_DAYS", "within_days must be an integer 0..365"));
       const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
       const until = within === null ? null : new Date(Date.now() + within * 864e5).toISOString().slice(0, 10);
       const events = (await listEvents(db2, { contract, status })).filter((e2) => since === null || Date.parse(e2.updated_at) > since).filter((e2) => until === null || !e2.adjusted_at && (e2.status === "late" || e2.expected_adjustment_date !== null && e2.expected_adjustment_date <= until));
@@ -72583,7 +73442,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
     if (p === "/.well-known/x402") return send(res, 200, X402_WELL_KNOWN);
-    if (p === REVEAL_PATH && !isReveal) return send(res, 405, err3("METHOD_NOT_ALLOWED", "Stock ID reveal report", "POST { address }"), void 0, "no-store");
+    if (p === REVEAL_PATH && !isReveal) return send(res, 405, err4("METHOD_NOT_ALLOWED", "Stock ID reveal report", "POST { address }"), void 0, "no-store");
     if (isReveal) {
       const raw = await readBody(req, 512);
       let b = {};
@@ -72592,7 +73451,7 @@ async function handleRoute(db2, req, res) {
       } catch {
       }
       const a = typeof b.address === "string" ? b.address.toLowerCase() : "";
-      if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err3("BAD_ADDRESS", "address must be a Base address"), void 0, "no-store");
+      if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err4("BAD_ADDRESS", "address must be a Base address"), void 0, "no-store");
       if (rateLimited("reveal:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), 10) === null) await recordReveal(db2, a);
       return send(res, 200, { data: { ok: true } }, void 0, "no-store");
     }
@@ -72604,7 +73463,7 @@ async function handleRoute(db2, req, res) {
       } catch {
       }
       const kind = typeof b.kind === "string" && ["downloaded", "share_clicked", "page_view", "failed"].includes(b.kind) ? b.kind : null;
-      if (!kind) return send(res, 400, err3("BAD_EVENT", "kind must be downloaded, share_clicked, page_view or failed"), void 0, "no-store");
+      if (!kind) return send(res, 400, err4("BAD_EVENT", "kind must be downloaded, share_clicked, page_view or failed"), void 0, "no-store");
       await stockIdEvent(db2, kind, typeof b.label === "string" ? b.label : null, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, 200, { data: { ok: true } }, void 0, "no-store");
     }
@@ -72632,7 +73491,7 @@ async function handleRoute(db2, req, res) {
     if (sk) {
       const card = await stockCardData(db2, decodeURIComponent(sk[1]));
       if (!card) {
-        if (sk[2]) return send(res, 404, err3("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), void 0, "no-store");
+        if (sk[2]) return send(res, 404, err4("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), void 0, "no-store");
         return send(res, 404, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stock not found \xB7 keldrin</title></head><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:0 20px"><h1>No tracked stock "${escHtml(sk[1].slice(0, 42))}"</h1><p>keldrin tracks the tokenized stocks in Coinbase's registry on Base. <a href="/explorer">Search the Explorer</a>.</p></body></html>`, "text/html; charset=utf-8", "no-store");
       }
       if (sk[2]) {
@@ -72674,7 +73533,7 @@ async function handleRoute(db2, req, res) {
     const rp = p.match(/^\/research\/(latest|index|\d{4}-\d{2}-\d{2})\.(json|md|png)$/);
     if (rp) {
       if (rp[1] === "index") {
-        if (rp[2] !== "json") return send(res, 404, err3("NOT_FOUND", "the index is JSON only", "GET /research/index.json"));
+        if (rp[2] !== "json") return send(res, 404, err4("NOT_FOUND", "the index is JSON only", "GET /research/index.json"));
         const list = (await db2.query(PUB + " ORDER BY w.report_id DESC")).rows;
         return send(res, 200, { data: list.map((r) => {
           const pl = parsed(r);
@@ -72682,7 +73541,7 @@ async function handleRoute(db2, req, res) {
         }), meta: { title: "State of Tokenized Equities on Base", count: list.length, note: "Published editions only: each is approved by the founder before it goes out." } }, void 0, "public, max-age=120, s-maxage=300");
       }
       const row = (await db2.query(PUB + (rp[1] === "latest" ? " ORDER BY w.report_id DESC LIMIT 1" : " WHERE w.report_id = $1"), rp[1] === "latest" ? [] : [rp[1]])).rows[0];
-      if (!row) return send(res, 404, err3("NOT_FOUND", rp[1] === "latest" ? "no published edition yet" : `no published edition ${rp[1]}`, "GET /research/index.json lists published editions"));
+      if (!row) return send(res, 404, err4("NOT_FOUND", rp[1] === "latest" ? "no published edition yet" : `no published edition ${rp[1]}`, "GET /research/index.json lists published editions"));
       if (rp[2] === "md") return send(res, 200, row.markdown, "text/markdown; charset=utf-8", "public, max-age=300, s-maxage=600");
       const payload = parsed(row);
       if (rp[2] === "png") {
@@ -72705,19 +73564,48 @@ async function handleRoute(db2, req, res) {
       return send(res, 200, renderEdition(parsed(row), { edition: row.report_id, sha: row.payload_sha256, title: row.title, note: row.founder_note, draft: !row.published }), "text/html; charset=utf-8", "private, no-store");
     }
     if (p === "/v1/internal/usage") {
-      if (!adminOk(req)) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const days = Math.min(90, Math.max(1, Number(url3.searchParams.get("days")) || 7));
       const u0 = await usageSummary(db2, days, true);
       const u = u0 ? { ...u0, all_time: await usageAllTime(db2), weekly: await usageWeekly(db2, 8) } : null;
-      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } : err3("UNAVAILABLE", "usage log unavailable"), void 0, "no-store");
+      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } : err4("UNAVAILABLE", "usage log unavailable"), void 0, "no-store");
+    }
+    if (p === "/v1/internal/investigations") {
+      if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (isInvModerate) {
+        const raw = await readBody(req, 4 * 1024);
+        if (raw === null) return send(res, 413, err4("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
+        let body;
+        try {
+          body = JSON.parse(raw);
+        } catch {
+          return send(res, 400, err4("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+        }
+        const out2 = await moderateInvestigation(db2, body);
+        return send(res, out2.status, out2.body, void 0, "no-store");
+      }
+      const out = await adminInvestigations(db2);
+      return send(res, out.status, out.body, void 0, "no-store");
+    }
+    if (p === "/v1/investigations") {
+      const out = await listInvestigations(db2, { status: url3.searchParams.get("status"), category: url3.searchParams.get("category"), limit: url3.searchParams.get("limit") });
+      return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=120" : "no-store");
+    }
+    if (p.startsWith("/v1/investigations/")) {
+      const out = await getInvestigation(db2, p.slice("/v1/investigations/".length));
+      return send(res, out.status, out.body, void 0, out.status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=120" : "no-store");
+    }
+    if (p.startsWith("/investigations/") && ID_RE.test(p.slice("/investigations/".length))) {
+      res.writeHead(302, { location: "/investigations?id=" + p.slice("/investigations/".length), "cache-control": "public, max-age=3600" });
+      return res.end();
     }
     if (p === "/v1/internal/inbox") {
-      if (!adminOk(req)) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const out = await inbox(db2);
       return send(res, out.status, out.body, void 0, "no-store");
     }
     if (p === "/v1/internal/content-desk") {
-      if (!adminOk(req)) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const deskOverview = async () => {
         if (lastOverview && Date.now() - lastOverview.at < 10 * 6e4) return { status: 200, body: lastOverview.body, at: lastOverview.at };
         const o = await overview(db2);
@@ -72727,12 +73615,12 @@ async function handleRoute(db2, req, res) {
       };
       if (isDeskMark) {
         const raw = await readBody(req, 4 * 1024);
-        if (raw === null) return send(res, 413, err3("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
+        if (raw === null) return send(res, 413, err4("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
         let body;
         try {
           body = JSON.parse(raw);
         } catch {
-          return send(res, 400, err3("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+          return send(res, 400, err4("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
         }
         const out2 = await markItem(db2, { overview: deskOverview }, body);
         return send(res, out2.status, out2.body, void 0, "no-store");
@@ -72741,7 +73629,7 @@ async function handleRoute(db2, req, res) {
       return send(res, out.status, out.body, void 0, "no-store");
     }
     if (p === "/v1/internal/notes" || p === "/v1/internal/notes/file") {
-      if (!adminOk(req)) return send(res, 401, err3("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const out = p === "/v1/internal/notes" ? await listNotes() : await readNote(url3.searchParams.get("path") ?? "");
       return send(res, out.status, out.body, void 0, "no-store");
     }
@@ -72793,7 +73681,7 @@ async function handleRoute(db2, req, res) {
         await db2.query("SELECT 1");
       } catch (e2) {
         console.error("keldrin health: database unavailable:", e2.stack ?? e2);
-        return send(res, 503, { ...err3("DB_UNAVAILABLE", "database unavailable", "see reason"), reason: dbFailureReason(e2) });
+        return send(res, 503, { ...err4("DB_UNAVAILABLE", "database unavailable", "see reason"), reason: dbFailureReason(e2) });
       }
       const [a, r, c, run] = await Promise.all([
         db2.query("SELECT count(*)::int n, count(*) FILTER (WHERE identity_state='verified')::int verified FROM assets"),
@@ -72823,7 +73711,7 @@ async function handleRoute(db2, req, res) {
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
       const contract = cp.contract;
       const state = url3.searchParams.get("state");
-      if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err3("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
+      if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err4("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
       const snap = (await db2.query("SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY 2 DESC LIMIT 1")).rows[0];
       if (!snap) return send(res, 200, ok([], { count: 0, snapshot_as_of: null }));
       const rows = (await db2.query(
@@ -72835,7 +73723,7 @@ async function handleRoute(db2, req, res) {
     }
     if (p === "/v1/assets") {
       const type = url3.searchParams.get("type");
-      if (type !== null && !/^[a-z_]{1,32}$/.test(type)) return send(res, 400, err3("BAD_PARAM", "type must be a Coinbase instrument type", "for example type=etf, type=common_stock, type=adr or type=unknown"));
+      if (type !== null && !/^[a-z_]{1,32}$/.test(type)) return send(res, 400, err4("BAD_PARAM", "type must be a Coinbase instrument type", "for example type=etf, type=common_stock, type=adr or type=unknown"));
       const all3 = await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity->>'total_supply_raw' AS total_supply_raw, COALESCE(identity->>'instrument_type', 'unknown') AS instrument_type FROM assets ORDER BY symbol");
       const types2 = {};
       for (const r of all3.rows) types2[r.instrument_type] = (types2[r.instrument_type] ?? 0) + 1;
@@ -72890,7 +73778,7 @@ async function handleRoute(db2, req, res) {
     if (cm) {
       const cmc = await toContract(cm[1]);
       if (!cmc) return send(res, 400, await badAddress(db2, cm[1], p));
-      if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
+      if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err4("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
       const out = cm[2] === "market-context" ? await marketContext(db2, cmc) : await assetCorporateActions(db2, cmc);
       return send(res, out.status, out.status === 200 ? meta3(out.body) : out.body, void 0, cm[2] === "market-context" ? "no-store" : void 0);
     }
@@ -72911,7 +73799,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/v1/pairs" || p === "/v1/pairs/overview" || p === "/v1/adoption/leaderboard") {
       const qs = new URLSearchParams(url3.searchParams);
       if (p === "/v1/adoption/leaderboard" && !qs.get("sort")) qs.set("sort", "7d");
-      if (qs.get("sort") && !(p === "/v1/pairs" ? ["launch", "swaps"] : ["7d", "all"]).includes(qs.get("sort"))) return send(res, 400, err3("BAD_SORT", "sort must be 7d or all (overview), launch or swaps (pairs)"));
+      if (qs.get("sort") && !(p === "/v1/pairs" ? ["launch", "swaps"] : ["7d", "all"]).includes(qs.get("sort"))) return send(res, 400, err4("BAD_SORT", "sort must be 7d or all (overview), launch or swaps (pairs)"));
       const out = p === "/v1/pairs" ? await pairs(db2, qs) : await pairsOverview(db2, qs);
       return send(res, out.status, out.status === 200 ? meta3(out.body) : out.body);
     }
@@ -72919,7 +73807,7 @@ async function handleRoute(db2, req, res) {
     if (rm) {
       const rmc = await toContract(rm[1]);
       if (!rmc) return send(res, 400, await badAddress(db2, rm[1], p));
-      if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
+      if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err4("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
       const out = await assetRisk(db2, rmc);
       return send(res, out.status, out.status === 200 ? meta3(out.body) : out.body);
     }
@@ -72927,7 +73815,7 @@ async function handleRoute(db2, req, res) {
     if (nm) {
       const nmc = await toContract(nm[1]);
       if (!nmc) return send(res, 400, await badAddress(db2, nm[1], p));
-      if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err3("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
+      if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err4("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
       const out = await navHistory(db2, nmc, url3.searchParams);
       const body = out.status === 200 ? { ...out.body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...out.body.meta } } : out.body;
       return send(res, out.status, body);
@@ -72937,7 +73825,7 @@ async function handleRoute(db2, req, res) {
       const amc = await toContract(am[1]);
       if (!amc) return send(res, 400, await badAddress(db2, am[1], p));
       const row = (await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [amc])).rows[0];
-      if (!row) return send(res, 404, err3("UNKNOWN_ASSET", `no tracked asset ${amc}`, "GET /v1/assets lists tracked tokens"));
+      if (!row) return send(res, 404, err4("UNKNOWN_ASSET", `no tracked asset ${amc}`, "GET /v1/assets lists tracked tokens"));
       return send(res, 200, ok(row));
     }
     if (p === "/v1/actions") {
@@ -72945,7 +73833,7 @@ async function handleRoute(db2, req, res) {
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
       const contract = cp.contract;
       const limit = Number(url3.searchParams.get("limit") ?? 50);
-      if (!Number.isInteger(limit) || limit < 1 || limit > 200) return send(res, 400, err3("BAD_LIMIT", "limit must be an integer 1-200"));
+      if (!Number.isInteger(limit) || limit < 1 || limit > 200) return send(res, 400, err4("BAD_LIMIT", "limit must be an integer 1-200"));
       const rawCursor = url3.searchParams.get("cursor");
       let cur = null;
       if (rawCursor) {
@@ -72954,7 +73842,7 @@ async function handleRoute(db2, req, res) {
           if (!Array.isArray(c) || c.length !== 2 || !(c[0] === null || /^\d+$/.test(c[0])) || typeof c[1] !== "string") throw new Error("shape");
           cur = c;
         } catch {
-          return send(res, 400, err3("BAD_CURSOR", "cursor is opaque; pass meta.next_cursor back unchanged"));
+          return send(res, 400, err4("BAD_CURSOR", "cursor is opaque; pass meta.next_cursor back unchanged"));
         }
       }
       const rows = (await db2.query(
@@ -72977,10 +73865,10 @@ async function handleRoute(db2, req, res) {
       try {
         id = decodeURIComponent(xm[1]);
       } catch {
-        return send(res, 400, err3("BAD_RECORD_ID", "record id is not valid percent-encoding"));
+        return send(res, 400, err4("BAD_RECORD_ID", "record id is not valid percent-encoding"));
       }
       const rec = (await db2.query("SELECT payload, review_id, reviewed_at, revision FROM confirmed_records WHERE record_id=$1", [id])).rows[0];
-      if (!rec) return send(res, 404, err3("UNKNOWN_RECORD", `no confirmed record ${id}`, "unreviewed, unsure and rejected records are never served"));
+      if (!rec) return send(res, 404, err4("UNKNOWN_RECORD", `no confirmed record ${id}`, "unreviewed, unsure and rejected records are never served"));
       const review = (await db2.query("SELECT review_id, verdict, reviewer, claims, checked_at, payload_sha256 FROM reviews WHERE review_id=$1", [rec.review_id])).rows[0];
       const revisions = (await db2.query("SELECT revision, payload_sha256, created_at FROM records WHERE record_id=$1 ORDER BY revision", [id])).rows;
       const recon = (await db2.query(
@@ -72990,11 +73878,11 @@ async function handleRoute(db2, req, res) {
       )).rows[0];
       return send(res, 200, ok({ company_context: recon ? { ...recon.payload, review: recon.review, reconciled_at: recon.created_at } : null, record: { ...rec.payload, verification: { ...rec.payload.verification, state: "confirmed", review_id: rec.review_id, reviewed_at: rec.reviewed_at } }, review, revisions }));
     }
-    if (/%7B|\{/i.test(p)) return send(res, 404, err3("NOT_FOUND", "the path contains a {placeholder} from the docs", "replace {contract} with a token's contract address; GET /v1/assets lists them"));
-    return send(res, 404, err3("NOT_FOUND", `no route ${p}`, "see /llms.txt"));
+    if (/%7B|\{/i.test(p)) return send(res, 404, err4("NOT_FOUND", "the path contains a {placeholder} from the docs", "replace {contract} with a token's contract address; GET /v1/assets lists them"));
+    return send(res, 404, err4("NOT_FOUND", `no route ${p}`, "see /llms.txt"));
   } catch (e2) {
     console.error("keldrin api error:", e2.stack ?? e2);
-    return send(res, 500, err3("INTERNAL", "internal error", "retry later; if it persists the service is degraded (see /health)"));
+    return send(res, 500, err4("INTERNAL", "internal error", "retry later; if it persists the service is degraded (see /health)"));
   }
 }
 var paidInner = /* @__PURE__ */ new WeakSet();
@@ -73043,10 +73931,10 @@ function writeOut(res, status, headers2, body) {
 }
 async function handlePaid(db2, req, res, p, url3) {
   const fp = freePath(p, url3);
-  const badToken = () => send(res, 400, err3("BAD_REQUEST", "error" in fp ? fp.error : "bad request", "GET /v1/assets lists every tracked token; nothing was charged"), void 0, "no-store");
+  const badToken = () => send(res, 400, err4("BAD_REQUEST", "error" in fp ? fp.error : "bad request", "GET /v1/assets lists every tracked token; nothing was charged"), void 0, "no-store");
   if ("error" in fp && req.headers["payment-signature"]) return badToken();
-  if (!x402Configured()) return send(res, 503, err3("X402_NOT_CONFIGURED", "keldrin's direct x402 routes are not switched on yet; nothing was charged", `the same answer is free at ${("error" in fp ? X402_ROUTES[p].free : fp.path).split("?")[0]} (snapshot and report: 3 free a day), or pay through the Bankr links in /llms.txt`), void 0, "no-store");
-  const unavailable = () => send(res, 503, err3("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), void 0, "no-store");
+  if (!x402Configured()) return send(res, 503, err4("X402_NOT_CONFIGURED", "keldrin's direct x402 routes are not switched on yet; nothing was charged", `the same answer is free at ${("error" in fp ? X402_ROUTES[p].free : fp.path).split("?")[0]} (snapshot and report: 3 free a day), or pay through the Bankr links in /llms.txt`), void 0, "no-store");
+  const unavailable = () => send(res, 503, err4("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), void 0, "no-store");
   let http3;
   try {
     http3 = await x402Server();
@@ -73061,7 +73949,7 @@ async function handlePaid(db2, req, res, p, url3) {
   } catch {
     return unavailable();
   }
-  if (result.type === "no-payment-required") return send(res, 500, err3("X402_ROUTE_MISSING", "paid route is not configured"), void 0, "no-store");
+  if (result.type === "no-payment-required") return send(res, 500, err4("X402_ROUTE_MISSING", "paid route is not configured"), void 0, "no-store");
   if (result.type === "payment-error") {
     const r = result.response;
     const hdrs = Object.fromEntries(Object.entries(r.headers).map(([k, v]) => [k, String(v)]));
@@ -73083,7 +73971,7 @@ async function handlePaid(db2, req, res, p, url3) {
   try {
     answer = await paidAnswer(db2, req, p, url3, fp.path);
   } catch {
-    answer = { status: 500, headers: { "content-type": "application/json" }, body: JSON.stringify(err3("INTERNAL", "unexpected error; nothing was charged")) };
+    answer = { status: 500, headers: { "content-type": "application/json" }, body: JSON.stringify(err4("INTERNAL", "unexpected error; nothing was charged")) };
   }
   if (answer.status !== 200) {
     const cancel = await result.cancellationDispatcher.cancel({ reason: "handler_failed", responseStatus: answer.status }).catch(() => null);
@@ -73105,7 +73993,7 @@ async function handlePaid(db2, req, res, p, url3) {
     }
     return writeOut(res, 200, { ...answer.headers, ...Object.fromEntries(Object.entries(settled.headers).map(([k, v]) => [k, String(v)])), "cache-control": "private, no-store" }, answer.body);
   } catch {
-    return send(res, 402, err3("SETTLEMENT_FAILED", "the payment could not be confirmed as settled, so no answer is given; check the payment transaction before paying again"), void 0, "no-store");
+    return send(res, 402, err4("SETTLEMENT_FAILED", "the payment could not be confirmed as settled, so no answer is given; check the payment transaction before paying again"), void 0, "no-store");
   }
 }
 

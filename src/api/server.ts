@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { submitInvestigation, listInvestigations, getInvestigation, adminInvestigations, moderateInvestigation, ID_RE as INVESTIGATION_ID } from "./investigations.ts";
 import { inbox } from "./inbox.ts";
 import { contentDesk, markItem } from "./contentDesk.ts";
 import { freshness } from "./freshness.ts";
@@ -133,6 +134,9 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /contact — contact and partnership form (HTML)
 - GET /v1/status/history — the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, data_flag, failing, no_recent_run). A data_flag is an official NAV updating late in US extended hours, or an issuer not yet applying a declared corporate action onchain (keldrin reports it; keldrin is not failing); it never counts as passed in the strict score (summary.percent_all_passed), and summary.percent_system_passed shows the score without it
 - GET /v1/issuance/events?kind=new_contract|first_supply|supply_to_zero&symbol=|contract=&since=ISO&limit=1..500 — when keldrin saw each tokenized stock appear on Coinbase's list, get its first supply onchain or go back to zero supply, newest first, with the block and detection time. Issuance is checked every 15 minutes (GET /health → freshness.issuance)
+- GET /v1/investigations?status=&category=&limit=1..200 — keldrin Investigations: community reports about a tokenized stock or a data issue, reviewed by keldrin, each with an ID (KI-0001), status (submitted, under_review, investigating, awaiting_evidence, resolved, unable_to_verify, rejected), timeline and evidence links (trusted: true only for primary sources). Only approved investigations are listed; meta.counts_by_status counts all, private ones included. A report is a question, not a fact: keldrin's own checks establish the facts and an investigation never changes a record by itself
+- GET /v1/investigations/{KI-0001} — one investigation with its public timeline (a private or rejected one shows only its ID, status and public reason)
+- POST /v1/investigations {category, asset (0x contract or ticker), description (20–600 chars, no email or phone), links (up to 2 https), x (optional), credit (optional)} — open an investigation; private until reviewed; 3 a day per client; the same stock and category already open is added to it ("also reported")
 - GET /v1/comparisons?state=open|ended|all&field=supply|multiplier|symbol|decimals|isin|nav|keldrin_issued|keldrin_multiplier&symbol=|contract=&days=1..90 — where Coinbase's list, the Base chain, Chainlink's verified NAV feeds and keldrin's own records disagree, checked every 15 minutes: each disagreement with every source's value, when it opened and ended, and whether it lasted over 60 minutes. Facts about the sources, not a statement that one is wrong
 - GET /status — the status history as a page (HTML; data from /v1/status/history)
 - GET /analytics — every public metric with its definition, source, last update and how to verify it (HTML; data from /v1/analytics)
@@ -277,6 +281,9 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
     const isReveal = p === REVEAL_PATH && req.method === "POST";
     const isDeskMark = p === "/v1/internal/content-desk" && req.method === "POST";
+    // keldrin Investigations (founder-approved 2026-12-24): the public submission and the founder's moderation
+    const isInvSubmit = p === "/v1/investigations" && req.method === "POST";
+    const isInvModerate = p === "/v1/internal/investigations" && req.method === "POST";
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     // Stock ID campaign check (src/api/campaignCheck.ts): a partner's API task, signed with a shared key. It has its
     // own per-IP budget (one partner server sends every participant's check), counted only for signed calls.
@@ -305,7 +312,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), undefined, "no-store");
     // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isDeskMark) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isDeskMark && !isInvSubmit && !isInvModerate) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db, req, res, p, url);
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
@@ -319,6 +326,14 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       }
       const who = fwd || req.socket?.remoteAddress || "unknown";
       const out = p === "/v1/contact" ? await submitContact(db as never, body, who) : await submitFeedback(db as never, body, who);
+      return send(res, out.status, out.body as Json, undefined, "no-store");
+    }
+    if (isInvSubmit) {
+      const raw = await readBody(req, 8 * 1024);
+      if (raw === null) return send(res, 413, err("TOO_LARGE", "request body over 8 KB"), undefined, "no-store");
+      let body: unknown;
+      try { body = JSON.parse(raw); } catch { return send(res, 400, err("BAD_REQUEST", "send a JSON object"), undefined, "no-store"); }
+      const out = await submitInvestigation(db as never, body, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, out.status, out.body as Json, undefined, "no-store");
     }
     if (isMcp) {
@@ -340,7 +355,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     if (p === "/mcp") return send(res, 405, err("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), undefined, "no-store");
 
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/v1/comparisons", "/v1/reason-codes", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/v1/comparisons", "/v1/reason-codes", "/v1/investigations", "/v1/investigations/{id}", "POST /v1/investigations", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
 
     if (p === "/v1/events" || p === "/v1/changes") {
       const cp = await contractParam();
@@ -500,6 +515,33 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       // weekly returning users (migration 039): null until the founder's SQL step has run
       const u = u0 ? { ...u0, all_time: await usageAllTime(db as never), weekly: await usageWeekly(db as never, 8) } : null;
       return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: new Date().toISOString() } } : err("UNAVAILABLE", "usage log unavailable"), undefined, "no-store");
+    }
+    // keldrin Investigations: the founder's queue (all submissions, private ones included) and moderation; admin key only
+    if (p === "/v1/internal/investigations") {
+      if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
+      if (isInvModerate) {
+        const raw = await readBody(req, 4 * 1024);
+        if (raw === null) return send(res, 413, err("TOO_LARGE", "request body over 4 KB"), undefined, "no-store");
+        let body: unknown;
+        try { body = JSON.parse(raw); } catch { return send(res, 400, err("BAD_REQUEST", "send a JSON object"), undefined, "no-store"); }
+        const out = await moderateInvestigation(db as never, body);
+        return send(res, out.status, out.body as Json, undefined, "no-store");
+      }
+      const out = await adminInvestigations(db as never);
+      return send(res, out.status, out.body as Json, undefined, "no-store");
+    }
+    // keldrin Investigations, public and read-only: approved investigations only (a private one shows its ID and status)
+    if (p === "/v1/investigations") {
+      const out = await listInvestigations(db as never, { status: url.searchParams.get("status"), category: url.searchParams.get("category"), limit: url.searchParams.get("limit") });
+      return send(res, out.status, out.body as Json, undefined, out.status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=120" : "no-store");
+    }
+    if (p.startsWith("/v1/investigations/")) {
+      const out = await getInvestigation(db as never, p.slice("/v1/investigations/".length));
+      return send(res, out.status, out.body as Json, undefined, out.status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=120" : "no-store");
+    }
+    if (p.startsWith("/investigations/") && INVESTIGATION_ID.test(p.slice("/investigations/".length))) {
+      res.writeHead(302, { location: "/investigations?id=" + p.slice("/investigations/".length), "cache-control": "public, max-age=3600" });
+      return res.end();
     }
     // Founder inbox (2026-12-15, founder: "build"): drafts waiting for approval and private totals; admin key only, show-only
     if (p === "/v1/internal/inbox") {

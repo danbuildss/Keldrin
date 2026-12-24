@@ -100,9 +100,10 @@ test("admin page: private (noindex, no referrer), show-only, escapes output, not
   assert.match(html, /noindex, nofollow/);
   assert.match(html, /name="referrer" content="no-referrer"/);
   assert.match(html, /\/v1\/internal\/inbox/);
-  // the only write from the page is the founder's choice on a Content Desk post (founder-approved 2026-12-18)
+  // the only writes from the page: the founder's choice on a Content Desk post (founder-approved 2026-12-18) and the
+  // founder's moderation of an Investigation (founder-approved 2026-12-24)
   const writes = [...html.matchAll(/fetch\(([^,]+),\s*\{\s*method:\s*"(POST|PUT|DELETE|PATCH)"/g)].map((m) => m[1].trim());
-  assert.deepEqual(writes, ['"/v1/internal/content-desk"'], "no other writes from the page");
+  assert.deepEqual(writes, ['"/v1/internal/content-desk"', '"/v1/internal/investigations"'], "no other writes from the page");
   assert.match(html, /const esc = /);
   assert.ok(!readFileSync("public/sitemap.xml", "utf8").includes("/admin"));
   assert.ok(!readFileSync("public/site.js", "utf8").includes('"/admin"'), "not in the public menu");
