@@ -63,7 +63,7 @@ section.bw{padding:56px 0 0}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-left:1px solid var(--line);margin-top:22px}
 .card{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px;display:flex;flex-direction:column;min-height:228px;background:#fff}
 .card .top{display:flex;align-items:center;gap:10px}
-.mono{width:34px;height:34px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
+.mono{width:34px;height:34px;object-fit:cover;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
 .card h4{font-size:16.5px;font-weight:700;letter-spacing:-.01em}.card .since{font-family:var(--mono);font-size:10.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
 .card p{font-size:13.5px;line-height:1.5;color:#333;margin-top:14px;flex:1}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.chips i{font-style:normal;font-family:var(--mono);font-size:10.5px;padding:3px 7px;background:var(--soft);border:1px solid var(--line);color:#444}
@@ -99,23 +99,24 @@ section.bw{padding:56px 0 0}
 <script type="module">
 import { esc, nav } from "/site.js";
 nav("Built with keldrin");
+const LOGOS = { Sotano: "sotano", ZEUS: "zeus", "Agent Launchpad": "agentlaunchpad", ChipWorks: "chipworks", r0: "r0", agentSTAQ: "agentstaq", Metraxia: "metraxia" }; // /logos/SOURCES.md
 // one card per team in /v1/stats confirmed_external_integrations (test: names must match); links only to sites keldrin has checked
 const TEAMS = [
   ["NAVigator", "7 Dec", "Open-source agent tool that runs keldrin's Asset Check, events and overview on tokenized stocks.", ["Asset Check", "Events"], "https://github.com/DeepFriedDog/NAVigator", "GitHub"],
   ["Sotano", "10 Dec", "Coin pages show keldrin's stock facts: US market hours, NAV freshness, token identity and next dividend.", ["Market hours", "NAV", "Dividends"], "https://sotano.xyz", "sotano.xyz"],
-  ["Metraxia", "21 Dec", "Its agent runs keldrin's Asset Check before each buy and keeps the result in signed decision receipts.", ["Asset Check", "Receipts"], "", ""],
-  ["agentSTAQ", "21 Dec", "Plugged keldrin's tokenized-stock data into its /dozen product.", ["Stock data"], "", ""],
+  ["Metraxia", "21 Dec", "Its agent runs keldrin's Asset Check before each buy and keeps the result in signed decision receipts.", ["Asset Check", "Receipts"], "https://metraxia-web.vercel.app", "metraxia-web.vercel.app"],
+  ["agentSTAQ", "21 Dec", "The financial allocation layer for onchain agents; plugged keldrin's tokenized-stock data into its /dozen product.", ["Stock data"], "https://agentstaq.xyz", "agentstaq.xyz"],
   ["ZEUS", "21 Dec", "Agent flow: keldrin's Asset Check first, then ZEUS prepares the order.", ["Asset Check", "MCP"], "https://zeustrade.io", "zeustrade.io"],
   ["Agent Launchpad", "22 Dec", "Asset Check in its launch preview for stock-paired launches, stock cards on token pages and popular pairs.", ["Asset Check", "Pairs"], "https://agentlpad.xyz", "agentlpad.xyz"],
   ["ChipWorks", "24 Dec", "Market session, price age, deepest pool and dividends for its automated buys and CHIPX index.", ["Session", "NAV", "Pools", "Dividends"], "https://getchipped.xyz", "getchipped.xyz", "/built-with/chipworks"],
   ["r0", "24 Dec", "Its private AI chat fetches keldrin's record whenever a message names a tokenized stock on Base.", ["Identity", "NAV", "Market hours"], "https://app.r0.computer", "app.r0.computer"],
 ];
-document.getElementById("grid").innerHTML = TEAMS.map(([n, since, what, tags, url, host, cs]) => `<div class="card"><div class="top"><div class="mono">${esc(n[0].toUpperCase())}</div><div><h4>${esc(n)}</h4><div class="since">Live since ${esc(since)}</div></div></div><p>${esc(what)}</p><div class="chips">${tags.map((t) => `<i>${esc(t)}</i>`).join("")}</div><div class="lk">${cs ? `<a href="${cs}">Case study →</a>` : ""}${url ? `<a href="${url}" target="_blank" rel="noopener">${esc(host)} ↗</a>` : `<em>Site link coming</em>`}</div></div>`).join("");
+document.getElementById("grid").innerHTML = TEAMS.map(([n, since, what, tags, url, host, cs]) => `<div class="card"><div class="top">${LOGOS[n] ? `<img class="mono" src="/logos/${LOGOS[n]}.png" alt="${esc(n)} logo" width="34" height="34">` : `<div class="mono">${esc(n[0].toUpperCase())}</div>`}<div><h4>${esc(n)}</h4><div class="since">Live since ${esc(since)}</div></div></div><p>${esc(what)}</p><div class="chips">${tags.map((t) => `<i>${esc(t)}</i>`).join("")}</div><div class="lk">${cs ? `<a href="${cs}">Case study →</a>` : ""}${url ? `<a href="${url}" target="_blank" rel="noopener">${esc(host)} ↗</a>` : `<em>Site link coming</em>`}</div></div>`).join("");
 document.getElementById("n").textContent = String(TEAMS.length);
 // featured slider: one slide per team, the case study first; moves every 6 s, stops on hover/focus, still for reduced motion
 const FEAT = { ChipWorks: { h: "Automated stock buys, with a receipt for every price", nums: [["27", "buys checked, all confirmed onchain"], ["0.17%", "average gap to reference"], ["0.41%", "largest gap"]], note: "Checked by keldrin on 24 Dec 2026 from ChipWorks' public receipts." } };
 const order = [...TEAMS.filter((t) => FEAT[t[0]]), ...TEAMS.filter((t) => !FEAT[t[0]]).reverse()];
-const logo = (n) => `<div class="logo">${esc(n[0].toUpperCase())}</div>`;
+const logo = (n) => `<div class="logo">${LOGOS[n] ? `<img src="/logos/${LOGOS[n]}.png" alt="${esc(n)} logo">` : esc(n[0].toUpperCase())}</div>`;
 document.getElementById("track").innerHTML = order.map(([n, since, what, tags, url, host, cs], i) => { const f = FEAT[n];
   return `<div class="slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${order.length}: ${esc(n)}"${i ? ' aria-hidden="true"' : ""}><div class="l"><div class="who">${logo(n)}<div><div class="tag">${f ? "Case study · " : ""}Live since ${esc(since)}</div><b style="font-size:17px">${esc(n)}</b></div></div><h3>${esc(f ? f.h : what)}</h3><p>${f ? esc(what) : ""}</p><div class="btns">${cs ? `<a class="b p" href="${cs}">Read the case study →</a>` : ""}${url ? `<a class="b${cs ? "" : " p"}" href="${url}" target="_blank" rel="noopener">Visit ${esc(n)} ↗</a>` : ""}</div></div><div class="r">${f ? `<div class="nums">${f.nums.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div><small>${esc(f.note)}</small>` : `<div class="uses">Uses from keldrin</div><ul class="ul">${tags.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`}</div></div>`; }).join("");
 const track = document.getElementById("track"), dots = document.getElementById("dots"), sl = document.getElementById("sl");
