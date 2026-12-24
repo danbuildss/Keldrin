@@ -189,6 +189,19 @@ test("bundled handler: /v1/overview keeps one cache key; Vercel's internal path=
     // exactly what Vercel sends for a plain /v1/overview: must NOT redirect (the #44 loop)
     const v = await fetch(`${base}/api/index?__path=/v1/overview&path=v1/overview`, { redirect: "manual" });
     assert.notEqual(v.status, 308);
+    // a client tag alone is served, not redirected (ChipWorks, 2026-12-24); through Vercel's rewrite too
+    // (this test database cannot build a full overview, so "served" here means answered by the route, not redirected)
+    const t = await fetch(`${base}/v1/overview?client=chipworks`, { redirect: "manual" });
+    assert.notEqual(t.status, 308);
+    const tv = await fetch(`${base}/api/index?__path=/v1/overview&path=v1/overview&client=chipworks`, { redirect: "manual" });
+    assert.notEqual(tv.status, 308);
+    // a tag plus anything else redirects, keeping the tag; a bad tag is dropped
+    const m = await fetch(`${base}/v1/overview?client=chipworks&x=1`, { redirect: "manual" });
+    assert.equal(m.status, 308);
+    assert.equal(m.headers.get("location"), "/v1/overview?client=chipworks");
+    const bad = await fetch(`${base}/v1/overview?client=${encodeURIComponent("<bad name>")}`, { redirect: "manual" });
+    assert.equal(bad.status, 308);
+    assert.equal(bad.headers.get("location"), "/v1/overview");
   } finally {
     srv.close();
     await db.close();
@@ -201,4 +214,9 @@ test("a body the host cannot parse is a 400 for the caller, never a 500 (Vercel'
   const raw = await readBody(req as never, 1024);
   assert.ok(raw !== null);
   assert.throws(() => JSON.parse(raw!), "callers' own JSON.parse rejects it, so they answer 400");
+});
+
+test("tagged /v1/overview reuses the instance's overview for a minute, so made-up client names cost no rebuild", () => {
+  const src = readFileSync(new URL("../src/api/server.ts", import.meta.url), "utf8");
+  assert.match(src, /if \(tagged && lastOverview && Date\.now\(\) - lastOverview\.at < 60_000\) return send\(res, 200/);
 });
