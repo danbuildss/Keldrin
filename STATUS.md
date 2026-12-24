@@ -1,6 +1,6 @@
 # Status | 2026-11-28 (Clanker + Bankr adoption, launch refinements)
 
-**2026-12-24 (evening): Christmas campaign khot3 LIVE on keldrin** (#177 link; founder SQL: live, starts_at = now ~16:50 UTC so reveals count early, ends 2027-01-01 22:00 UTC; GiftedStock claims open 19:00 WAT). /stockid banner confirmed live via /v1/stockid/stats. Founder: keep "100,000+" (Base figure) at the top of /stockid for now; revisit after the campaign. Next: founder test claim after 19:00 WAT, then post.
+**2026-12-24 (evening): Christmas campaign khot3 LIVE on keldrin** (#177 link; founder SQL: live, starts_at = now ~16:50 UTC so reveals count early, ends 2027-01-01 22:00 UTC; GiftedStock claims open 19:00 WAT). /stockid banner confirmed live via /v1/stockid/stats. Founder: keep "100,000+" (Base figure) at the top of /stockid for now; revisit after the campaign. Founder reports the test claim worked; post going out.
 
 **2026-12-24 (afternoon): r0 counted as 8th integration (#175, live). Plan from founder: Christmas campaign out by 19:00 WAT (18:00 UTC) today; Investigations announcement Monday 28 Dec (close KI-0001 before).** Q4 roadmap still open: public correction log, not-found triage.
 
