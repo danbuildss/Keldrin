@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChipWorks · built with keldrin</title>
+<meta name="description" content="How ChipWorks uses keldrin for automated tokenized-stock buys on Base, with a public receipt for every price.">
+<meta property="og:title" content="ChipWorks · built with keldrin">
+<meta property="og:description" content="Automated stock buys, with a receipt for every price.">
+<link rel="canonical" href="https://usekeldrin.co/built-with/chipworks">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/built-with/chipworks">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<nav id="nav"></nav>
+<style>
+.cs{max-width:760px;margin:0 auto;padding:56px 24px 0}
+.crumb{font-family:var(--mono);font-size:12px;color:var(--mute)}.crumb a{color:var(--blue);text-decoration:none}
+.kick{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);margin-top:26px}
+.cs h1{font-size:clamp(34px,5.5vw,56px);font-weight:800;letter-spacing:-.045em;line-height:1;margin-top:12px}
+.cs .lead{font-size:18px;color:#333;line-height:1.55;margin-top:18px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:22px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}.meta b{color:var(--ink);font-weight:600}.meta a{color:var(--blue);text-decoration:none}
+.cs h2{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:42px}
+.cs p,.cs li{font-size:15.5px;line-height:1.65;color:#222}.cs p{margin-top:12px}.cs ul{margin:12px 0 0 20px}.cs li{margin-top:6px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);background:var(--blue);color:#fff;margin-top:22px}
+.nums div{padding:22px;border-right:1px solid rgba(255,255,255,.25)}.nums div:last-child{border-right:0}
+.nums b{display:block;font-size:36px;font-weight:700;letter-spacing:-.04em}.nums span{font-size:13px;opacity:.9}
+.src{font-family:var(--mono);font-size:11.5px;color:var(--mute);margin-top:10px;line-height:1.6}
+.end{margin-top:44px;border:1px solid var(--ink);padding:24px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.end b{font-size:18px}.b{display:inline-block;font-size:14px;font-weight:600;padding:10px 16px;text-decoration:none;border:1px solid var(--ink)}.b.p{background:var(--ink);color:#fff}
+@media(max-width:600px){.nums b{font-size:26px}.nums div{padding:16px}}
+</style>
+<main class="cs">
+<div class="crumb"><a href="/built-with">Built with keldrin</a> / ChipWorks</div>
+<div class="kick">Case study</div>
+<h1>Automated stock buys, with a receipt for every price</h1>
+<p class="lead">ChipWorks runs a keeper that buys tokenized stocks on Base for its index token and its $CHIPS stream. keldrin tells it what it needs to know before buying, and gives it a reference price anyone can check afterwards.</p>
+<div class="meta"><span><b>Team</b> ChipWorks</span><span><b>Site</b> <a href="https://getchipped.xyz" target="_blank" rel="noopener">getchipped.xyz ↗</a></span><span><b>Live with keldrin since</b> 24 Dec 2026</span></div>
+
+<h2>The problem</h2>
+<p>An automated buyer has to answer the same questions every time, with nobody watching:</p>
+<ul><li>Is the US market open, or is the price from the last close?</li><li>How old is the price?</li><li>Which pool is deepest, and is it too thin?</li><li>Is a dividend or split about to change the stock?</li><li>After the buy: was the price fair, and can anyone check?</li></ul>
+
+<h2>What ChipWorks uses from keldrin</h2>
+<ul>
+<li><b>Market session and price freshness</b> before each buy, also shown to users on its Swap page.</li>
+<li><b>Reference prices</b> from keldrin's record of the official Chainlink NAV, used in its public receipts.</li>
+<li><b>Deepest verified pool and 2% depth</b> for each stock, with a warning when liquidity is thin.</li>
+<li><b>Dividends and splits</b> for the eight stocks in CHIPX: NVDA, MSTR, GOOGL, AMZN, AAPL, META, TSLA and MSFT, at 12.5% each.</li>
+<li><b>The same data for AI agents</b> through ChipWorks' own agent tools.</li>
+</ul>
+<p>Everything keldrin supplies is labelled on ChipWorks' site as "data: keldrin".</p>
+
+<h2>Receipts anyone can check</h2>
+<p>Every keeper purchase gets a public receipt: amount, price paid, reference price, price age and the Base transaction. keldrin checked them.</p>
+<div class="nums"><div><b>27</b><span>stock buys in 11 Base transactions, all confirmed onchain</span></div><div><b>0.17%</b><span>average gap between price paid and reference</span></div><div><b>0.41%</b><span>largest gap</span></div></div>
+<p class="src">Checked by keldrin on 24 Dec 2026, from ChipWorks' 3 public receipts (23–24 Dec) and Base. Apple's reference price of 342.31521 matches keldrin's Chainlink NAV record of 342.31520519 at the same moment (13:24:47 UTC, 23 Dec).</p>
+
+<h2>Built to fail safe</h2>
+<p>On ChipWorks, keldrin's data is information only and can be missing or late. The keeper keeps its own execution logic and carries on if keldrin can't answer. keldrin answers "unknown" when it can't verify something, and never gives a signal to trade.</p>
+
+
+<div class="end"><div><b>Building something similar?</b><p style="margin-top:4px;font-size:14px;color:var(--mute)">Free API and MCP. Start with one call to Asset Check.</p></div><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="b p" href="/docs#start60">Start building</a><a class="b" href="/built-with">All teams</a></div></div>
+<p class="src" style="margin-top:22px">Facts with provenance, not investment advice. A listing is not an endorsement or a partnership.</p>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { nav } from "/site.js";
+nav("Built with keldrin");
+</script>
+</body>
+</html>
