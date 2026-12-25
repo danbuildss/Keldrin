@@ -20,7 +20,7 @@ export const CONFIRMED_INTEGRATIONS: { name: string; since: string; evidence: st
   { name: "r0", since: "2026-12-24", evidence: "Confirmed in writing by r0 (app.r0.computer) to keldrin's founder on 2026-12-24, with a demo, and in r0's public announcement on X the same day: when a message names a tokenized stock on Base, r0's private AI chat fetches keldrin's record (identity, onchain price, NAV, market hours) and the model answers from it, saying unknown when something cannot be verified; r0 says its calls are tagged x-keldrin-client: r0" },
 ];
 import { DIRECT_PAY_TO, DIRECT_ROUTER, PAYOUT } from "../pipeline/payments.ts";
-import { usageSummary } from "./usage.ts";
+import { usageAllTime, usageSummary } from "./usage.ts";
 
 /** keldrin's own wallets: the payout wallet plus any founder/test wallets listed in KELDRIN_INTERNAL_WALLETS
  *  (comma-separated). Payments from these are internal tests, never external revenue (strategy v2). */
@@ -60,11 +60,14 @@ export async function stats(db: PGlite): Promise<Out> {
   }
   // measured API usage (strategy v2 Phase 3): aggregates only, external = not keldrin's own checks or its website
   const usage = await usageSummary(db as never, 7, false);
+  // all-time totals since logging began (founder, 2026-12-25: the 7-day number was being read as the total); aggregates only
+  const at = usage ? await usageAllTime(db as never) : null;
+  const all_time = at && Number(at.requests_external) > 0 ? { since: at.since, requests_external: at.requests_external, users_approx: at.users_approx, mcp_tool_calls: at.mcp_tool_calls } : null;
   return {
     status: 200,
     body: {
       data: {
-        usage: usage ? { ...usage, note: "Requests that reached keldrin's API in the last 7 days, from its private request log (since " + String(usage.since ?? "logging start") + "). External excludes keldrin's own checks and requests made by keldrin's website. Answers served from the CDN cache are not counted, so the busiest routes are undercounted. 'clients' are hashed network addresses, not people: shared servers and changing IPs make them approximate." } : null,
+        usage: usage ? { ...usage, all_time, note: "Requests that reached keldrin's API in the last 7 days, from its private request log (since " + String(usage.since ?? "logging start") + "). External excludes keldrin's own checks and requests made by keldrin's website. Answers served from the CDN cache are not counted, so the busiest routes are undercounted. 'clients' are hashed network addresses, not people: shared servers and changing IPs make them approximate." } : null,
         assets_tracked: assets.n,
         // null unless every token's supply has been read: a partial count would understate issued tokens
         assets_issued: assets.n > 0 && assets.issued + assets.not_issued === assets.n ? assets.issued : null,

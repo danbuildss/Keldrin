@@ -72623,11 +72623,13 @@ async function stats(db2) {
     payments_unavailable_reason = "payment records unavailable right now";
   }
   const usage = await usageSummary(db2, 7, false);
+  const at = usage ? await usageAllTime(db2) : null;
+  const all_time = at && Number(at.requests_external) > 0 ? { since: at.since, requests_external: at.requests_external, users_approx: at.users_approx, mcp_tool_calls: at.mcp_tool_calls } : null;
   return {
     status: 200,
     body: {
       data: {
-        usage: usage ? { ...usage, note: "Requests that reached keldrin's API in the last 7 days, from its private request log (since " + String(usage.since ?? "logging start") + "). External excludes keldrin's own checks and requests made by keldrin's website. Answers served from the CDN cache are not counted, so the busiest routes are undercounted. 'clients' are hashed network addresses, not people: shared servers and changing IPs make them approximate." } : null,
+        usage: usage ? { ...usage, all_time, note: "Requests that reached keldrin's API in the last 7 days, from its private request log (since " + String(usage.since ?? "logging start") + "). External excludes keldrin's own checks and requests made by keldrin's website. Answers served from the CDN cache are not counted, so the busiest routes are undercounted. 'clients' are hashed network addresses, not people: shared servers and changing IPs make them approximate." } : null,
         assets_tracked: assets2.n,
         // null unless every token's supply has been read: a partial count would understate issued tokens
         assets_issued: assets2.n > 0 && assets2.issued + assets2.not_issued === assets2.n ? assets2.issued : null,
@@ -72795,7 +72797,7 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
         freshness: fresh,
         uptime: up.v ?? { value: null, status: "not_yet_measured", reason: up.reason },
         weekly_verification: wk.v ?? { value: null, status: "not_yet_measured", reason: wk.reason },
-        usage: u ? { window_days: u.window_days, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, ...notFound(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." } : { value: null, unavailable_reason: "usage log unavailable right now" },
+        usage: u ? { window_days: u.window_days, all_time: u.all_time ?? null, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, ...notFound(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." } : { value: null, unavailable_reason: "usage log unavailable right now" },
         payments: pay ? { x402_payments: pay.payments, internal_test_payments: pay.internal_test_payments, external_payments: pay.external_payments, external_paying_wallets: pay.external_paying_wallets, counted_at: pay.counted_at, source: "/v1/stats#x402_payments", note: "Payments from keldrin's own wallets are internal tests, not revenue." } : { value: null, unavailable_reason: String(d?.x402_payments_unavailable_reason ?? "payment records unavailable right now") },
         integrations: d ? { confirmed_external_integrations: d.confirmed_external_integrations.length, source: "/v1/stats#confirmed_external_integrations", note: "Counted only when the other team confirms in writing." } : { value: null, unavailable_reason: "counts unavailable right now" },
         stockid: sid.v ? { cards_generated: sid.v.cards_generated ?? null, share_clicks: sid.v.share_clicks ?? null, downloads: sid.v.downloads ?? null, page_views: sid.v.page_views ?? null, since: sid.v.since ?? null, source: "/v1/stockid/stats", note: "Includes team testing. Share clicks are button clicks, not confirmed posts." } : { value: null, unavailable_reason: `Stock ID counters unavailable right now${sid.reason ? ` (${sid.reason})` : ""}` },

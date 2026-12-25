@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // Public product experience: /v1/stats counts from real tables and payments counted onchain (fake chain here).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -143,4 +144,14 @@ test("direct x402 payments (Coinbase CDP): only an EIP-3009 transfer of $0.05 or
     await db.close();
     if (prev === undefined) delete process.env.KELDRIN_INTERNAL_WALLETS; else process.env.KELDRIN_INTERNAL_WALLETS = prev;
   }
+});
+
+test("usage all-time (2026-12-25): /v1/stats carries all_time totals and /analytics shows them only when present", () => {
+  const st = readFileSync(new URL("../src/api/stats.ts", import.meta.url), "utf8");
+  assert.match(st, /const at = usage \? await usageAllTime\(db as never\) : null;/);
+  assert.match(st, /usage: usage \? \{ \.\.\.usage, all_time,/);
+  assert.match(readFileSync(new URL("../src/api/analytics.ts", import.meta.url), "utf8"), /all_time: u\.all_time \?\? null/);
+  const page = readFileSync(new URL("../public/analytics.html", import.meta.url), "utf8");
+  assert.match(page, /\.\.\.\(us\.all_time \? \[card\(\{ label: `External API requests since/);
+  assert.match(page, /CDN-cached answers are not counted, so the real number is higher/);
 });
