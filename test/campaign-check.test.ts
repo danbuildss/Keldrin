@@ -289,7 +289,8 @@ test("reveal recorder: stores only while a live v2 campaign is open, once per ad
   const db = await seeded({ rule: RULE_VERSION_V2 });
   try {
     const count = async () => Number((await db.query<{ n: number }>("SELECT count(*)::int n FROM stockid_campaign_reveals")).rows[0].n);
-    // the seeded campaign runs 25-27 Dec 2026, so "now" (test time) is outside it: nothing is stored
+    // outside the campaign window nothing is stored (window set in the past, so the test never depends on today's date)
+    await db.query("UPDATE stockid_campaigns SET starts_at = now() - interval '3 days', ends_at = now() - interval '2 days'");
     await recordReveal(db as never, W(5));
     assert.equal(await count(), 0);
     await db.query("UPDATE stockid_campaigns SET starts_at = now() - interval '1 hour', ends_at = now() + interval '1 hour'");
