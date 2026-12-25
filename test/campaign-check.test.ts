@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { encodeFunctionResult, parseAbi } from "viem";
 import { openDb, upsertAsset } from "../src/db/db.ts";
-import { campaignCheck, signedByPartner, message, recordReveal, RULE_VERSION, RULE_VERSION_V2, REVEAL_HINT } from "../src/api/campaignCheck.ts";
+import { campaignCheck, signedByPartner, message, recordReveal, RULE_VERSION, RULE_VERSION_V2, RULE_VERSION_V3, REVEAL_HINT } from "../src/api/campaignCheck.ts";
 // @ts-ignore bundled handler
 import { createHandler } from "../api/index.mjs";
 
@@ -355,4 +355,79 @@ test("Christmas banner: /v1/stockid/stats shows a live campaign only with a know
 test("Christmas banner: the live khot3 campaign links to its GiftedStock page", async () => {
   const { campaignLink } = await import("../src/api/stockid.ts");
   assert.equal(campaignLink("khot3"), "https://www.giftedstock.com/campaign/keldrin/khot3");
+});
+
+// ---- Part 2 (founder chose "mostly first-timers", 2026-12-25): first_stock_v3 + one box per wallet ----
+test("v3: a never-held wallet must also reveal its Stock ID; holders are refused even after revealing", async () => {
+  const db = await seeded({ rule: RULE_VERSION_V3 });
+  try {
+    const before = await run(db, ACTIVE, W(1));
+    assert.equal(before.status, 400);
+    assert.equal((before.body as any).message, message("needs_reveal"));
+    await reveal(db, W(1), "2026-12-25T06:00:00Z");
+    const after = await run(db, ACTIVE, W(1));
+    assert.equal(after.status, 200);
+    const row: any = (await db.query("SELECT result, evidence FROM stockid_campaign_checks ORDER BY id DESC LIMIT 1")).rows[0];
+    assert.equal(row.result, "eligible");
+    assert.equal(row.evidence.eligible_by, "first_stock_and_revealed");
+    // a holder that revealed: v3 is for first-timers only
+    await reveal(db, W(2), "2026-12-25T06:00:00Z");
+    const holder = await run(db, { ...ACTIVE, balances: [0n, 7n] }, W(2));
+    assert.equal((holder.body as any).message, message("holds_now"));
+    await reveal(db, W(3), "2026-12-25T06:00:00Z"); // W(3) is in the holder index
+    assert.equal(((await run(db, ACTIVE, W(3))).body as any).message, message("held_before"));
+    // a reveal before the window does not count; fresh wallets still fail first
+    await reveal(db, W(4), "2026-12-20T06:00:00Z");
+    assert.equal(((await run(db, ACTIVE, W(4))).body as any).message, message("needs_reveal"));
+    await reveal(db, W(5), "2026-12-25T06:00:00Z");
+    assert.equal(((await run(db, { nonceThen: 0n, nonceNow: 40n }, W(5))).body as any).message, message("not_active_before", { active_label: "1 Nov 2026", min_tx: 10 }));
+  } finally { await db.close(); }
+});
+
+test("one box per wallet: a campaign with exclusive_with refuses a wallet that passed in the sibling; tests do not count", async () => {
+  const db = await seeded({ rule: RULE_VERSION_V2 });
+  try {
+    await db.query("UPDATE stockid_campaigns SET exclusive_with = 'first26' WHERE code = 'xmas26'");
+    await db.query("INSERT INTO stockid_campaign_checks (campaign, request_id, wallet, result, is_test, evidence) VALUES ('first26', 'a1', $1, 'eligible', false, '{}'), ('first26', 'a2', $2, 'eligible', true, '{}'), ('first26', 'a3', $3, 'needs_reveal', false, '{}')", [W(1), W(2), W(6)]);
+    const r = await run(db, ACTIVE, W(1));
+    assert.equal(r.status, 400);
+    assert.equal((r.body as any).message, message("claimed_elsewhere"));
+    const row: any = (await db.query("SELECT result, evidence FROM stockid_campaign_checks ORDER BY id DESC LIMIT 1")).rows[0];
+    assert.equal(row.result, "claimed_elsewhere");
+    assert.equal(row.evidence.exclusive_with, "first26");
+    assert.equal((await run(db, ACTIVE, W(2))).status, 200); // only a test check in the sibling
+    assert.equal((await run(db, ACTIVE, W(6))).status, 200); // checked there but did not pass
+    for (const m of [message("needs_reveal"), message("claimed_elsewhere")]) assert.ok(m.length > 0 && m.length <= 200);
+  } finally { await db.close(); }
+});
+
+test("reveal recorder: a live v3 campaign stores reveals too", async () => {
+  const db = await seeded({ rule: RULE_VERSION_V3 });
+  try {
+    await db.query("UPDATE stockid_campaigns SET starts_at = now() - interval '1 hour', ends_at = now() + interval '1 hour'");
+    await recordReveal(db as never, W(7));
+    assert.equal((await db.query("SELECT 1 FROM stockid_campaign_reveals WHERE address = $1", [W(7)])).rows.length, 1);
+  } finally { await db.close(); }
+});
+
+test("Part 2 banner: first-timer campaigns are listed first, unknown links dropped; the endpoint serves the list", async () => {
+  const { liveCampaignList } = await import("../src/api/stockid.ts");
+  const links: Record<string, string> = { a: "https://www.giftedstock.com/campaign/keldrin/a", b: "https://www.giftedstock.com/campaign/keldrin/b" };
+  const rows = [{ code: "a", title: "Stock ID holders", ends_at: "x", rule_version: "first_stock_v2" }, { code: "c", title: "no link", ends_at: "x", rule_version: "first_stock_v3" }, { code: "b", title: "Your First Stock", ends_at: "x", rule_version: "first_stock_v3" }];
+  assert.deepEqual(liveCampaignList(rows, (c) => links[c] ?? null).map((x) => [x.audience, x.title]), [["first_time", "Your First Stock"], ["anyone", "Stock ID holders"]]);
+  // the endpoint, with the real khot3 link: live_campaigns lists it, live_campaign stays as before (no audience field)
+  const db = await seeded({ rule: RULE_VERSION_V2 });
+  await db.query("UPDATE stockid_campaigns SET code = 'khot3', starts_at = now() - interval '1 hour', ends_at = now() + interval '1 hour'");
+  const handler = createHandler(db);
+  const srv = createServer((req, res) => void handler(req, res));
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  try {
+    const j = await (await fetch(`http://127.0.0.1:${(srv.address() as AddressInfo).port}/v1/stockid/stats`)).json();
+    assert.equal(j.data.live_campaigns.length, 1);
+    assert.equal(j.data.live_campaigns[0].audience, "anyone");
+    assert.equal(j.data.live_campaign.url, "https://www.giftedstock.com/campaign/keldrin/khot3");
+    assert.ok(!("audience" in j.data.live_campaign));
+    const page = readFileSync(new URL("../public/stockid.html", import.meta.url), "utf8");
+    assert.match(page, /Claim your first stock/); assert.match(page, /One box per wallet/);
+  } finally { srv.close(); await db.close(); }
 });

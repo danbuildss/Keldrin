@@ -26,12 +26,16 @@ import { CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL } from "../db/pg.ts";
 // Rules, first_stock_v2 (founder chose "either one", 2026-12-14): rules 1, 4 and 5 must hold, and then EITHER the
 // wallet's Stock ID was revealed on usekeldrin.co/stockid while this campaign was open (stockid_campaign_reveals),
 // OR rules 2 and 3 hold (never held a tokenized stock). A holder is told to reveal its Stock ID and verify again.
+// Rules, first_stock_v3 (Part 2, founder chose "mostly first-timers", 2026-12-25): rules 1 to 5 must hold AND the
+// wallet's Stock ID was revealed while this campaign was open. A never-held wallet that has not revealed is told to.
+// Any rule: a campaign with exclusive_with refuses a wallet that already passed in that sibling campaign.
 // keldrin moves no money, holds no tokens and signs nothing: it answers yes/no from public chain data and records the
 // answer with its evidence so results can later be counted from onchain receipts.
 
 export const RULE_VERSION = "first_stock_v1";
 export const RULE_VERSION_V2 = "first_stock_v2";
-export const RULES = new Set([RULE_VERSION, RULE_VERSION_V2]);
+export const RULE_VERSION_V3 = "first_stock_v3";
+export const RULES = new Set([RULE_VERSION, RULE_VERSION_V2, RULE_VERSION_V3]);
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const ADDR = /^0x[0-9a-f]{40}$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -42,8 +46,8 @@ const NONCE_KEYS = [0n, 8453n]; // key 8453: Coinbase Smart Wallet's cross-chain
 const GET_NONCE = "0x35567e1a"; // getNonce(address,uint192)
 export const REPLAY_WINDOW_S = 300;
 
-export type Campaign = { code: string; provider: string; partner_slug: string; title: string; rule_version: string; active_block: string; active_label: string; min_tx: number; starts_at: string; ends_at: string; status: string };
-export type Result = "eligible" | "holds_now" | "held_before" | "not_active_before" | "too_few_tx" | "contract" | "closed" | "wrong_chain" | "unknown";
+export type Campaign = { exclusive_with?: string | null; code: string; provider: string; partner_slug: string; title: string; rule_version: string; active_block: string; active_label: string; min_tx: number; starts_at: string; ends_at: string; status: string };
+export type Result = "eligible" | "holds_now" | "held_before" | "not_active_before" | "too_few_tx" | "contract" | "closed" | "wrong_chain" | "unknown" | "needs_reveal" | "claimed_elsewhere";
 type Db = { query: PGlite["query"]; writeOne?: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 
 /** True when the call came from the partner: the saved key, a fresh timestamp and HMAC-SHA256("<ts>.<raw body>").
@@ -75,6 +79,8 @@ export function message(r: Result, c?: Pick<Campaign, "active_label" | "min_tx">
     case "closed": return "This campaign is not open right now.";
     case "wrong_chain": return "This campaign runs on Base only.";
     case "unknown": return "";
+    case "needs_reveal": return "Reveal this wallet's Stock ID at usekeldrin.co/stockid, then verify again.";
+    case "claimed_elsewhere": return "This wallet already qualified in the other keldrin campaign. One box per wallet.";
   }
 }
 
@@ -131,7 +137,7 @@ async function receivedSince(rpc: Rpc, tokens: string[], a: string, from: bigint
   return (await Promise.all(parts.map(([x, z]) => scan(x, z)))).some(Boolean);
 }
 
-/** Apply the campaign's rule (first_stock_v1 or first_stock_v2) to one wallet. Throws when a fact cannot be
+/** Apply the campaign's rule (first_stock_v1, v2 or v3) to one wallet. Throws when a fact cannot be
  *  established (the caller answers 503). */
 export async function evaluate(db: Db, rpc: Rpc, c: Campaign, wallet: string): Promise<{ result: Result; evidence: Record<string, unknown> }> {
   const a = wallet.toLowerCase();
@@ -173,6 +179,20 @@ export async function evaluate(db: Db, rpc: Rpc, c: Campaign, wallet: string): P
     return null;
   };
 
+  if (c.exclusive_with) {
+    const passed = (await db.query<{ p: boolean }>("SELECT stockid_campaign_passed($1, $2) AS p", [c.exclusive_with, a])).rows[0]?.p === true;
+    ev.exclusive_with = c.exclusive_with;
+    if (passed) return { result: "claimed_elsewhere", evidence: ev };
+  }
+  if (c.rule_version === RULE_VERSION_V3) {
+    const f = await firstStock();
+    if (f) return { result: f, evidence: ev };
+    const act = await activity();
+    if (act) return { result: act, evidence: ev };
+    const revealed = (await db.query<{ r: boolean }>("SELECT stockid_campaign_revealed($1, $2) AS r", [c.code, a])).rows[0]?.r === true;
+    ev.stockid_revealed = revealed;
+    return { result: revealed ? "eligible" : "needs_reveal", evidence: revealed ? { ...ev, eligible_by: "first_stock_and_revealed" } : ev };
+  }
   if (!v2) {
     const f = await firstStock();
     if (f) return { result: f, evidence: ev };
@@ -203,7 +223,7 @@ export async function campaignCheck(db: Db, rpc: Rpc, raw: string, opts: { now?:
 
   // the test button sends campaignId "test": answer with the newest draft or live campaign's rules, recorded as a test
   const c = (await db.query<Campaign>(
-    `SELECT code, provider, partner_slug, title, rule_version, active_block::text, active_label, min_tx, starts_at::text, ends_at::text, status FROM stockid_campaigns
+    `SELECT to_jsonb(stockid_campaigns)->>'exclusive_with' AS exclusive_with, code, provider, partner_slug, title, rule_version, active_block::text, active_label, min_tx, starts_at::text, ends_at::text, status FROM stockid_campaigns
       WHERE ${isTest ? "status IN ('draft', 'live')" : "code = $1"} ORDER BY created_at DESC LIMIT 1`, isTest ? [] : [code])).rows[0];
   if (!c) return { status: 503, body: { error: "unknown campaign" } };
   // every answer is recorded before it is given; a "done" that could not be recorded is not given (503, try again)
@@ -240,7 +260,7 @@ export async function campaignCheck(db: Db, rpc: Rpc, raw: string, opts: { now?:
   } finally { clearTimeout(t); }
 }
 
-/** The Stock ID page reports a successful reveal. Stored only while a live first_stock_v2 campaign is open (the
+/** The Stock ID page reports a successful reveal. Stored only while a live first_stock_v2 or v3 campaign is open (the
  *  database function decides); otherwise nothing is kept. Bounded and never throws: it must not slow the page. */
 export async function recordReveal(db: Db, address: string): Promise<void> {
   const a = address.toLowerCase();

@@ -64902,6 +64902,13 @@ var CAMPAIGN_LINKS = {
   khot3: "https://www.giftedstock.com/campaign/keldrin/khot3"
   // founder, 2026-12-24
 };
+function liveCampaignList(rows, link = campaignLink) {
+  const out = rows.flatMap((r) => {
+    const url3 = link(r.code);
+    return url3 ? [{ title: r.title, ends_at: r.ends_at, url: url3, partner: "GiftedStock", audience: r.rule_version === "first_stock_v2" ? "anyone" : "first_time" }] : [];
+  });
+  return out.sort((x, y) => x.audience === y.audience ? 0 : x.audience === "first_time" ? -1 : 1);
+}
 function campaignLink(code) {
   const u = CAMPAIGN_LINKS[code];
   if (!u) return null;
@@ -72308,7 +72315,8 @@ async function handleMcp(db2, raw, client = "mcp") {
 import { createHmac, timingSafeEqual } from "node:crypto";
 var RULE_VERSION = "first_stock_v1";
 var RULE_VERSION_V2 = "first_stock_v2";
-var RULES = /* @__PURE__ */ new Set([RULE_VERSION, RULE_VERSION_V2]);
+var RULE_VERSION_V3 = "first_stock_v3";
+var RULES = /* @__PURE__ */ new Set([RULE_VERSION, RULE_VERSION_V2, RULE_VERSION_V3]);
 var TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 var ADDR5 = /^0x[0-9a-f]{40}$/;
 var ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -72354,6 +72362,10 @@ function message(r, c) {
       return "This campaign runs on Base only.";
     case "unknown":
       return "";
+    case "needs_reveal":
+      return "Reveal this wallet's Stock ID at usekeldrin.co/stockid, then verify again.";
+    case "claimed_elsewhere":
+      return "This wallet already qualified in the other keldrin campaign. One box per wallet.";
   }
 }
 var hex = (n2) => "0x" + n2.toString(16);
@@ -72439,6 +72451,20 @@ async function evaluate(db2, rpc, c, wallet) {
     }
     return null;
   };
+  if (c.exclusive_with) {
+    const passed = (await db2.query("SELECT stockid_campaign_passed($1, $2) AS p", [c.exclusive_with, a])).rows[0]?.p === true;
+    ev.exclusive_with = c.exclusive_with;
+    if (passed) return { result: "claimed_elsewhere", evidence: ev };
+  }
+  if (c.rule_version === RULE_VERSION_V3) {
+    const f2 = await firstStock();
+    if (f2) return { result: f2, evidence: ev };
+    const act2 = await activity();
+    if (act2) return { result: act2, evidence: ev };
+    const revealed2 = (await db2.query("SELECT stockid_campaign_revealed($1, $2) AS r", [c.code, a])).rows[0]?.r === true;
+    ev.stockid_revealed = revealed2;
+    return { result: revealed2 ? "eligible" : "needs_reveal", evidence: revealed2 ? { ...ev, eligible_by: "first_stock_and_revealed" } : ev };
+  }
   if (!v2) {
     const f2 = await firstStock();
     if (f2) return { result: f2, evidence: ev };
@@ -72467,7 +72493,7 @@ async function campaignCheck(db2, rpc, raw, opts = {}) {
   if (!ADDR5.test(wallet) || !ID.test(code) || !ID.test(reqId)) return { status: 422, body: { error: "missing or malformed wallet, campaignId or requestId" } };
   const isTest = code === "test";
   const c = (await db2.query(
-    `SELECT code, provider, partner_slug, title, rule_version, active_block::text, active_label, min_tx, starts_at::text, ends_at::text, status FROM stockid_campaigns
+    `SELECT to_jsonb(stockid_campaigns)->>'exclusive_with' AS exclusive_with, code, provider, partner_slug, title, rule_version, active_block::text, active_label, min_tx, starts_at::text, ends_at::text, status FROM stockid_campaigns
       WHERE ${isTest ? "status IN ('draft', 'live')" : "code = $1"} ORDER BY created_at DESC LIMIT 1`,
     isTest ? [] : [code]
   )).rows[0];
@@ -73500,11 +73526,11 @@ async function handleRoute(db2, req, res) {
           count(*) FILTER (WHERE NOT is_contract AND stocks_now = 0)::int former,
           (SELECT count(DISTINCT lower(l.creator))::int FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk', 'sento') AND l.creator <> '' AND EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started) AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') builders
         FROM holder_index`).catch(() => ({ rows: [] }))).rows[0] ?? null;
-      const lc = (await db2.query(`SELECT code, title, to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') ends_at FROM stockid_campaigns
-          WHERE status = 'live' AND now() >= starts_at AND now() < ends_at ORDER BY starts_at DESC LIMIT 1`).catch(() => ({ rows: [] }))).rows[0];
-      const lcUrl = lc ? campaignLink(lc.code) : null;
-      const liveCampaign = lc && lcUrl ? { title: lc.title, ends_at: lc.ends_at, url: lcUrl, partner: "GiftedStock" } : null;
-      return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, series: typeof se === "string" ? JSON.parse(se) : se, holder_index: idx, genesis_snapshot: snap, live_campaign: liveCampaign }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude app contracts (smart wallets count). series: cards revealed per UTC hour (last 24) and per UTC day (last 30), zero-filled. genesis_snapshot applies the identity rules to every indexed wallet at the index block (pioneers: first held in the first 7 days; holdings-based groups overlap with pioneers). An address is not a person." } }, void 0, "public, max-age=60, s-maxage=120");
+      const lcs = (await db2.query(`SELECT code, title, rule_version, to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') ends_at FROM stockid_campaigns
+          WHERE status = 'live' AND now() >= starts_at AND now() < ends_at ORDER BY starts_at DESC LIMIT 4`).catch(() => ({ rows: [] }))).rows;
+      const liveCampaigns = liveCampaignList(lcs);
+      const liveCampaign = liveCampaigns[0] ? (({ audience: _a3, ...rest }) => rest)(liveCampaigns[0]) : null;
+      return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, series: typeof se === "string" ? JSON.parse(se) : se, holder_index: idx, genesis_snapshot: snap, live_campaign: liveCampaign, live_campaigns: liveCampaigns }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude app contracts (smart wallets count). series: cards revealed per UTC hour (last 24) and per UTC day (last 30), zero-filled. genesis_snapshot applies the identity rules to every indexed wallet at the index block (pioneers: first held in the first 7 days; holdings-based groups overlap with pioneers). An address is not a person." } }, void 0, "public, max-age=60, s-maxage=120");
     }
     const sj = p.match(/^\/v1\/stockid\/(0x[0-9a-fA-F]{40})$/);
     if (sj) {

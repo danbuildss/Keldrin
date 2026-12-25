@@ -216,6 +216,13 @@ export async function campaignPng(): Promise<Uint8Array> {
 export const CAMPAIGN_LINKS: Record<string, string> = {
   khot3: "https://www.giftedstock.com/campaign/keldrin/khot3", // founder, 2026-12-24
 };
+/** Live partner campaigns for the /stockid banner (Part 2, 2026-12-25): only those with a known link, first-timer
+ *  campaigns (rules v1 and v3) before the "anyone who reveals" one (v2). */
+export type LiveCampaign = { title: string; ends_at: string; url: string; partner: "GiftedStock"; audience: "first_time" | "anyone" };
+export function liveCampaignList(rows: { code: string; title: string; ends_at: string; rule_version: string }[], link: (code: string) => string | null = campaignLink): LiveCampaign[] {
+  const out: LiveCampaign[] = rows.flatMap((r) => { const url = link(r.code); return url ? [{ title: r.title, ends_at: r.ends_at, url, partner: "GiftedStock" as const, audience: r.rule_version === "first_stock_v2" ? "anyone" as const : "first_time" as const }] : []; });
+  return out.sort((x, y) => (x.audience === y.audience ? 0 : x.audience === "first_time" ? -1 : 1));
+}
 export function campaignLink(code: string): string | null {
   const u = CAMPAIGN_LINKS[code];
   if (!u) return null;

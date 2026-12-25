@@ -377,9 +377,11 @@ fetch("/v1/stockid/stats").then((r) => r.json()).then((j) => {
   const lc = j.data?.live_campaign;
   if (lc && /^https:\/\//.test(lc.url)) {
     const end = new Date(Date.parse(lc.ends_at) - 1); const endTxt = isNaN(end) ? "" : ` · until ${end.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`;
-    $("#xb").innerHTML = `🎁 <b>Christmas: reveal your Stock ID, get a stock.</b> Reveal yours below, then claim a box on ${esc(lc.partner)}. <a href="${esc(lc.url)}" target="_blank" rel="noopener">Claim on ${esc(lc.partner)} →</a><small>First come, first served${esc(endTxt)} · opening a box needs a little ETH on Base</small>`;
+    const two = (j.data?.live_campaigns || []).filter((x) => /^https:\/\//.test(x.url));
+    if (two.length >= 2 && two[0].audience === "first_time") $("#xb").innerHTML = `🎁 <b>${esc(two[0].title)}.</b> Reveal your Stock ID below, then claim a box on ${esc(lc.partner)}.<br>Never held a stock? <a href="${esc(two[0].url)}" target="_blank" rel="noopener">Claim your first stock →</a> &nbsp;·&nbsp; Already hold one? <a href="${esc(two[1].url)}" target="_blank" rel="noopener">Claim here →</a><small>One box per wallet · first come, first served${esc(endTxt)} · opening a box needs a little ETH on Base</small>`;
+    else $("#xb").innerHTML = `🎁 <b>Christmas: reveal your Stock ID, get a stock.</b> Reveal yours below, then claim a box on ${esc(lc.partner)}. <a href="${esc(lc.url)}" target="_blank" rel="noopener">Claim on ${esc(lc.partner)} →</a><small>First come, first served${esc(endTxt)} · opening a box needs a little ETH on Base</small>`;
     $("#xb").classList.add("on");
-    $("#xn").innerHTML = `🎁 Done. Now go back to ${esc(lc.partner)} and complete the task to claim your box. <a href="${esc(lc.url)}" target="_blank" rel="noopener">Back to ${esc(lc.partner)} →</a><br><span style="opacity:.8">Optional: share your Stock ID on X.</span>`;
+    $("#xn").innerHTML = `🎁 Done. Now go back to ${esc(lc.partner)} and complete the task to claim your box. ${two.length >= 2 && two[0].audience === "first_time" ? `<a href="${esc(two[0].url)}" target="_blank" rel="noopener">First stock →</a> &nbsp;·&nbsp; <a href="${esc(two[1].url)}" target="_blank" rel="noopener">Already hold one →</a>` : `<a href="${esc(lc.url)}" target="_blank" rel="noopener">Back to ${esc(lc.partner)} →</a>`}<br><span style="opacity:.8">Optional: share your Stock ID on X.</span>`;
     $("#xn").classList.add("on");
   }
   if (c && c.cards_generated >= 50) $("#community").textContent = `${fmt(c.cards_generated)} Stock IDs revealed so far. Counted on keldrin's server, no addresses kept.`;
