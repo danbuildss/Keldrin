@@ -5,19 +5,23 @@
 <p align="center">
   <a href="https://usekeldrin.co">usekeldrin.co</a> ·
   <a href="https://usekeldrin.co/explorer">Explorer</a> ·
+  <a href="https://usekeldrin.co/built-with">Built with keldrin</a> ·
   <a href="https://usekeldrin.co/adoption">Adoption</a> ·
   <a href="https://usekeldrin.co/playground">Playground</a> ·
   <a href="https://usekeldrin.co/analytics">Analytics</a> ·
+  <a href="https://usekeldrin.co/status">Status</a> ·
   <a href="https://usekeldrin.co/start.md">5-minute start</a> ·
   <a href="https://usekeldrin.co/skill.md">Agent guide</a>
 </p>
 
 <p align="center">
-  <strong>Know a tokenized stock is real before you act on it.</strong> keldrin is the verified record for Coinbase tokenized stocks
-  on Base: historical NAV (Chainlink, with the round id behind every point), corporate actions (dividends, splits,
+  <strong>Know a tokenized stock is real before you act on it.</strong> keldrin is the verified record for tokenized stocks
+  on Base (today, those issued by Coinbase). One call to <strong>Asset Check</strong> runs every documented check on a token
+  before an app or agent acts on it: identity, issuance, official NAV and its freshness, market session, verified DEX price,
+  the gap between them, liquidity and the next corporate action. Behind it: historical NAV (Chainlink, with the round id behind every point), corporate actions (dividends, splits,
   multiplier changes), freshness and onchain DEX prices, through one integration. Every value names its source, and you
   can re-check it yourself.<br/>
-  <strong>Free API, MCP and CLI. One-call snapshots and reports at $0.05 USDC on Base via x402, charged only on a complete answer.</strong>
+  <strong>Free API, MCP and CLI. Optional paid x402 answers on Base, charged only on a complete answer.</strong>
 </p>
 
 > **🤖 Using an AI agent?** Point it here: **read https://usekeldrin.co/skill.md and follow it.**
@@ -30,6 +34,23 @@
 [![MCP](https://img.shields.io/badge/MCP-remote-0000FF?style=flat-square&labelColor=111111)](#quick-start)
 
 </div>
+
+## Built with keldrin
+
+Teams using keldrin in production, each confirmed in writing (details and evidence: [usekeldrin.co/built-with](https://usekeldrin.co/built-with), live list in [`/v1/stats`](https://usekeldrin.co/v1/stats)).
+
+| | Team | Uses keldrin for | Since |
+|---|---|---|---|
+| | **NAVigator** | Asset Check, corporate-action events and the market overview | 7 Dec 2026 |
+| <img src="public/logos/sotano.png" width="28"> | **Sotano** | Stock facts on its coin pages (market hours, NAV freshness, token identity, next dividend) | 10 Dec 2026 |
+| <img src="public/logos/metraxia.png" width="28"> | **Metraxia** | Asset Check before each tokenized-stock buy, kept in its signed decision receipts | 21 Dec 2026 |
+| <img src="public/logos/agentstaq.png" width="28"> | **agentSTAQ** | keldrin data in its /dozen product | 21 Dec 2026 |
+| <img src="public/logos/zeus.png" width="28"> | **ZEUS** | Confirmed live in writing | 21 Dec 2026 |
+| <img src="public/logos/agentlaunchpad.png" width="28"> | **Agent Launchpad** | Asset Check in launch previews, stock cards on token pages, popular stock pairs | 22 Dec 2026 |
+| <img src="public/logos/chipworks.png" width="28"> | **ChipWorks** | Market session, price age, deepest pool and dividends ([case study](https://usekeldrin.co/built-with/chipworks)) | 24 Dec 2026 |
+| <img src="public/logos/r0.png" width="28"> | **r0** | keldrin's record inside its private AI chat when a message names a tokenized stock | 24 Dec 2026 |
+
+Building on keldrin? Tell us at [usekeldrin.co/contact](https://usekeldrin.co/contact).
 
 ## Vision
 
@@ -48,17 +69,23 @@ oracle, and is not affiliated with Coinbase, Chainlink or Base. Positioning: [PO
 
 ```
  SEC filings ──┐
- Coinbase B20  ├─▶ research (GitHub Actions, daily) ─▶ independent verification ─▶ Supabase ─▶ API · MCP · CLI · x402
- Chainlink NAV │     deterministic, append-only               second provider, fail closed        read-only, live reads
- DEX pools ────┤
- Clanker v5 ───┘
+ Coinbase B20  ├─▶ research (daily) + issuance watch ─▶ independent verification ─▶ Supabase ─▶ API · MCP · CLI · x402
+ Chainlink NAV │   (every 15 min), deterministic,        second provider,               read-only, live reads
+ DEX pools ────┤   append-only                           fail closed
+ Launchpads ───┘   (Clanker v5, Bankr, BaseStonk, Feel.cash, Sento)
 ```
 
 - **Corporate actions** are matched to the issuer's SEC filing and the onchain multiplier event, then re-verified.
 - **Chainlink NAV** rounds are re-read with `getRoundData` through a second RPC provider; only rounds the proxy officially served count.
 - **DEX pools** are re-derived from canonical factories; prices are read at one block, with depth capped by what each pool holds.
+- **Asset Check** (`/v1/assets/{token}/check`, MCP `check_asset`) combines these into one answer with a status and a reason
+  code per check. Missing, old or inconsistent data is never a pass: it is `unknown` or `review_required`.
+- **Sources are compared** every 15 minutes (Coinbase's list, the Base chain, Chainlink and keldrin's own records); every
+  disagreement is public on the [mismatch board](https://usekeldrin.co/mismatches).
+- **keldrin checks itself** every 6 hours; every run, including failures, is on [/status](https://usekeldrin.co/status).
+  Anyone can report a data problem through [Investigations](https://usekeldrin.co/investigations).
 - **Freshness** is judged in NYSE trading time against each feed's own update rhythm.
-- **Onchain adoption:** tokens launched on Clanker v5 with a stock as their pair, and the swaps in those pools, re-derived pool by pool (pool id, Clanker's hook and factory, launch receipt) and recounted window by window. These pools price the community token in the stock, never the stock itself. Read from public chain data; keldrin is not affiliated with Clanker.
+- **Onchain adoption:** tokens launched on Clanker v5, Bankr, BaseStonk, Feel.cash and Sento with a stock as their pair, and the swaps in those pools, re-derived pool by pool (pool id, Clanker's hook and factory, launch receipt) and recounted window by window. These pools price the community token in the stock, never the stock itself. Read from public chain data; keldrin is not affiliated with these platforms.
 
 ## Quick start
 
@@ -120,11 +147,15 @@ Full guide: [skill.md](https://usekeldrin.co/skill.md) · contract: [openapi.jso
 `/api/snapshot` and `/api/report?token=` (hosted on Bankr x402 Cloud) cost **$0.05 USDC on Base**: x402 v2, scheme
 `exact`, network `eip155:8453`, amount `50000`, payTo Bankr's fee router `0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0`.
 Only a complete answer (2xx) is charged; anything incomplete is a free 503. Sign once and never re-sign automatically.
+The same answers are also sold directly on usekeldrin.co (Coinbase CDP facilitator, listed on Agentic Market):
+`/x402/snapshot` and `/x402/report` at $0.05, and `/x402/check`, `/x402/events`, `/x402/market-context`, `/x402/dex`,
+`/x402/adoption` at $0.001 each. Terms: [llms.txt](https://usekeldrin.co/llms.txt).
 A first real payment settled on 2026-11-28 ([tx](https://basescan.org/tx/0x5c3665fc952fb619bd869e4641ad391e30e2396281ea7a458596006bd7caab05)).
 
 ## Coverage, limits and privacy
 
-- 435 tokens tracked (identity, multiplier, corporate actions); 13 with Chainlink NAV, market context and DEX prices.
+- As of 25 Dec 2026: 569 tokens tracked (247 issued); 13 Chainlink NAV feeds, all independently confirmed; 943 DEX pools
+  verified across 114 tokens. Live counts: [Analytics](https://usekeldrin.co/analytics).
 - NAV history starts at each feed's first official round (August 2026; ANTc November 2026).
 - Free and keyless, 300 requests per minute per IP. Live values come from public RPC at request time; a failed read is
   `null` with a reason.
@@ -175,4 +206,4 @@ Governance for contributors and agents working in this repository: [CLAUDE.md](C
 
 ## License
 
-Private repository for now; an open-source release of the code is planned (TASKS T044). keldrin, built by [SOMEHOW](https://somehowinternet.app/).
+No open-source licence has been granted yet: the code is public to read, all rights reserved. keldrin, built by [SOMEHOW](https://somehowinternet.app/).
