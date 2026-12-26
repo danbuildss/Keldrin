@@ -3,17 +3,41 @@
   "week_end": "2026-12-27",
   "as_of": "2026-12-26",
   "requests_weeks": [
-    { "start": "2026-11-23", "value": 1214 },
-    { "start": "2026-11-30", "value": 15920 },
-    { "start": "2026-12-07", "value": 29677 },
-    { "start": "2026-12-14", "value": 48625 },
-    { "start": "2026-12-21", "value": 50117 }
+    {
+      "start": "2026-11-23",
+      "value": 1214
+    },
+    {
+      "start": "2026-11-30",
+      "value": 15920
+    },
+    {
+      "start": "2026-12-07",
+      "value": 29677
+    },
+    {
+      "start": "2026-12-14",
+      "value": 48625
+    },
+    {
+      "start": "2026-12-21",
+      "value": 50898
+    }
   ],
-  "addresses": { "value": 2305, "prev": 1890 },
-  "mcp_calls": { "value": null, "prev": null },
+  "addresses": {
+    "value": 2320,
+    "prev": 1890
+  },
+  "mcp_calls": {
+    "value": 299,
+    "prev": 396
+  },
   "stock_ids": "auto",
   "new_integrations": "auto",
-  "followers": { "value": 628, "prev": 333 },
+  "followers": {
+    "value": 628,
+    "prev": 333
+  },
   "prs_merged": "auto",
   "builders": "auto"
 }
