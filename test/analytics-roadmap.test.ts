@@ -56,8 +56,12 @@ test("roadmap.json: schema, proof for every shipped item, commit links only to t
   const pillars = new Set(rm.pillars.map((p: any) => p.id));
   // roadmap v4 (founder "Approve roadmap v4", 2026-12-19): Verification, Monitoring, Intelligence, Agent infrastructure,
   // Stock ID, Community & Research, $KELD; quarters, "priorities, not promises"
-  assert.deepEqual([...pillars], ["verify", "monitor", "intelligence", "agents", "stockid", "community", "keld"]);
-  assert.deepEqual(rm.months.map((m: any) => m.month), ["Q4 2026", "Q1 2027", "Q2 2027", "Q3 2027"]);
+  // 2026-12-26 (founder approved the 2027 plan and "Approve the plan"): grouped by product; month by month for the next
+  // quarter, then by quarter, to Q4 2027
+  assert.deepEqual([...pillars], ["core", "guard", "terminal", "investigations", "requests", "stockid", "community", "keld"]);
+  assert.deepEqual(rm.months.map((m: any) => m.month), ["Dec 2026", "Jan 2027", "Feb–Mar 2027", "Q2 2027", "Q3 2027", "Q4 2027"]);
+  // the public roadmap never carries revenue, customer-count or price targets (those stay in the private plan)
+  assert.doesNotMatch(JSON.stringify([rm.months, rm.items.filter((i: any) => i.column !== "shipped")]), /MRR|\$\d|paying customers|revenue target/i);
   assert.match(rm.disclaimer, /^Priorities, not promises\./);
   for (const i of [...rm.items, ...rm.live]) assert.ok(pillars.has(i.pillar), `${i.id ?? i.title}: pillar`);
   for (const l of rm.live) assert.ok(l.url === null || /^https:\/\/usekeldrin\.co\//.test(l.url), l.title);

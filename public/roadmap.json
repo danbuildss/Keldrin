@@ -1,6 +1,6 @@
 {
  "schema_version": "roadmap-1",
- "updated_at": "2026-12-24T00:00:00Z",
+ "updated_at": "2026-12-26T00:00:00Z",
  "disclaimer": "Priorities, not promises. Items that are In progress, Planned or Exploring are plans: target quarters, not release dates. Exploring items are not committed. Progress depends on demand, resources, technical feasibility, data rights and the rules that apply.",
  "source": "https://github.com/danbuildss/Keldrin/blob/main/public/roadmap.json",
  "items": [
@@ -26,7 +26,7 @@
     }
    ],
    "order": 1,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-nav-history",
@@ -45,7 +45,7 @@
     }
    ],
    "order": 2,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-dex",
@@ -64,7 +64,7 @@
     }
    ],
    "order": 3,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-mcp",
@@ -88,7 +88,7 @@
     }
    ],
    "order": 4,
-   "pillar": "agents"
+   "pillar": "core"
   },
   {
    "id": "rm-cli",
@@ -107,7 +107,7 @@
     }
    ],
    "order": 5,
-   "pillar": "agents"
+   "pillar": "core"
   },
   {
    "id": "rm-x402",
@@ -126,7 +126,7 @@
     }
    ],
    "order": 6,
-   "pillar": "agents"
+   "pillar": "core"
   },
   {
    "id": "rm-pages",
@@ -150,7 +150,7 @@
     }
    ],
    "order": 7,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-earnings",
@@ -169,7 +169,7 @@
     }
    ],
    "order": 8,
-   "pillar": "intelligence"
+   "pillar": "core"
   },
   {
    "id": "rm-adoption",
@@ -198,7 +198,7 @@
     }
    ],
    "order": 9,
-   "pillar": "intelligence"
+   "pillar": "core"
   },
   {
    "id": "rm-asset-check",
@@ -222,7 +222,7 @@
     }
    ],
    "order": 10,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-stockid",
@@ -289,7 +289,7 @@
     }
    ],
    "order": 13,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-stock-cards",
@@ -356,7 +356,7 @@
     }
    ],
    "order": 16,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-basestonk",
@@ -375,7 +375,7 @@
     }
    ],
    "order": 17,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-stockid-builder",
@@ -413,7 +413,7 @@
     }
    ],
    "order": 19,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-paper",
@@ -461,7 +461,7 @@
     }
    ],
    "order": 21,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-failclosed",
@@ -480,7 +480,7 @@
     }
    ],
    "order": 22,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-23-5-wording",
@@ -499,7 +499,7 @@
     }
    ],
    "order": 23,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-sec-all-issued",
@@ -518,7 +518,7 @@
     }
    ],
    "order": 24,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-checks-uptime",
@@ -551,7 +551,7 @@
      "url": "https://usekeldrin.co/analytics"
     }
    ],
-   "pillar": "verify",
+   "pillar": "core",
    "order": 25
   },
   {
@@ -570,7 +570,7 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/7e34372"
     }
    ],
-   "pillar": "verify",
+   "pillar": "core",
    "order": 26
   },
   {
@@ -594,7 +594,7 @@
      "url": "https://github.com/danbuildss/Keldrin/commit/bda055b"
     }
    ],
-   "pillar": "verify",
+   "pillar": "core",
    "order": 27
   },
   {
@@ -618,7 +618,7 @@
      "url": "https://usekeldrin.co/analytics"
     }
    ],
-   "pillar": "verify",
+   "pillar": "core",
    "order": 28
   },
   {
@@ -642,7 +642,7 @@
      "url": "https://usekeldrin.co/verification"
     }
    ],
-   "pillar": "verify",
+   "pillar": "core",
    "order": 29
   },
   {
@@ -684,7 +684,7 @@
    "target": "Q4 2026",
    "why": "Working with builders who want to integrate keldrin. The public API, MCP and research stay free.",
    "proof": [],
-   "pillar": "verify",
+   "pillar": "core",
    "order": 1,
    "approved_on": "2026-12-09"
   },
@@ -698,7 +698,7 @@
    "target": "Q4 2026",
    "why": "Every correction to the record, with a date and what changed.",
    "proof": [],
-   "pillar": "verify",
+   "pillar": "investigations",
    "order": 1,
    "approved_on": "2026-12-09"
   },
@@ -712,7 +712,7 @@
    "target": "Q4 2026",
    "why": "Many external 4xx answers are requests for routes that do not exist; each one is a broken link or a missing feature.",
    "proof": [],
-   "pillar": "verify",
+   "pillar": "core",
    "order": 2,
    "approved_on": "2026-12-19"
   },
@@ -768,7 +768,7 @@
    "target": "Q1 2027",
    "why": "For a confirmed finding, such as a wrong record, a stale check or a misidentified asset. Paid for the finding, never for holding. Every payout appears in the monthly log.",
    "proof": [],
-   "pillar": "community",
+   "pillar": "investigations",
    "order": 7,
    "approved_on": "2026-12-09"
   },
@@ -824,7 +824,7 @@
    "target": "Q1 2027",
    "why": "One paid plan for teams that want more alerts or faster ones. The public API, MCP and research stay free under their published limits.",
    "proof": [],
-   "pillar": "monitor",
+   "pillar": "guard",
    "order": 1
   },
   {
@@ -837,7 +837,7 @@
    "target": "Q3 2027",
    "why": "A second issuer, with corporate actions applied onchain there. Only where builders ask for it.",
    "proof": [],
-   "pillar": "verify",
+   "pillar": "core",
    "order": 2
   },
   {
@@ -850,7 +850,7 @@
    "target": "Q3 2027",
    "why": "A verified record across issuers, where demand justifies it. Only where builders ask for it.",
    "proof": [],
-   "pillar": "verify",
+   "pillar": "core",
    "order": 3
   },
   {
@@ -863,12 +863,12 @@
    "target": "Q3 2027",
    "why": "A wrong identity pass would be a product failure, so other issuers need their own identity rules first. Only where builders ask for it.",
    "proof": [],
-   "pillar": "verify",
+   "pillar": "core",
    "order": 4
   },
   {
    "id": "rm-webhooks",
-   "title": "Alerts pilot: corporate actions, stale NAV, supply and source changes",
+   "title": "Guard alerts: corporate actions, stale NAV, supply and source changes",
    "column": "next",
    "status": "planned",
    "approval": "approved",
@@ -876,7 +876,7 @@
    "target": "Q1 2027",
    "why": "For the teams that ask, built from the checks keldrin already runs every 15 minutes. Webhooks first; other channels only if pilot teams ask. Each alert links to its proof. The final list comes from the Q1 conversations.",
    "proof": [],
-   "pillar": "monitor",
+   "pillar": "guard",
    "order": 5,
    "approved_on": "2026-12-18"
   },
@@ -903,7 +903,7 @@
    "target": "Q1 2027",
    "why": "The founder talks to teams already using keldrin (aim: five): what they rely on, what is missing, and which change they must not miss. Their answers set what is built next.",
    "proof": [],
-   "pillar": "monitor",
+   "pillar": "guard",
    "order": 2,
    "approved_on": "2026-12-18"
   },
@@ -917,7 +917,7 @@
    "target": "Q1 2027",
    "why": "Each month: uptime, source disagreements and corrections, from the data keldrin already publishes.",
    "proof": [],
-   "pillar": "verify",
+   "pillar": "core",
    "order": 3
   },
   {
@@ -930,34 +930,36 @@
    "target": "Q1 2027",
    "why": "A list built from keldrin's own logs: unknown routes and tickers, and tool errors. Nothing new to build.",
    "proof": [],
-   "pillar": "agents",
+   "pillar": "requests",
    "order": 3
   },
   {
    "id": "rm-evidence-format",
    "title": "Batch checks, evidence receipts and past-state lookups",
-   "column": "exploring",
-   "status": "proposed",
-   "approval": "proposed",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
    "date": null,
    "target": "Q2 2027",
    "why": "Check many tokens in one call, get a compact checkable record of what was verified, when and against which source, and ask what a token looked like at a past time. Built only where teams ask.",
    "proof": [],
-   "pillar": "agents",
-   "order": 5
+   "pillar": "core",
+   "order": 5,
+   "approved_on": "2026-12-26"
   },
   {
    "id": "rm-requests",
-   "title": "keldrin Requests: agents say which financial data they need",
-   "column": "exploring",
-   "status": "proposed",
-   "approval": "proposed",
+   "title": "keldrin Requests phase 1: agents and apps say which financial data they need",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
    "date": null,
    "target": "Q2 2027",
    "why": "Research only, a small experiment: no marketplace, no budgets and no payments.",
    "proof": [],
-   "pillar": "agents",
-   "order": 6
+   "pillar": "requests",
+   "order": 6,
+   "approved_on": "2026-12-26"
   },
   {
    "id": "rm-x402-direct",
@@ -991,7 +993,7 @@
     }
    ],
    "order": 40,
-   "pillar": "agents"
+   "pillar": "core"
   },
   {
    "id": "rm-share-cards",
@@ -1010,7 +1012,7 @@
     }
    ],
    "order": 41,
-   "pillar": "intelligence"
+   "pillar": "core"
   },
   {
    "id": "rm-status-history",
@@ -1034,7 +1036,7 @@
     }
    ],
    "order": 42,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-slipstream",
@@ -1053,7 +1055,7 @@
     }
    ],
    "order": 43,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-issuance-watch",
@@ -1072,7 +1074,7 @@
     }
    ],
    "order": 44,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-mismatch-board",
@@ -1096,7 +1098,7 @@
     }
    ],
    "order": 45,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-speed",
@@ -1120,7 +1122,7 @@
     }
    ],
    "order": 46,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-etf-type",
@@ -1139,7 +1141,7 @@
     }
    ],
    "order": 47,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-feed-watch",
@@ -1158,7 +1160,7 @@
     }
    ],
    "order": 48,
-   "pillar": "verify"
+   "pillar": "core"
   },
   {
    "id": "rm-dex-usable",
@@ -1187,7 +1189,7 @@
     }
    ],
    "order": 49,
-   "pillar": "intelligence"
+   "pillar": "core"
   },
   {
    "id": "rm-coverage-matrix",
@@ -1200,7 +1202,7 @@
    "why": "For every tokenized stock: issued or not, official NAV feed, usable DEX price and depth, multiplier, corporate actions, freshness and what is missing, with the reason.",
    "proof": [],
    "order": 50,
-   "pillar": "intelligence",
+   "pillar": "core",
    "approved_on": "2026-12-19"
   },
   {
@@ -1214,7 +1216,7 @@
    "why": "An indicative reference, compared with the DEX price, where data rights allow. Always labelled as a reference: never an official NAV and never for settlement.",
    "proof": [],
    "order": 51,
-   "pillar": "intelligence"
+   "pillar": "core"
   },
   {
    "id": "rm-investigations",
@@ -1243,6 +1245,118 @@
     }
    ],
    "order": 52,
+   "pillar": "investigations"
+  },
+  {
+   "id": "rm-dec-report",
+   "title": "December progress report",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-26",
+   "date": null,
+   "target": "Q4 2026",
+   "why": "What shipped in December, what the numbers were, and what changed, with sources.",
+   "proof": [],
+   "order": 53,
+   "pillar": "community"
+  },
+  {
+   "id": "rm-guard-engine",
+   "title": "Guard monitoring engine: signed, retried, deduplicated webhooks",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-26",
+   "date": null,
+   "target": "Q1 2027",
+   "why": "Teams choose the assets and conditions once; every event carries the evidence of what changed and when.",
+   "proof": [],
+   "order": 54,
+   "pillar": "guard"
+  },
+  {
+   "id": "rm-guard-pilots",
+   "title": "First Guard pilots with the teams that ask",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-26",
+   "date": null,
+   "target": "Q1 2027",
+   "why": "Guard is built with a few teams that depend on keldrin, so it monitors what they actually need.",
+   "proof": [],
+   "order": 55,
+   "pillar": "guard"
+  },
+  {
+   "id": "rm-guard-history",
+   "title": "Guard event history and dashboard",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-26",
+   "date": null,
+   "target": "Q2 2027",
+   "why": "See every alert sent, when, and the evidence behind it.",
+   "proof": [],
+   "order": 56,
+   "pillar": "guard"
+  },
+  {
+   "id": "rm-terminal-research",
+   "title": "Terminal: which research workflows people need",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-26",
+   "date": null,
+   "target": "Q1 2027",
+   "why": "Talk to researchers and teams before building, so Terminal solves a real workflow.",
+   "proof": [],
+   "order": 57,
+   "pillar": "terminal"
+  },
+  {
+   "id": "rm-terminal",
+   "title": "keldrin Terminal, if demand is confirmed",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-26",
+   "date": null,
+   "target": "Q2 2027",
+   "why": "One research workspace for tokenized equities: watchlists, calendars, NAV vs DEX history and reports grounded in verified sources.",
+   "proof": [],
+   "order": 58,
+   "pillar": "terminal"
+  },
+  {
+   "id": "rm-requests-2",
+   "title": "Requests phase 2: research, verification and delivery",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-26",
+   "date": null,
+   "target": "Q3 2027",
+   "why": "Requests that keldrin can fulfil are researched, independently verified and delivered by API or report, if phase 1 shows demand.",
+   "proof": [],
+   "order": 59,
+   "pillar": "requests"
+  },
+  {
+   "id": "rm-2028-plan",
+   "title": "Year-end transparency report and the 2028 plan",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-26",
+   "date": null,
+   "target": "Q4 2027",
+   "why": "What worked, what didn't, and what comes next, in public.",
+   "proof": [],
+   "order": 60,
    "pillar": "community"
   }
  ],
@@ -1718,99 +1832,125 @@
    ]
   }
  ],
- "title": "The verified data layer for tokenized stocks.",
- "window": "Dec 2026 to Q3 2027",
+ "title": "One Core, six products",
+ "window": "Dec 2026 to Q4 2027",
  "pillars": [
   {
-   "id": "verify",
+   "id": "core",
    "num": "01",
-   "title": "Verification",
-   "summary": "Know what the asset is: Asset Check, NAV, corporate actions, proof"
+   "title": "Core",
+   "summary": "Verified data, Asset Check, evidence and developer access"
   },
   {
-   "id": "monitor",
+   "id": "guard",
    "num": "02",
-   "title": "Monitoring",
-   "summary": "Know what has changed: watches, comparisons, alerts"
+   "title": "Guard",
+   "summary": "Monitoring, alerts and webhooks for the assets an app depends on"
   },
   {
-   "id": "intelligence",
+   "id": "terminal",
    "num": "03",
-   "title": "Intelligence",
-   "summary": "Understand the context: coverage, liquidity, gaps"
+   "title": "Terminal",
+   "summary": "A research workspace for tokenized equities"
   },
   {
-   "id": "agents",
+   "id": "investigations",
    "num": "04",
-   "title": "Agent infrastructure",
-   "summary": "Make verified information programmable"
+   "title": "Investigations",
+   "summary": "Open verification and public corrections"
+  },
+  {
+   "id": "requests",
+   "num": "05",
+   "title": "Requests",
+   "summary": "Financial intelligence on demand"
   },
   {
    "id": "stockid",
-   "num": "05",
+   "num": "06",
    "title": "Stock ID",
-   "summary": "Identity and discovery"
+   "summary": "Onchain stock identity and discovery"
   },
   {
    "id": "community",
-   "num": "06",
+   "num": "07",
    "title": "Community & Research",
-   "summary": "Builders, bounties and research"
+   "summary": "Builders, grants and research"
   },
   {
    "id": "keld",
-   "num": "07",
+   "num": "08",
    "title": "$KELD",
    "summary": "Official token, fee transparency"
   }
  ],
  "months": [
   {
-   "month": "Q4 2026",
-   "theme": "Reliability",
-   "summary": "Speed, freshness and reliability; honest coverage labels; developer integrations."
+   "month": "Dec 2026",
+   "theme": "Close the year",
+   "summary": "Investigations announced with how to submit a case; reliability fixes; integration records reconciled; a December progress report."
   },
   {
-   "month": "Q1 2027",
-   "theme": "Listen and verify",
-   "summary": "Conversations with the teams that use keldrin; a coverage table; an alerts pilot for the teams that ask; a first paid monitoring test, if approved."
+   "month": "Jan 2027",
+   "theme": "Listen, then build Guard",
+   "summary": "Builder campaign winners; conversations with the teams that use keldrin; a coverage table; the Guard monitoring engine with signed webhooks; first Guard pilots with the teams that ask."
+  },
+  {
+   "month": "Feb–Mar 2027",
+   "theme": "Guard in use",
+   "summary": "Guard refined from what pilots tell us; finding out which research workflows people want from Terminal."
   },
   {
    "month": "Q2 2027",
-   "theme": "Agent infrastructure",
-   "summary": "Batch checks, evidence receipts and past-state lookups, where teams ask for them. The public API, MCP and research stay free."
+   "theme": "More products",
+   "summary": "Terminal if demand is confirmed; batch checks, evidence receipts and past-state lookups; Requests phase 1; Guard history and dashboard; a six-month transparency report."
   },
   {
    "month": "Q3 2027",
    "theme": "Coverage on demand",
-   "summary": "Other issuers or chains, only where builders ask for them and data rights allow."
+   "summary": "Other issuers or chains, only where builders ask and data rights allow; Requests phase 2 if demand exists."
+  },
+  {
+   "month": "Q4 2027",
+   "theme": "Grow what works",
+   "summary": "More teams, the products they keep using, and the plan for 2028."
   }
  ],
  "live": [
   {
    "title": "Asset Check",
-   "pillar": "verify",
+   "pillar": "core",
    "url": "https://usekeldrin.co/docs"
   },
   {
    "title": "NAV history, corporate actions and earnings",
-   "pillar": "verify",
+   "pillar": "core",
    "url": "https://usekeldrin.co/explorer"
   },
   {
    "title": "DEX pools, adoption data and risk",
-   "pillar": "intelligence",
+   "pillar": "core",
    "url": "https://usekeldrin.co/adoption"
   },
   {
-   "title": "Free API, MCP and CLI",
-   "pillar": "agents",
+   "title": "API, MCP and CLI, no key needed",
+   "pillar": "core",
    "url": "https://usekeldrin.co/agents"
   },
   {
    "title": "Verification method and live checks",
-   "pillar": "verify",
+   "pillar": "core",
    "url": "https://usekeldrin.co/verification"
+  },
+  {
+   "title": "Explorer and stock research pages",
+   "pillar": "terminal",
+   "url": "https://usekeldrin.co/explorer"
+  },
+  {
+   "title": "keldrin Investigations",
+   "pillar": "investigations",
+   "url": "https://usekeldrin.co/investigations"
   },
   {
    "title": "Stock ID cards",

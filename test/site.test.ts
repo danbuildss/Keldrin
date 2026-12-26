@@ -137,13 +137,14 @@ test("menu (2026-12-26 restructure): Products, Developers, Ecosystem, Research, 
   // 2026-12-15 site cleanup: Status joins Verification under Products
   // 2026-12-24: Ecosystem dropdown (Built with keldrin, Research, Builder campaign)
   // 2026-12-26 restructure (founder-approved): Products 6 + 2 live tools, Developers 5, Ecosystem 3, Research 3
-  assert.equal((menu.match(/\["\//g) || []).length, 19, "nineteen dropdown links");
+  // 2026-12-26 regroup: Live tools also lists Gaps, Mismatch board and Stock cards
+  assert.equal((menu.match(/\["\//g) || []).length, 22, "twenty-two dropdown links");
   const foot = js.slice(js.indexOf("const FOOT"), js.indexOf("const MENU"));
-  for (const h of ["Products", "Developers", "Transparency", "Company"]) assert.match(foot, new RegExp(`<h5>${h}</h5>`), h);
+  for (const h of ["Products", "Live tools", "Developers", "Transparency", "Company"]) assert.match(foot, new RegExp(`<h5>${h}</h5>`), h);
   for (const href of ["/verification", "/status", "/mismatches", "/analytics", "/roadmap", "/contact", "/token", "/legal", "/built-with", "/research"]) assert.ok(foot.includes(`href="${href}"`), `footer ${href}`);
-  // balanced footer: four columns of six links each
+  // footer: Products 6, Live tools 5, Developers 5, Transparency 4, Company 6
   const cols = [...foot.matchAll(/<h5>[^<]+<\/h5>((?:<a [^>]*>[^<]*<\/a>)+)/g)].map((m) => (m[1].match(/<a /g) || []).length);
-  assert.deepEqual(cols, [6, 6, 6, 6]);
+  assert.deepEqual(cols, [6, 5, 5, 4, 6]);
 });
 
 test("Built with keldrin: one card per confirmed integration, logos only from the recorded sources, case study numbers dated", async () => {
