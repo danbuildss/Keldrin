@@ -167,3 +167,5 @@ Phase 2 (2026-11-27): DONE — gate passed (BACKEND_PROOF.md). P2-01 SEC calenda
 | T148 | P1 | Site restructure for the approved 2027 product structure: products.json catalog, six-product menu with stages, /core, /guard, /terminal, /requests, /ecosystem, footer regroup, contact ?product= prefill | LIVE (#184) 2026-12-26
 | T149 | P1 | Roadmap grouped by product with Dec–Q4 2027 timeline (no revenue/price targets), Live tools footer column, PRODUCTS.md | LIVE (#185) 2026-12-26
 | T150 | P1 | Guard: interview ≥5 integration teams, pick 2–3 design partners, final monitoring spec (1–17 Jan, per approved plan); pilot pricing needs separate founder approval | PLANNED
+| T151 | P1 | Agent distribution (Q1): machine-readable service catalog with prices, A2A agent card for existing endpoints, listings refresh, one agent-to-agent demo (founder approves any post) | PLANNED
+| T152 | P2 | Q2 test: paid multi-stock due diligence report for agents (Requests phase 1 + evidence receipts), 3–5 external agents; measure completed tasks, repeat use, cost per task | PLANNED

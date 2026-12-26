@@ -1358,6 +1358,34 @@
    "proof": [],
    "order": 60,
    "pillar": "community"
+  },
+  {
+   "id": "rm-agent-catalog",
+   "title": "Machine-readable service catalog and A2A agent card",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-26",
+   "date": null,
+   "target": "Q1 2027",
+   "why": "Agents can discover what keldrin does, how to call it and what each paid call costs, without a person reading the docs.",
+   "proof": [],
+   "order": 61,
+   "pillar": "core"
+  },
+  {
+   "id": "rm-agent-task",
+   "title": "First paid completed task for agents: multi-stock due diligence report",
+   "column": "next",
+   "status": "planned",
+   "approval": "approved",
+   "approved_on": "2026-12-26",
+   "date": null,
+   "target": "Q2 2027",
+   "why": "An agent asks for one finished report across several tokenized stocks, with findings, sources and unknowns, and pays per completed task in USDC. Tested with a few external agents before anything bigger.",
+   "proof": [],
+   "order": 62,
+   "pillar": "requests"
   }
  ],
  "changelog": [
@@ -1893,7 +1921,7 @@
   {
    "month": "Jan 2027",
    "theme": "Listen, then build Guard",
-   "summary": "Builder campaign winners; conversations with the teams that use keldrin; a coverage table; the Guard monitoring engine with signed webhooks; first Guard pilots with the teams that ask."
+   "summary": "Builder campaign winners; conversations with the teams that use keldrin; a coverage table; the Guard monitoring engine with signed webhooks; first Guard pilots with the teams that ask; a machine-readable service catalog and agent card so agents can find keldrin."
   },
   {
    "month": "Feb–Mar 2027",
@@ -1903,7 +1931,7 @@
   {
    "month": "Q2 2027",
    "theme": "More products",
-   "summary": "Terminal if demand is confirmed; batch checks, evidence receipts and past-state lookups; Requests phase 1; Guard history and dashboard; a six-month transparency report."
+   "summary": "Terminal if demand is confirmed; batch checks, evidence receipts and past-state lookups; Requests phase 1, starting with a paid multi-stock due diligence report for agents; Guard history and dashboard; a six-month transparency report."
   },
   {
    "month": "Q3 2027",
