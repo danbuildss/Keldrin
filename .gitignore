@@ -14,3 +14,4 @@ __pycache__/
 data/
 status-results.json
 weekly-results.json
+output/weekly/
