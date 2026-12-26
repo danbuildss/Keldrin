@@ -24,6 +24,8 @@
 <!-- keldrin $KELD: official addresses. Paste verified values only. Leave "" until the value is verified.
      VENUES: more places $KELD trades, added only after checking onchain that they use this exact contract, e.g.
      [{"name": "FOMO", "url": "https://..."}]. A venue whose link does not contain CONTRACT_ADDRESS is not shown.
+     POOL_URL: the official ETH/$KELD Uniswap v4 pool on DEX Screener; pool id checked 26 Dec 2026 in the launch transaction
+     (PoolManager Initialize: currency0 ETH, currency1 CONTRACT_ADDRESS).
      An empty or malformed value renders "Coming at launch" and no link. Nothing else on this page holds an address. -->
 <script type="application/json" id="keld">
 {
@@ -31,7 +33,7 @@
   "PROJECT_WALLET": "",
   "LAUNCH_DATE": "8 Dec 2026",
   "LAUNCH_TX": "0x6dfe0e4869ac24b778359eec829576125a1882ab9eb3c027d2169f16d1220a43",
-  "POOL_URL": "",
+  "POOL_URL": "https://dexscreener.com/base/0x4698741c069992ea96a34df45c73ad6b9e46741cb3b8d72bbb88575837baac97",
   "VENUES": []
 }
 </script>
@@ -222,7 +224,7 @@ const fill = (key, nodes) => document.querySelectorAll(`[data-acts="${key}"]`).f
 fill("ca", () => ca ? [copyBtn(ca, "Copy"), link(`https://basescan.org/token/${ca}`, "BaseScan ↗")] : []);
 fill("ca-big", () => ca ? [copyBtn(ca, "Copy address")] : []);
 const venues = (Array.isArray(K.VENUES) ? K.VENUES : []).filter((v) => v && typeof v.name === "string" && v.name.trim() && typeof v.url === "string" && /^https:\/\//.test(v.url) && ca && v.url.toLowerCase().includes(ca.toLowerCase()));
-fill("venues", () => ca ? [link(`https://www.clanker.world/clanker/${ca}`, "Clanker ↗"), ...venues.map((v) => link(v.url, v.name.trim().slice(0, 40) + " ↗")), ...(pool ? [link(pool, "Pool ↗")] : []), link(`https://dexscreener.com/base/${ca}`, "DexScreener ↗"), link(`https://basescan.org/token/${ca}`, "BaseScan ↗")] : []);
+fill("venues", () => ca ? [link(`https://www.clanker.world/clanker/${ca}`, "Clanker ↗"), ...venues.map((v) => link(v.url, v.name.trim().slice(0, 40) + " ↗")), ...(pool ? [link(pool, "Official pool on DEX Screener ↗")] : [link(`https://dexscreener.com/base/${ca}`, "DexScreener ↗")]), link(`https://basescan.org/token/${ca}`, "BaseScan ↗")] : []);
 document.getElementById("trades").hidden = !ca;
 fill("wallet", () => wallet ? [copyBtn(wallet, "Copy"), link(`https://basescan.org/address/${wallet}`, "BaseScan ↗")] : []);
 </script>
