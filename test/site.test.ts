@@ -238,6 +238,9 @@ test("starter kits: pages, honest card states, no 'free', 'safe' only as a discl
     unknown: () => new Response(JSON.stringify(check("insufficient_information")), { status: 200 }),
     untracked: () => new Response(JSON.stringify({ error: { code: "UNKNOWN_ASSET" } }), { status: 404 }),
     down: () => new Response("oops", { status: 503 }),
+    badticker: () => new Response(JSON.stringify({ error: { code: "BAD_ADDRESS" } }), { status: 400 }),
+    hostile: () => new Response(JSON.stringify({ data: { ...check("verification_failed").data, symbol: "<img src=x onerror=alert(1)>",
+      checks: [{ id: "nav_dex_gap", result: "fail", detail: '"><script>x</script>' }] } }), { status: 200 }),
   };
   const realFetch = globalThis.fetch;
   const { renderKeldrinCard } = await import("../public/kits/keldrin-card.js");
@@ -252,6 +255,9 @@ test("starter kits: pages, honest card states, no 'free', 'safe' only as a discl
     assert.match(out.pass, /All checks passed/); assert.match(out.pass, /checked by keldrin/);
     assert.match(out.review, /Needs review/); assert.match(out.fail, /Check failed/); assert.match(out.unknown, /Not enough information/);
     assert.match(out.untracked, /not a tokenized stock keldrin tracks/);
+    assert.match(out.badticker, /not a tokenized stock keldrin tracks/);
+    assert.doesNotMatch(out.hostile, /<img|<script/, "API strings are escaped");
+    assert.match(out.hostile, /DEX vs official price/, "a failing check outside the default rows is still shown");
     assert.match(out.down, /unavailable/); assert.doesNotMatch(out.down, /passed/i, "never a pass when keldrin is down");
     for (const v of Object.values(out)) assert.doesNotMatch(v, /\bsafe\b/i);
   } finally { globalThis.fetch = realFetch; }

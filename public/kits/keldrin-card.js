@@ -21,7 +21,7 @@ const LABEL = {
   corporate_action: "Dividends and splits", multiplier: "Multiplier",
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const ago = (t) => { const s = Math.max(0, (Date.now() - Date.parse(t)) / 1000); return s < 90 ? "just now" : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
+const ago = (t) => { if (!Number.isFinite(Date.parse(t))) return "time unknown"; const s = Math.max(0, (Date.now() - Date.parse(t)) / 1000); return s < 90 ? "just now" : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
 
 const CSS = `.kc{font:14px/1.45 Inter,system-ui,sans-serif;color:#0A0A0A;border:1px solid #0A0A0A;background:#fff;max-width:420px}
 .kc-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #E3E6EC}
@@ -61,8 +61,9 @@ export async function renderKeldrinCard(el, token, opts = {}) {
   if (!d || !d.status) { el.innerHTML = `<div class="kc"><div class="kc-err">keldrin check unavailable right now. Not checked: treat as unverified.</div></div>`; return null; }
   const [label, cls] = STATUS[d.status] ?? ["Not enough information", "unknown"];
   const keys = opts.checks ?? ["identity", "nav_freshness", "market_session", "liquidity", "corporate_action"];
-  const rows = (d.checks ?? []).filter((c) => keys.includes(c.id)).map((c) =>
-    `<li><span>${esc(LABEL[c.id] ?? c.id)}</span><span class="r-${esc(c.result)}" title="${esc(c.detail)}">${esc(c.result === "pass" ? "pass" : c.result === "info" ? short(c.detail) : c.result)}</span></li>`).join("");
+  // always show any check that is not a pass or information, so a red or grey badge is never unexplained
+  const rows = (d.checks ?? []).filter((c) => keys.includes(c.id) || (c.result !== "pass" && c.result !== "info")).map((c) =>
+    `<li><span>${esc(LABEL[c.id] ?? c.id)}</span><span class="r-${esc(c.result)}" title="${esc(c.detail)}">${esc(c.result === "pass" ? "pass" : c.result === "info" ? info(c) : c.result)}</span></li>`).join("");
   const n = d.counts ?? {};
   el.innerHTML = `<div class="kc" data-status="${esc(d.status)}">
   <div class="kc-h"><div><div class="kc-sym">${esc(d.symbol ?? token)}</div><div class="kc-by">checked by keldrin</div></div><span class="kc-s ${cls}">${esc(label)}</span></div>
@@ -70,5 +71,11 @@ export async function renderKeldrinCard(el, token, opts = {}) {
   <div class="kc-f"><span>${Number(n.pass) || 0} passed · ${Number(n.review) || 0} to review · ${Number(n.fail) || 0} failed · ${Number(n.unknown) || 0} unknown · ${esc(ago(d.checked_at))}</span><a href="${API}/explorer?token=${encodeURIComponent(d.token)}" target="_blank" rel="noopener">Full check ↗</a></div>
 </div>`;
   return d;
+}
+function info(c) {
+  const e = c.evidence ?? {};
+  if (c.id === "liquidity" && Number.isFinite(Number(e.depth_2pct_usd))) return `~$${Math.round(Number(e.depth_2pct_usd)).toLocaleString("en-US")} depth (2% move)`;
+  if (c.id === "multiplier" && e.shares_per_token != null) return `${e.shares_per_token} share per token`;
+  return short(c.detail);
 }
 function short(s) { s = String(s ?? ""); return s.length > 34 ? s.slice(0, 32) + "…" : s; }

@@ -27,7 +27,7 @@
   <div class="pp-kick"><a href="/kits" style="color:inherit">keldrin Starter Kits</a> · for AI agents</div>
   <h1>Agent Kit</h1>
   <p class="pp-line">Give your agent one rule: check a tokenized stock with keldrin before it acts.</p>
-  <p class="pp-for"><b>Built from</b> how agents already run keldrin's Asset Check before an order or a buy, and keep the result with their decision.</p>
+  <p class="pp-for"><b>Built from</b> how an agent already runs keldrin's Asset Check before each tokenized-stock buy.</p>
   <div class="pp-btns"><a class="b p" href="#steps">Set it up</a><a class="b" href="#example">See an example</a><a class="b" href="https://github.com/danbuildss/keldrin-skills/tree/main/kits/agent" target="_blank" rel="noopener">README on GitHub</a></div>
 </div></header>
 <section class="pp-sec" id="steps"><div class="wrap"><h2>Three steps</h2>
@@ -54,7 +54,7 @@ Never describe keldrin's result as "safe" or as advice: it reports facts.</pre><
   </ol>
 </div></section>
 <section class="pp-sec" id="example"><div class="wrap pp-grid">
-  <div><h2>What your agent sees</h2><p class="pp-note">Live from keldrin right now, for NVDAc.</p><div id="ex"><div class="agent-say">Checking with keldrin…</div></div></div>
+  <div><h2>What your agent sees</h2><p class="pp-note">Live from keldrin right now, for NVDAc.</p><div id="ex" aria-live="polite"><div class="agent-say">Checking with keldrin…</div></div></div>
   <div><h2>Without MCP</h2><p class="pp-note">The same check over HTTPS, and a tool definition for function-calling agents.</p><pre class="code">// Without MCP: the same check over plain HTTPS (no key)
 async function keldrinCheck(token) {
   const r = await fetch(
@@ -91,7 +91,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const S = { all_checks_passed: "All checks passed", review_required: "Needs review", insufficient_information: "Not enough information", verification_failed: "Check failed" };
 const d = await fetchKeldrinCheck("NVDAc", { client: "kit-agent-demo" });
 const ex = document.getElementById("ex");
-if (!d || !d.status) ex.innerHTML = `<div class="agent-say"><b>Agent</b>keldrin didn't answer, so I won't act on NVDAc until it can be checked.</div>`;
+if (d?.not_tracked) ex.innerHTML = `<div class="agent-say"><b>Agent</b>keldrin says NVDAc is not a tracked tokenized stock, so I won't act on it.</div>`;
+else if (!d || !d.status) ex.innerHTML = `<div class="agent-say"><b>Agent</b>keldrin didn't answer, so I won't act on NVDAc until it can be checked.</div>`;
 else {
   const open = (d.checks || []).filter((c) => c.result === "review" || c.result === "fail" || c.result === "unknown");
   const n = d.counts || {};

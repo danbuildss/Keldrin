@@ -1,7 +1,7 @@
 /* keldrin Starter Kits (2026-12-26). Builds on product.css. */
 .kit-cards{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--ink);margin-top:22px;background:#fff}
-.kit-cards a,.kit-cards div{padding:24px;border-right:1px solid var(--line);text-decoration:none;color:var(--ink);display:flex;flex-direction:column;gap:8px}.kit-cards>*:last-child{border-right:0}
-.kit-cards a:hover{background:var(--soft)}.kit-cards b{font-size:20px;letter-spacing:-.02em}.kit-cards span{font-size:14px;color:#444;line-height:1.5;flex:1}.kit-cards i{font-style:normal;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--blue)}
+.kit-cards>a,.kit-cards>div{padding:24px;border-right:1px solid var(--line);text-decoration:none;color:var(--ink);display:flex;flex-direction:column;gap:8px}.kit-cards>*:last-child{border-right:0}
+.kit-cards>a:hover{background:var(--soft)}.kit-cards b{font-size:20px;letter-spacing:-.02em}.kit-cards span{font-size:14px;color:#444;line-height:1.5;flex:1}.kit-cards i{font-style:normal;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--blue)}
 .kit-cards .soon{color:var(--mute)}.kit-cards .soon b{color:#555}
 .moments{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--ink);margin-top:18px;background:#fff}
 .moments div{padding:22px;border-right:1px solid var(--line)}.moments div:last-child{border-right:0}
