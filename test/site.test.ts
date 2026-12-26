@@ -126,9 +126,9 @@ test("token page: addresses only in the constants block, empty or malformed show
   assert.doesNotMatch(visible, /only holders/i);
 });
 
-test("menu (2026-12-24 rebalance): Products, Developers, Ecosystem, Pricing, with Stock ID and Start building on the right; every page link still reachable", () => {
+test("menu (2026-12-26 restructure): Products, Developers, Ecosystem, Research, Roadmap, with Stock ID and Start building on the right; every page link still reachable", () => {
   const js = readFileSync(new URL("../public/site.js", import.meta.url), "utf8");
-  for (const href of ["/stockid", "/explorer", "/adoption", "/status", "/contact", "/docs", "/playground", "/agents", "/research", "/built-with", "/build", "/#doors", "/docs#start60"]) assert.ok(js.includes(`"${href}"`) || js.includes(`href="${href}"`), href);
+  for (const href of ["/stockid", "/explorer", "/adoption", "/status", "/contact", "/docs", "/playground", "/agents", "/research", "/built-with", "/build", "/roadmap", "/ecosystem", "/core", "/guard", "/terminal", "/requests", "/investigations", "/docs#start60"]) assert.ok(js.includes(`"${href}"`) || js.includes(`href="${href}"`), href);
   assert.match(js, /aria-expanded/);
   assert.match(js, /key === "Escape"/);
   assert.match(readFileSync(new URL("../public/index.html", import.meta.url), "utf8"), /<nav id="nav"><\/nav>/, "home uses the shared menu");
@@ -136,13 +136,14 @@ test("menu (2026-12-24 rebalance): Products, Developers, Ecosystem, Pricing, wit
   const menu = js.slice(js.indexOf("const MENU"), js.indexOf("const NAV_CSS"));
   // 2026-12-15 site cleanup: Status joins Verification under Products
   // 2026-12-24: Ecosystem dropdown (Built with keldrin, Research, Builder campaign)
-  assert.equal((menu.match(/\["\//g) || []).length, 12, "twelve dropdown links (Products five, Developers four, Ecosystem three)");
+  // 2026-12-26 restructure (founder-approved): Products 6 + 2 live tools, Developers 5, Ecosystem 3, Research 3
+  assert.equal((menu.match(/\["\//g) || []).length, 19, "nineteen dropdown links");
   const foot = js.slice(js.indexOf("const FOOT"), js.indexOf("const MENU"));
-  for (const h of ["Product", "Developers", "Trust", "Company"]) assert.match(foot, new RegExp(`<h5>${h}</h5>`), h);
+  for (const h of ["Products", "Developers", "Transparency", "Company"]) assert.match(foot, new RegExp(`<h5>${h}</h5>`), h);
   for (const href of ["/verification", "/status", "/mismatches", "/analytics", "/roadmap", "/contact", "/token", "/legal", "/built-with", "/research"]) assert.ok(foot.includes(`href="${href}"`), `footer ${href}`);
-  // balanced footer: four columns of five links each
+  // balanced footer: four columns of six links each
   const cols = [...foot.matchAll(/<h5>[^<]+<\/h5>((?:<a [^>]*>[^<]*<\/a>)+)/g)].map((m) => (m[1].match(/<a /g) || []).length);
-  assert.deepEqual(cols, [5, 5, 5, 5]);
+  assert.deepEqual(cols, [6, 6, 6, 6]);
 });
 
 test("Built with keldrin: one card per confirmed integration, logos only from the recorded sources, case study numbers dated", async () => {
@@ -173,5 +174,37 @@ test("products page: five families, ticker examples, every listed endpoint and M
   // no hard-coded counts: the stats are filled from /health and tools/list
   assert.match(html, /getJson\("\/health"\)/);
   assert.doesNotMatch(html, /never gated|100% free/i);
-  assert.match(readFileSync(new URL("../public/sitemap.xml", import.meta.url), "utf8"), /usekeldrin\.co\/products</);
+  assert.match(readFileSync(new URL("../public/sitemap.xml", import.meta.url), "utf8"), /usekeldrin\.co\/core</);
+});
+
+test("product catalog: menu, footer and product pages agree with products.json; stages honest; no 'free'", () => {
+  const cat = JSON.parse(readFileSync(new URL("../public/products.json", import.meta.url), "utf8"));
+  const js = readFileSync(new URL("../public/site.js", import.meta.url), "utf8");
+  const menu = js.slice(js.indexOf("const MENU"), js.indexOf("const NAV_CSS"));
+  const foot = js.slice(js.indexOf("const FOOT"), js.indexOf("const MENU"));
+  assert.deepEqual(cat.products.map((p) => p.id), ["core", "terminal", "guard", "investigations", "requests", "stockid"], "the six approved products, in order");
+  for (const p of cat.products) {
+    assert.ok(["live", "planned"].includes(p.stage), `${p.id} stage`);
+    assert.ok(menu.includes(`["${p.url}", "${p.short}", "${p.line.replace(/ for the assets your app depends on| for tokenized equities/, "")}`) || menu.includes(`["${p.url}", "${p.short}",`), `${p.id} in the menu`);
+    const m = menu.match(new RegExp(`\\["${p.url}", "${p.short}", "[^"]*", "(live|planned)"\\]`));
+    assert.ok(m, `${p.id} menu entry has a stage`); assert.equal(m[1], p.stage, `${p.id}: menu stage matches the catalog`);
+    assert.ok(foot.includes(`href="${p.url}"`), `${p.id} in the footer`);
+    for (const i of p.inside) assert.ok(["live", "planned", "data-live"].includes(i.s), `${p.id}: ${i.t}`);
+    if (p.stage === "planned") assert.ok(!p.inside.some((i) => i.s === "live" && /webhook|monitoring|watchlist/i.test(i.t)), `${p.id}: nothing planned is marked live`);
+  }
+  for (const id of ["guard", "terminal", "requests"]) {
+    const html = readFileSync(new URL(`../public/${id}.html`, import.meta.url), "utf8");
+    assert.match(html, new RegExp(`data-id="${id}"`)); assert.match(html, /<nav id="nav"><\/nav>/); assert.match(html, /\(planned\)/i, `${id} title says planned`);
+  }
+  const vercel = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  assert.deepEqual(vercel.rewrites[0], { source: "/core", destination: "/products" }, "/core serves the Core page; /products keeps working");
+  for (const f of ["products.json", "product.js", "guard.html", "terminal.html", "requests.html", "ecosystem.html"]) {
+    const t = readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8").replace(/<[^>]+>/g, " ");
+    assert.doesNotMatch(t, /\bfree\b/i, `${f} must not say "free"`);
+    assert.doesNotMatch(t, /\$KELD|guarantee(?!s? against losses)/i, `${f}: no token or guarantee language`);
+    assert.doesNotMatch(t.replace(/never a trading signal or a \\?"safe to trade\\?" verdict/g, ""), /safe to trade/i, `${f}: "safe to trade" only in the disclaimer`);
+  }
+  assert.doesNotMatch(foot, /Free API/, "footer tagline no longer says free");
+  const sm = readFileSync(new URL("../public/sitemap.xml", import.meta.url), "utf8");
+  for (const u of ["core", "guard", "terminal", "requests", "ecosystem"]) assert.match(sm, new RegExp(`usekeldrin\\.co/${u}<`));
 });

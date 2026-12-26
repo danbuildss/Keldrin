@@ -1,0 +1,258 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-26",
+  "source": "Founder-approved product structure, 2026-12-26 (DECISIONS.md). Stages: live = in production; planned = approved, not built yet. Nothing planned is presented as live. Prices appear only after a separate founder approval.",
+  "tagline": "Intelligence for programmable equities",
+  "products": [
+    {
+      "id": "core",
+      "name": "keldrin Core",
+      "short": "Core",
+      "stage": "live",
+      "url": "/core",
+      "line": "Verified financial data infrastructure",
+      "for": "Every app, agent and product built on keldrin",
+      "problem": "Apps and agents acting on tokenized stocks need to know the asset is real and the data is fresh, with proof.",
+      "inside": [
+        {
+          "t": "Asset Check: every documented check on one token in one call",
+          "s": "live"
+        },
+        {
+          "t": "Asset identity and issuance verification",
+          "s": "live"
+        },
+        {
+          "t": "Chainlink NAV history with round ids, market-aware freshness",
+          "s": "live"
+        },
+        {
+          "t": "DEX prices from independently verified pools",
+          "s": "live"
+        },
+        {
+          "t": "Corporate actions: dividends, splits, multipliers, SEC links",
+          "s": "live"
+        },
+        {
+          "t": "Earnings releases, risk metrics, stock-paired launch data",
+          "s": "live"
+        },
+        {
+          "t": "Evidence and source verification on every record",
+          "s": "live"
+        }
+      ],
+      "boundaries": [
+        "Facts with sources, never a trading signal or a \"safe to trade\" verdict.",
+        "Existing API, MCP and CLI access stays as it is, with no payment needed. Snapshot and Report: 3 a day, then x402."
+      ],
+      "cta": {
+        "label": "Start building",
+        "href": "/docs#start60"
+      },
+      "tools": [
+        [
+          "Explorer",
+          "/explorer"
+        ],
+        [
+          "Adoption",
+          "/adoption"
+        ],
+        [
+          "Verification",
+          "/verification"
+        ],
+        [
+          "Status",
+          "/status"
+        ],
+        [
+          "Docs",
+          "/docs"
+        ]
+      ]
+    },
+    {
+      "id": "terminal",
+      "name": "keldrin Terminal",
+      "short": "Terminal",
+      "stage": "planned",
+      "url": "/terminal",
+      "line": "Intelligence workspace for tokenized equities",
+      "for": "Researchers, analysts, RWA teams, treasury managers and research agents",
+      "problem": "Understanding the tokenized-stock market means connecting onchain markets, company events and evidence that usually live in separate places.",
+      "inside": [
+        {
+          "t": "Market overview and stock research pages",
+          "s": "live"
+        },
+        {
+          "t": "Stock-paired launch adoption across launchpads",
+          "s": "live"
+        },
+        {
+          "t": "Research editions from keldrin's own data",
+          "s": "live"
+        },
+        {
+          "t": "Saved watchlists, history and exports",
+          "s": "planned"
+        },
+        {
+          "t": "Corporate-action and earnings calendar",
+          "s": "planned"
+        },
+        {
+          "t": "NAV vs DEX comparisons with history",
+          "s": "planned"
+        },
+        {
+          "t": "Research reports grounded in verified sources",
+          "s": "planned"
+        }
+      ],
+      "boundaries": [
+        "Facts with sources, never trading signals, picks or advice.",
+        "No naming or tracking of individual holders."
+      ],
+      "cta": {
+        "label": "Get notified",
+        "href": "/contact?product=terminal"
+      },
+      "tools": [
+        [
+          "Explorer",
+          "/explorer"
+        ],
+        [
+          "Adoption",
+          "/adoption"
+        ],
+        [
+          "Research",
+          "/research"
+        ]
+      ]
+    },
+    {
+      "id": "guard",
+      "name": "keldrin Guard",
+      "short": "Guard",
+      "stage": "planned",
+      "url": "/guard",
+      "line": "Continuous monitoring for the assets your app depends on",
+      "for": "Agents and applications that hold, trade, launch or display tokenized stocks",
+      "problem": "When something changes about a stock your app depends on (a dividend, a stale price, thin liquidity, a supply change), you need to know right away, with evidence of what changed and when.",
+      "inside": [
+        {
+          "t": "Portfolio asset monitoring: you choose the assets and conditions once",
+          "s": "planned"
+        },
+        {
+          "t": "Corporate-action alerts: upcoming, applied, late",
+          "s": "data-live"
+        },
+        {
+          "t": "Stale NAV and reference-price detection",
+          "s": "data-live"
+        },
+        {
+          "t": "NAV vs DEX price gaps and current liquidity depth",
+          "s": "data-live"
+        },
+        {
+          "t": "Issuance, identity and source-health changes",
+          "s": "data-live"
+        },
+        {
+          "t": "Signed, retried, deduplicated webhooks; email and Telegram",
+          "s": "planned"
+        },
+        {
+          "t": "Alert history, incident reports with evidence, dashboard",
+          "s": "planned"
+        }
+      ],
+      "boundaries": [
+        "Monitors assets you list. It does not track personal wallets.",
+        "Reports facts. It does not manage money, execute trades or guarantee against losses."
+      ],
+      "cta": {
+        "label": "Register interest",
+        "href": "/contact?product=guard"
+      },
+      "tools": []
+    },
+    {
+      "id": "investigations",
+      "name": "keldrin Investigations",
+      "short": "Investigations",
+      "stage": "live",
+      "url": "/investigations",
+      "line": "Open verification and evidence",
+      "for": "Anyone who sees something wrong in the record",
+      "problem": "Financial data can conflict or go wrong. Verification should be open, with evidence and a public record of corrections.",
+      "inside": [],
+      "boundaries": [
+        "Public investigations and corrections never require payment."
+      ],
+      "cta": {
+        "label": "Open an investigation",
+        "href": "/investigations"
+      },
+      "tools": []
+    },
+    {
+      "id": "requests",
+      "name": "keldrin Requests",
+      "short": "Requests",
+      "stage": "planned",
+      "url": "/requests",
+      "line": "Financial intelligence on demand",
+      "for": "Agents and applications that need information keldrin doesn't serve yet",
+      "problem": "When an agent can't find the financial information it needs, it guesses or gives up. Requests turns that missing information into a request that can be fulfilled and verified.",
+      "inside": [
+        {
+          "t": "Phase 1: submit a request, see similar requests, track it",
+          "s": "planned"
+        },
+        {
+          "t": "Phase 2: research, independent verification, delivery by API or report",
+          "s": "planned"
+        },
+        {
+          "t": "Phase 3: externally funded requests and independent providers",
+          "s": "planned"
+        }
+      ],
+      "boundaries": [
+        "Built on the reverse x402 idea: demand first, then fulfilment, payment only after verified delivery.",
+        "Phase 3 only after demand is proven and payment, legal and security reviews are done."
+      ],
+      "cta": {
+        "label": "Tell us what you need",
+        "href": "/contact?product=requests"
+      },
+      "tools": []
+    },
+    {
+      "id": "stockid",
+      "name": "Stock ID",
+      "short": "Stock ID",
+      "stage": "live",
+      "url": "/stockid",
+      "line": "Your onchain stock identity",
+      "for": "Anyone who holds tokenized stocks on Base",
+      "problem": "",
+      "inside": [],
+      "boundaries": [],
+      "cta": {
+        "label": "Reveal your Stock ID",
+        "href": "/stockid"
+      },
+      "tools": []
+    }
+  ]
+}

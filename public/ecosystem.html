@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The keldrin ecosystem · products, builders and research</title>
+<meta name="description" content="The keldrin ecosystem: one verified Core for tokenized stocks, six products, the teams building with keldrin, research and transparency.">
+<meta property="og:title" content="The keldrin ecosystem">
+<meta property="og:description" content="The keldrin ecosystem: one verified Core for tokenized stocks, six products, the teams building with keldrin, research and transparency.">
+<link rel="canonical" href="https://usekeldrin.co/ecosystem">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/ecosystem">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<nav id="nav"></nav>
+<link rel="stylesheet" href="/product.css">
+<main>
+<header class="pp-hero"><div class="wrap">
+  <div class="pp-kick">The keldrin ecosystem</div>
+  <h1>One verified Core.<br>Everything built on it.</h1>
+  <p class="pp-line">Verified data for tokenized stocks, the products keldrin builds on it, and the teams who build with it.</p>
+</div></header>
+
+<section class="pp-sec"><div class="wrap">
+  <h2>How it fits together</h2>
+  <p class="pp-note">Every stage is shown as it is today. Planned products are not available yet.</p>
+  <div class="eco-map" id="map"><div class="eco-core"><div><b>keldrin Core</b> <span>· loading…</span></div></div></div>
+</div></section>
+
+<section class="pp-sec" id="built-with"><div class="wrap">
+  <h2>Built with keldrin</h2>
+  <p class="pp-note">Teams using keldrin in production. Each one confirmed it in writing. <a href="/built-with">Case studies and details →</a></p>
+  <div class="eco-teams" id="teams"></div>
+</div></section>
+
+<section class="pp-sec"><div class="wrap">
+  <h2>Research, builders and transparency</h2>
+  <div class="eco-cards">
+    <a href="/research"><b>keldrin Research</b><span>Research editions from keldrin's own data and Research Paper 01.</span></a>
+    <a href="/build"><b>keldrin Builders</b><span>Builder campaigns, integration guides and community contributions. Grants and verification bounties are planned.</span></a>
+    <a href="/analytics"><b>Transparency</b><span>Public analytics, verification method, status checks every 6 hours and the mismatch board.</span></a>
+  </div>
+</div></section>
+
+<div class="wrap"><div class="eco-cta"><div><h3>Build with keldrin</h3><p>Use the API, MCP or CLI with no key needed. Tell us what you build and we'll help you integrate. Teams are listed here only after they confirm in writing.</p></div><div class="pp-btns" style="margin:0"><a class="b p" href="/docs#start60">Start building</a><a class="b" href="/contact">Talk to us</a></div></div></div>
+
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { nav } from "/site.js";
+import { catalog, chip } from "/product.js";
+nav("Ecosystem");
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const LOGO = { metraxia: "metraxia.png", agentstaq: "agentstaq.png", zeus: "zeus.png", "agent launchpad": "agentlaunchpad.png", chipworks: "chipworks.png", r0: "r0.png", sotano: "sotano.png" };
+const USE = { NAVigator: "Asset Check, events and overview", Sotano: "Stock facts on its coin pages", Metraxia: "Asset Check before every buy, in signed receipts", agentSTAQ: "keldrin inside its /dozen product", ZEUS: "Asset Check before it prepares an order", "Agent Launchpad": "Asset Check in launch previews, stock cards, popular pairs", ChipWorks: "Market session, price age, deepest pool, dividends", r0: "keldrin's record inside its private AI chat" };
+try {
+  const c = await catalog(), core = c.products.find((p) => p.id === "core"), rest = c.products.filter((p) => p.id !== "core");
+  document.getElementById("map").innerHTML = `
+  <div class="eco-core"><div><b>${esc(core.name)}</b> <span>· ${esc(core.line)}: Asset Check, NAV, corporate actions, DEX, evidence</span></div>${chip(core.stage)}</div>
+  <div class="eco-prods">${rest.map((p) => `<a href="${esc(p.url)}"><b>${esc(p.name)}</b><span>${esc(p.line)}</span>${chip(p.stage)}</a>`).join("")}</div>
+  <div class="eco-row"><h4>Developers</h4><div><a href="/docs">REST API</a><a href="/agents">MCP</a><a href="/docs#cli">CLI</a><a href="/skill.md">Bankr skill</a><a href="/docs#x402">x402</a><a href="/playground">Playground</a></div></div>
+  <div class="eco-row"><h4>Built with</h4><div id="bwrow">Agents · launchpads · trading apps · financial protocols</div></div>
+  <div class="eco-row"><h4>Community</h4><div><a href="/research">Research</a><a href="/build">Builder campaign</a><a href="/investigations">Investigations</a><a href="https://t.me/usekeldrin" target="_blank" rel="noopener">Telegram</a></div></div>`;
+} catch { document.getElementById("map").innerHTML = `<div class="eco-core"><b>keldrin Core</b></div>`; }
+try {
+  const s = (await (await fetch("/v1/stats")).json()).data.confirmed_external_integrations;
+  document.getElementById("teams").innerHTML = s.map((t) => { const f = LOGO[t.name.toLowerCase()];
+    return `<div class="eco-team">${f ? `<img src="/logos/${f}" alt="">` : `<i>${esc(t.name.slice(0, 1))}</i>`}<div><b>${esc(t.name)}</b><span>${esc(USE[t.name] ?? "Uses keldrin's verified record")}</span><small>since ${esc(t.since)}</small></div></div>`; }).join("");
+  document.getElementById("bwrow").textContent = `${s.length} teams in production: agents, launchpads, trading apps and financial tools`;
+} catch { document.getElementById("teams").innerHTML = `<p class="pp-note" style="padding:18px">The team list could not load. See <a href="/built-with">Built with keldrin</a>.</p>`; }
+</script>
+</body>
+</html>

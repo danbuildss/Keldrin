@@ -3,7 +3,7 @@
   <url><loc>https://usekeldrin.co/</loc></url>
   <url><loc>https://usekeldrin.co/explorer</loc></url>
   <url><loc>https://usekeldrin.co/adoption</loc></url>
-  <url><loc>https://usekeldrin.co/products</loc></url>
+  
   <url><loc>https://usekeldrin.co/agents</loc></url>
   <url><loc>https://usekeldrin.co/docs</loc></url>
   <url><loc>https://usekeldrin.co/playground</loc></url>
@@ -23,4 +23,4 @@
   <url><loc>https://usekeldrin.co/built-with/chipworks</loc></url>
   <url><loc>https://usekeldrin.co/paper</loc></url>
   <url><loc>https://usekeldrin.co/research/2026-11-29</loc></url>
-</urlset>
+<url><loc>https://usekeldrin.co/core</loc></url><url><loc>https://usekeldrin.co/guard</loc></url><url><loc>https://usekeldrin.co/terminal</loc></url><url><loc>https://usekeldrin.co/requests</loc></url><url><loc>https://usekeldrin.co/ecosystem</loc></url></urlset>
