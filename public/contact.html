@@ -66,6 +66,10 @@
 <script type="module">
 import { $, nav } from "/site.js";
 nav("Contact");
+// /guard, /terminal and /requests link here with ?product=…: preselect a topic and start the message (2026-12-26)
+{ const pr = new URLSearchParams(location.search).get("product"), M = { guard: ["technical_integration", "keldrin Guard pilot: the assets we'd like monitored and how we'd like to be alerted: "], terminal: ["general", "keldrin Terminal: please let me know when it is available. What I research: "], requests: ["general", "keldrin Requests: the financial information I need that keldrin doesn't serve yet: "] };
+  if (pr && Object.hasOwn(M, pr)) { document.getElementById("kind").value = M[pr][0]; const m = document.getElementById("message"); if (m && !m.value) m.value = M[pr][1]; } }
+
 $("#ct").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target, msg = $("#ctmsg"), d = Object.fromEntries(new FormData(f));

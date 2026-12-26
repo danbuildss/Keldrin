@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>keldrin products: five APIs for tokenized stocks</title>
+<title>keldrin Core · keldrin products: five APIs for tokenized stocks</title>
 <meta name="description" content="keldrin's live APIs for tokenized stocks on Base: Tokenized Stocks, Asset Verification, Market Events, Adoption Intelligence and Reports. REST, MCP and CLI, callable by ticker, every value with its proof.">
 <meta property="og:title" content="keldrin products: five APIs for tokenized stocks">
 <meta property="og:description" content="Tokenized Stocks, Asset Verification, Market Events, Adoption Intelligence and Reports. REST, MCP and CLI, callable by ticker, every value with its proof.">
-<link rel="canonical" href="https://usekeldrin.co/products">
+<link rel="canonical" href="https://usekeldrin.co/core">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://usekeldrin.co/products">
+<meta property="og:url" content="https://usekeldrin.co/core">
 <meta property="og:image" content="https://usekeldrin.co/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -50,7 +50,7 @@
 <body>
 <nav id="nav"></nav>
 <main class="wrap pr">
-<section class="rv"><span class="label">Products</span><h1>Five APIs for tokenized stocks.</h1>
+<section class="rv"><span class="label">keldrin Core · Live</span><h1>Five APIs for tokenized stocks.</h1>
 <p class="lead">Grouped by the question each answers. Every product works over REST and MCP, takes a ticker or a contract, and returns facts with proof, or "unknown" with the reason.</p>
 <div class="stats" aria-live="polite">
   <div><b id="s-assets">…</b><span>tokens tracked</span></div>
@@ -145,7 +145,7 @@ curl "BASE/v1/events?symbol=NVDA"</code></pre></section>
 <footer id="foot"></footer>
 <script type="module">
 import { $, getJson, nav, copyButtons } from "/site.js";
-nav("All products");
+nav("Core");
 document.querySelectorAll("main code").forEach((el) => { if (el.textContent.includes("BASE/")) el.textContent = el.textContent.replaceAll("BASE/", location.origin + "/"); });
 copyButtons();
 const n = (v) => (typeof v === "number" ? v.toLocaleString("en-US") : "—");

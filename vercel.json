@@ -3,7 +3,9 @@
   "framework": null,
   "buildCommand": "",
   "outputDirectory": "public",
-  "regions": ["fra1"],
+  "regions": [
+    "fra1"
+  ],
   "functions": {
     "api/index.mjs": {
       "maxDuration": 15,
@@ -47,6 +49,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/core",
+      "destination": "/products"
+    },
     {
       "source": "/SKILL.md",
       "destination": "/skill.md"
