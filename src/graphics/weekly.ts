@@ -220,3 +220,60 @@ ${logoRow(d.builders, P - 10, 850, S - 2 * P + 20)}
 
 /** All visible text in an SVG (for the banned-words test). */
 export const svgText = (svg: string) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]).join(" | ");
+
+// ---------- "keldrin weekly" thumbnail cover 1500 × 600 ----------
+// Like a video thumbnail: one giant hook (max 3 words), a small tag + date in one corner, the logo in the opposite
+// corner, and the week's team logos faded and blurred behind as texture. Nothing else.
+export type ThumbData = { week_start: string; week_end: string; hook: string; builders: Builder[] };
+
+export function validateThumb(d: ThumbData): ThumbData {
+  const p: string[] = [];
+  if (!isDate(d.week_start) || day(d.week_start).getUTCDay() !== 1) p.push("week_start must be a Monday, YYYY-MM-DD");
+  if (!isDate(d.week_end) || (isDate(d.week_start) && (day(d.week_end).getTime() - day(d.week_start).getTime()) / 864e5 !== 6)) p.push("week_end must be the Sunday after week_start");
+  const h = typeof d.hook === "string" ? d.hook.trim() : "";
+  if (!h) p.push('hook is missing (e.g. "62K", "#1", "8 teams")');
+  else {
+    if (h.split(/\s+/).length > 3) p.push("hook must be 3 words at most");
+    if (h.length > 14) p.push("hook must be 14 characters at most, so it stays giant");
+    if (/%/.test(h)) p.push("hook must not be a % change");
+    const why = bannedIn(h); if (why) p.push(`hook mentions ${why}; not allowed`);
+  }
+  if (!Array.isArray(d.builders) || d.builders.length < 1 || d.builders.length > 12) p.push("builders needs 1 to 12 entries (logos for the background)");
+  else for (const b of d.builders) { if (!b || typeof b.name !== "string" || !b.name.trim()) p.push("each builder needs a name"); else { const why = bannedIn(b.name); if (why) p.push(`"${b.name}" mentions ${why}; not allowed`); } }
+  if (p.length) throw new Error("keldrin weekly cover data is not usable:\n- " + p.join("\n- "));
+  return d;
+}
+
+/** Hook font size that keeps the text inside ~1180 px (Inter Bold averages about 0.62 em per character). */
+export const hookSize = (h: string) => Math.floor(Math.min(300, 1180 / (Math.max(1, h.length) * 0.62)));
+
+export function thumbSvg(d: ThumbData): string {
+  validateThumb(d);
+  const W = 1500, H = 600, hook = d.hook.trim(), fs = hookSize(hook);
+  // logo texture: a staggered grid of the week's logos, cycled, tilted, greyed, blurred and faded
+  const size = 150, gapX = 230, gapY = 210;
+  const withLogo = d.builders.filter((b) => b.logo), pool = withLogo.length ? withLogo : d.builders; // letters only when no logos at all
+  let tex = "", k = 0;
+  for (let r = -1; r * gapY < H + gapY; r++) for (let c = -1; c * gapX < W + gapX; c++) {
+    const b = pool[k++ % pool.length], x = c * gapX + (r % 2 ? gapX / 2 : 0), y = r * gapY + 20;
+    tex += b.logo
+      ? `<image href="${b.logo}" x="${x}" y="${y}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet"/>`
+      : `<text x="${x + size / 2}" y="${y + size * 0.68}" text-anchor="middle" font-family="Inter" font-weight="700" font-size="${size * 0.55}" fill="#fff">${esc(b.name.trim().slice(0, 2).toUpperCase())}</text>`;
+  }
+  const date = weekRange(d.week_start, d.week_end);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+<defs>
+<filter id="tex" x="-5%" y="-5%" width="110%" height="110%"><feColorMatrix type="saturate" values="0"/><feGaussianBlur stdDeviation="3.5"/></filter>
+<radialGradient id="vig" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="${C.blue}" stop-opacity="0.92"/><stop offset="0.55" stop-color="${C.blue}" stop-opacity="0.55"/><stop offset="1" stop-color="${C.blue}" stop-opacity="0.15"/></radialGradient>
+</defs>
+<rect width="${W}" height="${H}" fill="${C.blue}"/>
+<g transform="rotate(-8 ${W / 2} ${H / 2})" filter="url(#tex)" opacity="0.22">${tex}</g>
+<rect width="${W}" height="${H}" fill="url(#vig)"/>
+<text x="${W / 2}" y="${(H / 2 + fs * 0.36).toFixed(0)}" text-anchor="middle" font-family="Inter" font-weight="700" font-size="${fs}" letter-spacing="${(-fs * 0.045).toFixed(1)}" fill="#fff">${esc(hook)}</text>
+<rect x="64" y="58" width="12" height="12" fill="#fff"/>
+<text x="88" y="70" font-family="JetBrains Mono" font-size="20" letter-spacing="1" fill="#fff">keldrin weekly</text>
+<text x="64" y="100" font-family="JetBrains Mono" font-size="18" fill="#fff" fill-opacity="0.75">${esc(date)}</text>
+<path transform="translate(1284 504) scale(1.15)" fill="#fff" fill-rule="evenodd" d="${MARK}"/>
+<text x="1436" y="536" text-anchor="end" font-family="Inter" font-weight="700" font-size="32" letter-spacing="-1" fill="#fff">keldrin</text>
+</svg>`;
+}

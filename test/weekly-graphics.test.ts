@@ -55,3 +55,22 @@ test("weekly graphics: helpers", () => {
   assert.equal(pct(5, 0), null);
   assert.doesNotMatch(statsSvg({ ...base(), as_of: null }), /week in progress/);
 });
+
+import { thumbSvg, validateThumb, hookSize, type ThumbData } from "../src/graphics/weekly.ts";
+const th = (over: Partial<ThumbData> = {}): ThumbData => ({ week_start: "2026-12-21", week_end: "2026-12-27", hook: "8 teams", builders: [{ name: "ZEUS" }, { name: "r0" }], ...over });
+
+test("keldrin weekly cover: one hook, tag + date, logo, nothing else", () => {
+  const s = thumbSvg(th()), t = svgText(s).split(" | ");
+  assert.match(s, /width="1500" height="600"/);
+  assert.deepEqual(t.filter((x) => !/^[A-Z0-9]{1,2}$/.test(x)), ["8 teams", "keldrin weekly", "21–27 Dec 2026", "keldrin"]);
+  assert.equal(bannedIn(svgText(s)), null);
+});
+
+test("keldrin weekly cover: hook rules fail closed", () => {
+  for (const hook of ["", "one two three four", "this is far too long", "+427%", "$KELD", "free data", "ATH"]) assert.throws(() => validateThumb(th({ hook })), /hook/, hook);
+  assert.throws(() => validateThumb(th({ builders: [] })), /1 to 12/);
+  assert.throws(() => validateThumb(th({ builders: [{ name: "KELD" }] })), /not allowed/);
+  for (const hook of ["62K", "#1", "8 teams", "50,898"]) assert.doesNotThrow(() => validateThumb(th({ hook })));
+  assert.equal(hookSize("#1"), 300);
+  assert.ok(hookSize("50,898 calls") * 12 * 0.62 <= 1181);
+});
