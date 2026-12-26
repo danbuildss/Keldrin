@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Kit · keldrin Starter Kits</title>
+<meta name="description" content="One rule for your agent: check a tokenized stock with keldrin before it acts. MCP setup, copy-paste instructions, live example, no key.">
+<meta property="og:title" content="Agent Kit">
+<meta property="og:description" content="One rule for your agent: check a tokenized stock with keldrin before it acts. MCP setup, copy-paste instructions, live example, no key.">
+<link rel="canonical" href="https://usekeldrin.co/kits/agent">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/kits/agent">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<nav id="nav"></nav>
+<link rel="stylesheet" href="/product.css">
+<link rel="stylesheet" href="/kits/kits.css">
+<main>
+<header class="pp-hero"><div class="wrap">
+  <div class="pp-kick"><a href="/kits" style="color:inherit">keldrin Starter Kits</a> · for AI agents</div>
+  <h1>Agent Kit</h1>
+  <p class="pp-line">Give your agent one rule: check a tokenized stock with keldrin before it acts.</p>
+  <p class="pp-for"><b>Built from</b> how an agent already runs keldrin's Asset Check before each tokenized-stock buy.</p>
+  <div class="pp-btns"><a class="b p" href="#steps">Set it up</a><a class="b" href="#example">See an example</a><a class="b" href="https://github.com/danbuildss/keldrin-skills/tree/main/kits/agent" target="_blank" rel="noopener">README on GitHub</a></div>
+</div></header>
+<section class="pp-sec" id="steps"><div class="wrap"><h2>Three steps</h2>
+  <ol class="steps">
+    <li><h3>Connect keldrin</h3><p>Claude Code (remote server, nothing to install, no key):</p><pre class="code">claude mcp add --transport http keldrin https://usekeldrin.co/mcp</pre><p>Cursor and other clients that support remote MCP servers:</p><pre class="code">{
+  "mcpServers": {
+    "keldrin": { "url": "https://usekeldrin.co/mcp" }
+  }
+}</pre><p>More clients: <a href="/agents#connect">Agents (MCP)</a>. Using Bankr? Install the <a href="/skill.md">keldrin skill</a>.</p></li>
+    <li><h3>Give your agent the rule</h3><p>Paste this into your agent's instructions or system prompt:</p><pre class="code">Before any action involving a tokenized stock (a buy, sell, swap, order,
+transfer, loan or launch), call keldrin's check_asset for that token.
+
+- If status is all_checks_passed: you may continue, and mention the check.
+- If status is review_required: tell the user which checks need review,
+  quoting keldrin's detail, and ask before continuing.
+- If status is insufficient_information or verification_failed, or keldrin
+  does not answer: stop. Tell the user why, and do not act.
+- If keldrin says the token is not a tracked tokenized stock: say so. A token
+  that uses a stock's name is not the issued token.
+
+Keep the check result (status, checked_at, the checks) with your decision.
+Never describe keldrin's result as "safe" or as advice: it reports facts.</pre></li>
+    <li><h3>Keep the proof</h3><p>Store keldrin's status, <code>checked_at</code> and the checks next to the agent's decision. If anyone asks why the agent acted (or didn't), the evidence is there, with keldrin's sources.</p></li>
+  </ol>
+</div></section>
+<section class="pp-sec" id="example"><div class="wrap pp-grid">
+  <div><h2>What your agent sees</h2><p class="pp-note">Live from keldrin right now, for NVDAc.</p><div id="ex" aria-live="polite"><div class="agent-say">Checking with keldrin…</div></div></div>
+  <div><h2>Without MCP</h2><p class="pp-note">The same check over HTTPS, and a tool definition for function-calling agents.</p><pre class="code">// Without MCP: the same check over plain HTTPS (no key)
+async function keldrinCheck(token) {
+  const r = await fetch(
+    `https://usekeldrin.co/v1/assets/${encodeURIComponent(token)}/check?client=your-agent`
+  );
+  if (r.status === 404 || r.status === 400) return { status: "not_tracked" };
+  if (!r.ok) return { status: "unavailable" };          // never treat as a pass
+  return (await r.json()).data;                        // status, counts, checks, checked_at
+}</pre><pre class="code">{
+  "name": "keldrin_check_asset",
+  "description": "Check a tokenized stock on Base with keldrin before acting on it. Returns status (all_checks_passed, review_required, insufficient_information, verification_failed) and every check with evidence. Facts, not advice.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "token": { "type": "string", "description": "Ticker like NVDAc, or the token contract" }
+    },
+    "required": ["token"]
+  }
+}</pre></div>
+</div></section>
+<section class="pp-sec"><div class="wrap"><div class="not"><h3>What keldrin is not</h3><ul>
+<li>Never a trading signal, a "buy" or a "safe to trade" verdict. keldrin reports facts with sources, and "unknown" when it can't establish something.</li>
+<li>Not a price oracle. Don't use keldrin's prices to settle trades or liquidate loans.</li>
+<li>Not an endorsement of any token, pair or launch.</li></ul></div></div></section>
+<div class="wrap"><div class="eco-cta"><div><h3>Using the Agent Kit?</h3><p>Tell us what your agent does and we'll help. Teams appear on Built with keldrin only after they confirm in writing.</p></div><div class="pp-btns" style="margin:0"><a class="b p" href="/contact">Talk to us</a><a class="b" href="/kits/launch">Launch Kit →</a></div></div></div>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { nav } from "/site.js";
+import { fetchKeldrinCheck } from "/kits/keldrin-card.js";
+nav("Starter kits");
+document.querySelectorAll("pre.code").forEach((p) => { const b = document.createElement("button"); b.className = "copyb"; b.type = "button"; b.textContent = "Copy"; b.onclick = () => { navigator.clipboard?.writeText(p.innerText.replace(/Copy(ed)?$/, "").trim()); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); }; p.appendChild(b); });
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const S = { all_checks_passed: "All checks passed", review_required: "Needs review", insufficient_information: "Not enough information", verification_failed: "Check failed" };
+const d = await fetchKeldrinCheck("NVDAc", { client: "kit-agent-demo" });
+const ex = document.getElementById("ex");
+if (d?.not_tracked) ex.innerHTML = `<div class="agent-say"><b>Agent</b>keldrin says NVDAc is not a tracked tokenized stock, so I won't act on it.</div>`;
+else if (!d || !d.status) ex.innerHTML = `<div class="agent-say"><b>Agent</b>keldrin didn't answer, so I won't act on NVDAc until it can be checked.</div>`;
+else {
+  const open = (d.checks || []).filter((c) => c.result === "review" || c.result === "fail" || c.result === "unknown");
+  const n = d.counts || {};
+  const verdict = d.status === "all_checks_passed" ? "I can continue." : d.status === "review_required" ? "Do you want me to continue?" : "I'll stop here and won't act.";
+  ex.innerHTML = `<div class="agent-say"><b>Tool call</b><code>check_asset({ token: "NVDAc" })</code> → <code>${esc(d.status)}</code></div>
+  <div class="agent-say"><b>Agent</b>I checked ${esc(d.symbol)} with keldrin: <b style="display:inline;font:inherit;color:inherit;text-transform:none;letter-spacing:0">${esc(S[d.status] || d.status)}</b>. ${Number(n.pass) || 0} checks passed${open.length ? `, and ${open.length} need${open.length === 1 ? "s" : ""} attention: ${open.map((c) => esc(c.detail)).join("; ")}` : ""}. ${verdict}</div>
+  <p class="pp-note">Checked ${esc(new Date(d.checked_at).toUTCString())}. The agent's wording comes from the rule above; the facts come from keldrin.</p>`;
+}
+</script>
+</body>
+</html>
