@@ -138,13 +138,14 @@ test("menu (2026-12-26 restructure): Products, Developers, Ecosystem, Research, 
   // 2026-12-24: Ecosystem dropdown (Built with keldrin, Research, Builder campaign)
   // 2026-12-26 restructure (founder-approved): Products 6 + 2 live tools, Developers 5, Ecosystem 3, Research 3
   // 2026-12-26 regroup: Live tools also lists Gaps, Mismatch board and Stock cards
-  assert.equal((menu.match(/\["\//g) || []).length, 22, "twenty-two dropdown links");
+  // 2026-12-26 starter kits: Developers adds Starter kits
+  assert.equal((menu.match(/\["\//g) || []).length, 23, "twenty-three dropdown links");
   const foot = js.slice(js.indexOf("const FOOT"), js.indexOf("const MENU"));
   for (const h of ["Products", "Live tools", "Developers", "Transparency", "Company"]) assert.match(foot, new RegExp(`<h5>${h}</h5>`), h);
   for (const href of ["/verification", "/status", "/mismatches", "/analytics", "/roadmap", "/contact", "/token", "/legal", "/built-with", "/research"]) assert.ok(foot.includes(`href="${href}"`), `footer ${href}`);
-  // footer: Products 6, Live tools 5, Developers 5, Transparency 4, Company 6
+  // footer: Products 6, Live tools 5, Developers 6 (with Starter kits), Transparency 4, Company 6
   const cols = [...foot.matchAll(/<h5>[^<]+<\/h5>((?:<a [^>]*>[^<]*<\/a>)+)/g)].map((m) => (m[1].match(/<a /g) || []).length);
-  assert.deepEqual(cols, [6, 5, 5, 4, 6]);
+  assert.deepEqual(cols, [6, 5, 6, 4, 6]);
 });
 
 test("Built with keldrin: one card per confirmed integration, logos only from the recorded sources, case study numbers dated", async () => {
@@ -208,4 +209,50 @@ test("product catalog: menu, footer and product pages agree with products.json; 
   assert.doesNotMatch(foot, /Free API/, "footer tagline no longer says free");
   const sm = readFileSync(new URL("../public/sitemap.xml", import.meta.url), "utf8");
   for (const u of ["core", "guard", "terminal", "requests", "ecosystem"]) assert.match(sm, new RegExp(`usekeldrin\\.co/${u}<`));
+});
+
+test("starter kits: pages, honest card states, no 'free', 'safe' only as a disclaimer, linked and in the sitemap", async () => {
+  const rd = (f: string) => readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8");
+  for (const f of ["kits.html", "kits/launch.html", "kits/agent.html"]) {
+    const html = rd(f), text = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
+    assert.match(html, /<nav id="nav"><\/nav>/, `${f} uses the shared menu`);
+    assert.doesNotMatch(text, /\bfree\b/i, `${f}: no "free"`);
+    assert.doesNotMatch(text, /\$KELD/, `${f}: no token talk`);
+    for (const m of text.matchAll(/.{0,40}\bsafe\b.{0,40}/gi)) assert.match(m[0], /never|not a|still not|or a "safe/i, `${f}: "safe" only in a negation: ${m[0]}`);
+    assert.doesNotMatch(text, /verified by keldrin/i, `${f}: the badge says "checked by keldrin"`);
+  }
+  assert.match(rd("kits/launch.html"), /href="\/kits\/keldrin-card\.js" download/);
+  assert.match(rd("kits/agent.html"), /claude mcp add --transport http keldrin https:\/\/usekeldrin\.co\/mcp/);
+  assert.match(rd("docs.html"), /\/v1\/assets\/[^"<\s]*\/check/, "kits call a documented endpoint (Asset Check)");
+  for (const f of ["docs.html", "ecosystem.html", "build.html"]) assert.match(rd(f), /href="\/kits"/, `${f} links the kits`);
+  const sm = rd("sitemap.xml");
+  for (const u of ["kits", "kits/launch", "kits/agent"]) assert.match(sm, new RegExp(`usekeldrin\\.co/${u}<`));
+
+  // the card, against simulated answers: never a pass when keldrin can't answer; untracked tokens say so
+  const check = (status: string) => ({ data: { token: "0xb2", symbol: "NVDAc", status, counts: { pass: 7, review: 1, fail: 0, unknown: 0 }, checked_at: new Date().toISOString(),
+    checks: [{ id: "identity", result: "pass", detail: "ok" }, { id: "market_session", result: "review", detail: "market closed" }] } });
+  const answers: Record<string, () => Response> = {
+    pass: () => new Response(JSON.stringify(check("all_checks_passed")), { status: 200 }),
+    review: () => new Response(JSON.stringify(check("review_required")), { status: 200 }),
+    fail: () => new Response(JSON.stringify(check("verification_failed")), { status: 200 }),
+    unknown: () => new Response(JSON.stringify(check("insufficient_information")), { status: 200 }),
+    untracked: () => new Response(JSON.stringify({ error: { code: "UNKNOWN_ASSET" } }), { status: 404 }),
+    down: () => new Response("oops", { status: 503 }),
+  };
+  const realFetch = globalThis.fetch;
+  const { renderKeldrinCard } = await import("../public/kits/keldrin-card.js");
+  try {
+    const out: Record<string, string> = {};
+    for (const k of Object.keys(answers)) {
+      globalThis.fetch = (async () => answers[k]()) as typeof fetch;
+      const el = { innerHTML: "" } as { innerHTML: string };
+      await renderKeldrinCard(el as unknown as HTMLElement, "NVDAc");
+      out[k] = el.innerHTML;
+    }
+    assert.match(out.pass, /All checks passed/); assert.match(out.pass, /checked by keldrin/);
+    assert.match(out.review, /Needs review/); assert.match(out.fail, /Check failed/); assert.match(out.unknown, /Not enough information/);
+    assert.match(out.untracked, /not a tokenized stock keldrin tracks/);
+    assert.match(out.down, /unavailable/); assert.doesNotMatch(out.down, /passed/i, "never a pass when keldrin is down");
+    for (const v of Object.values(out)) assert.doesNotMatch(v, /\bsafe\b/i);
+  } finally { globalThis.fetch = realFetch; }
 });

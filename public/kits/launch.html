@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launch Kit · keldrin Starter Kits</title>
+<meta name="description" content="Show a keldrin check in your launch preview whenever a token is paired with a tokenized stock. Copy-paste card, live demo, no key.">
+<meta property="og:title" content="Launch Kit">
+<meta property="og:description" content="Show a keldrin check in your launch preview whenever a token is paired with a tokenized stock. Copy-paste card, live demo, no key.">
+<link rel="canonical" href="https://usekeldrin.co/kits/launch">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/kits/launch">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<nav id="nav"></nav>
+<link rel="stylesheet" href="/product.css">
+<link rel="stylesheet" href="/kits/kits.css">
+<main>
+<header class="pp-hero"><div class="wrap">
+  <div class="pp-kick"><a href="/kits" style="color:inherit">keldrin Starter Kits</a> · for launchpads</div>
+  <h1>Launch Kit</h1>
+  <p class="pp-line">Show a keldrin check in your launch preview whenever a token is paired with a tokenized stock.</p>
+  <p class="pp-for"><b>Built from</b> how launchpads already show keldrin in launch previews and stock cards today.</p>
+  <div class="pp-btns"><a class="b p" href="#try">Try it</a><a class="b" href="#add">Add it</a><a class="b" href="https://github.com/danbuildss/keldrin-skills/tree/main/kits/launch" target="_blank" rel="noopener">README on GitHub</a></div>
+</div></header>
+<section class="pp-sec"><div class="wrap"><h2>Three moments in a launch</h2>
+  <div class="moments">
+    <div><span class="n">01 · Before launch</span><b>The creator picks a stock pair</b><p>Your launchpad runs one call: keldrin's Asset Check on that tokenized stock. Is it the real issued token, is its price fresh, is the market open, is there real liquidity, any dividend or split coming?</p></div>
+    <div><span class="n">02 · Launch preview</span><b>The preview shows the card</b><p>A small "checked by keldrin" card with the result. Unknown and failed show as clearly as a pass, so creators and buyers see the same facts.</p></div>
+    <div><span class="n">03 · After launch</span><b>The token page keeps it</b><p>The same card on the token page, with a link to the full check and its evidence, re-checked when the page loads.</p></div>
+  </div>
+</div></section>
+<section class="pp-sec" id="try"><div class="wrap"><h2>Try it</h2><p class="pp-note">Type the tokenized stock a creator would pick as the pair. This is live keldrin data, exactly what your preview card would show.</p>
+  <div class="try"><div>
+    <form id="tf"><input id="tt" value="NVDAc" aria-label="Tokenized stock ticker or contract" autocomplete="off"><button type="submit">Check</button></form>
+    <p class="ex">Examples: <button type="button" data-t="NVDAc">NVDAc</button><button type="button" data-t="TSLAc">TSLAc</button><button type="button" data-t="AAPLc">AAPLc</button><button type="button" data-t="0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913">a token that is not a stock</button></p>
+    <details><summary>Show the raw answer</summary><pre class="code" id="raw" style="max-height:320px">…</pre></details>
+  </div><div id="card"></div></div>
+</div></section>
+<section class="pp-sec" id="add"><div class="wrap"><h2>Add it</h2>
+  <ol class="steps">
+    <li><h3>Copy the card file</h3><p>Download <a href="/kits/keldrin-card.js" download>keldrin-card.js</a> (one file, no dependencies, MIT) and host it with your app.</p></li>
+    <li><h3>Show the card in your launch preview</h3><pre class="code">&lt;!-- 1. Copy keldrin-card.js into your app (link above), then: --&gt;
+&lt;div id="keldrin-check"&gt;&lt;/div&gt;
+&lt;script type="module"&gt;
+  import { renderKeldrinCard } from "/js/keldrin-card.js";
+  // pairToken: the tokenized stock the creator picked as the pair (ticker or contract)
+  renderKeldrinCard(document.getElementById("keldrin-check"), pairToken, {
+    client: "your-launchpad",   // optional: tells keldrin which app is calling
+  });
+&lt;/script&gt;</pre></li>
+    <li><h3>Or check on your server when the launch is created</h3><pre class="code">// At launch creation (server side): check the pair before the preview is shown
+const r = await fetch(
+  `https://usekeldrin.co/v1/assets/${pairToken}/check?client=your-launchpad`
+);
+if (r.status === 404) {
+  // not a tokenized stock keldrin tracks: no keldrin card for this launch
+} else if (!r.ok) {
+  // keldrin unavailable: show "not checked", never a pass
+} else {
+  const { data } = await r.json();
+  // data.status: all_checks_passed | review_required
+  //              | insufficient_information | verification_failed
+  // data.checks: identity, nav_freshness, market_session, liquidity,
+  //              corporate_action, ... each with result, detail and evidence
+  savePreview({ keldrinStatus: data.status, keldrinCheckedAt: data.checked_at });
+}</pre></li>
+  </ol>
+</div></section>
+<section class="pp-sec"><div class="wrap"><h2>What to show for each result</h2>
+  <table class="rt"><thead><tr><th>keldrin says</th><th>What it means</th><th>Show</th></tr></thead><tbody>
+    <tr><td><code>all_checks_passed</code></td><td>Every documented check passed.</td><td>The card, green. Still not a "safe" label.</td></tr>
+    <tr><td><code>review_required</code></td><td>At least one check needs a look (for example, the market is closed so the price is from the last session).</td><td>The card, with the lines to review.</td></tr>
+    <tr><td><code>insufficient_information</code></td><td>keldrin could not establish something.</td><td>The card, grey. Never call it verified.</td></tr>
+    <tr><td><code>verification_failed</code></td><td>A check failed.</td><td>The card, red. Consider warning the creator before launch.</td></tr>
+    <tr><td>404 <code>UNKNOWN_ASSET</code></td><td>Not a tokenized stock keldrin tracks.</td><td>No card. If the token uses a stock's name, it is not the issued token.</td></tr>
+    <tr><td>Timeout or error</td><td>keldrin could not answer.</td><td>"Not checked". Never a pass.</td></tr>
+  </tbody></table>
+  <div class="not"><h3>What keldrin is not</h3><ul>
+<li>Never a trading signal, a "buy" or a "safe to trade" verdict. keldrin reports facts with sources, and "unknown" when it can't establish something.</li>
+<li>Not a price oracle. Don't use keldrin's prices to settle trades or liquidate loans.</li>
+<li>Not an endorsement of any token, pair or launch.</li></ul></div>
+</div></section>
+<div class="wrap"><div class="eco-cta"><div><h3>Using the Launch Kit?</h3><p>Tell us and we'll help you ship it. Teams appear on Built with keldrin only after they confirm in writing.</p></div><div class="pp-btns" style="margin:0"><a class="b p" href="/contact">Talk to us</a><a class="b" href="/kits/agent">Agent Kit →</a></div></div></div>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { nav } from "/site.js";
+import { renderKeldrinCard } from "/kits/keldrin-card.js";
+nav("Starter kits");
+document.querySelectorAll("pre.code").forEach((p) => { const b = document.createElement("button"); b.className = "copyb"; b.type = "button"; b.textContent = "Copy"; b.onclick = () => { navigator.clipboard?.writeText(p.innerText.replace(/Copy(ed)?$/, "").trim()); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); }; p.appendChild(b); });
+const run = async (t) => { const d = await renderKeldrinCard(document.getElementById("card"), t, { client: "kit-launch-demo" }); document.getElementById("raw").textContent = d ? JSON.stringify(d, null, 2) : "keldrin could not answer."; };
+document.getElementById("tf").addEventListener("submit", (e) => { e.preventDefault(); run(document.getElementById("tt").value.trim() || "NVDAc"); });
+document.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => { document.getElementById("tt").value = b.dataset.t; run(b.dataset.t); }));
+run("NVDAc");
+</script>
+</body>
+</html>

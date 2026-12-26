@@ -65,7 +65,7 @@ try {
   document.getElementById("map").innerHTML = `
   <div class="eco-core"><div><b>${esc(core.name)}</b> <span>· ${esc(core.line)}: Asset Check, NAV, corporate actions, DEX, evidence</span></div>${chip(core.stage)}</div>
   <div class="eco-prods">${rest.map((p) => `<a href="${esc(p.url)}"><b>${esc(p.name)}</b><span>${esc(p.line)}</span>${chip(p.stage)}</a>`).join("")}</div>
-  <div class="eco-row"><h4>Developers</h4><div><a href="/docs">REST API</a><a href="/agents">MCP</a><a href="/docs#cli">CLI</a><a href="/skill.md">Bankr skill</a><a href="/docs#x402">x402</a><a href="/playground">Playground</a></div></div>
+  <div class="eco-row"><h4>Developers</h4><div><a href="/kits">Starter kits</a><a href="/docs">REST API</a><a href="/agents">MCP</a><a href="/docs#cli">CLI</a><a href="/skill.md">Bankr skill</a><a href="/docs#x402">x402</a><a href="/playground">Playground</a></div></div>
   <div class="eco-row"><h4>Built with</h4><div id="bwrow">Agents · launchpads · trading apps · financial protocols</div></div>
   <div class="eco-row"><h4>Community</h4><div><a href="/research">Research</a><a href="/build">Builder campaign</a><a href="/investigations">Investigations</a><a href="https://t.me/usekeldrin" target="_blank" rel="noopener">Telegram</a></div></div>`;
 } catch { document.getElementById("map").innerHTML = `<div class="eco-core"><b>keldrin Core</b></div>`; }
