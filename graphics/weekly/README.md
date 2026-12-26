@@ -1,6 +1,10 @@
 # This Week in the Record: weekly graphics
 
-Two images every week, built from one small JSON file:
+Three images every week, built from one small JSON file:
+
+- `weekly.png`, 1500 × 600 ("keldrin weekly" X Article cover, like a video thumbnail): one giant `hook` (max 3 words,
+  e.g. `"62K"`, `"#1"`, `"8 teams"`), tag + dates top left, logo bottom right, the week's team logos blurred behind.
+  No % changes, token, price or volume. A file with only `week_start`, `week_end`, `hook` and `builders` makes just this one.
 
 - `cover.png`, 1500 × 600 (X Article cover): title, week dates, keldrin logo, fanned cards for the builders featured that week.
 - `stats.png`, 1080 × 1080: weekly external API requests with the change vs last week, 6 tiles, a 5-week bar chart and builder logos.

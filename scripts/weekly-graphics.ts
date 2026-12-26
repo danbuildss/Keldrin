@@ -9,12 +9,14 @@
 //   new_integrations  live /v1/stats confirmed_external_integrations (since date inside the week)
 //   prs_merged        GitHub search (merged PRs in danbuildss/Keldrin by merge date), needs the gh CLI
 //   builders: "auto"  the integrations confirmed this week, with their logos from public/logos
+// "hook" (max 3 words, e.g. "62K") adds weekly.png, the "keldrin weekly" thumbnail cover with the builders' logos
+// as background texture (up to 12). A file with only week_start, week_end, hook and builders makes just weekly.png.
 // Weekly requests, addresses, MCP calls and followers are typed in from scripts/weekly-graphics.sql and X;
 // the public API only has a rolling 7-day window. A value that is not known stays null and shows "—".
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, extname } from "node:path";
 import { execFileSync } from "node:child_process";
-import { coverSvg, statsSvg, validate, type WeekData, type Builder, type Metric } from "../src/graphics/weekly.ts";
+import { coverSvg, statsSvg, thumbSvg, validate, validateThumb, type WeekData, type Builder, type Metric } from "../src/graphics/weekly.ts";
 
 const API = process.env.KELDRIN_API ?? "https://usekeldrin.co";
 const REPO = "danbuildss/Keldrin";
@@ -79,7 +81,7 @@ if (raw.prs_merged === "auto") {
 }
 let builders: Builder[];
 if (raw.builders === "auto") {
-  builders = confirmed.filter((c) => inWeek(c.since, start)).slice(0, 6).map((c) => ({ name: c.name, since: c.since }));
+  builders = confirmed.filter((c) => inWeek(c.since, start)).slice(0, 12).map((c) => ({ name: c.name, since: c.since }));
   src.push(`builders: ${builders.map((b) => b.name).join(", ") || "(none this week)"} from /v1/stats`);
 } else builders = (raw.builders ?? []).map((b: string | Builder) => (typeof b === "string" ? { name: b } : b));
 for (const b of builders) {
@@ -88,10 +90,14 @@ for (const b of builders) {
   if (!b.logo) console.warn(`! no logo file for "${b.name}"; showing initials (add it to LOGOS in this script)`);
 }
 
-const data: WeekData = validate({
+const thumbOnly = !Array.isArray(raw.requests_weeks);
+const hasHook = typeof raw.hook === "string" && raw.hook.trim() !== "";
+if (thumbOnly && !hasHook) { console.error('this file has neither requests_weeks (stats + cover) nor a hook (keldrin weekly cover)'); process.exit(2); }
+const thumb = hasHook ? validateThumb({ week_start: start, week_end: raw.week_end, hook: raw.hook, builders }) : null;
+const data: WeekData | null = thumbOnly ? null : validate({
   week_start: start, week_end: raw.week_end, as_of: raw.as_of ?? null, requests_weeks: raw.requests_weeks,
   addresses: metric(raw.addresses), mcp_calls: metric(raw.mcp_calls), stock_ids: metric(raw.stock_ids),
-  new_integrations: metric(raw.new_integrations), followers: metric(raw.followers), prs_merged: metric(raw.prs_merged), builders,
+  new_integrations: metric(raw.new_integrations), followers: metric(raw.followers), prs_merged: metric(raw.prs_merged), builders: builders.slice(0, 6),
 });
 
 // resvg (WebAssembly) with keldrin's bundled fonts (the same files the Stock ID cards use)
@@ -104,8 +110,10 @@ const png = (svg: string, w: number) => new resvg.Resvg(svg, { fitTo: { mode: "w
 const out = opt("--out") ?? join("output", "weekly", start);
 mkdirSync(out, { recursive: true });
 const suffix = scale === 1 ? "" : `@${scale}x`;
-writeFileSync(join(out, `cover${suffix}.png`), png(coverSvg(data), 1500));
-writeFileSync(join(out, `stats${suffix}.png`), png(statsSvg(data), 1080));
+const wrote: string[] = [];
+const save = (name: string, svg: string, w: number) => { const f = join(out, `${name}${suffix}.png`); writeFileSync(f, png(svg, w)); wrote.push(f); };
+if (thumb) save("weekly", thumbSvg(thumb), 1500);
+if (data) { save("cover", coverSvg(data), 1500); save("stats", statsSvg(data), 1080); }
 for (const s of src) console.log("·", s);
-for (const k of ["addresses", "mcp_calls", "stock_ids", "new_integrations", "followers", "prs_merged"] as const) if (data[k].value == null) console.warn(`! ${k} is not set; the tile shows "—"`);
-console.log(`wrote ${join(out, `cover${suffix}.png`)} and ${join(out, `stats${suffix}.png`)}`);
+if (data) for (const k of ["addresses", "mcp_calls", "stock_ids", "new_integrations", "followers", "prs_merged"] as const) if (data[k].value == null) console.warn(`! ${k} is not set; the tile shows "—"`);
+console.log("wrote " + wrote.join(", "));
