@@ -169,5 +169,6 @@ Phase 2 (2026-11-27): DONE — gate passed (BACKEND_PROOF.md). P2-01 SEC calenda
 | T150 | P1 | Guard: interview ≥5 integration teams, pick 2–3 design partners, final monitoring spec (1–17 Jan, per approved plan); pilot pricing needs separate founder approval | PLANNED
 | T151 | P1 | Agent distribution (Q1): machine-readable service catalog with prices, A2A agent card for existing endpoints, listings refresh, one agent-to-agent demo (founder approves any post) | PLANNED
 | T152 | P2 | Q2 test: paid multi-stock due diligence report for agents (Requests phase 1 + evidence receipts), 3–5 external agents; measure completed tasks, repeat use, cost per task | PLANNED
-| T153 | P1 | Starter kits: /kits, Launch Kit and Agent Kit pages, copyable card, keldrin-skills READMEs (approved 26 Dec) | DONE (PRs open)
+| T153 | P1 | Starter kits: /kits, Launch Kit and Agent Kit pages, copyable card, keldrin-skills READMEs (approved 26 Dec) | DONE (#188 + keldrin-skills#4, live 26 Dec)
 | T154 | P2 | Starter kits next: lookalike/copycat ticker warning (new feature), DM drafts per launchpad for founder approval, Kit 3 trading and lending | PLANNED
+| T155 | P1 | Research run red (23 and 26 Dec): read the Feel.cash REJECTED reasons from keldrin.platform_pool_reviews; correct rejection → document it; verifier/indexer mismatch → fix with a test | OPEN

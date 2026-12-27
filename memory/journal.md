@@ -186,3 +186,10 @@
 - Founder confirmed: "Register interest", not "Apply for the pilot", until conversations start.
 - Lesson: when moving footer links, diff old vs new link sets (the /cards link went missing and a test caught it).
 - Public roadmap carries dates and products only; revenue, customer and price targets stay in keldrin-private (test enforces).
+
+## 2026-12-26 (late) / 2026-12-27
+- Starter kits shipped (#188 + keldrin-skills#4): the founder approved the design, then the look from screenshots, then merged. The kits reuse the live Asset Check, with no new backend.
+- Design rule held: the card fails closed (unavailable → "not checked"; 404/400 → "not tracked"). A test drives the card through simulated pass/review/fail/unknown/untracked/bad-ticker/down/hostile answers.
+- Independent review caught: "is there real liquidity" overclaimed (liquidity is info; the caller decides) → "how deep is the main pool"; "launchpads/agents already…" in the plural overstated the evidence (one of each) → singular; the server snippet missed 400 BAD_ADDRESS; a red badge could appear with no failing row shown (the card now always lists non-pass checks); a CSS descendant selector broke a link.
+- Lesson: check every "already used by" sentence against the integrations list (src/api/stats.ts) before shipping copy.
+- Research run red: platforms-verify exits 1 on any REJECTED pool (fail-closed by design). Feel.cash rejections on 23 and 26 Dec need their reasons read from the review table before deciding between a correct rejection and a bug.
