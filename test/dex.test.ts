@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decodeFunctionData, encodeFunctionResult, parseAbi, toFunctionSelector } from "viem";
 import { openDb, upsertAsset } from "../src/db/db.ts";
-import { batchRead, fmt18, sumMainEligible, liveDex, priceFromSqrt, selectMain, type PoolQuote } from "../src/api/dex.ts";
+import { batchRead, fmt18, sumMainEligible, corroborates, checkEthUsd, liveDex, priceFromSqrt, selectMain, type PoolQuote } from "../src/api/dex.ts";
 import { scanV4Initialize, V4_FROM_BLOCK, V4_LOG_CHUNK } from "../src/pipeline/dexPools.ts";
 import { parseV4Initialize, V4_INITIALIZE_TOPIC } from "../src/pipeline/dexPools.ts";
 import { DEX_SEL, v4PoolId, verifyDexPools } from "../src/verify/dexVerify.ts";
@@ -83,6 +83,7 @@ test("pool verifier: CONFIRMED when re-derived; REJECTED for a wrong factory ans
 
 // a fake public RPC that answers Multicall3.aggregate3 by decoding each sub-call
 const MC = parseAbi([
+  "function getCurrentBlockTimestamp() view returns (uint256)",
   "function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])",
   "function slot0() view returns (uint160, int24, uint16, uint16, uint16, uint8, bool)",
   "function liquidity() view returns (uint128)",
@@ -98,7 +99,7 @@ const MC = parseAbi([
   "function getTickBitmap(bytes32, int16) view returns (uint256)",
   "function getTickLiquidity(bytes32, int24) view returns (uint128, int128)",
 ]);
-function fakeDexRpc(prices: { stockSqrt: bigint; stockL: bigint; stockBal?: bigint; clFee?: number | null; bitmap?: Record<number, bigint> | null; nets?: Record<number, bigint>; tick?: number }) {
+function fakeDexRpc(prices: { stockSqrt: bigint; stockL: bigint; stockBal?: bigint; clFee?: number | null; bitmap?: Record<number, bigint> | null; nets?: Record<number, bigint>; tick?: number; clEth?: number | null; clAge?: number }) {
   const ETH_USD_POOL = "0xd0b53D9277642d899DF5C87A3966A349A798F224";
   const ethSqrt = BigInt(Math.floor(Math.sqrt(3000e6 / 1e18) * 2 ** 96)); // ≈ 3000 USDC per WETH (WETH token0)
   return async (method: string, params: any[]) => {
@@ -116,6 +117,10 @@ function fakeDexRpc(prices: { stockSqrt: bigint; stockL: bigint; stockBal?: bigi
         if (prices.clFee === null) return { success: false, returnData: "0x" };
         ret = encodeFunctionResult({ abi: MC, functionName: "fee", result: prices.clFee ?? 500 });
       } else if (d.functionName === "liquidity") ret = encodeFunctionResult({ abi: MC, functionName: "liquidity", result: prices.stockL });
+      else if (d.functionName === "latestRoundData" && c.target.toLowerCase() === "0x50015f8b17fb2c290dde41fdc246ed0dcee93a8b") {
+        if (prices.clEth === null) return { success: false, returnData: "0x" };
+        ret = encodeFunctionResult({ abi: MC, functionName: "latestRoundData", result: [1n, BigInt(Math.round((prices.clEth ?? 3000) * 1e8)), 1n, 1_800_000_000n - BigInt(prices.clAge ?? 60), 1n] });
+      } else if (d.functionName === "getCurrentBlockTimestamp") ret = encodeFunctionResult({ abi: MC, functionName: "getCurrentBlockTimestamp", result: 1_800_000_000n });
       else if (d.functionName === "latestRoundData") ret = encodeFunctionResult({ abi: MC, functionName: "latestRoundData", result: [(2n << 64n) | 9n, 15000000000n, 1n, 1764266100n, (2n << 64n) | 9n] });
       else if (d.functionName === "balanceOf") ret = encodeFunctionResult({ abi: MC, functionName: "balanceOf", result: prices.stockBal ?? 10n ** 30n });
       else if (d.functionName === "tickBitmap" || d.functionName === "getTickBitmap") {
@@ -224,8 +229,8 @@ test("main market: an uncapped v4 pool must be corroborated; outliers vs capped 
   // a deep but uncorroborated v4 pool cannot become main; the capped pool wins
   let r = selectMain([pq({ pool: "cap", depth_2pct_usd: 500 }), pq({ venue: "uniswap_v4", pool: "v4", price_usd: "110", depth_2pct_usd: 1e9, balance_checked: false })]);
   assert.equal(r.main?.pool, "cap");
-  // corroborated within 2% → the deeper v4 pool can be main
-  r = selectMain([pq({ pool: "cap", depth_2pct_usd: 500 }), pq({ venue: "uniswap_v4", pool: "v4", price_usd: "101", depth_2pct_usd: 1e6, balance_checked: false })]);
+  // corroborated within 2% by a balance-checked pool with real depth (>= 1,000 USD) → the deeper v4 pool can be main
+  r = selectMain([pq({ pool: "cap", depth_2pct_usd: 1500 }), pq({ venue: "uniswap_v4", pool: "v4", price_usd: "101", depth_2pct_usd: 1e6, balance_checked: false })]);
   assert.equal(r.main?.pool, "v4");
   assert.equal(r.main?.corroborated, true);
   // only an uncapped, uncorroborated pool → no main, with a reason
@@ -421,4 +426,53 @@ test("all-pools depth sum: leaves out an uncapped, uncorroborated v4 pool; keeps
   const twin = pq({ venue: "uniswap_v4", pool: "v4b", price_usd: "101", depth_2pct_usd: 500, balance_checked: false });
   assert.equal(sumMainEligible([a, twin]).allPools, 1500, "a v4 pool corroborated within 2% counts");
   assert.equal(sumMainEligible([pq({ status: "too_thin" })]).allPools, null);
+});
+
+test("T157 corroboration: a pool under the thin-market floor cannot vouch for another pool", () => {
+  const big = pq({ venue: "uniswap_v4", pool: "v4", price_usd: "100", depth_2pct_usd: 50_000, balance_checked: false });
+  const tiny = pq({ pool: "tiny", price_usd: "100.5", depth_2pct_usd: 500 });
+  assert.equal(corroborates(tiny, big), false, "a $500 pool does not corroborate");
+  const r1 = selectMain([big, tiny]);
+  assert.equal(r1.main?.pool, "tiny", "the uncapped v4 pool is not main when only a tiny pool agrees");
+  assert.equal(r1.main?.corroborated, false, "an uncapped pool cannot vouch for the tiny one either");
+  const twinV4 = pq({ venue: "uniswap_v4", pool: "v4b", price_usd: "100.2", depth_2pct_usd: 9e9, balance_checked: false });
+  assert.equal(corroborates(twinV4, big), false, "two uncapped v4 pools cannot vouch for each other");
+  const real = pq({ pool: "real", price_usd: "100.5", depth_2pct_usd: 1_000 });
+  assert.equal(corroborates(real, big), true, "a pool at the floor corroborates");
+  const r2 = selectMain([big, real]);
+  assert.equal(r2.main?.pool, "v4");
+  assert.equal(r2.main?.corroborated, true);
+  const off = pq({ pool: "off", price_usd: "103", depth_2pct_usd: 1e6 });
+  assert.equal(corroborates(off, big), false, "a deep pool 3% away does not corroborate");
+  assert.equal(sumMainEligible([big, tiny]).allPools, 500, "the sum leaves out the v4 pool a tiny pool cannot vouch for");
+});
+
+test("T157 ETH/USD: WETH/ETH pools are priced only when the DEX reference and Chainlink agree, fresh", () => {
+  const round = (usd: number, updated: bigint) => "0x" + [1n, BigInt(Math.round(usd * 1e8)), 1n, updated, 1n].map((v) => v.toString(16).padStart(64, "0")).join("");
+  const ts = (t: bigint) => "0x" + t.toString(16).padStart(64, "0");
+  const T = 1_800_000_000n;
+  const ok = checkEthUsd("3000", round(3010, T - 60n), ts(T));
+  assert.equal(ok.ok, true); assert.equal(ok.evidence.agrees, true); assert.equal(ok.evidence.age_s, 60);
+  const off = checkEthUsd("3000", round(3061, T - 60n), ts(T));
+  assert.equal(off.ok, false); assert.equal(off.evidence.reason, "sources_disagree"); assert.match(off.note, /differ by -1\.99%/);
+  assert.equal(checkEthUsd("3000", round(3000, T - 2401n), ts(T)).evidence.reason, "chainlink_stale");
+  assert.equal(checkEthUsd("3000", null, ts(T)).evidence.reason, "chainlink_unreadable");
+  assert.equal(checkEthUsd(null, round(3000, T), ts(T)).evidence.reason, "dex_reference_unreadable");
+  assert.equal(checkEthUsd("3000", round(0, T), ts(T)).evidence.reason, "chainlink_invalid");
+});
+
+test("T157 ETH/USD in a live read: Chainlink disagreeing or unreadable leaves ETH pools unpriced, USDC pools priced", async () => {
+  const db = await seeded();
+  const v4b = { ...v4, pool_ref: "0x" + "ab".repeat(32), fee: 3000, tick_spacing: 60 };
+  await db.query("INSERT INTO dex_pools (chain_id, token_address, venue, pool_ref, currency0, currency1, quote, fee, tick_spacing, hooks, stable, source, discovered_block) VALUES (8453,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'test',1)", [NV, v4b.venue, v4b.pool_ref, v4b.currency0, v4b.currency1, v4b.quote, v4b.fee, v4b.tick_spacing, v4b.hooks, v4b.stable]);
+  await db.query("INSERT INTO dex_reviews (review_id, chain_id, token_address, verdict, pools_checked, detail, checked_at) VALUES ('r57',8453,$1,'CONFIRMED',2,$2,now())", [NV, JSON.stringify({ covered: [`uniswap_v3:${V3_POOL}`, `uniswap_v4:${v4b.pool_ref}`] })]);
+  for (const [clEth, clAge, want] of [[3000, 60, "ok"], [3100, 60, "no_eth_usd"], [null, 60, "no_eth_usd"], [3000, 9999, "no_eth_usd"]] as const) {
+    const r: any = await liveDex(db, NV, fakeDexRpc({ stockSqrt: sqrt150, stockL: 10n ** 15n, clEth, clAge }));
+    const eth = r.body.data.pools.find((p: any) => p.quote === "ETH");
+    const usdc = r.body.data.pools.find((p: any) => p.quote === "USDC");
+    assert.notEqual(usdc.status, "no_eth_usd", "USDC pools never depend on ETH/USD");
+    if (want === "ok") assert.notEqual(eth.status, "no_eth_usd", JSON.stringify(eth));
+    else { assert.equal(eth.status, "no_eth_usd"); assert.equal(eth.price_usd, null); }
+    assert.equal(r.body.data.eth_usd_check.agrees, want === "ok");
+  }
 });

@@ -226,3 +226,19 @@ test("asset check (speed): Server-Timing lists each step's time and nothing else
     assert.equal(JSON.stringify(out.body).includes("dur="), false, "timings never enter the answer");
   } finally { await db.close(); }
 });
+
+test("T157 asset check: a price from one pool still passes but says so; a cross-checked price says verified", async () => {
+  const one = await run({}, OPEN, roundAt(OPEN), dexAt("150.30", { single_pool: true, corroborated: false }));
+  assert.equal(one.by.dex_price.result, "pass");
+  assert.equal(one.by.dex_price.code, "dex_price_one_pool");
+  assert.match(one.by.dex_price.detail, /rests on that pool alone/);
+  assert.equal(one.by.dex_price.evidence.single_pool, true);
+  assert.equal(one.by.dex_price.evidence.corroborated, false);
+  assert.equal(one.d.status, "all_checks_passed", "pass is kept (founder decision 27 Dec), only the wording changes");
+  const two = await run({}, OPEN, roundAt(OPEN), dexAt("150.30", { single_pool: false, corroborated: true }));
+  assert.equal(two.by.dex_price.code, "dex_price_verified");
+  assert.match(two.by.dex_price.detail, /matched by another verified, balance-checked pool/);
+  assert.equal(two.by.dex_price.evidence.corroborated, true);
+  const missing = await run({}, OPEN, roundAt(OPEN), dexAt("150.30"));
+  assert.equal(missing.by.dex_price.code, "dex_price_one_pool", "no corroboration evidence → never claims a cross-check");
+});

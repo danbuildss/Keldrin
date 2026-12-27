@@ -38,12 +38,12 @@ export const POOL_STATUSES: Record<string, string> = {
   outlier: "the pool's price is more than 20% from the reference median (the median of balance-capped eligible pools, or of all eligible pools when none is capped)",
   too_thin: "less than 100 USD of depth for a 2% move",
   high_fee: "the pool's fee is above 1%: not a market price",
-  no_eth_usd: "an ETH-quoted pool could not be converted: no ETH/USD reference at this block",
+  no_eth_usd: "an ETH-quoted pool could not be converted: the DEX ETH/USD reference or Chainlink ETH/USD was unreadable or stale at this block, or the two disagreed by more than 1% (see eth_usd_check)",
 };
 export const DEX_UNAVAILABLE: Record<string, string> = {
   no_verified_pools: "no pool for this token has an independent review",
   pools_not_verified: "the pools' independent review did not confirm them",
-  uncorroborated_uncapped_pools_only: "only pools whose stock balance cannot be checked (Uniswap v4) remain, and no second pool agrees within 2%",
+  uncorroborated_uncapped_pools_only: "only pools whose stock balance cannot be checked (Uniswap v4) remain, and no balance-checked pool with at least 1,000 USD of 2% depth agrees within 2%",
   no_pool_with_usable_depth: "no pool passed every rule (for example all were too thin, outliers, high-fee or unreadable)",
   rpc_unavailable: "the chain could not be read just now",
   token_decimals_out_of_range: "the token reports decimals keldrin does not price",

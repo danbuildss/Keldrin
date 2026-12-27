@@ -17,7 +17,7 @@ No new collectors, tables or infrastructure.
 | nav_feed | nav_feed_verified | | | no_nav_feed | |
 | nav_freshness | nav_fresh, nav_held_market_closed | nav_unexpectedly_stale, nav_stale_extended_hours (phase 3) | | nav_freshness_unknown | |
 | market_session | market_open | market_closed | | market_calendar_not_covered | |
-| dex_price | dex_price_verified | | | no_verified_dex_price | |
+| dex_price | dex_price_verified, dex_price_one_pool | | | no_verified_dex_price | |
 | nav_dex_gap | gap_within_threshold (≤ 2%) | gap_over_threshold | | gap_unavailable | |
 | liquidity | | thin_market | | liquidity_unknown (also when the thin-market flag is missing) | liquidity_measured (2% depth, USD) |
 | corporate_action | no_corporate_action_soon (only from a calendar under 72 h old) | corporate_action_within_window (7 days), corporate_action_overdue, corporate_action_announced_undated | | corporate_actions_unknown | |
