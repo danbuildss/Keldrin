@@ -33,8 +33,16 @@ webhook and API. Facts with provenance, never signals or advice. Customer lists 
 | `issuance.changed` | new_contract, first_supply, supply_to_zero | issuance_events |
 | `source.degraded` / `source.restored` | a source fails / passes the status check | status checks |
 
+Coverage per asset: not every stock has every input (dry run 27 Dec: 12 of 25 popular stocks have no NAV feed in
+keldrin, so `nav.*` and `price.*` cannot fire for them). When a customer adds an asset, the API answers which event
+types are `active` and which are `unavailable` with the reason, and the dashboard shows it. Guard never implies it
+watches something it cannot see.
+
 Rules: a detector that cannot read its source emits nothing for that asset and raises `source.degraded` (fail closed).
 Every value comes from data keldrin already serves under its verification rules; Guard never emits from unverified data.
+
+Implementation: pure detectors in `src/guard/detectors.ts`, input mapping in `src/guard/observe.ts`, dry run
+`scripts/guard-dryrun.ts` (reads the public API only; writes nothing).
 
 ## 2. Detection loop ("detect once per asset, fan out")
 
