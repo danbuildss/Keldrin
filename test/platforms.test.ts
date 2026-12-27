@@ -283,7 +283,10 @@ test("feel.cash: same Doppler rails, its own integrator; each app's verifier rej
   const slot0 = "0x" + hw(123n) + hw(0n);
   assert.ok(judgeBankrPool(pool(FEEL_TOKEN), assetData(FEELCASH_DOPPLER.integrator), slot0, DOPPLER_APPS.feelcash).every((c) => c.verdict === "CONFIRMED"));
   assert.ok(judgeBankrPool(pool(FEEL_TOKEN), assetData(BANKR.integrator), slot0, DOPPLER_APPS.feelcash).some((c) => c.verdict === "REJECTED" && /Feel\.cash's integrator/.test(c.claim)));
-  // Feel.cash's integrator on a token without its vanity ending is not enough: the integrator is an attribution value anyone can set
+  // Feel.cash's documented partner ending: Agent Launchpad coins end in a1a1 (docs updated 2026-12-23)
+  assert.ok(judgeBankrPool(pool(BK_TOKEN.slice(0, -4) + "a1a1"), assetData(FEELCASH_DOPPLER.integrator), slot0, DOPPLER_APPS.feelcash).every((c) => c.verdict === "CONFIRMED"));
+  // Feel.cash's integrator on a token without a documented ending is not enough: the integrator is an attribution value anyone can set
+  assert.ok(!/(fee1|a1a1)$/.test(BK_TOKEN));
   assert.ok(judgeBankrPool(pool(BK_TOKEN), assetData(FEELCASH_DOPPLER.integrator), slot0, DOPPLER_APPS.feelcash).some((c) => c.verdict === "REJECTED" && /suffix/.test(c.claim)));
   // Bankr has no such rule
   assert.ok(!judgeBankrPool(pool(BK_TOKEN), assetData(BANKR.integrator), slot0).some((c) => /suffix/.test(c.claim)));
@@ -411,6 +414,33 @@ test("MCP list_stock_pairs keeps answers a reasonable size: top 25 rows by defau
     assert.equal(one.content[0].text, def.content[0].text, "the lead sentence describes the whole table, not the slice");
   } finally {
     srv.close();
+    await db.close();
+  }
+});
+
+test("feel.cash partner ending: suffix-only rejections from before the rule change get one more review; others stay final", async () => {
+  const { dopplerReviewQueue, DOPPLER_APPS: APPS, SUFFIX_RULE_SINCE } = await import("../src/verify/bankrVerify.ts");
+  const db = await seededDb();
+  try {
+    const launch = (ref: string, block: number) => db.query(
+      `INSERT INTO platform_launches (chain_id, platform, version, pool_ref, community_token, stock_token, creator, currency0, currency1, fee, tick_spacing, hooks,
+         liquidity_model, launch_supply_raw, launch_block, launch_tx, launch_time, config, source)
+       VALUES (8453,'feelcash','doppler',$1,'0x'||repeat('1',36)||'a1a1','0xb2'||repeat('0',38),'0xc','0x1','0x2',0,1,'0x3','doppler',1,$2,'0xtx','2026-12-26T00:00:00Z','{}','test')`, [ref, block]);
+    const review = (ref: string, at: string, claims: { claim: string; verdict: string }[]) => db.query(
+      `INSERT INTO platform_pool_reviews (review_id, chain_id, platform, pool_ref, verdict, detail, checked_at) VALUES ($1,8453,'feelcash',$2,'REJECTED',$3,$4)`,
+      [ref + at, ref, JSON.stringify({ claims }), at]);
+    const ok = { claim: "pool id = keccak256(PoolKey)", verdict: "CONFIRMED" };
+    const suffix = { claim: 'token address ends in Feel.cash\'s documented suffix "fee1"', verdict: "REJECTED" };
+    const integ = { claim: "Doppler records Feel.cash's integrator for the token", verdict: "REJECTED" };
+    for (const [r, b] of [["0xa", 1], ["0xb", 2], ["0xc", 3]] as const) await launch(r, b);
+    await review("0xa", "2026-12-26T22:12:08Z", [ok, suffix]);          // old, ending only → reviewed again
+    await review("0xb", "2026-12-26T22:12:08Z", [ok, suffix, integ]);   // old, another failed claim → final
+    await review("0xc", new Date(Date.parse(SUFFIX_RULE_SINCE) + 60_000).toISOString(), [ok, suffix]); // after the change → final
+    assert.deepEqual((await dopplerReviewQueue(db, APPS.feelcash)).map((r) => r.pool_ref), ["0xa"]);
+    // once it has a review after the change, it is no longer queued
+    await db.query(`INSERT INTO platform_pool_reviews (review_id, chain_id, platform, pool_ref, verdict, detail) VALUES ('n1',8453,'feelcash','0xa','CONFIRMED','{"claims":[]}')`);
+    assert.deepEqual(await dopplerReviewQueue(db, APPS.feelcash), []);
+  } finally {
     await db.close();
   }
 });

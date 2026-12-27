@@ -33,12 +33,16 @@ export const BK = {
 } as const;
 
 /** The Doppler apps this verifier reviews: its own pins, independent of the indexer's. */
-/** `addressSuffix`: a vanity ending the app documents for every token it launches; checked as a second, separate signal,
+/** `addressSuffixes`: the vanity endings the app documents for the tokens it launches; checked as a second, separate signal,
  *  because Doppler's integrator is an attribution value anyone can set (Feel.cash's docs say so). */
-export type DopplerApp = { platform: string; version: string; label: string; integrator: string; addressSuffix?: string };
+export type DopplerApp = { platform: string; version: string; label: string; integrator: string; addressSuffixes?: string[] };
 export const DOPPLER_APPS: Record<string, DopplerApp> = {
   bankr: { platform: "bankr", version: "doppler", label: "Bankr", integrator: BK.integrator },
-  feelcash: { platform: "feelcash", version: "doppler", label: "Feel.cash", integrator: "0x3879b1ee8389ffefb7afd51b1bafb9faf23d6699", addressSuffix: "fee1" },
+  feelcash: { platform: "feelcash", version: "doppler", label: "Feel.cash", integrator: "0x3879b1ee8389ffefb7afd51b1bafb9faf23d6699",
+    // docs.feel.cash/developers-and-integrators/contracts (read 2026-12-27, page updated 2026-12-23): official launches end in
+    // "fee1"; "coins launched through a partner with its own page can use that partner's ending instead: Agent Launchpad coins
+    // end in a1a1". The 4 a1a1 pools rejected on 23 and 26 Dec all return officialFeelLaunch: true in Feel.cash's public API.
+    addressSuffixes: ["fee1", "a1a1"] },
 };
 
 const MC = parseAbi(["function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])"]);
@@ -70,7 +74,7 @@ export function judgeBankrPool(p: Stored, assetData: string | null, slot0: strin
   add("pool currencies are the community token and the stock, sorted", p.currency0.toLowerCase() === pair[0] && p.currency1.toLowerCase() === pair[1] ? "CONFIRMED" : "REJECTED", `${p.currency0}/${p.currency1}`);
   const id = v4PoolId({ currency0: p.currency0.toLowerCase(), currency1: p.currency1.toLowerCase(), fee: p.fee, tickSpacing: p.tick_spacing, hooks: hook }).toLowerCase();
   add("pool id = keccak256(PoolKey)", id === p.pool_ref.toLowerCase() ? "CONFIRMED" : "REJECTED", id);
-  if (app.addressSuffix) add(`token address ends in ${app.label}'s documented suffix "${app.addressSuffix}"`, tok.endsWith(app.addressSuffix) ? "CONFIRMED" : "REJECTED", tok);
+  if (app.addressSuffixes?.length) add(`token address ends in one of ${app.label}'s documented suffixes (${app.addressSuffixes.map((x) => `"${x}"`).join(", ")})`, app.addressSuffixes.some((x) => tok.endsWith(x)) ? "CONFIRMED" : "REJECTED", tok);
   if (assetData === null || assetData.length < 2 + 64 * 10) add("Doppler getAssetData(token)", "UNSURE", "unreadable");
   else {
     add("Doppler records the stock as the token's numeraire", wa(assetData, 0) === stock ? "CONFIRMED" : "REJECTED", wa(assetData, 0));
@@ -81,16 +85,33 @@ export function judgeBankrPool(p: Stored, assetData: string | null, slot0: strin
   return c;
 }
 
+/** When Feel.cash's partner ending (a1a1) was accepted: earlier rejections for the ending alone are reviewed once more. */
+export const SUFFIX_RULE_SINCE = "2026-12-27T12:00:00Z";
+
 export async function verifyBankrPools(db: PGlite, rpc: Rpc = (m, p) => navTransport.rpc(m, p), limit = 20000, app: DopplerApp = DOPPLER_APPS.bankr): Promise<Record<string, number>> {
-  const rows = (await db.query<Stored>(
+  const rows = await dopplerReviewQueue(db, app, limit);
+  const tally: Record<string, number> = {};
+  return reviewRows(db, rpc, app, rows, tally);
+}
+
+/** Pools of this app still waiting for a final review (exported for tests). */
+export async function dopplerReviewQueue(db: PGlite, app: DopplerApp, limit = 20000): Promise<Stored[]> {
+  return (await db.query<Stored>(
     `SELECT l.pool_ref, l.community_token, l.stock_token, l.currency0, l.currency1, l.fee, l.tick_spacing, l.hooks,
             EXISTS (SELECT 1 FROM assets a WHERE lower(a.contract_address)=lower(l.stock_token) AND a.identity_state='verified') AS stock_ok
        FROM platform_launches l
       WHERE l.platform=$1 AND l.version=$2
-        AND NOT EXISTS (SELECT 1 FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref AND r.verdict IN ('CONFIRMED','REJECTED'))
+        AND NOT EXISTS (SELECT 1 FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref AND r.verdict IN ('CONFIRMED','REJECTED')
+              -- one-time re-review (2026-12-27): a rejection made before the partner ending was added, whose only failed claim
+              -- was the address ending, is not final; any other rejection, or a later one, stays final
+              AND NOT (r.verdict='REJECTED' AND r.checked_at < '${SUFFIX_RULE_SINCE}'::timestamptz
+                       AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r.detail->'claims') c
+                                        WHERE c->>'verdict'='REJECTED' AND c->>'claim' NOT LIKE 'token address ends in%')))
         AND (SELECT count(*) FROM platform_pool_reviews u WHERE u.pool_ref=l.pool_ref AND u.verdict='UNSURE') < 3
       ORDER BY l.launch_block LIMIT ${Math.max(1, Math.floor(limit))}`, [app.platform, app.version])).rows;
-  const tally: Record<string, number> = {};
+}
+
+async function reviewRows(db: PGlite, rpc: Rpc, app: DopplerApp, rows: Stored[], tally: Record<string, number>): Promise<Record<string, number>> {
   for (let i = 0; i < rows.length; i += 100) {
     const g = rows.slice(i, i + 100);
     let res: (string | null)[] | null = null;
