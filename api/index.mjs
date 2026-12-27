@@ -6539,8 +6539,8 @@ var init_encoding = __esm({
   "node_modules/viem/_esm/errors/encoding.js"() {
     init_base();
     IntegerOutOfRangeError = class extends BaseError2 {
-      constructor({ max, min, signed, size: size2, value }) {
-        super(`Number "${value}" is not in safe ${size2 ? `${size2 * 8}-bit ${signed ? "signed" : "unsigned"} ` : ""}integer range ${max ? `(${min} to ${max})` : `(above ${min})`}`, { name: "IntegerOutOfRangeError" });
+      constructor({ max, min, signed: signed2, size: size2, value }) {
+        super(`Number "${value}" is not in safe ${size2 ? `${size2 * 8}-bit ${signed2 ? "signed" : "unsigned"} ` : ""}integer range ${max ? `(${min} to ${max})` : `(above ${min})`}`, { name: "IntegerOutOfRangeError" });
       }
     };
     InvalidBytesBooleanError = class extends BaseError2 {
@@ -6601,11 +6601,11 @@ function assertSize(hexOrBytes, { size: size2 }) {
     });
 }
 function hexToBigInt(hex4, opts = {}) {
-  const { signed } = opts;
+  const { signed: signed2 } = opts;
   if (opts.size)
     assertSize(hex4, { size: opts.size });
   const value = BigInt(hex4);
-  if (!signed)
+  if (!signed2)
     return value;
   const size2 = Math.ceil((hex4.length - 2) / 2);
   const max = (1n << BigInt(size2) * 8n - 1n) - 1n;
@@ -6616,8 +6616,8 @@ function hexToBigInt(hex4, opts = {}) {
   return value - BigInt(`0x${"f".padStart(size2 * 2, "f")}`) - 1n;
 }
 function hexToNumber(hex4, opts = {}) {
-  const { signed, size: size2 } = opts;
-  if (!signed && !size2 && typeof hex4 === "string" && hex4.startsWith("0x")) {
+  const { signed: signed2, size: size2 } = opts;
+  if (!signed2 && !size2 && typeof hex4 === "string" && hex4.startsWith("0x")) {
     const number5 = Number(hex4);
     if (Number.isSafeInteger(number5))
       return number5;
@@ -6628,7 +6628,7 @@ function hexToNumber(hex4, opts = {}) {
     throw new IntegerOutOfRangeError({
       max: `${Number.MAX_SAFE_INTEGER}`,
       min: `${Number.MIN_SAFE_INTEGER}`,
-      signed,
+      signed: signed2,
       size: size2,
       value: `${value}n`
     });
@@ -6676,8 +6676,8 @@ function bytesToHex(value, opts = {}) {
   return hex4;
 }
 function numberToHex(value_, opts = {}) {
-  const { signed, size: size2 } = opts;
-  if (!signed && (typeof value_ === "bigint" ? value_ >= 0n : Number.isSafeInteger(value_) && value_ >= 0)) {
+  const { signed: signed2, size: size2 } = opts;
+  if (!signed2 && (typeof value_ === "bigint" ? value_ >= 0n : Number.isSafeInteger(value_) && value_ >= 0)) {
     const hex5 = value_.toString(16);
     if (!size2)
       return `0x${hex5}`;
@@ -6687,25 +6687,25 @@ function numberToHex(value_, opts = {}) {
   const value = BigInt(value_);
   let maxValue;
   if (size2) {
-    if (signed)
+    if (signed2)
       maxValue = (1n << BigInt(size2) * 8n - 1n) - 1n;
     else
       maxValue = 2n ** (BigInt(size2) * 8n) - 1n;
   } else if (typeof value_ === "number") {
     maxValue = BigInt(Number.MAX_SAFE_INTEGER);
   }
-  const minValue = typeof maxValue === "bigint" && signed ? -maxValue - 1n : 0;
+  const minValue = typeof maxValue === "bigint" && signed2 ? -maxValue - 1n : 0;
   if (maxValue && value > maxValue || value < minValue) {
     const suffix = typeof value_ === "bigint" ? "n" : "";
     throw new IntegerOutOfRangeError({
       max: maxValue ? `${maxValue}${suffix}` : void 0,
       min: `${minValue}${suffix}`,
-      signed,
+      signed: signed2,
       size: size2,
       value: `${value_}${suffix}`
     });
   }
-  const hex4 = `0x${(signed && value < 0 ? (1n << BigInt(size2 * 8)) + BigInt(value) : value).toString(16)}`;
+  const hex4 = `0x${(signed2 && value < 0 ? (1n << BigInt(size2 * 8)) + BigInt(value) : value).toString(16)}`;
   if (size2)
     return pad(hex4, { size: size2 });
   return hex4;
@@ -6927,8 +6927,8 @@ function clean(...arrays) {
     arrays[i].fill(0);
   }
 }
-function byteSwap(word7) {
-  return word7 << 24 & 4278190080 | word7 << 8 & 16711680 | word7 >>> 8 & 65280 | word7 >>> 24 & 255;
+function byteSwap(word8) {
+  return word8 << 24 & 4278190080 | word8 << 8 & 16711680 | word8 >>> 8 & 65280 | word8 >>> 24 & 255;
 }
 function byteSwap32(arr) {
   for (let i = 0; i < arr.length; i++) {
@@ -7470,17 +7470,17 @@ function compile(param) {
   else if (type === "bool")
     compiled.kind = "bool";
   else if (type.startsWith("uint") || type.startsWith("int")) {
-    const signed = type.startsWith("int");
+    const signed2 = type.startsWith("int");
     const [, , size2 = "256"] = integerRegex2.exec(type) ?? [];
-    const key = signed ? `i${size2}` : size2;
+    const key = signed2 ? `i${size2}` : size2;
     let bounds = integerBounds.get(key);
     if (!bounds) {
-      const max = 2n ** (BigInt(size2) - (signed ? 1n : 0n)) - 1n;
-      bounds = [signed ? -max - 1n : 0n, max];
+      const max = 2n ** (BigInt(size2) - (signed2 ? 1n : 0n)) - 1n;
+      bounds = [signed2 ? -max - 1n : 0n, max];
       integerBounds.set(key, bounds);
     }
     compiled.kind = "number";
-    compiled.signed = signed;
+    compiled.signed = signed2;
     compiled.size = Number(size2);
     compiled.min = bounds[0];
     compiled.max = bounds[1];
@@ -7523,17 +7523,17 @@ function encode(compiled, value) {
     return encodeBytes(value, { param }).encoded.slice(2);
   }
   if (kind === "number") {
-    const { max, min, signed, size: size2 } = compiled;
+    const { max, min, signed: signed2, size: size2 } = compiled;
     if (value > max || value < min)
       throw new IntegerOutOfRangeError({
         max: max.toString(),
         min: min.toString(),
-        signed,
+        signed: signed2,
         size: size2 / 8,
         value: value.toString()
       });
     if (typeof value !== "bigint" && !(typeof value === "number" && Number.isSafeInteger(value)))
-      return numberToHex(value, { size: 32, signed }).slice(2);
+      return numberToHex(value, { size: 32, signed: signed2 }).slice(2);
     const hex4 = (value < 0 ? (1n << 256n) + BigInt(value) : value).toString(16);
     return zeros.slice(hex4.length) + hex4;
   }
@@ -7822,10 +7822,10 @@ function isArgOfType(arg, abiParameter) {
           return false;
         if (typeof arg === "number" && !Number.isInteger(arg))
           return false;
-        const signed = abiParameterType.startsWith("int");
+        const signed2 = abiParameterType.startsWith("int");
         const bits = Number.parseInt(abiParameterType.replace(/^u?int/, "") || "256", 10);
-        const max = 2n ** (BigInt(bits) - (signed ? 1n : 0n)) - 1n;
-        const min = signed ? -max - 1n : 0n;
+        const max = 2n ** (BigInt(bits) - (signed2 ? 1n : 0n)) - 1n;
+        const min = signed2 ? -max - 1n : 0n;
         return arg >= min && arg <= max;
       }
       if (/^bytes([1-9]|1[0-9]|2[0-9]|3[0-2])?$/.test(abiParameterType)) {
@@ -8322,13 +8322,13 @@ function decodeParameter(cursor, param, budget, staticPosition) {
 function readNumber(cursor) {
   return wordToNumber(cursor.readBytes(32));
 }
-function wordToNumber(word7, signed) {
+function wordToNumber(word8, signed2) {
   let high = 0;
   for (let i = 0; i < 25; i++)
-    high |= word7[i];
-  if (high === 0 && word7[25] < 32)
-    return (word7[25] << 16 | word7[26] << 8 | word7[27]) * 4294967296 + ((word7[28] << 24 | word7[29] << 16 | word7[30] << 8 | word7[31]) >>> 0);
-  return bytesToNumber(word7, { signed });
+    high |= word8[i];
+  if (high === 0 && word8[25] < 32)
+    return (word8[25] << 16 | word8[26] << 8 | word8[27]) * 4294967296 + ((word8[28] << 24 | word8[29] << 16 | word8[30] << 8 | word8[31]) >>> 0);
+  return bytesToNumber(word8, { signed: signed2 });
 }
 function decodeAddress(cursor) {
   const value = cursor.readBytes(32);
@@ -8407,14 +8407,14 @@ function decodeBytes(cursor, budget, staticPosition) {
   return bytesToHex(data);
 }
 function decodeNumber(cursor, param) {
-  const { signed, size: size2 } = param;
+  const { signed: signed2, size: size2 } = param;
   const position = cursor.position;
   const value = cursor.readBytes(32);
   if (!(size2 > 48))
-    return wordToNumber(value, signed);
+    return wordToNumber(value, signed2);
   const view = cursor.dataView;
   const result = view.getBigUint64(position) << 192n | view.getBigUint64(position + 8) << 128n | view.getBigUint64(position + 16) << 64n | view.getBigUint64(position + 24);
-  if (signed && value[0] >= 128)
+  if (signed2 && value[0] >= 128)
     return result - (1n << 256n);
   return result;
 }
@@ -24427,12 +24427,12 @@ var init_hu = __esm({
 function getArmenianPlural(count, one, many) {
   return Math.abs(count) === 1 ? one : many;
 }
-function withDefiniteArticle(word7) {
-  if (!word7)
+function withDefiniteArticle(word8) {
+  if (!word8)
     return "";
   const vowels = ["\u0561", "\u0565", "\u0568", "\u056B", "\u0578", "\u0578\u0582", "\u0585"];
-  const lastChar = word7[word7.length - 1];
-  return word7 + (vowels.includes(lastChar) ? "\u0576" : "\u0568");
+  const lastChar = word8[word8.length - 1];
+  return word8 + (vowels.includes(lastChar) ? "\u0576" : "\u0568");
 }
 function hy_default() {
   return {
@@ -63909,6 +63909,101 @@ function extendedSession(nowSec) {
 
 // src/api/dex.ts
 init_esm();
+
+// src/api/tickWalk.ts
+var Q96 = 2n ** 96n;
+var MIN_TICK = -887272;
+var MAX_TICK = 887272;
+var TICKS_2PCT = 200;
+function sqrtAtTick(tick) {
+  if (!Number.isInteger(tick) || tick < MIN_TICK || tick > MAX_TICK) throw new Error("tick out of range");
+  const a = BigInt(Math.abs(tick));
+  let r = (a & 0x1n) !== 0n ? 0xfffcb933bd6fad37aa2d162d1a594001n : 0x100000000000000000000000000000000n;
+  const M2 = [
+    [0x2n, 0xfff97272373d413259a46990580e213an],
+    [0x4n, 0xfff2e50f5f656932ef12357cf3c7fdccn],
+    [0x8n, 0xffe5caca7e10e4e61c3624eaa0941cd0n],
+    [0x10n, 0xffcb9843d60f6159c9db58835c926644n],
+    [0x20n, 0xff973b41fa98c081472e6896dfb254c0n],
+    [0x40n, 0xff2ea16466c96a3843ec78b326b52861n],
+    [0x80n, 0xfe5dee046a99a2a811c461f1969c3053n],
+    [0x100n, 0xfcbe86c7900a88aedcffc83b479aa3a4n],
+    [0x200n, 0xf987a7253ac413176f2b074cf7815e54n],
+    [0x400n, 0xf3392b0822b70005940c7a398e4b70f3n],
+    [0x800n, 0xe7159475a2c29b7443b29c7fa6e889d9n],
+    [0x1000n, 0xd097f3bdfd2022b8845ad8f792aa5825n],
+    [0x2000n, 0xa9f746462d870fdf8a65dc1f90e061e5n],
+    [0x4000n, 0x70d869a156d2a1b890bb3df62baf32f7n],
+    [0x8000n, 0x31be135f97d08fd981231505542fcfa6n],
+    [0x10000n, 0x9aa508b5b7a84e1c677de54f3e99bc9n],
+    [0x20000n, 0x5d6af8dedb81196699c329225ee604n],
+    [0x40000n, 0x2216e584f5fa1ea926041bedfe98n],
+    [0x80000n, 0x48a170391f7dc42444e8fa2n]
+  ];
+  for (const [bit, mul] of M2) if ((a & bit) !== 0n) r = r * mul >> 128n;
+  if (tick > 0) r = ((1n << 256n) - 1n) / r;
+  return (r >> 32n) + (r % (1n << 32n) === 0n ? 0n : 1n);
+}
+function isqrt(n2) {
+  if (n2 < 0n) throw new Error("negative");
+  if (n2 < 2n) return n2;
+  let x = 1n << BigInt(Math.ceil(n2.toString(2).length / 2) + 1);
+  for (; ; ) {
+    const y = x + n2 / x >> 1n;
+    if (y >= x) return x;
+    x = y;
+  }
+}
+var compress = (tick, spacing) => Math.floor(tick / spacing);
+function bitmapWords(tick, spacing, stockIsToken0) {
+  const [lo, hi] = stockIsToken0 ? [tick, tick + TICKS_2PCT] : [tick - TICKS_2PCT, tick];
+  const w0 = compress(lo, spacing) >> 8;
+  const w1 = compress(hi, spacing) >> 8;
+  const out = [];
+  for (let w = w0; w <= w1; w++) out.push(w);
+  return out;
+}
+function ticksInWord(word8, bits, spacing) {
+  const out = [];
+  for (let b = 0; b < 256; b++) if (bits >> BigInt(b) & 1n) out.push((word8 * 256 + b) * spacing);
+  return out;
+}
+function ticksToCross(tick, initialized2, stockIsToken0) {
+  return stockIsToken0 ? initialized2.filter((t) => t > tick && t <= tick + TICKS_2PCT).sort((a, b) => a - b) : initialized2.filter((t) => t <= tick && t >= tick - TICKS_2PCT).sort((a, b) => b - a);
+}
+var divUp = (a, b) => (a + b - 1n) / b;
+function walk2pct(o) {
+  const { sqrtP, stockIsToken0 } = o;
+  if (sqrtP === 0n) return null;
+  const target = stockIsToken0 ? isqrt(sqrtP * sqrtP * 102n / 100n) : isqrt(sqrtP * sqrtP * 100n / 102n);
+  let L = o.liquidity, sq = sqrtP, quoteIn = 0n, stockOut = 0n, crossed = 0;
+  const step = (to) => {
+    if (L > 0n) {
+      if (stockIsToken0) {
+        quoteIn += divUp(L * (to - sq), Q96);
+        stockOut += L * Q96 * (to - sq) / (sq * to);
+      } else {
+        quoteIn += divUp(L * Q96 * (sq - to), sq * to);
+        stockOut += L * (sq - to) / Q96;
+      }
+    }
+    sq = to;
+  };
+  for (const t of ticksToCross(o.tick, o.initialized, stockIsToken0)) {
+    const at = sqrtAtTick(t);
+    if (stockIsToken0 ? at >= target : at <= target) break;
+    const net = o.liquidityNet.get(t);
+    if (net === void 0) return null;
+    step(at);
+    L = stockIsToken0 ? L + net : L - net;
+    if (L < 0n) return null;
+    crossed++;
+  }
+  step(target);
+  return { quoteIn, stockOut, crossed };
+}
+
+// src/api/dex.ts
 var DEX_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.base.org";
 var MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
 var STATE_VIEW = "0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71";
@@ -63918,6 +64013,7 @@ var USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 var ETH_USD_POOL = "0xd0b53D9277642d899DF5C87A3966A349A798F224";
 var MIN_DEPTH_USD = 100;
 var THIN_DEPTH_USD = 1e3;
+var DEPTH_DEFINITION = "Main-pool 2% buy depth: the USD of quote needed to push the stock's price up 2% inside keldrin's main verified pool, read onchain at one block (swap fees not included). Not total liquidity, not a routed quote across pools, and not a price or trading signal. Hooked launch pools (Clanker, Doppler) are excluded by design.";
 var MAX_FEE_PPM = 1e4;
 var AGREE_PCT = 2;
 var BAND_PCT = 20;
@@ -63925,7 +64021,6 @@ var MAX_DECIMALS = 36;
 var CACHE_MS = 8e3;
 var PREP_CONCURRENCY = 3;
 var SQRT_102_MINUS_1 = Math.sqrt(1.02) - 1;
-var Q96 = 2n ** 96n;
 var ABI = parseAbi([
   "function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])",
   "function slot0() view returns (uint160, int24, uint16, uint16, uint16, uint8, bool)",
@@ -63937,8 +64032,20 @@ var ABI = parseAbi([
   "function getSlot0(bytes32) view returns (uint160, int24, uint24, uint24)",
   "function getLiquidity(bytes32) view returns (uint128)",
   "function getPool(address,address,uint24) view returns (address)",
-  "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)"
+  "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)",
+  "function tickBitmap(int16) view returns (uint256)",
+  "function ticks(int24) view returns (uint128, int128)",
+  "function getTickBitmap(bytes32, int16) view returns (uint256)",
+  "function getTickLiquidity(bytes32, int24) view returns (uint128, int128)"
 ]);
+var V3_SPACING = { 100: 1, 500: 10, 3e3: 60, 1e4: 200 };
+var word2 = (hex4, n2) => BigInt("0x" + hex4.slice(2 + 64 * n2, 2 + 64 * (n2 + 1)));
+var signed = (v, bits) => {
+  const m = 1n << BigInt(bits - 1);
+  const x = v & (1n << BigInt(bits)) - 1n;
+  return x >= m ? x - (1n << BigInt(bits)) : x;
+};
+var CL_VENUES = /* @__PURE__ */ new Set(["uniswap_v3", "aerodrome_cl", "uniswap_v4"]);
 var firstWord = (hex4) => BigInt("0x" + hex4.slice(2, 66));
 var publicRpc = (method, params) => retryOnce(() => rpcOnce(method, params));
 var rpcAt = (url3, headers2 = {}, timeoutMs = 6e3) => (method, params) => retryOnce(() => rpcOnceAt(url3, method, params, headers2, timeoutMs));
@@ -63969,24 +64076,24 @@ function fmt18(v) {
   const f = s.slice(-18).replace(/0+$/, "");
   return s.slice(0, -18) + (f ? "." + f : "");
 }
-function depth2pctConcentrated(L, sqrtP, stockIsToken0, decQuote) {
-  if (L === 0n || sqrtP === 0n) return 0;
-  const raw = stockIsToken0 ? Number(L) * Number(sqrtP) * SQRT_102_MINUS_1 / Number(Q96) : Number(L) * Number(Q96) * SQRT_102_MINUS_1 / Number(sqrtP);
-  return raw / 10 ** decQuote;
-}
 function selectMain(out) {
   for (const x of out) if (x.status === "ok" && (x.depth_2pct_usd ?? 0) < MIN_DEPTH_USD) x.status = "too_thin";
   const eligible = out.filter((x) => x.status === "ok");
-  const capped = eligible.filter((x) => x.depth_capped_by_balance);
+  const capped = eligible.filter((x) => x.balance_checked);
   const refPrices = (capped.length ? capped : eligible).map((x) => Number(x.price_usd)).sort((a, b) => a - b);
   const median = refPrices.length ? refPrices[Math.floor(refPrices.length / 2)] : null;
   for (const x of eligible) if (median !== null && Math.abs(Number(x.price_usd) / median - 1) * 100 > BAND_PCT) x.status = "outlier";
   const ok2 = out.filter((x) => x.status === "ok");
   const corroborated = (x) => ok2.some((y) => y !== x && Math.abs(Number(y.price_usd) / Number(x.price_usd) - 1) * 100 <= AGREE_PCT);
-  const candidates = ok2.filter((x) => x.depth_capped_by_balance || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
+  const candidates = ok2.filter((x) => x.balance_checked || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
   const m = candidates[0];
   if (!m) return { main: null, reason: ok2.length ? "uncorroborated_uncapped_pools_only" : "no_pool_with_usable_depth" };
   return { main: { ...m, corroborated: corroborated(m), single_pool: ok2.length === 1 } };
+}
+function sumMainEligible(out) {
+  const okAll = out.filter((x) => x.status === "ok");
+  const okPools = okAll.filter((x) => x.balance_checked || okAll.some((y) => y !== x && Math.abs(Number(y.price_usd) / Number(x.price_usd) - 1) * 100 <= AGREE_PCT));
+  return { okPools, allPools: okPools.length ? okPools.reduce((a, x) => a + (x.depth_2pct_usd ?? 0), 0) : null };
 }
 var cache = /* @__PURE__ */ new Map();
 async function liveDex(db2, contract, rpc = publicRpc) {
@@ -64013,7 +64120,77 @@ async function liveDexUncached(db2, contract, rpc) {
   } catch {
     return { status: 200, body: { data: { ...prep.base, main: null, pools: [], unavailable_reason: "rpc_unavailable" } } };
   }
-  return finishDex(prep, raw, block);
+  const [walk2] = await readTicks(rpc, [{ prep, raw }], block);
+  return finishDex(prep, raw, block, walk2);
+}
+var TICK_CHUNK = 300;
+async function multicallChunked(rpc, calls, block) {
+  const out = [];
+  for (let i = 0; i < calls.length; i += TICK_CHUNK) {
+    const part2 = calls.slice(i, i + TICK_CHUNK);
+    try {
+      out.push(...await multicall(rpc, part2, block));
+    } catch {
+      out.push(...part2.map(() => null));
+    }
+  }
+  return out;
+}
+function clState(p, raw, at) {
+  const s = raw[at];
+  if (!s || s.length < 2 + 128) return null;
+  const spacing = p.tick_spacing ?? (p.venue === "uniswap_v3" && p.fee !== null ? V3_SPACING[p.fee] : void 0);
+  if (!spacing || spacing <= 0) return null;
+  return { tick: Number(signed(word2(s, 1), 24)), spacing };
+}
+async function readTicks(rpc, items, block) {
+  const out = items.map(() => /* @__PURE__ */ new Map());
+  const jobs = [];
+  items.forEach(({ prep, raw }, item2) => {
+    prep.pools.forEach((p, pool) => {
+      if (!CL_VENUES.has(p.venue)) return;
+      const st = clState(p, raw, prep.idx[pool]);
+      if (!st) return void out[item2].set(pool, null);
+      const stock0 = p.currency0.toLowerCase() === prep.asset.contract_address.toLowerCase();
+      jobs.push({ item: item2, pool, p, ...st, stock0, words: bitmapWords(st.tick, st.spacing, stock0), initialized: [] });
+    });
+  });
+  if (!jobs.length) return out;
+  const bitCalls = [];
+  for (const j of jobs) for (const w of j.words) bitCalls.push(j.p.venue === "uniswap_v4" ? { target: STATE_VIEW, fn: "getTickBitmap", args: [j.p.pool_ref, w] } : { target: j.p.pool_ref, fn: "tickBitmap", args: [w] });
+  const bits = await multicallChunked(rpc, bitCalls, block);
+  let k = 0;
+  const failed = /* @__PURE__ */ new Set();
+  for (const j of jobs) for (const w of j.words) {
+    const b = bits[k++];
+    if (b === null || b === void 0) {
+      failed.add(j);
+      continue;
+    }
+    j.initialized.push(...ticksInWord(w, word2(b, 0), j.spacing));
+  }
+  const tickCalls = [];
+  const owners = [];
+  for (const j of jobs) {
+    if (failed.has(j)) continue;
+    for (const t of ticksToCross(j.tick, j.initialized, j.stock0)) {
+      tickCalls.push(j.p.venue === "uniswap_v4" ? { target: STATE_VIEW, fn: "getTickLiquidity", args: [j.p.pool_ref, t] } : { target: j.p.pool_ref, fn: "ticks", args: [t] });
+      owners.push({ j, t });
+    }
+  }
+  let nets = [];
+  if (tickCalls.length) {
+    nets = await multicallChunked(rpc, tickCalls, block);
+  }
+  const netByJob = /* @__PURE__ */ new Map();
+  owners.forEach(({ j, t }, i) => {
+    const r = nets[i];
+    if (r === null || r === void 0 || r.length < 2 + 128) return void failed.add(j);
+    if (!netByJob.has(j)) netByJob.set(j, /* @__PURE__ */ new Map());
+    netByJob.get(j).set(t, signed(word2(r, 1), 128));
+  });
+  for (const j of jobs) out[j.item].set(j.pool, failed.has(j) ? null : { initialized: j.initialized, net: netByJob.get(j) ?? /* @__PURE__ */ new Map() });
+  return out;
 }
 async function prepareDex(db2, contract) {
   const asset = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
@@ -64027,7 +64204,7 @@ async function prepareDex(db2, contract) {
   if (!rev || rev.verdict !== "CONFIRMED" || !Array.isArray(detail?.covered) || detail.covered.length === 0) return { done: { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: rev ? "pools_not_verified" : "no_verified_pools" } } } };
   const covered2 = new Set(detail.covered.map((x) => x.toLowerCase()));
   const pools = (await db2.query(
-    "SELECT venue, pool_ref, currency0, currency1, quote, fee, stable FROM dex_pools WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY venue, pool_ref",
+    "SELECT venue, pool_ref, currency0, currency1, quote, fee, stable, tick_spacing FROM dex_pools WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY venue, pool_ref",
     [CHAIN_ID, contract]
   )).rows.filter((p) => covered2.has(`${p.venue}:${p.pool_ref}`.toLowerCase()));
   const calls = [
@@ -64046,7 +64223,7 @@ async function prepareDex(db2, contract) {
   }
   return { asset, base, pools, calls, idx, checkedAt: rev.checked_at };
 }
-function finishDex(prep, raw, block) {
+function finishDex(prep, raw, block, walk2 = /* @__PURE__ */ new Map()) {
   const { asset, base, pools, idx } = prep;
   const rev = { checked_at: prep.checkedAt };
   const decRaw = raw[0] ? firstWord(raw[0]) : null;
@@ -64060,7 +64237,7 @@ function finishDex(prep, raw, block) {
     const stockIsToken0 = p.currency0.toLowerCase() === asset.contract_address.toLowerCase();
     const decQuote = p.quote === "USDC" ? 6 : 18;
     const usdPer = p.quote === "USDC" ? 1 : ethUsd === null ? null : Number(ethUsd);
-    const q = { venue: p.venue, pool: p.pool_ref, quote: p.quote, fee: p.fee, price_quote: null, price_usd: null, depth_2pct_usd: null, depth_capped_by_balance: false, status: "unreadable" };
+    const q = { venue: p.venue, pool: p.pool_ref, quote: p.quote, fee: p.fee, price_quote: null, price_usd: null, depth_2pct_usd: null, depth_capped_by_balance: false, balance_checked: false, status: "unreadable" };
     if (p.venue === "aerodrome_cl") {
       const f = raw[idx[i] + 3];
       if (f === null || f === void 0) return { ...q, note: "fee() unreadable: the 1% rule cannot be applied" };
@@ -64082,40 +64259,56 @@ function finishDex(prep, raw, block) {
       const v = rq * 10n ** 18n * 10n ** BigInt(dec) / (rs * 10n ** BigInt(decQuote));
       q.price_quote = fmt18(v);
       q.depth_2pct_usd = Number(rq) / 10 ** decQuote * SQRT_102_MINUS_1 * usdPer;
+      q.depth_method = "x_y";
       stockBal = firstWord(b);
     } else {
       const sqrtP = firstWord(a);
       const L = firstWord(b);
       if (sqrtP === 0n) return { ...q, status: "too_thin" };
       q.price_quote = priceFromSqrt(sqrtP, stockIsToken0, dec, decQuote);
-      q.depth_2pct_usd = depth2pctConcentrated(L, sqrtP, stockIsToken0, decQuote) * usdPer;
+      const st = clState(p, raw, idx[i]);
+      const w = walk2.get(i);
+      const r = st && w ? walk2pct({ sqrtP, tick: st.tick, liquidity: L, stockIsToken0, initialized: w.initialized, liquidityNet: w.net }) : null;
+      if (!r) return { ...q, price_usd: (Number(q.price_quote) * usdPer).toFixed(8), note: "tick data unreadable at this block: depth not computed" };
+      q.depth_2pct_usd = Number(r.quoteIn) / 10 ** decQuote * usdPer;
+      q.depth_method = "tick_walk";
       const c = raw[idx[i] + 2];
-      if (p.venue !== "uniswap_v4" && c !== null && c !== void 0) stockBal = firstWord(c);
+      if (p.venue !== "uniswap_v4" && c !== null && c !== void 0) {
+        stockBal = firstWord(c);
+        if (r.stockOut > stockBal) return { ...q, depth_2pct_usd: null, depth_method: void 0, price_usd: (Number(q.price_quote) * usdPer).toFixed(8), note: "pool holds less stock than its liquidity implies at this block: depth not computed" };
+      }
     }
     q.price_usd = (Number(q.price_quote) * usdPer).toFixed(8);
     if (stockBal !== null) {
       const heldUsd = Number(stockBal) / 10 ** dec * Number(q.price_usd);
-      if (heldUsd < (q.depth_2pct_usd ?? 0)) q.depth_2pct_usd = heldUsd;
-      q.depth_capped_by_balance = true;
+      if (heldUsd < (q.depth_2pct_usd ?? 0)) {
+        q.depth_2pct_usd = heldUsd;
+        q.depth_capped_by_balance = true;
+      }
+      q.balance_checked = true;
     }
     q.status = "ok";
     return q;
   });
   const { main, reason } = selectMain(out);
   out.sort((x, y) => (y.depth_2pct_usd ?? -1) - (x.depth_2pct_usd ?? -1));
+  const { okPools, allPools } = sumMainEligible(out);
   return {
     status: 200,
     body: {
       data: {
         ...base,
         block: block.toString(),
-        main: main ? { ...main, thin_market: (main.depth_2pct_usd ?? 0) < THIN_DEPTH_USD } : null,
+        main: main ? { ...main, depth_scope: "main_pool", thin_market: (main.depth_2pct_usd ?? 0) < THIN_DEPTH_USD } : null,
+        depth_2pct_usd_all_pools: allPools,
+        depth_2pct_all_pools_count: okPools.length,
+        depth_definition: DEPTH_DEFINITION,
         ...main ? {} : { unavailable_reason: reason },
         eth_usd: ethUsd,
         pools: out.slice(0, 10),
         pools_total: out.length,
         pool_status_counts: out.reduce((m, x) => (m[x.status] = (m[x.status] ?? 0) + 1, m), {}),
-        method: `Read onchain at block ${block} (Base public RPC). Price per token from slot0/getReserves; depth_2pct_usd = estimated quote needed to move the price up 2% (assumes constant active liquidity over the move), capped by the pool's real stock balance where readable (not Uniswap v4, whose pools share one balance). Pools above 1% fee are excluded. Main market = deepest pool with depth >= $${MIN_DEPTH_USD}, within \xB1${BAND_PCT}% of the median of balance-capped pools, and, if its depth is uncapped, corroborated by another pool within \xB1${AGREE_PCT}%. Pools come from canonical factories and plain (no-hook) Uniswap v4 pools, independently re-derived (review ${rev.checked_at}).`
+        method: `Read onchain at block ${block} (Base public RPC). Price per token from slot0/getReserves; depth_2pct_usd = USD of quote needed to push the stock's price up 2% inside that one pool (swap fees not included): concentrated-liquidity pools are walked over their real initialized ticks at this block (depth_method tick_walk), Aerodrome v2 pools use the exact x*y form; capped by the pool's real stock balance where readable (not Uniswap v4, whose pools share one balance), and depth_capped_by_balance is true only when that cap lowered the number. depth_2pct_usd_all_pools adds up the 2% depth of each priced pool that could serve as main (balance checked, or corroborated within \xB1${AGREE_PCT}%): a sum, not a routed quote. Pools above 1% fee are excluded. Main market = deepest pool with depth >= $${MIN_DEPTH_USD}, within \xB1${BAND_PCT}% of the median of balance-capped pools, and, if its depth is uncapped, corroborated by another pool within \xB1${AGREE_PCT}%. Pools come from canonical factories and plain (no-hook) Uniswap v4 pools, independently re-derived (review ${rev.checked_at}).`
       }
     }
   };
@@ -64140,10 +64333,14 @@ async function batchRead(db2, tokens, feeds, rpc = publicRpc) {
   const block = BigInt(await rpc("eth_blockNumber", []));
   const raw = await multicall(rpc, calls, block);
   const dex = /* @__PURE__ */ new Map();
+  const ready2 = preps.map((pr, i) => "done" in pr ? null : { prep: pr, raw: raw.slice(offsets[i], offsets[i] + pr.calls.length) });
+  const items = ready2.filter((x) => x !== null);
+  const walks = await readTicks(rpc, items, block);
+  let wi = 0;
   preps.forEach((pr, i) => {
     const key = tokens[i].toLowerCase();
     if ("done" in pr) dex.set(key, pr.done);
-    else dex.set(key, finishDex(pr, raw.slice(offsets[i], offsets[i] + pr.calls.length), block));
+    else dex.set(key, finishDex(pr, ready2[i].raw, block, walks[wi++]));
   });
   const rounds = /* @__PURE__ */ new Map();
   const readAt = (/* @__PURE__ */ new Date()).toISOString();
@@ -64162,7 +64359,7 @@ var PUBLIC_RPC_URL = process.env.MARKET_RPC_URL || "https://mainnet.base.org";
 var cache2 = /* @__PURE__ */ new Map();
 var CACHE_MS2 = 3e4;
 var NAV_REVIEW_MAX_AGE_S = 72 * 3600;
-var word2 = (hex4, i) => BigInt("0x" + hex4.slice(2 + i * 64, 2 + (i + 1) * 64));
+var word3 = (hex4, i) => BigInt("0x" + hex4.slice(2 + i * 64, 2 + (i + 1) * 64));
 var liveLatestRound = async (feed) => {
   const hit = cache2.get(feed);
   if (hit && Date.now() - hit.at < CACHE_MS2) return hit.value;
@@ -64178,8 +64375,8 @@ var liveLatestRound = async (feed) => {
     return j2.result;
   });
   const j = { result };
-  const a = word2(j.result, 1);
-  const value = { round_id: word2(j.result, 0).toString(), answer_raw: (a >= 1n << 255n ? a - (1n << 256n) : a).toString(), updated_unix: Number(word2(j.result, 3)), read_at: (/* @__PURE__ */ new Date()).toISOString() };
+  const a = word3(j.result, 1);
+  const value = { round_id: word3(j.result, 0).toString(), answer_raw: (a >= 1n << 255n ? a - (1n << 256n) : a).toString(), updated_unix: Number(word3(j.result, 3)), read_at: (/* @__PURE__ */ new Date()).toISOString() };
   cache2.set(feed, { at: Date.now(), value });
   return value;
 };
@@ -64192,7 +64389,7 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
     try {
       const d = (await readDex(db2, contract)).body;
       const mn = d?.data?.main;
-      return mn && mn.price_usd ? { price_usd: mn.price_usd, venue: mn.venue, pool: mn.pool, quote: mn.quote, depth_2pct_usd: mn.depth_2pct_usd, thin_market: mn.thin_market ?? null, block: d.data.block, nav_premium_pct: null } : { price_usd: null, nav_premium_pct: null, unavailable_reason: d?.data?.unavailable_reason ?? "no_verified_pools" };
+      return mn && mn.price_usd ? { price_usd: mn.price_usd, venue: mn.venue, pool: mn.pool, quote: mn.quote, depth_2pct_usd: mn.depth_2pct_usd, depth_scope: "main_pool", depth_method: mn.depth_method ?? null, depth_capped_by_balance: mn.depth_capped_by_balance ?? null, single_pool: mn.single_pool ?? null, corroborated: mn.corroborated ?? null, thin_market: mn.thin_market ?? null, block: d.data.block, nav_premium_pct: null } : { price_usd: null, nav_premium_pct: null, unavailable_reason: d?.data?.unavailable_reason ?? "no_verified_pools" };
     } catch {
       return { price_usd: null, nav_premium_pct: null, unavailable_reason: "rpc_unavailable" };
     }
@@ -65011,7 +65208,7 @@ ${o.draft ? `<div class="draft"><div class="wrap"><b>DRAFT \xB7 not published.</
   <div class="scroll"><table><thead><tr><th>Stock</th><th>Trades (7d)</th><th>Launches (7d)</th><th>Platforms</th></tr></thead><tbody>
   ${most.map((s) => `<tr><td><b><a href="/explorer?token=${encodeURIComponent(s.symbol)}" style="color:inherit">${esc2(s.symbol)}</a></b></td><td>${n(s.swaps_7d)}</td><td>${n(s.launches_7d)}</td><td>${esc2((s.platforms ?? []).join(", "))}</td></tr>`).join("")}</tbody></table></div>
 
-  <h2>Liquidity</h2><p class="h2sub">Estimated USD depth for a 2% price move in each stock's main verified pool${liq.observed_block ? `, at block ${n(Number(liq.observed_block))}` : ""}. ${n(liq.tokens_priceable)} of ${n(liq.tokens_with_verified_pools)} stocks with verified pools were priceable.</p>
+  <h2>Liquidity</h2><p class="h2sub">Main-pool 2% buy depth: USD needed to push each stock's price up 2% in its main verified pool${liq.observed_block ? `, at block ${n(Number(liq.observed_block))}` : ""}.${liq.depth_calc === "tick-walk-2026-12-27" ? "" : " <b>Correction:</b> reports before 27 Dec 2026 used an estimate that was later found wrong for concentrated-liquidity pools (too low for some stocks, too high for others); see usekeldrin.co/docs#depth."} ${n(liq.tokens_priceable)} of ${n(liq.tokens_with_verified_pools)} stocks with verified pools were priceable.</p>
   <div class="scroll"><table><tbody>${ltop.map((t) => `<tr><td style="width:100px"><b>${esc2(t.symbol)}</b></td><td><div class="bar" style="width:${(Number(t.depth_2pct_usd) || 0) / lmax * 100}%"></div></td><td style="width:100px;text-align:right">$${n(Number(t.depth_2pct_usd))}</td></tr>`).join("")}</tbody></table></div>
 
   <h2>NAV vs DEX</h2><p class="h2sub">${esc2(div.method ?? "")}</p>
@@ -65581,7 +65778,7 @@ function chartDrafts(stocks, day3, asOf) {
     sources: [`https://${SITE}/v1/overview`, `https://${SITE}/gaps`],
     as_of: asOf,
     card: { template: "rank", as_of: asOf, data: { rows: top } },
-    text: `Chart of the week: deepest onchain liquidity among Base tokenized stocks with an official NAV feed (money needed to move the main DEX price 2%).
+    text: `Chart of the week: main-pool 2% buy depth among Base tokenized stocks with an official NAV feed (USD needed to push the price up 2% in each stock's main pool).
 
 ${top.map((r, i) => `${i + 1}. ${r.symbol} ${usd0(r.depth_usd)}`).join("\n")}
 
@@ -67180,7 +67377,7 @@ var keldrin_v1_default = {
     "/v1/assets/{contract}/dex": {
       get: {
         summary: "Live DEX price of a tokenized stock on Base (onchain, one pinned block)",
-        description: "Reads Keldrin's independently verified pools (Uniswap v3, Aerodrome v2, Aerodrome Slipstream and plain no-hook Uniswap v4 pools against USDC, WETH or ETH) at one block from Base's public RPC. Per pool: price per token in the quote and in USD (ETH priced from the Uniswap v3 WETH/USDC 0.05% pool), estimated 2% depth in USD, status (ok, too_thin, outlier, unsupported, unreadable). main = deepest pool with depth >= $100 and price within 0.25x-4x of the median; thin_market when depth < $1,000. Never CDN-cached. pool_status_counts counts every pool by status (ok, too_thin, high_fee, outlier, unreadable, \u2026), including pools beyond the 10 listed.",
+        description: "Reads Keldrin's independently verified pools (Uniswap v3, Aerodrome v2, Aerodrome Slipstream and plain no-hook Uniswap v4 pools against USDC, WETH or ETH) at one block from Base's public RPC. Per pool: price per token in the quote and in USD (ETH priced from the Uniswap v3 WETH/USDC 0.05% pool), 2% buy depth in USD (depth_2pct_usd: quote needed to push the stock's price up 2% inside that one pool, swap fees excluded; depth_method tick_walk = walked over the pool's real initialized ticks at that block, x_y = Aerodrome v2 closed form; capped by the stock the pool holds where readable, with depth_capped_by_balance true only when the cap lowered the number and balance_checked true when the balance was readable), status (ok, too_thin, outlier, unsupported, unreadable; a pool whose tick data cannot be read, or that holds less stock than its liquidity implies, gets no depth). main = deepest pool with depth >= $100, price within \xB120% of the median of balance-checked pools, and balance checked or corroborated by another pool within \xB12%; main carries depth_scope main_pool; thin_market when its depth < $1,000. depth_2pct_usd_all_pools = sum of the 2% depth of priced pools that could serve as main (not a routed quote); depth_definition states the metric in words. Hooked launch pools are excluded by design. Never CDN-cached. pool_status_counts counts every pool by status (ok, too_thin, high_fee, outlier, unreadable, \u2026), including pools beyond the 10 listed.",
         parameters: [
           {
             name: "contract",
@@ -69387,7 +69584,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Dex",
         summary: "keldrin DEX Price ($0.001 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin DEX Price: onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, depth within 2%, whether other pools corroborate it, and every verified pool. Thin markets are flagged. Free alternative: GET https://usekeldrin.co/v1/assets/NVDAc/dex (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/dex. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
+        description: "keldrin DEX Price: onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, its 2% buy depth (main pool only, not a routed quote), whether other pools corroborate it, and every verified pool. Thin markets are flagged. Free alternative: GET https://usekeldrin.co/v1/assets/NVDAc/dex (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/dex. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -70600,14 +70797,14 @@ var keldrin_v1_default = {
               "number",
               "null"
             ],
-            description: "USD needed to move the price 2%"
+            description: "Main-pool 2% buy depth: USD needed to push the price up 2% inside the main verified pool, walked over its real liquidity (not total liquidity or a routed quote)"
           },
           thin_market: {
             type: [
               "boolean",
               "null"
             ],
-            description: "Depth below keldrin's floor"
+            description: "Main-pool 2% buy depth below keldrin's floor (1,000 USD)"
           },
           block: {
             type: "string",
@@ -71040,7 +71237,7 @@ var TOPICS = {
   trade: "0x94828ef2a4522ef87a2b6e4888550121212246d1a5b67ae9e967ce88210742ea"
 };
 var SCALE = 1e8;
-var word3 = (data, i) => BigInt("0x" + data.slice(2 + i * 64, 2 + (i + 1) * 64));
+var word4 = (data, i) => BigInt("0x" + data.slice(2 + i * 64, 2 + (i + 1) * 64));
 var addrOf = (hex32) => "0x" + hex32.slice(-40).toLowerCase();
 var addrWord = (data, i) => "0x" + data.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
 var int256 = (u) => u >= 1n << 255n ? u - (1n << 256n) : u;
@@ -71056,22 +71253,22 @@ var clankerV5 = {
   launchFilter: { address: CLANKER_V5.factory, topic0: TOPICS.launched },
   decodeLaunch(log) {
     if (log.address.toLowerCase() !== CLANKER_V5.factory || log.topics[0] !== TOPICS.launched || log.topics.length < 4) return null;
-    return { community_token: addrOf(log.topics[1]), pool_ref: log.topics[2].toLowerCase(), creator: addrOf(log.topics[3]), quote: addrWord(log.data, 0), supply_raw: word3(log.data, 1) };
+    return { community_token: addrOf(log.topics[1]), pool_ref: log.topics[2].toLowerCase(), creator: addrOf(log.topics[3]), quote: addrWord(log.data, 0), supply_raw: word4(log.data, 1) };
   },
   completeLaunch(base, txLogs) {
     const init = txLogs.find((l) => l.address.toLowerCase() === CLANKER_V5.poolManager && l.topics[0] === TOPICS.initialize && l.topics[1]?.toLowerCase() === base.pool_ref);
     if (!init) throw new Error(`clanker v5: no Initialize for pool ${base.pool_ref} in its launch tx`);
     const currency0 = addrOf(init.topics[2]);
     const currency1 = addrOf(init.topics[3]);
-    const fee = Number(word3(init.data, 0));
-    const tick_spacing = Number(int256(word3(init.data, 1)));
+    const fee = Number(word4(init.data, 0));
+    const tick_spacing = Number(int256(word4(init.data, 1)));
     const hooks = addrWord(init.data, 2);
     if (hooks !== CLANKER_V5.hook) throw new Error(`clanker v5: pool ${base.pool_ref} hook ${hooks} is not the v5 hook`);
     const pair = [base.community_token, base.quote].sort();
     if (currency0 !== pair[0] || currency1 !== pair[1]) throw new Error(`clanker v5: pool ${base.pool_ref} currencies ${currency0}/${currency1} do not match the launch`);
     const tax = txLogs.find((l) => l.address.toLowerCase() === CLANKER_V5.factory && l.topics[0] === TOPICS.launchTaxConfigured && l.topics[1]?.toLowerCase() === base.pool_ref);
     if (!tax) throw new Error(`clanker v5: no LaunchTaxConfigured for pool ${base.pool_ref}`);
-    const w = (i) => word3(tax.data, i);
+    const w = (i) => word4(tax.data, i);
     const config2 = {
       config_version: Number(BigInt(tax.topics[3] ?? "0x0")),
       buy_tax_pct: pct(w(11)),
@@ -71089,11 +71286,11 @@ var clankerV5 = {
   },
   swapFilter: { address: CLANKER_V5.poolManager, topic0: TOPICS.swap },
   decodeSwap(log) {
-    return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf(log.topics[2]), amount0: int256(word3(log.data, 0)), amount1: int256(word3(log.data, 1)) };
+    return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf(log.topics[2]), amount0: int256(word4(log.data, 0)), amount1: int256(word4(log.data, 1)) };
   },
   feeFilter: { address: CLANKER_V5.hook, topic0: TOPICS.trade },
   decodeFee(log) {
-    return { pool_ref: log.topics[1].toLowerCase(), quote_currency: addrWord(log.data, 0), fee_raw: word3(log.data, 1) };
+    return { pool_ref: log.topics[1].toLowerCase(), quote_currency: addrWord(log.data, 0), fee_raw: word4(log.data, 1) };
   }
 };
 
@@ -71116,14 +71313,14 @@ var BANKR_TOPICS = {
 };
 var GET_ASSET_DATA = "0x1652e7b7";
 var MULTICALL = parseAbi(["function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])"]);
-var word4 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
+var word5 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
 var addrWord2 = (data, i) => "0x" + data.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
 var addrOf2 = (t) => "0x" + t.slice(-40).toLowerCase();
 var int2562 = (u) => u >= 1n << 255n ? u - (1n << 256n) : u;
 var pad32 = (a) => "0x" + a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
 function decodeAssetData(ret2) {
   if (!ret2 || ret2.length < 2 + 64 * 10) return null;
-  return { numeraire: addrWord2(ret2, 0), liquidityMigrator: addrWord2(ret2, 3), poolInitializer: addrWord2(ret2, 4), pool: addrWord2(ret2, 5), migrationPool: addrWord2(ret2, 6), numTokensToSell: word4(ret2, 7), totalSupply: word4(ret2, 8), integrator: addrWord2(ret2, 9) };
+  return { numeraire: addrWord2(ret2, 0), liquidityMigrator: addrWord2(ret2, 3), poolInitializer: addrWord2(ret2, 4), pool: addrWord2(ret2, 5), migrationPool: addrWord2(ret2, 6), numTokensToSell: word5(ret2, 7), totalSupply: word5(ret2, 8), integrator: addrWord2(ret2, 9) };
 }
 async function assetDataMany(rpc, assets2, block) {
   const out = [];
@@ -71203,13 +71400,13 @@ function dopplerAdapter(app) {
           supply_raw: d.totalSupply,
           currency0: c0,
           currency1: c1,
-          fee: Number(word4(init.data, 0)),
-          tick_spacing: Number(int2562(word4(init.data, 1))),
+          fee: Number(word5(init.data, 0)),
+          tick_spacing: Number(int2562(word5(init.data, 1))),
           hooks: c.initializer,
           launch_block: c.block,
           launch_tx: c.tx,
           launch_time: c.time,
-          config: { integrator: d.integrator, pool_initializer: d.poolInitializer, liquidity_migrator: d.liquidityMigrator, migration_pool: d.migrationPool, num_tokens_to_sell_raw: d.numTokensToSell.toString(), dynamic_fee: (Number(word4(init.data, 0)) & 8388608) !== 0, attribution: app.attribution },
+          config: { integrator: d.integrator, pool_initializer: d.poolInitializer, liquidity_migrator: d.liquidityMigrator, migration_pool: d.migrationPool, num_tokens_to_sell_raw: d.numTokensToSell.toString(), dynamic_fee: (Number(word5(init.data, 0)) & 8388608) !== 0, attribution: app.attribution },
           source: `${BANKR.airlock} Create log ${c.tx}#${c.index}; getAssetData at block ${ctx.to}`
         });
       }
@@ -71217,7 +71414,7 @@ function dopplerAdapter(app) {
     },
     swapFilter: { address: BANKR.poolManager, topic0: BANKR_TOPICS.swap },
     decodeSwap(log) {
-      return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf2(log.topics[2]), amount0: int2562(word4(log.data, 0)), amount1: int2562(word4(log.data, 1)) };
+      return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf2(log.topics[2]), amount0: int2562(word5(log.data, 0)), amount1: int2562(word5(log.data, 1)) };
     },
     feeFilter: null,
     decodeFee: () => {
@@ -71257,7 +71454,7 @@ var BASESTONK_TOPICS = {
   swap: "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
   transfer: "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 };
-var word5 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
+var word6 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
 var addrWord3 = (data, i) => "0x" + data.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
 var addrOf3 = (t) => "0x" + t.slice(-40).toLowerCase();
 var int2563 = (u) => u >= 1n << 255n ? u - (1n << 256n) : u;
@@ -71269,7 +71466,7 @@ function decodeBsLaunch(l) {
   if (!L || l.topics.length < 4 || t0 !== BASESTONK_TOPICS.launchedSplit && t0 !== BASESTONK_TOPICS.launchedSingle) return null;
   const split2 = t0 === BASESTONK_TOPICS.launchedSplit;
   if (l.data.length < 2 + 64 * (split2 ? 6 : 5)) return null;
-  const tax = Number(word5(l.data, 2));
+  const tax = Number(word6(l.data, 2));
   return {
     launcher: L.launcher,
     generation: L.name,
@@ -71277,11 +71474,11 @@ function decodeBsLaunch(l) {
     creator: addrOf3(l.topics[2]),
     pool: l.topics[3].toLowerCase(),
     pair: addrWord3(l.data, 0),
-    sqrtPriceX96: word5(l.data, 1),
+    sqrtPriceX96: word6(l.data, 1),
     buyTaxBps: tax,
-    sellTaxBps: split2 ? Number(word5(l.data, 3)) : tax,
-    burnBps: Number(word5(l.data, split2 ? 4 : 3)),
-    liquidityBps: Number(word5(l.data, split2 ? 5 : 4)),
+    sellTaxBps: split2 ? Number(word6(l.data, 3)) : tax,
+    burnBps: Number(word6(l.data, split2 ? 4 : 3)),
+    liquidityBps: Number(word6(l.data, split2 ? 5 : 4)),
     shape: split2 ? "split" : "single",
     block: BigInt(l.blockNumber),
     tx: l.transactionHash.toLowerCase(),
@@ -71297,9 +71494,9 @@ function completeBsLaunch(c, logs) {
   if (currency0 !== pair[0] || currency1 !== pair[1]) throw new Error(`pool currencies ${currency0}/${currency1} are not the token and its pair`);
   const hooks = addrWord3(init.data, 2);
   if (hooks !== L.hook) throw new Error(`pool hook ${hooks} is not ${L.name}'s hook ${L.hook}`);
-  const supply_raw = logs.filter((l) => l.address.toLowerCase() === c.token && l.topics[0] === BASESTONK_TOPICS.transfer && l.topics[1] === ZERO_TOPIC).reduce((s, l) => s + word5(l.data, 0), 0n);
+  const supply_raw = logs.filter((l) => l.address.toLowerCase() === c.token && l.topics[0] === BASESTONK_TOPICS.transfer && l.topics[1] === ZERO_TOPIC).reduce((s, l) => s + word6(l.data, 0), 0n);
   if (supply_raw === 0n) throw new Error(`no mint of ${c.token} in the launch transaction`);
-  return { currency0, currency1, fee: Number(word5(init.data, 0)), tick_spacing: Number(int2563(word5(init.data, 1))), hooks, supply_raw };
+  return { currency0, currency1, fee: Number(word6(init.data, 0)), tick_spacing: Number(int2563(word6(init.data, 1))), hooks, supply_raw };
 }
 var basestonk = {
   platform: "basestonk",
@@ -71372,7 +71569,7 @@ var basestonk = {
   },
   swapFilter: { address: BASESTONK.poolManager, topic0: BASESTONK_TOPICS.swap },
   decodeSwap(log) {
-    return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf3(log.topics[2]), amount0: int2563(word5(log.data, 0)), amount1: int2563(word5(log.data, 1)) };
+    return { pool_ref: log.topics[1].toLowerCase(), sender: addrOf3(log.topics[2]), amount0: int2563(word6(log.data, 0)), amount1: int2563(word6(log.data, 1)) };
   },
   // the hooks' FeeTaken events are not indexed yet: volume is served gross (the tax is inside the swap), like Bankr
   feeFilter: null,
@@ -71397,7 +71594,7 @@ var SENTO_TOPICS = {
   sell: "0xa652120ec8e6368ca90a17fb3f3ecb0564f2b3aae4d3bf9948ce56ee830e4417",
   transfer: "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 };
-var word6 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
+var word7 = (data, i) => BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0"));
 var addrWord4 = (data, i) => "0x" + data.slice(2 + i * 64 + 24, 2 + (i + 1) * 64).toLowerCase();
 var addrOf4 = (t) => "0x" + t.slice(-40).toLowerCase();
 var pad322 = (a) => "0x" + a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
@@ -71406,7 +71603,7 @@ var nwords = (data) => Math.floor((data.length - 2) / 64);
 function decodeSentoLaunch(l) {
   if (l.address.toLowerCase() !== SENTO.launchpad || l.topics[0] !== SENTO_TOPICS.launched || l.topics.length < 3) return null;
   const n2 = nwords(l.data);
-  const at = (i) => i < n2 ? word6(l.data, i) : -1n;
+  const at = (i) => i < n2 ? word7(l.data, i) : -1n;
   const sOff = Number(at(1)) / 32, qOff = Number(at(4)) / 32, wOff = Number(at(5)) / 32;
   if (![sOff, qOff, wOff].every((x) => Number.isInteger(x) && x > 0 && x < n2)) throw new Error("TokenLaunched layout not recognized");
   const qLen = at(qOff), wLen = at(wOff);
@@ -71417,17 +71614,17 @@ function decodeSentoLaunch(l) {
   return { token: addrOf4(l.topics[1]), creator: addrOf4(l.topics[2]), quote: addrWord4(l.data, qOff + 1), metadataUri: uri, block: BigInt(l.blockNumber), tx: l.transactionHash.toLowerCase(), index: Number(BigInt(l.logIndex)) };
 }
 function sentoMintedSupply(c, logs) {
-  const s = logs.filter((l) => l.address.toLowerCase() === c.token && l.topics[0] === SENTO_TOPICS.transfer && l.topics[1] === ZERO_TOPIC2 && addrOf4(l.topics[2] ?? ZERO_TOPIC2) === SENTO.launchpad).reduce((a, l) => a + word6(l.data, 0), 0n);
+  const s = logs.filter((l) => l.address.toLowerCase() === c.token && l.topics[0] === SENTO_TOPICS.transfer && l.topics[1] === ZERO_TOPIC2 && addrOf4(l.topics[2] ?? ZERO_TOPIC2) === SENTO.launchpad).reduce((a, l) => a + word7(l.data, 0), 0n);
   if (s === 0n) throw new Error(`no mint of ${c.token} to the Launchpad in the launch transaction`);
   return s;
 }
 function decodeSentoTrade(l) {
   const pool_ref = l.topics[1].toLowerCase(), sender = addrOf4(l.topics[2]);
   if (l.topics[0] === SENTO_TOPICS.buy) {
-    return { pool_ref, sender, stock_delta: -word6(l.data, 0), token_delta: word6(l.data, 1), tax_raw: word6(l.data, 2) };
+    return { pool_ref, sender, stock_delta: -word7(l.data, 0), token_delta: word7(l.data, 1), tax_raw: word7(l.data, 2) };
   }
   if (l.topics[0] === SENTO_TOPICS.sell) {
-    return { pool_ref, sender, stock_delta: word6(l.data, 1) + word6(l.data, 2), token_delta: -word6(l.data, 0), tax_raw: word6(l.data, 2) };
+    return { pool_ref, sender, stock_delta: word7(l.data, 1) + word7(l.data, 2), token_delta: -word7(l.data, 0), tax_raw: word7(l.data, 2) };
   }
   throw new Error(`not a Sento trade log: ${l.topics[0]}`);
 }
@@ -71989,8 +72186,8 @@ var CODES = {
   gap_within_threshold: "DEX price and NAV differ by no more than the threshold",
   gap_over_threshold: "DEX price and NAV differ by more than the threshold",
   gap_unavailable: "The gap cannot be computed (missing NAV or DEX price, or NAV withheld as stale)",
-  liquidity_measured: "Estimated depth for a 2% price move, from the verified main pool; the caller decides what is enough",
-  thin_market: "keldrin's thin-market flag is set for the main pool (depth below its documented floor)",
+  liquidity_measured: "Main-pool 2% buy depth: USD needed to push the price up 2% in keldrin's main verified pool, walked over its real liquidity at one block. Not total liquidity or a routed quote; the caller decides what is enough",
+  thin_market: "keldrin's thin-market flag is set: the main pool's 2% buy depth is below the documented floor (not total liquidity across all pools)",
   liquidity_unknown: "Depth cannot be measured (no verified pool, or the thin-market flag was not set)",
   no_corporate_action_soon: "No corporate action is expected within the window",
   corporate_action_within_window: "A corporate action is expected within the window: the multiplier may change",
@@ -72006,6 +72203,24 @@ function checkStatus(results, navOk, dexOk) {
   if (results.includes("unknown") || !navOk && !dexOk) return "insufficient_information";
   if (results.includes("review")) return "review_required";
   return "all_checks_passed";
+}
+function liquidityEvidence(dex) {
+  const why = [];
+  if (dex.thin_market) why.push("thin market: below the documented floor");
+  if (dex.single_pool) why.push("single priced pool: no second pool to compare");
+  if (dex.corroborated === false) why.push("not corroborated by a second pool within 2%");
+  if (dex.depth_capped_by_balance) why.push("capped by the stock the pool really holds");
+  return {
+    depth_2pct_usd: Math.round(dex.depth_2pct_usd),
+    depth_scope: "main_pool",
+    depth_method: dex.depth_method ?? null,
+    pool: dex.pool,
+    depth_capped_by_balance: dex.depth_capped_by_balance ?? null,
+    single_pool: dex.single_pool ?? null,
+    corroborated: dex.corroborated ?? null,
+    context: why,
+    excluded_by_design: "hooked launch pools (Clanker, Doppler) are not counted"
+  };
 }
 async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex, readSupply = (c) => liveSupply.read(c)) {
   const started = performance.now();
@@ -72045,7 +72260,7 @@ async function assetCheck(db2, contract, now = /* @__PURE__ */ new Date(), readR
   checks.push(dexOk ? check("dex_price", "pass", "dex_price_verified", at, { price_usd: dex.price_usd, venue: dex.venue, pool: dex.pool, quote: dex.quote, block: dex.block }) : check("dex_price", "unknown", "no_verified_dex_price", at, null, String(dex?.unavailable_reason ?? "no_verified_pools")));
   const gap = typeof dex?.nav_premium_pct === "number" ? dex.nav_premium_pct : null;
   checks.push(gap === null ? check("nav_dex_gap", "unknown", "gap_unavailable", at, null, dex?.premium_unavailable_reason ?? "") : Math.abs(gap) <= THRESHOLDS.nav_dex_gap_review_pct ? check("nav_dex_gap", "pass", "gap_within_threshold", at, { gap_pct: gap, threshold_pct: THRESHOLDS.nav_dex_gap_review_pct, gap_reflects_market_closure: dex.gap_reflects_market_closure ?? null }) : check("nav_dex_gap", "review", "gap_over_threshold", at, { gap_pct: gap, threshold_pct: THRESHOLDS.nav_dex_gap_review_pct, gap_reflects_market_closure: dex.gap_reflects_market_closure ?? null }, dex.gap_reflects_market_closure ? "the market is closed, so the gap may reflect the closure" : ""));
-  checks.push(!dexOk || typeof dex.depth_2pct_usd !== "number" || typeof dex.thin_market !== "boolean" ? check("liquidity", "unknown", "liquidity_unknown", at) : dex.thin_market ? check("liquidity", "review", "thin_market", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool }) : check("liquidity", "info", "liquidity_measured", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool }));
+  checks.push(!dexOk || typeof dex.depth_2pct_usd !== "number" || typeof dex.thin_market !== "boolean" ? check("liquidity", "unknown", "liquidity_unknown", at) : check("liquidity", dex.thin_market ? "review" : "info", dex.thin_market ? "thin_market" : "liquidity_measured", at, liquidityEvidence(dex)));
   if (events === null || cal === null || cal.snapshot_id === null || !cal.complete || tooOld(cal.as_of) || !cal.sec_scope || cal.unreviewed > 0) {
     const why = events === null || cal === null ? "corporate actions unavailable right now" : cal.snapshot_id === null ? "no completed calendar run" : !cal.complete ? "the latest calendar run did not check issuer announcements" : tooOld(cal.as_of) ? `latest calendar older than ${THRESHOLDS.max_record_age_hours} h` : !cal.sec_scope ? "SEC filings for this token were not read in the latest calendar run" : "an entry for this token did not pass review";
     checks.push(check("corporate_action", "unknown", "corporate_actions_unknown", cal?.as_of ?? null, null, why));
@@ -72116,7 +72331,7 @@ var TOOL_DEFS = [
   { name: "get_adoption", title: "Onchain adoption of a stock token", description: "How a tokenized stock is used as a pair asset on launch platforms (Clanker v5, Bankr, BaseStonk, Feel.cash and Sento): community tokens launched against it, pools traded, swaps and stock-side volume (net of the platform tax, the tax and gross) for 24h / 7d / all time, from independently verified pools. These pools price the community token in the stock; they are not a price for the stock. Facts, not recommendations.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
   { name: "list_stock_pairs", title: "Stocks used as pairs, platform overview", description: "Tokenized stocks with verified launches on launch platforms (Clanker v5, Bankr, BaseStonk, Feel.cash and Sento), with launches, pools traded, swaps and stock-side volume, sorted by swaps: the top 25 rows by default (limit up to 500), with totals over all rows. A factual table, not a ranking or advice.", inputSchema: { type: "object", properties: { platform: { type: "string", enum: ["clanker", "bankr", "basestonk", "feelcash", "sento"] }, limit: { type: "integer", minimum: 1, maximum: 500, default: 25, description: "Rows to return (one row per stock and platform, top by swaps). Totals always cover every row." } }, additionalProperties: false }, annotations: ro },
   { name: "get_market_context", title: "Market context for a token", description: "US exchange session for the underlying stock now (open/pre/after/closed/weekend/holiday; not venue availability), next open/close, the latest Chainlink NAV read live with round id and age, staleness (fresh / expected_closed / unexpectedly_stale), and the main DEX price with its gap vs NAV. The NAV is the last published reference, not a live equity price.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
-  { name: "get_dex_price", title: "Live DEX price on Base", description: "Live DEX price of one token read onchain at one block from keldrin's verified pools (Uniswap v3, Aerodrome, Slipstream, plain Uniswap v4 vs USDC/WETH/ETH): price per token in USD, estimated 2% depth, the main (deepest usable) pool and every pool's status.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
+  { name: "get_dex_price", title: "Live DEX price on Base", description: "Live DEX price of one token read onchain at one block from keldrin's verified pools (Uniswap v3, Aerodrome, Slipstream, plain Uniswap v4 vs USDC/WETH/ETH): price per token in USD, main-pool 2% buy depth (USD needed to push the price up 2% in the main pool, walked over its real liquidity; not total liquidity or a routed quote), a sum across priced pools, the main (deepest usable) pool and every pool's status.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_snapshot", title: "All verified stocks in one answer", description: "Every Coinbase tokenized stock on Base with a verified Chainlink NAV feed: latest NAV with round id, freshness, main DEX price with gap vs NAV, next corporate action, plus the US session. Uses the caller's 3 free snapshots/reports per day; after that it returns the paid x402 link ($0.05 USDC on Base) and never pays by itself.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_report", title: "Everything on one stock", description: "Corporate actions with evidence, market context (live NAV, freshness, DEX gap), 30 daily NAV closes with round ids and every verified DEX pool, for one token. Uses the caller's 3 free snapshots/reports per day; after that it returns the paid x402 link and never pays by itself.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "get_market_session", title: "US exchange session now (underlying stock)", description: "Whether the US exchange regular session for the underlying stocks is open right now (NYSE calendar 2026-2027; beyond it: calendar_not_covered), with next open/close, last close and the extended-hours label (pre/post/overnight). Not whether any venue is trading a token: DEXs and other venues can trade outside these hours.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { ...ro, idempotentHint: false } }
@@ -72222,7 +72437,7 @@ async function callTool(db2, name, args, client) {
         const out = await liveDex(db2, await resolveToken(db2, args.token));
         return toolResult(out, (b) => {
           const d = b.data;
-          return d.main ? `${d.symbol}: $${Number(d.main.price_usd).toFixed(2)} on ${d.main.venue} (${d.main.quote}), est. 2% depth $${Math.round(d.main.depth_2pct_usd)}${d.main.thin_market ? " (thin market)" : ""}, block ${d.block}.` : `${d.symbol}: no usable DEX price (${d.unavailable_reason}).`;
+          return d.main ? `${d.symbol}: $${Number(d.main.price_usd).toFixed(2)} on ${d.main.venue} (${d.main.quote}), main-pool 2% buy depth $${Math.round(d.main.depth_2pct_usd)}${d.main.thin_market ? " (thin market)" : ""}${d.main.depth_capped_by_balance ? " (capped by the pool's stock balance)" : ""}${d.depth_2pct_all_pools_count > 1 ? `; sum across ${d.depth_2pct_all_pools_count} priced pools $${Math.round(d.depth_2pct_usd_all_pools)} (not a routed quote)` : ""}, block ${d.block}.` : `${d.symbol}: no usable DEX price (${d.unavailable_reason}).`;
         });
       }
       case "get_snapshot":
@@ -72919,7 +73134,7 @@ var POOL_STATUSES = {
 var DEX_UNAVAILABLE = {
   no_verified_pools: "no pool for this token has an independent review",
   pools_not_verified: "the pools' independent review did not confirm them",
-  uncorroborated_uncapped_pools_only: "only pools without a depth cap remain, and no second pool agrees within 2%",
+  uncorroborated_uncapped_pools_only: "only pools whose stock balance cannot be checked (Uniswap v4) remain, and no second pool agrees within 2%",
   no_pool_with_usable_depth: "no pool passed every rule (for example all were too thin, outliers, high-fee or unreadable)",
   rpc_unavailable: "the chain could not be read just now",
   token_decimals_out_of_range: "the token reports decimals keldrin does not price"
@@ -73025,7 +73240,7 @@ var ROUTES = {
     price: "$0.001",
     token: "required",
     free: "/v1/assets/{token}/dex",
-    what: "onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, depth within 2%, whether other pools corroborate it, and every verified pool. Thin markets are flagged.",
+    what: "onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, its 2% buy depth (main pool only, not a routed quote), whether other pools corroborate it, and every verified pool. Thin markets are flagged.",
     example: { data: { symbol: "NVDAc", block: "69048280", main: { venue: "uniswap_v3", quote: "WETH", price_usd: "124.83148936", depth_2pct_usd: 6844.79, corroborated: true, thin_market: false } } }
   },
   "/x402/adoption": {
@@ -73196,7 +73411,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /v1/assets \u2014 tokens, identity checks, current multiplier (WAD), coverage_level (full | market | identity | unverified | unknown) and capabilities per token (full = verified NAV, risk, market context, corporate actions; market = verified DEX pools, priced only when one is usable: capabilities.dex_price_usable). ?type=etf|common_stock|adr|unknown filters by instrument_type, Coinbase's own label for what the token represents; meta.instrument_types counts each
 - GET /v1/assets/{contract}/corporate-actions \u2014 one token's verified dividends, splits and multiplier changes (multiplier and uiMultiplier before/after in WAD, effective time, announcement txs, evidence links). Balances never change; the multiplier does
 - GET /v1/assets/{contract}/market-context \u2014 US exchange session for the underlying now (not venue availability), next open/close, latest Chainlink NAV read live with round id and age, and staleness: fresh | expected_closed | unexpectedly_stale (judged against the feed's own verified update rhythm), plus the main DEX price and its gap vs NAV (withheld when the NAV is stale or its rhythm unknown)
-- GET /v1/assets/{contract}/dex \u2014 live DEX price on Base read onchain at one pinned block: main market (deepest verified pool), price per token in USD, estimated 2% depth, every pool with venue/address; Uniswap v3, Aerodrome, Slipstream and plain (no-hook) Uniswap v4 pools, independently re-derived
+- GET /v1/assets/{contract}/dex \u2014 live DEX price on Base read onchain at one pinned block: main market (deepest verified pool), price per token in USD, main-pool 2% buy depth (walked over the pool's real liquidity; not total liquidity or a routed quote) plus a sum across priced pools, every pool with venue/address; Uniswap v3, Aerodrome, Slipstream and plain (no-hook) Uniswap v4 pools, independently re-derived
 - POST /mcp \u2014 remote MCP server (Streamable HTTP, stateless): tools list_assets, get_corporate_actions, get_nav_history, get_risk, get_earnings, get_adoption, list_stock_pairs, get_market_context, get_dex_price, get_snapshot, get_report, check_asset, get_market_session (13). Add with: claude mcp add --transport http keldrin https://usekeldrin.co/mcp
 - GET /v1/market/session \u2014 the US exchange regular session for the underlying stocks right now (NYSE calendar 2026-2027; beyond it: calendar_not_covered), plus extended_session (pre, post, overnight). Not whether any venue is trading a token: DEXs and other venues can trade outside these hours.
 - GET /v1/snapshot \u2014 every stock with a verified Chainlink NAV feed in one answer: live NAV + freshness, main DEX price + gap vs NAV, next corporate action, plus the session. 3 free complete answers per client per day (shared with /v1/report), then HTTP 402 with the paid x402 link ($0.05 USDC on Base): https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot

@@ -194,3 +194,10 @@
 - Lesson: check every "already used by" sentence against the integrations list (src/api/stats.ts) before shipping copy.
 - Research run red: platforms-verify exits 1 on any REJECTED pool (fail-closed by design). Feel.cash rejections on 23 and 26 Dec need their reasons read from the review table before deciding between a correct rejection and a bug.
 - Reasons read: the only failed claim was the fee1 ending; Feel.cash added a partner ending (a1a1, Agent Launchpad) to its docs on 23 Dec. Lesson: a pinned "documented" signal can go stale when the source updates its docs; a rejection that fails exactly one documented-convention claim while every onchain claim passes is worth checking against the source before treating it as final.
+
+2026-12-27 (later) — Depth fix (T156).
+- Trigger: external question (KOc ~$490 depth vs a $20k buy moving ~1.4%). Re-checked onchain at Base blocks 75884396–75886819: KOc pool holds ~1,151 KOc (~$108.9k) + ~$107k USDC; walking its ticks gives ~$38.8k for +2% and ~$18.7k for +1.4%, matching the outside quote.
+- Cause: constant-liquidity shortcut over a 2% move; current band ~0.1% wide in that pool. Wrong both ways (NVDAc ~$2.1M shown vs ~$266k).
+- Also misleading: `depth_capped_by_balance` was true whenever the balance was readable, not when it capped. Fixed (new `balance_checked`).
+- Independent cross-checks: the outside quote; pool balance exhausted near +5% as the walk predicts; a separate float implementation in tests. Aerodrome QuoterV2 0x254c…15b0 serves only the old CL factory, not CL2; no quoter address guessed.
+- Lessons: (1) a flag's name must match what the code proves; (2) any approximation in a published metric needs a test against real chain state, not only a closed form; (3) partner questions about our numbers are the cheapest audit there is: re-check before explaining.

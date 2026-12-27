@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decodeFunctionData, encodeFunctionResult, parseAbi, toFunctionSelector } from "viem";
 import { openDb, upsertAsset } from "../src/db/db.ts";
-import { batchRead, depth2pctConcentrated, fmt18, liveDex, priceFromSqrt, selectMain, type PoolQuote } from "../src/api/dex.ts";
+import { batchRead, fmt18, sumMainEligible, liveDex, priceFromSqrt, selectMain, type PoolQuote } from "../src/api/dex.ts";
 import { scanV4Initialize, V4_FROM_BLOCK, V4_LOG_CHUNK } from "../src/pipeline/dexPools.ts";
 import { parseV4Initialize, V4_INITIALIZE_TOPIC } from "../src/pipeline/dexPools.ts";
 import { DEX_SEL, v4PoolId, verifyDexPools } from "../src/verify/dexVerify.ts";
@@ -51,12 +51,6 @@ test("price from sqrtPriceX96, both token orders, with decimal shift; exact form
   assert.equal(fmt18(1500000000000000000n), "1.5");
 });
 
-test("2% depth for concentrated liquidity matches the closed form", () => {
-  const Q96 = 2n ** 96n;
-  const d = depth2pctConcentrated(10n ** 18n, Q96, true, 18);
-  assert.ok(Math.abs(d - (Math.sqrt(1.02) - 1)) < 1e-12);
-  assert.equal(depth2pctConcentrated(0n, Q96, true, 18), 0);
-});
 
 // a fake chain that answers factory/pool/StateView calls for the verifier
 function fakeVerifyRpc(o: { factoryReturns?: string; token0?: string; token1?: string; v4Init?: boolean } = {}) {
@@ -99,8 +93,12 @@ const MC = parseAbi([
   "function getLiquidity(bytes32) view returns (uint128)",
   "function balanceOf(address) view returns (uint256)",
   "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)",
+  "function tickBitmap(int16) view returns (uint256)",
+  "function ticks(int24) view returns (uint128, int128)",
+  "function getTickBitmap(bytes32, int16) view returns (uint256)",
+  "function getTickLiquidity(bytes32, int24) view returns (uint128, int128)",
 ]);
-function fakeDexRpc(prices: { stockSqrt: bigint; stockL: bigint; stockBal?: bigint; clFee?: number | null }) {
+function fakeDexRpc(prices: { stockSqrt: bigint; stockL: bigint; stockBal?: bigint; clFee?: number | null; bitmap?: Record<number, bigint> | null; nets?: Record<number, bigint>; tick?: number }) {
   const ETH_USD_POOL = "0xd0b53D9277642d899DF5C87A3966A349A798F224";
   const ethSqrt = BigInt(Math.floor(Math.sqrt(3000e6 / 1e18) * 2 ** 96)); // ≈ 3000 USDC per WETH (WETH token0)
   return async (method: string, params: any[]) => {
@@ -113,14 +111,21 @@ function fakeDexRpc(prices: { stockSqrt: bigint; stockL: bigint; stockBal?: bigi
       let ret: `0x${string}`;
       if (d.functionName === "decimals") ret = encodeFunctionResult({ abi: MC, functionName: "decimals", result: 18 });
       else if (d.functionName === "getPool") ret = encodeFunctionResult({ abi: MC, functionName: "getPool", result: ETH_USD_POOL });
-      else if (d.functionName === "slot0") ret = encodeFunctionResult({ abi: MC, functionName: "slot0", result: [c.target.toLowerCase() === ETH_USD_POOL.toLowerCase() ? ethSqrt : prices.stockSqrt, 0, 0, 0, 0, 0, true] });
+      else if (d.functionName === "slot0") ret = encodeFunctionResult({ abi: MC, functionName: "slot0", result: [c.target.toLowerCase() === ETH_USD_POOL.toLowerCase() ? ethSqrt : prices.stockSqrt, c.target.toLowerCase() === ETH_USD_POOL.toLowerCase() ? 0 : (prices.tick ?? 0), 0, 0, 0, 0, true] });
       else if (d.functionName === "fee") {
         if (prices.clFee === null) return { success: false, returnData: "0x" };
         ret = encodeFunctionResult({ abi: MC, functionName: "fee", result: prices.clFee ?? 500 });
       } else if (d.functionName === "liquidity") ret = encodeFunctionResult({ abi: MC, functionName: "liquidity", result: prices.stockL });
       else if (d.functionName === "latestRoundData") ret = encodeFunctionResult({ abi: MC, functionName: "latestRoundData", result: [(2n << 64n) | 9n, 15000000000n, 1n, 1764266100n, (2n << 64n) | 9n] });
       else if (d.functionName === "balanceOf") ret = encodeFunctionResult({ abi: MC, functionName: "balanceOf", result: prices.stockBal ?? 10n ** 30n });
-      else if (d.functionName === "getSlot0") ret = encodeFunctionResult({ abi: MC, functionName: "getSlot0", result: [0n, 0, 0, 0] });
+      else if (d.functionName === "tickBitmap" || d.functionName === "getTickBitmap") {
+        if (prices.bitmap === null) return { success: false, returnData: "0x" };
+        const w = Number(d.args![d.functionName === "tickBitmap" ? 0 : 1]);
+        ret = encodeFunctionResult({ abi: MC, functionName: "tickBitmap", result: prices.bitmap?.[w] ?? 0n });
+      } else if (d.functionName === "ticks" || d.functionName === "getTickLiquidity") {
+        const t = Number(d.args![d.functionName === "ticks" ? 0 : 1]);
+        ret = encodeFunctionResult({ abi: MC, functionName: "ticks", result: [1n, prices.nets?.[t] ?? 0n] });
+      } else if (d.functionName === "getSlot0") ret = encodeFunctionResult({ abi: MC, functionName: "getSlot0", result: [0n, 0, 0, 0] });
       else ret = encodeFunctionResult({ abi: MC, functionName: "getLiquidity", result: 0n });
       return { success: true, returnData: ret };
     });
@@ -157,11 +162,20 @@ test("live DEX: fails closed without a CONFIRMED review; prices only covered poo
     assert.ok(d.main.depth_2pct_usd > 100, String(d.main.depth_2pct_usd));
     assert.equal(typeof d.main.thin_market, "boolean");
     assert.equal(d.block, String(0x3b9aca00));
-    assert.equal(d.main.depth_capped_by_balance, true);
+    assert.equal(d.main.depth_capped_by_balance, false, "a large balance does not lower the depth");
+    assert.equal(d.main.balance_checked, true);
+    assert.equal(d.main.depth_method, "tick_walk");
+    assert.equal(d.main.depth_scope, "main_pool");
+    assert.ok(Math.abs(d.depth_2pct_usd_all_pools - d.main.depth_2pct_usd) < 1e-6, "one priced pool: the sum is that pool");
+    assert.match(d.depth_definition, /Main-pool 2% buy depth/);
     // the same liquidity backed by only 0.75 tokens ($112.50) is capped to what the pool holds
-    const capped: any = await liveDex(db, NV, fakeDexRpc({ stockSqrt: sqrt150, stockL: 10n ** 15n, stockBal: 75n * 10n ** 16n }));
-    assert.ok(Math.abs(capped.body.data.main.depth_2pct_usd - 112.5) < 0.01, String(capped.body.data.main.depth_2pct_usd));
-    assert.equal(capped.body.data.main.thin_market, true);
+    // the same liquidity backed by only 0.75 tokens: a 2% push would take out more stock than the pool holds, so the
+    // liquidity data does not add up and no depth is served (fail closed; never shown as "capped")
+    const short: any = await liveDex(db, NV, fakeDexRpc({ stockSqrt: sqrt150, stockL: 10n ** 15n, stockBal: 75n * 10n ** 16n }));
+    assert.equal(short.body.data.main, null);
+    assert.equal(short.body.data.pools[0].depth_2pct_usd, null);
+    assert.match(short.body.data.pools[0].note, /holds less stock than its liquidity implies/);
+    assert.equal(short.body.data.depth_2pct_usd_all_pools, null);
     const thin: any = await liveDex(db, NV, fakeDexRpc({ stockSqrt: sqrt150, stockL: 10n }));
     assert.equal(thin.body.data.main, null);
     assert.equal(thin.body.data.unavailable_reason, "no_pool_with_usable_depth");
@@ -204,18 +218,18 @@ test("market context carries the DEX price and the gap vs NAV, with a closure no
   }
 });
 
-const pq = (o: Partial<PoolQuote>): PoolQuote => ({ venue: "uniswap_v3", pool: "p", quote: "USDC", fee: 3000, price_quote: "1", price_usd: "100", depth_2pct_usd: 5000, depth_capped_by_balance: true, status: "ok", ...o });
+const pq = (o: Partial<PoolQuote>): PoolQuote => ({ venue: "uniswap_v3", pool: "p", quote: "USDC", fee: 3000, price_quote: "1", price_usd: "100", depth_2pct_usd: 5000, depth_capped_by_balance: false, balance_checked: true, status: "ok", ...o });
 
 test("main market: an uncapped v4 pool must be corroborated; outliers vs capped pools are excluded", () => {
   // a deep but uncorroborated v4 pool cannot become main; the capped pool wins
-  let r = selectMain([pq({ pool: "cap", depth_2pct_usd: 500 }), pq({ venue: "uniswap_v4", pool: "v4", price_usd: "110", depth_2pct_usd: 1e9, depth_capped_by_balance: false })]);
+  let r = selectMain([pq({ pool: "cap", depth_2pct_usd: 500 }), pq({ venue: "uniswap_v4", pool: "v4", price_usd: "110", depth_2pct_usd: 1e9, balance_checked: false })]);
   assert.equal(r.main?.pool, "cap");
   // corroborated within 2% → the deeper v4 pool can be main
-  r = selectMain([pq({ pool: "cap", depth_2pct_usd: 500 }), pq({ venue: "uniswap_v4", pool: "v4", price_usd: "101", depth_2pct_usd: 1e6, depth_capped_by_balance: false })]);
+  r = selectMain([pq({ pool: "cap", depth_2pct_usd: 500 }), pq({ venue: "uniswap_v4", pool: "v4", price_usd: "101", depth_2pct_usd: 1e6, balance_checked: false })]);
   assert.equal(r.main?.pool, "v4");
   assert.equal(r.main?.corroborated, true);
   // only an uncapped, uncorroborated pool → no main, with a reason
-  r = selectMain([pq({ venue: "uniswap_v4", depth_capped_by_balance: false })]);
+  r = selectMain([pq({ venue: "uniswap_v4", balance_checked: false })]);
   assert.equal(r.main, null);
   assert.equal(r.reason, "uncorroborated_uncapped_pools_only");
   // a pool 30% off the capped median is an outlier
@@ -275,7 +289,7 @@ test("batchRead: all tokens' pools and NAV rounds in one multicall give the same
     const counting = async (m: string, p: any[]) => { calls++; return base(m, p); };
     const FEED = "0x04689a41629776563E6822F76f2e57D148d28513";
     const b = await batchRead(db, [NV], [FEED], counting);
-    assert.equal(calls, 2, "eth_blockNumber + one multicall");
+    assert.equal(calls, 3, "eth_blockNumber + one multicall + one tick-bitmap round (no initialized ticks, so no tick round)");
     const single: any = await liveDex(db, NV, base);
     const batched: any = b.dex.get(NV.toLowerCase());
     assert.equal(batched.body.data.main.price_usd, single.body.data.main.price_usd);
@@ -374,4 +388,37 @@ test("pool verifier, Aero CL (newer factory): only no hook or Aero's published f
   // a pool naming the older factory that the older factory does not know
   const stray = fakeClRpc({ named: "0x5e7BB104d84c7CB9B682AaC2F3d509f5F406809A", factoryReturns: "0x6666666666666666666666666666666666666666" });
   assert.equal((await verifyDexPools(NV, [cl(stray.POOL)], stray, HOSTS)).verdict, "REJECTED");
+});
+
+test("live DEX tick walk: a liquidity band inside the 2% range changes the depth; unreadable tick data fails closed", async () => {
+  const db = await seeded();
+  try {
+    await db.query("INSERT INTO dex_reviews (review_id, chain_id, token_address, verdict, pools_checked, detail, checked_at) VALUES ('rt',8453,$1,'CONFIRMED',1,$2,now())", [NV, JSON.stringify({ covered: [`uniswap_v3:${V3_POOL}`] })]);
+    // stock is token1, so buying it moves the tick DOWN; v3 fee 3000 -> tick spacing 60
+    const tick = Math.floor(Math.log((Number(sqrt150) / 2 ** 96) ** 2) / Math.log(1.0001));
+    const t = Math.floor(tick / 60) * 60 - 60; // an initialized tick ~1% below the price
+    const c = Math.floor(t / 60);
+    const bitmap = { [c >> 8]: 1n << BigInt(((c % 256) + 256) % 256) };
+    const base = { stockSqrt: sqrt150, stockL: 10n ** 15n, tick };
+    const flat: any = (await liveDex(db, NV, fakeDexRpc(base))).body.data;
+    const banded: any = (await liveDex(db, NV, fakeDexRpc({ ...base, bitmap, nets: { [t]: -(9n * 10n ** 15n) } }))).body.data;
+    assert.ok(banded.main.depth_2pct_usd > flat.main.depth_2pct_usd * 3, `${banded.main.depth_2pct_usd} vs ${flat.main.depth_2pct_usd}: 10x liquidity past the band must count`);
+    const thinner: any = (await liveDex(db, NV, fakeDexRpc({ ...base, bitmap, nets: { [t]: 9n * 10n ** 14n } }))).body.data;
+    assert.ok(thinner.pools[0].depth_2pct_usd < flat.main.depth_2pct_usd, "liquidity that ends inside the range lowers the depth (the old estimate overstated this)");
+    const broken: any = (await liveDex(db, NV, fakeDexRpc({ ...base, bitmap: null }))).body.data;
+    assert.equal(broken.main, null, "no tick data: no depth, no main market");
+    assert.equal(broken.pools[0].status, "unreadable");
+    assert.match(broken.pools[0].note, /tick data unreadable/);
+  } finally {
+    await db.close();
+  }
+});
+
+test("all-pools depth sum: leaves out an uncapped, uncorroborated v4 pool; keeps balance-checked and corroborated pools", () => {
+  const a = pq({ pool: "a", depth_2pct_usd: 1000 });
+  const lone = pq({ venue: "uniswap_v4", pool: "v4", price_usd: "130", depth_2pct_usd: 1e9, balance_checked: false });
+  assert.equal(sumMainEligible([a, lone]).allPools, 1000, "a 1e9 v4 pool nobody corroborates does not inflate the sum");
+  const twin = pq({ venue: "uniswap_v4", pool: "v4b", price_usd: "101", depth_2pct_usd: 500, balance_checked: false });
+  assert.equal(sumMainEligible([a, twin]).allPools, 1500, "a v4 pool corroborated within 2% counts");
+  assert.equal(sumMainEligible([pq({ status: "too_thin" })]).allPools, null);
 });

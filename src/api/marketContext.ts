@@ -54,9 +54,9 @@ export async function marketContext(db: PGlite, contract: string, now = new Date
   // awaited only when the answer is built, so the DEX read runs alongside the NAV reads (speed plan 2026-12-18)
   const dexP: Promise<Record<string, unknown>> = (async () => {
     try {
-    const d = (await readDex(db, contract)).body as { data?: { main?: { venue: string; pool: string; quote: string; price_usd: string | null; depth_2pct_usd: number | null; thin_market?: boolean } | null; block?: string; unavailable_reason?: string } };
+    const d = (await readDex(db, contract)).body as { data?: { main?: { venue: string; pool: string; quote: string; price_usd: string | null; depth_2pct_usd: number | null; thin_market?: boolean; depth_method?: string; depth_capped_by_balance?: boolean; single_pool?: boolean; corroborated?: boolean } | null; block?: string; unavailable_reason?: string } };
     const mn = d?.data?.main;
-    return mn && mn.price_usd ? { price_usd: mn.price_usd, venue: mn.venue, pool: mn.pool, quote: mn.quote, depth_2pct_usd: mn.depth_2pct_usd, thin_market: mn.thin_market ?? null, block: d.data!.block, nav_premium_pct: null } : { price_usd: null, nav_premium_pct: null, unavailable_reason: d?.data?.unavailable_reason ?? "no_verified_pools" };
+    return mn && mn.price_usd ? { price_usd: mn.price_usd, venue: mn.venue, pool: mn.pool, quote: mn.quote, depth_2pct_usd: mn.depth_2pct_usd, depth_scope: "main_pool", depth_method: mn.depth_method ?? null, depth_capped_by_balance: mn.depth_capped_by_balance ?? null, single_pool: mn.single_pool ?? null, corroborated: mn.corroborated ?? null, thin_market: mn.thin_market ?? null, block: d.data!.block, nav_premium_pct: null } : { price_usd: null, nav_premium_pct: null, unavailable_reason: d?.data?.unavailable_reason ?? "no_verified_pools" };
   } catch {
     return { price_usd: null, nav_premium_pct: null, unavailable_reason: "rpc_unavailable" };
   }

@@ -67,8 +67,8 @@ export const CODES: Record<string, string> = {
   gap_within_threshold: "DEX price and NAV differ by no more than the threshold",
   gap_over_threshold: "DEX price and NAV differ by more than the threshold",
   gap_unavailable: "The gap cannot be computed (missing NAV or DEX price, or NAV withheld as stale)",
-  liquidity_measured: "Estimated depth for a 2% price move, from the verified main pool; the caller decides what is enough",
-  thin_market: "keldrin's thin-market flag is set for the main pool (depth below its documented floor)",
+  liquidity_measured: "Main-pool 2% buy depth: USD needed to push the price up 2% in keldrin's main verified pool, walked over its real liquidity at one block. Not total liquidity or a routed quote; the caller decides what is enough",
+  thin_market: "keldrin's thin-market flag is set: the main pool's 2% buy depth is below the documented floor (not total liquidity across all pools)",
   liquidity_unknown: "Depth cannot be measured (no verified pool, or the thin-market flag was not set)",
   no_corporate_action_soon: "No corporate action is expected within the window",
   corporate_action_within_window: "A corporate action is expected within the window: the multiplier may change",
@@ -89,6 +89,20 @@ export function checkStatus(results: Result[], navOk: boolean, dexOk: boolean): 
   if (results.includes("unknown") || (!navOk && !dexOk)) return "insufficient_information";
   if (results.includes("review")) return "review_required";
   return "all_checks_passed";
+}
+
+/** Evidence for the liquidity check: the number, what it measures, and only the reasons that are true for it. */
+export function liquidityEvidence(dex: Record<string, any>) {
+  const why: string[] = [];
+  if (dex.thin_market) why.push("thin market: below the documented floor");
+  if (dex.single_pool) why.push("single priced pool: no second pool to compare");
+  if (dex.corroborated === false) why.push("not corroborated by a second pool within 2%");
+  if (dex.depth_capped_by_balance) why.push("capped by the stock the pool really holds");
+  return {
+    depth_2pct_usd: Math.round(dex.depth_2pct_usd), depth_scope: "main_pool", depth_method: dex.depth_method ?? null, pool: dex.pool,
+    depth_capped_by_balance: dex.depth_capped_by_balance ?? null, single_pool: dex.single_pool ?? null, corroborated: dex.corroborated ?? null,
+    context: why, excluded_by_design: "hooked launch pools (Clanker, Doppler) are not counted",
+  };
 }
 
 export async function assetCheck(db: PGlite, contract: string, now = new Date(), readRound: RoundReader = liveLatestRound, readDex: DexReader = liveDex, readSupply: SupplyReader = (c) => liveSupply.read(c)): Promise<Out> {
@@ -158,8 +172,7 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
     : check("nav_dex_gap", "review", "gap_over_threshold", at, { gap_pct: gap, threshold_pct: THRESHOLDS.nav_dex_gap_review_pct, gap_reflects_market_closure: dex.gap_reflects_market_closure ?? null }, dex.gap_reflects_market_closure ? "the market is closed, so the gap may reflect the closure" : ""));
   // 8. liquidity: measured, never judged "enough"
   checks.push(!dexOk || typeof dex.depth_2pct_usd !== "number" || typeof dex.thin_market !== "boolean" ? check("liquidity", "unknown", "liquidity_unknown", at)
-    : dex.thin_market ? check("liquidity", "review", "thin_market", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool })
-    : check("liquidity", "info", "liquidity_measured", at, { depth_2pct_usd: Math.round(dex.depth_2pct_usd), pool: dex.pool }));
+    : check("liquidity", dex.thin_market ? "review" : "info", dex.thin_market ? "thin_market" : "liquidity_measured", at, liquidityEvidence(dex)));
   // 9. corporate actions. "Nothing soon" is claimed only from a recent calendar in which no entry for this token was
   // left unreviewed; an announced action without an evidenced date may apply at any time, so it is never "not soon".
   // Limitation: the calendar lists only tokens with an entry, so a token the run missed cannot be told apart.

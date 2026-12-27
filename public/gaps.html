@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>keldrin gaps · DEX price vs official NAV, live</title>
-<meta name="description" content="Every tokenized stock on Base with a verified Chainlink NAV feed: official NAV, main DEX price, the gap between them, 2% depth and flags, read live. Facts, not advice.">
+<meta name="description" content="Every tokenized stock on Base with a verified Chainlink NAV feed: official NAV, main DEX price, the gap between them, main-pool 2% depth and flags, read live. Facts, not advice.">
 <meta property="og:title" content="keldrin gaps · DEX price vs official NAV, live">
-<meta property="og:description" content="Every tokenized stock on Base with a verified Chainlink NAV feed: official NAV, main DEX price, the gap between them, 2% depth and flags, read live. Facts, not advice.">
+<meta property="og:description" content="Every tokenized stock on Base with a verified Chainlink NAV feed: official NAV, main DEX price, the gap between them, main-pool 2% depth and flags, read live. Facts, not advice.">
 <link rel="canonical" href="https://usekeldrin.co/gaps">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://usekeldrin.co/gaps">
@@ -31,8 +31,8 @@
 <p style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn primary" href="/cards?card=gap">Make a share card</a><button class="btn" id="refresh">Refresh</button></p></section>
 <section style="padding-top:0">
   <p class="note" id="asof"></p>
-  <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Stock</th><th style="text-align:right">Official NAV</th><th style="text-align:right">Main DEX price</th><th style="text-align:right">Gap vs NAV</th><th style="text-align:right">2% depth</th><th>Flags</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="note">loading live data…</td></tr></tbody></table></div>
-  <p class="note" style="margin-top:12px">Official NAV: the last Chainlink total-return reference per token, not a live equity price. Main DEX price: the deepest verified pool at the latest block. 2% depth: about how much it takes to move that pool's price up 2%; below the floor in the <a href="/verification#gaps">method</a> is flagged as a thin market. Source: <a href="/v1/overview">/v1/overview</a>. Facts, not advice.</p>
+  <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Stock</th><th style="text-align:right">Official NAV</th><th style="text-align:right">Main DEX price</th><th style="text-align:right">Gap vs NAV</th><th style="text-align:right">Main-pool 2% depth</th><th>Flags</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="note">loading live data…</td></tr></tbody></table></div>
+  <p class="note" style="margin-top:12px">Official NAV: the last Chainlink total-return reference per token, not a live equity price. Main DEX price: the deepest verified pool at the latest block. Main-pool 2% depth: USD needed to push that one pool's price up 2%, walked over its real liquidity (not total liquidity or a routed quote; <a href="/docs#depth">how</a>); below the floor in the <a href="/verification#gaps">method</a> is flagged as a thin market. Source: <a href="/v1/overview">/v1/overview</a>. Facts, not advice.</p>
 </section>
 </main>
 <footer id="foot"></footer>

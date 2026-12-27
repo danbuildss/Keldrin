@@ -43,7 +43,7 @@ export const POOL_STATUSES: Record<string, string> = {
 export const DEX_UNAVAILABLE: Record<string, string> = {
   no_verified_pools: "no pool for this token has an independent review",
   pools_not_verified: "the pools' independent review did not confirm them",
-  uncorroborated_uncapped_pools_only: "only pools without a depth cap remain, and no second pool agrees within 2%",
+  uncorroborated_uncapped_pools_only: "only pools whose stock balance cannot be checked (Uniswap v4) remain, and no second pool agrees within 2%",
   no_pool_with_usable_depth: "no pool passed every rule (for example all were too thin, outliers, high-fee or unreadable)",
   rpc_unavailable: "the chain could not be read just now",
   token_decimals_out_of_range: "the token reports decimals keldrin does not price",

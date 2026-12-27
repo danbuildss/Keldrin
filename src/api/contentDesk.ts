@@ -145,7 +145,7 @@ export function chartDrafts(stocks: J[], day: string, asOf: string): Omit<Item, 
     id: `${day}:chart:depth`, slot: "chart", day, pillar: "market_intelligence", account: "@usekeldrin", optional: false,
     sources: [`https://${SITE}/v1/overview`, `https://${SITE}/gaps`], as_of: asOf,
     card: { template: "rank", as_of: asOf, data: { rows: top } },
-    text: `Chart of the week: deepest onchain liquidity among Base tokenized stocks with an official NAV feed (money needed to move the main DEX price 2%).\n\n${top.map((r, i) => `${i + 1}. ${r.symbol} ${usd0(r.depth_usd)}`).join("\n")}\n\nRead from the pools at ${timeLabel(asOf)}.\n\n${SITE}/gaps`,
+    text: `Chart of the week: main-pool 2% buy depth among Base tokenized stocks with an official NAV feed (USD needed to push the price up 2% in each stock's main pool).\n\n${top.map((r, i) => `${i + 1}. ${r.symbol} ${usd0(r.depth_usd)}`).join("\n")}\n\nRead from the pools at ${timeLabel(asOf)}.\n\n${SITE}/gaps`,
   }];
 }
 
