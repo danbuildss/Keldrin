@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>keldrin Guard · dashboard (design preview)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- DESIGN PREVIEW for gate G1 (founder: nothing public until the founder opens it). Not linked from any page; noindex.
+     The beta dashboard will sit behind a server-checked access code / API key. Live values come from keldrin's public
+     read-only API; anything Guard has not produced yet is marked EXAMPLE or SAMPLE. -->
+<style>
+:root{--blue:#0000FF;--ink:#111;--paper:#fff;--soft:#F7F7F8;--line:#E3E6EA;--mute:#787878;--tint:#E6E9FF;--good:#16a34a;--warn:#c2410c;--bad:#b91c1c;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--soft);-webkit-font-smoothing:antialiased;font-size:13px}
+.preview{background:var(--blue);color:#fff;font-family:var(--mono);font-size:11px;letter-spacing:.04em;padding:7px 16px;display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 30px)}
+aside{background:#fff;border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:22px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;letter-spacing:-.02em}
+.brand svg{width:20px;height:20px;color:var(--blue)}
+.brand small{font-family:var(--mono);font-size:10px;font-weight:500;color:var(--blue);border:1px solid var(--blue);padding:1px 5px;letter-spacing:.06em}
+.navl{display:flex;flex-direction:column;gap:2px}
+.navl a{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;text-decoration:none;color:#333;font-weight:500}
+.navl a.on{background:var(--tint);color:var(--blue)}
+.navl a span{font-family:var(--mono);font-size:10px;color:var(--mute)}
+.navl .sec{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding:12px 10px 4px}
+.acct{margin-top:auto;border:1px solid var(--line);padding:10px;font-size:12px;line-height:1.5}
+.acct b{display:block}.acct .mono{font-family:var(--mono);font-size:11px;color:var(--mute)}
+main{padding:22px 26px 40px;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{font-size:24px;letter-spacing:-.03em;font-weight:600}
+.sub{color:var(--mute);margin-top:4px}
+.btns{display:flex;gap:8px}
+.btn{font:inherit;font-weight:600;font-size:12px;padding:8px 12px;border:1px solid var(--ink);background:#fff;cursor:pointer;color:var(--ink)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}
+.kpi{background:#fff;border:1px solid var(--line);padding:14px 16px}
+.kpi span{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.kpi b{display:block;font-size:28px;font-weight:600;letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums}
+.kpi b.blue{color:var(--blue)}.kpi b.warn{color:var(--warn)}
+.kpi small{display:block;color:#555;margin-top:4px;font-size:11.5px}
+.cols{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;margin-top:12px}
+.card{background:#fff;border:1px solid var(--line)}
+.card h2{font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.card h2 em{font-style:normal;font-family:var(--mono);font-size:10px;color:var(--mute);font-weight:400}
+.chips{display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.chip{font-family:var(--mono);font-size:10.5px;padding:3px 8px;border:1px solid var(--line);color:#444;background:#fff}
+.chip.on{border-color:var(--blue);color:var(--blue);background:var(--tint)}
+.ev{display:grid;grid-template-columns:8px 1fr auto;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer;align-items:start}
+.ev:hover{background:var(--soft)}.ev.sel{background:var(--tint)}
+.ev i{width:8px;height:8px;margin-top:5px;display:block}
+.sev-info{background:var(--blue)}.sev-review{background:var(--warn)}.sev-resolved{background:var(--good)}
+.ev .t{font-family:var(--mono);font-size:11px;color:var(--mute)}
+.ev .h{font-weight:600;margin-top:2px}
+.ev .d{color:#444;margin-top:3px;line-height:1.45}
+.ev .w{font-family:var(--mono);font-size:10.5px;color:var(--mute);text-align:right;white-space:nowrap}
+.tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;padding:1px 5px;border:1px solid;margin-left:6px;vertical-align:1px}
+.tag.ex{color:#8a5a00;border-color:#e2c27a;background:#fff8e6}.tag.live{color:var(--good);border-color:#9fd8b2;background:#effaf3}
+.row{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line);gap:10px}
+.row:last-child{border-bottom:0}
+.row .k{color:#444}.row .v{font-family:var(--mono);font-size:11.5px;text-align:right}
+.ok{color:var(--good)}.wn{color:var(--warn)}.bd{color:var(--bad)}.mu{color:var(--mute)}
+table{width:100%;border-collapse:collapse}
+th{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);background:#fcfcfd;white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.num{font-family:var(--mono);font-size:11.5px;text-align:right}th.num{text-align:right}
+td b{font-weight:600}
+.cov{display:flex;gap:3px}
+.cov span{font-family:var(--mono);font-size:9.5px;padding:1px 4px;border:1px solid var(--line);color:var(--mute)}
+.cov span.y{border-color:#b9c2ff;color:var(--blue);background:var(--tint)}
+.cov span.n{text-decoration:line-through;opacity:.6}
+.state{font-family:var(--mono);font-size:10.5px;padding:2px 6px;border:1px solid}
+.st-ok{color:var(--good);border-color:#9fd8b2}.st-rv{color:var(--warn);border-color:#f2b88f}.st-mu{color:var(--mute);border-color:var(--line)}
+.bars{display:flex;align-items:flex-end;gap:3px;height:54px;padding:10px 16px 0}
+.bars div{flex:1;background:var(--blue);opacity:.85}.bars div.f{background:var(--warn)}
+.legend{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--mute);padding:6px 16px 12px}
+.scroll{overflow-x:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:460px;background:#fff;border-left:1px solid var(--ink);box-shadow:-12px 0 30px rgba(0,0,0,.08);transform:translateX(105%);transition:transform .18s;z-index:20;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+.drawer header{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:start;gap:10px}
+.drawer header .t{font-family:var(--mono);font-size:11px;color:var(--blue)}
+.drawer header h3{font-size:16px;margin-top:4px;letter-spacing:-.01em}
+.drawer .body{padding:14px 18px;overflow:auto;flex:1}
+.drawer h4{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:16px 0 8px}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ba div{border:1px solid var(--line);padding:10px;font-family:var(--mono);font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.ba div b{display:block;font-family:Inter;font-size:10px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.evid{border:1px solid var(--line);padding:10px;margin-bottom:6px;font-size:12px;line-height:1.5}
+.evid .mono{font-family:var(--mono);font-size:11px;color:#444;word-break:break-all}
+pre{background:#0b0b14;color:#d7dbff;font-family:var(--mono);font-size:10.5px;line-height:1.55;padding:12px;overflow:auto;max-height:260px}
+.x{font:inherit;border:1px solid var(--line);background:#fff;width:28px;height:28px;cursor:pointer}
+.foot{color:var(--mute);font-size:11.5px;margin-top:16px;line-height:1.5}
+@media(max-width:1100px){.cols{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.app{grid-template-columns:1fr}aside{flex-direction:row;align-items:center;padding:10px 14px;gap:12px;border-right:0;border-bottom:1px solid var(--line)}.navl,.acct{display:none}main{padding:16px}.drawer{width:100%}.kpi b{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="preview"><span>DESIGN PREVIEW · NOT PUBLIC · not linked anywhere, hidden from search</span><span><span class="tag live" style="color:#fff;border-color:#fff;background:transparent">LIVE</span> = keldrin data now · <span class="tag ex" style="color:#fff;border-color:#fff;background:transparent">EXAMPLE</span> = not produced yet</span></div>
+<div class="app">
+<aside>
+  <div class="brand"><svg viewBox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin <small>GUARD</small></div>
+  <nav class="navl">
+    <a class="on" href="#">Overview</a>
+    <a href="#">Events <span id="navEv">–</span></a>
+    <a href="#">Watchlists <span>1</span></a>
+    <div class="sec">Developers</div>
+    <a href="#">Webhooks <span>1</span></a>
+    <a href="#">API keys</a>
+    <a href="#">Docs</a>
+    <div class="sec">Account</div>
+    <a href="#">Usage &amp; plan</a>
+  </nav>
+  <div class="acct"><b>Pilot workspace</b><span class="mono">plan: team (pilot)</span><br><span class="mono">key kg_live_3f9a…</span></div>
+</aside>
+<main>
+  <div class="top">
+    <div><h1>Overview</h1><p class="sub">Watchlist “Core holdings” · checked every 5 minutes · <span id="asof" class="mono">loading…</span></p></div>
+    <div class="btns"><button class="btn">Add stocks</button><button class="btn primary">Send test webhook</button></div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><span>Stocks watched</span><b class="blue" id="kWatched">–</b><small id="kWatchedS">&nbsp;</small></div>
+    <div class="kpi"><span>Need review now</span><b class="warn" id="kReview">–</b><small id="kReviewS">&nbsp;</small></div>
+    <div class="kpi"><span>Corporate actions · 30 days</span><b id="kCA">–</b><small id="kCAS">&nbsp;</small></div>
+    <div class="kpi"><span>Webhook delivery · 24h <span class="tag ex">SAMPLE</span></span><b>99.6%</b><small>p95 41 s after detection · 0 failing</small></div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Event feed <em>signed webhooks + API · newest first</em></h2>
+      <div class="chips"><span class="chip on">All</span><span class="chip">Corporate actions</span><span class="chip">NAV</span><span class="chip">Price gap</span><span class="chip">Liquidity</span><span class="chip">Issuance</span><span class="chip">Sources</span><span class="chip">Needs review</span></div>
+      <div id="feed"><div class="ev"><i></i><div class="d mu">loading…</div></div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="card"><h2>keldrin sources <span class="tag live">LIVE</span></h2><div id="health"><div class="row"><span class="k mu">loading…</span></div></div></div>
+      <div class="card"><h2>Upcoming corporate actions <span class="tag live">LIVE</span></h2><div id="upcoming"><div class="row"><span class="k mu">loading…</span></div></div></div>
+      <div class="card"><h2>Deliveries · last 24h <span class="tag ex">SAMPLE</span></h2><div class="bars" id="bars"></div><div class="legend"><span>24h ago</span><span>1 endpoint · https://hooks.example.com/keldrin</span><span>now</span></div></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2>Watchlist <em>coverage shows which alerts each stock can get · <span class="tag live">LIVE</span></em></h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Stock</th><th class="num">NAV</th><th class="num">NAV age</th><th class="num">DEX price</th><th class="num">Gap</th><th class="num">2% depth (main pool)</th><th>Alerts available</th><th>State</th></tr></thead>
+      <tbody id="watch"><tr><td colspan="8" class="mu">loading…</td></tr></tbody>
+    </table></div>
+  </div>
+  <p class="foot">Facts with provenance from keldrin's verified records. Not investment advice or a trading signal. Typical alert time: within 5–10 minutes of keldrin being able to see a change; not real-time.</p>
+</main>
+</div>
+
+<div class="drawer" id="drawer" aria-hidden="true">
+  <header><div><div class="t" id="dType"></div><h3 id="dTitle"></h3><div class="mu" id="dMeta" style="margin-top:4px;font-size:12px"></div></div><button class="x" id="dClose" aria-label="Close">✕</button></header>
+  <div class="body">
+    <h4>What changed</h4><div class="ba"><div><b>Before</b><span id="dBefore"></span></div><div><b>After</b><span id="dAfter"></span></div></div>
+    <h4>Evidence</h4><div id="dEvid"></div>
+    <h4>Delivery</h4><div class="evid" id="dDeliv"></div>
+    <h4>Webhook payload</h4><pre id="dJson"></pre>
+    <div class="btns" style="margin-top:12px"><button class="btn">Copy JSON</button><button class="btn">Replay delivery</button></div>
+  </div>
+</div>
+
+<script>
+const API = "https://usekeldrin.co";
+const WATCH = ["NVDAc","TSLAc","AAPLc","MSFTc","AMZNc","GOOGLc","METAc","KOc","ORCLc","GILDc","AMDc","PLTRc"];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const usd = (n, d = 2) => n == null ? "—" : "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const age = (s) => s == null ? "—" : s < 3600 ? Math.round(s / 60) + "m" : s < 172800 ? Math.round(s / 3600) + "h" : Math.round(s / 86400) + "d";
+async function get(p) { try { const r = await fetch(API + p); if (!r.ok) return null; const j = await r.json(); return j.data ?? j; } catch { return null; } }
+const NOTE = "Facts with provenance from keldrin's verified records. Not investment advice or a trading signal.";
+let EVENTS = [];
+
+function openEvent(i) {
+  const e = EVENTS[i]; if (!e) return;
+  document.querySelectorAll(".ev").forEach((x, k) => x.classList.toggle("sel", k === i));
+  $("dType").textContent = e.type + (e.example ? "  ·  EXAMPLE" : "");
+  $("dTitle").textContent = e.title;
+  $("dMeta").textContent = `${e.asset} · severity ${e.severity} · ${e.when}`;
+  $("dBefore").textContent = e.before ? Object.entries(e.before).map(([k, v]) => `${k}: ${v}`).join("\n") : "— (new)";
+  $("dAfter").textContent = Object.entries(e.after).map(([k, v]) => `${k}: ${v}`).join("\n");
+  $("dEvid").innerHTML = e.evidence.map((v) => `<div class="evid"><b>${esc(v.source)}</b>${v.verification ? ` <span class="tag live">${esc(v.verification)}</span>` : ""}<div class="mono">${v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.url)}</a>` : esc(v.ref || "")}</div></div>`).join("");
+  $("dDeliv").innerHTML = e.example ? `Delivered to <span class="mono">https://hooks.example.com/keldrin</span> · 200 OK in 212 ms · attempt 1 · signed <span class="mono">keldrin-signature: v1=…</span> <span class="tag ex">SAMPLE</span>` : `Would be delivered when Guard is live (signed, retried for 24 h). <span class="tag live">LIVE DATA</span>`;
+  $("dJson").textContent = JSON.stringify({ event_id: e.id, type: e.type, severity: e.severity, asset: { chain_id: 8453, contract: e.contract, symbol: e.asset }, detected_at: e.iso, before: e.before, after: e.after, evidence: e.evidence, note: NOTE }, null, 2);
+  $("drawer").classList.add("open"); $("drawer").setAttribute("aria-hidden", "false");
+}
+$("dClose").onclick = () => { $("drawer").classList.remove("open"); document.querySelectorAll(".ev").forEach((x) => x.classList.remove("sel")); };
+
+function renderFeed() {
+  $("navEv").textContent = EVENTS.length;
+  $("feed").innerHTML = EVENTS.map((e, i) => `<div class="ev" data-i="${i}"><i class="sev-${e.severity}"></i><div><div class="t">${esc(e.type)}${e.example ? '<span class="tag ex">EXAMPLE</span>' : '<span class="tag live">LIVE</span>'}</div><div class="h">${esc(e.asset)} · ${esc(e.title)}</div><div class="d">${esc(e.desc)}</div></div><div class="w">${esc(e.when)}</div></div>`).join("");
+  document.querySelectorAll(".ev[data-i]").forEach((el) => (el.onclick = () => openEvent(Number(el.dataset.i))));
+}
+
+(async () => {
+  const now = new Date();
+  $("asof").textContent = "as of " + now.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  const [mcs, upcoming, status] = await Promise.all([
+    Promise.all(WATCH.map((s) => get(`/v1/assets/${s}/market-context`))),
+    get("/v1/events?within_days=30"),
+    get("/v1/status/history?limit=1"),
+  ]);
+  const rows = WATCH.map((s, i) => ({ s, mc: mcs[i] })).filter((r) => r.mc && r.mc.token);
+  const contracts = new Set(rows.map((r) => r.mc.token.toLowerCase()));
+  let review = 0, reviewWhy = [];
+  $("watch").innerHTML = rows.map(({ s, mc }) => {
+    const d = mc.dex || {}, nav = mc.nav, st = mc.staleness || {};
+    const hasNav = !!nav, hasDex = !d.unavailable_reason && d.depth_2pct_usd != null;
+    const stale = st.state === "unexpectedly_stale" || st.extended?.state === "unexpectedly_stale";
+    const gapOver = hasDex && hasNav && d.nav_premium_pct != null && !d.gap_reflects_market_closure && Math.abs(d.nav_premium_pct) > 2;
+    const thin = d.thin_market === true;
+    const needs = stale || gapOver || thin;
+    if (needs) { review++; reviewWhy.push(s); }
+    const cov = [["CA", true], ["NAV", hasNav], ["GAP", hasNav && hasDex], ["LIQ", true], ["ISS", true]];
+    const state = needs ? `<span class="state st-rv">review: ${stale ? "NAV stale" : gapOver ? "gap > 2%" : "thin market"}</span>` : !hasNav ? `<span class="state st-mu">no NAV feed</span>` : `<span class="state st-ok">ok</span>`;
+    const gap = d.nav_premium_pct == null ? "—" : (d.nav_premium_pct > 0 ? "+" : "") + Number(d.nav_premium_pct).toFixed(2) + "%" + (d.gap_reflects_market_closure ? " ◦" : "");
+    return `<tr><td><b>${esc(mc.symbol || s)}</b></td><td class="num">${hasNav ? usd(nav.nav) : "—"}</td><td class="num">${hasNav ? age(nav.age_s) : "—"}</td><td class="num">${d.price_usd ? usd(d.price_usd) : "—"}</td><td class="num">${gap}</td><td class="num">${hasDex ? usd(d.depth_2pct_usd, 0) : `<span class="mu">${esc(d.unavailable_reason || "—").replace(/_/g, " ")}</span>`}</td><td><div class="cov">${cov.map(([k, y]) => `<span class="${y ? "y" : "n"}" title="${y ? "available" : "unavailable for this stock"}">${k}</span>`).join("")}</div></td><td>${state}</td></tr>`;
+  }).join("") + `<tr><td colspan="8" class="mu" style="font-size:11.5px;white-space:normal;line-height:1.5">◦ gap measured while the US market is closed, so not judged · CA corporate actions · NAV freshness · GAP NAV vs DEX · LIQ liquidity · ISS issuance · struck through = unavailable for that stock, Guard says so instead of staying silent</td></tr>`;
+  $("kWatched").textContent = rows.length;
+  $("kWatchedS").textContent = `${rows.filter((r) => r.mc.nav).length} with a NAV feed · ${rows.filter((r) => r.mc.dex && !r.mc.dex.unavailable_reason).length} with a verified pool`;
+  $("kReview").textContent = review;
+  $("kReviewS").textContent = review ? reviewWhy.join(", ") : "nothing needs a look right now";
+
+  const up = (Array.isArray(upcoming) ? upcoming : []).sort((a, b) => (a.expected_adjustment_date || "").localeCompare(b.expected_adjustment_date || ""));
+  const upMine = up.filter((e) => contracts.has(String(e.contract_address).toLowerCase()));
+  $("kCA").textContent = up.length;
+  $("kCAS").textContent = `${upMine.length} on this watchlist · ${up.length} across all covered stocks`;
+  $("upcoming").innerHTML = up.slice(0, 6).map((e) => `<div class="row"><span class="k"><b>${esc(e.ticker)}</b> ${esc(e.event_type)} ${e.per_share ? usd(e.per_share) : ""}</span><span class="v">${esc(e.expected_adjustment_date || "—")} · ${esc(e.status)}</span></div>`).join("") || `<div class="row"><span class="k mu">none in the next 30 days</span></div>`;
+
+  const lr = status?.last_run;
+  $("health").innerHTML = lr ? [
+    ["Status check", lr.system_passed ? `<span class="ok">all system checks passed</span>` : `<span class="bd">failing: ${esc((lr.failed || []).join(", "))}</span>`],
+    ["Last run", `${esc(lr.checked_at.slice(0, 16).replace("T", " "))} UTC · ${status.last_run_age_hours}h ago`],
+    ["30-day system pass rate", `${status.summary?.percent_system_passed ?? "—"}%`],
+    ["Chainlink NAV · DEX · SEC", `<span class="ok">reading</span>`],
+  ].map(([k, v]) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join("") : `<div class="row"><span class="k bd">status unavailable: Guard would raise source.degraded</span></div>`;
+
+  // Feed: real upcoming corporate actions on this watchlist (what Guard would send), then clearly marked examples.
+  const tsla = rows.find((r) => r.s === "TSLAc")?.mc, nvda = rows.find((r) => r.s === "NVDAc")?.mc;
+  EVENTS = upMine.slice(0, 3).map((e) => ({
+    id: "gev_" + [...String(e.event_id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).padStart(8, "0") + "…", type: "corporate_action.upcoming", severity: "info", asset: e.ticker, contract: e.contract_address,
+    title: `${e.event_type} ${e.per_share ? usd(e.per_share) + " per share" : ""} expected ${e.expected_adjustment_date}`,
+    desc: e.status_description || "", when: "live", iso: now.toISOString(),
+    before: null, after: { event_type: e.event_type, status: e.status, expected_adjustment_date: e.expected_adjustment_date, per_share: e.per_share },
+    evidence: [e.sec_filing_url && { source: "sec_filing", url: e.sec_filing_url, verification: "CONFIRMED" }].filter(Boolean),
+  }));
+  const ex = [
+    { type: "liquidity.changed", severity: "review", asset: "TSLAc", title: "2% depth down 34% on the main pool", desc: "Main-pool 2% buy depth fell past your 30% threshold. Pool still verified; no change of main pool.", when: "14:05 UTC",
+      before: { depth_2pct_usd: tsla?.dex?.depth_2pct_usd ? Math.round(tsla.dex.depth_2pct_usd) : 128000 }, after: { depth_2pct_usd: tsla?.dex?.depth_2pct_usd ? Math.round(tsla.dex.depth_2pct_usd * 0.66) : 84500, thin_market: false },
+      evidence: [{ source: "dex_main_pool", ref: `${tsla?.dex?.venue || "aerodrome_cl"} ${tsla?.dex?.pool || ""}`, verification: "pool CONFIRMED" }] },
+    { type: "nav.stale", severity: "review", asset: "NVDAc", title: "NAV not updated during the regular session", desc: "No new Chainlink round for longer than this feed's 99th-percentile in-session gap.", when: "13:40 UTC",
+      before: { stale: false }, after: { stale: true, state: "unexpectedly_stale" }, evidence: [{ source: "chainlink_nav", ref: `${nvda?.feed || ""} round ${nvda?.nav?.round_id || ""}`, verification: "CONFIRMED" }] },
+    { type: "price.gap_back", severity: "resolved", asset: "AAPLc", title: "NAV vs DEX gap back under 1.5%", desc: "Gap had crossed your 2% threshold at the open; now back inside the band.", when: "11:20 UTC",
+      before: { over: true }, after: { over: false, threshold_pct: 2 }, evidence: [{ source: "dex_main_pool", ref: "main pool" }, { source: "chainlink_nav", ref: "latest round" }] },
+    { type: "source.degraded", severity: "review", asset: "all stocks", title: "A keldrin source check failed", desc: "Guard tells you when its own inputs fail instead of going silent.", when: "yesterday",
+      before: { degraded: false }, after: { degraded: true, reason: "system_check_failed" }, evidence: [{ source: "keldrin_status_check", ref: "run id" }] },
+  ].map((e, k) => ({ ...e, example: true, id: "gev_example" + k, contract: "", iso: now.toISOString() }));
+  EVENTS = [...ex.slice(0, 2), ...EVENTS, ...ex.slice(2)];
+  renderFeed();
+
+  const sample = [12, 9, 7, 5, 4, 4, 6, 11, 18, 22, 25, 21, 19, 23, 27, 24, 20, 16, 13, 10, 8, 7, 9, 11];
+  $("bars").innerHTML = sample.map((v, i) => `<div class="${i === 14 ? "f" : ""}" style="height:${(v / 27) * 100}%" title="${v} deliveries"></div>`).join("");
+  document.body.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>
