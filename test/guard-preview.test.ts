@@ -7,10 +7,11 @@ import { handleGuardPreview, makeToken, tokenOk, resetLimiter, isLocked, recordF
 import { readBody } from "../src/api/server.ts";
 
 type Out = { status: number; headers: Record<string, string>; body: string };
-async function call(method: string, path: string, opts: { body?: string; cookie?: string; ip?: string } = {}): Promise<Out> {
+async function call(method: string, path: string, opts: { body?: string; parsed?: unknown; cookie?: string; ip?: string } = {}): Promise<Out> {
   const url = new URL(path, "http://localhost");
   const req = Readable.from(opts.body ? [Buffer.from(opts.body)] : []) as unknown as IncomingMessage;
   Object.assign(req, { method, url: path, headers: opts.cookie ? { cookie: opts.cookie } : {} });
+  if (opts.parsed !== undefined) Object.assign(req, { body: opts.parsed }); // what Vercel's helpers do with a form post
   const out: Out = { status: 0, headers: {}, body: "" };
   const res = { writeHead(s: number, h: Record<string, string>) { out.status = s; out.headers = h; }, end(b?: string) { out.body = b ?? ""; } } as unknown as ServerResponse;
   await handleGuardPreview(req, res, url.pathname, url.searchParams, readBody, opts.ip ?? "1.1.1.1");
@@ -20,6 +21,9 @@ async function call(method: string, path: string, opts: { body?: string; cookie?
 beforeEach(() => { resetLimiter(); process.env.GUARD_ACCESS_CODE = "482913"; process.env.KELDRIN_ADMIN_TOKEN = "x".repeat(32); });
 
 test("guard preview: without a valid 6-digit code configured, every path is a plain 404", async () => {
+  process.env.KELDRIN_ADMIN_TOKEN = "short";
+  assert.equal((await call("GET", "/guard/app")).status, 404, "off without the server-only admin token");
+  process.env.KELDRIN_ADMIN_TOKEN = "x".repeat(32);
   for (const v of [undefined, "", "12345", "1234567", "abcdef"]) {
     if (v === undefined) delete process.env.GUARD_ACCESS_CODE; else process.env.GUARD_ACCESS_CODE = v;
     for (const p of ["/guard/app", "/guard/app.js", "/guard/app.css"]) assert.equal((await call("GET", p)).status, 404, `${v} ${p}`);
@@ -85,4 +89,29 @@ test("guard preview: sign out clears the cookie; GET on login/logout changes not
   assert.match(r.headers["set-cookie"], /Max-Age=0/);
   assert.equal((await call("GET", "/guard/login")).headers["set-cookie"], undefined);
   assert.equal((await call("GET", "/guard/logout")).headers["set-cookie"], undefined);
+});
+
+test("guard preview: a form Vercel already parsed (req.body = {code}) signs in; a wrong one does not", async () => {
+  const ok = await call("POST", "/guard/login", { parsed: { code: "482913" } });
+  assert.equal(ok.headers.location, "/guard/app");
+  assert.ok(ok.headers["set-cookie"]);
+  const bad = await call("POST", "/guard/login", { parsed: { code: "000000" } });
+  assert.equal(bad.headers.location, "/guard/app?e=wrong");
+  assert.equal((await call("POST", "/guard/login", { parsed: { code: 482913 } })).headers["set-cookie"], undefined, "non-string ignored");
+  assert.equal((await call("POST", "/guard/login", { body: '{"code":"482913"}' })).headers.location, "/guard/app", "JSON text too");
+});
+
+test("guard preview: 50 attempts sent at once from one address: only 5 are ever compared with the code", async () => {
+  const wrong = await Promise.all(Array.from({ length: 50 }, () => call("POST", "/guard/login", { body: "code=000000", ip: "5.5.5.5" })));
+  assert.ok(wrong.every((o) => o.headers.location === "/guard/app?e=locked" && !o.headers["set-cookie"]));
+  resetLimiter();
+  // even with the right code, parallel requests past the limit are not compared (proves the slot is taken before any await)
+  const right = await Promise.all(Array.from({ length: 50 }, () => call("POST", "/guard/login", { body: "code=482913", ip: "5.5.5.5" })));
+  assert.equal(right.filter((o) => o.headers["set-cookie"]).length, LIMITS.perIp);
+  assert.equal(right.filter((o) => o.headers.location === "/guard/app?e=locked").length, 50 - LIMITS.perIp);
+});
+
+test("guard preview: a correct sign-in does not use up a wrong-code slot", async () => {
+  for (let i = 0; i < LIMITS.perIp - 1; i++) await call("POST", "/guard/login", { body: "code=000000", ip: "6.6.6.6" });
+  for (let i = 0; i < 3; i++) assert.equal((await call("POST", "/guard/login", { body: "code=482913", ip: "6.6.6.6" })).headers.location, "/guard/app");
 });

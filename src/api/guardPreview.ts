@@ -18,7 +18,9 @@ export const LIMITS = { perIp: 5, perIpWindowMs: 15 * 60_000, global: 30, global
 
 export function accessCode(): string | null {
   const c = process.env.GUARD_ACCESS_CODE ?? "";
-  return /^\d{6}$/.test(c) ? c : null;
+  // the cookie is signed with a key that also needs the server-only admin token; without it, stay switched off
+  // (independent review 2026-12-27: a key from the code alone would let one cookie reveal the code offline)
+  return /^\d{6}$/.test(c) && (process.env.KELDRIN_ADMIN_TOKEN ?? "").length >= 24 ? c : null;
 }
 
 // Signing key: derived from the code and the server-only admin token, so changing the code signs everyone out.
@@ -69,6 +71,22 @@ export function recordFail(ip: string, now = Date.now()) {
   allFails.push(now);
   if (ipFails.size > 10_000) ipFails.clear(); // bounded memory
 }
+/** Count an attempt as wrong BEFORE any await, so parallel requests cannot all pass the lock check (independent
+ *  review 2026-12-27); a correct code gives the slot back. */
+function releaseFail(ip: string, at: number) {
+  const mine = ipFails.get(ip) ?? []; const i = mine.lastIndexOf(at); if (i >= 0) mine.splice(i, 1);
+  const j = allFails.lastIndexOf(at); if (j >= 0) allFails.splice(j, 1);
+}
+
+/** The submitted code: Vercel may hand over the form already parsed (req.body = {code}); otherwise parse the text. */
+export async function submittedCode(req: IncomingMessage, readBody: (req: IncomingMessage, max: number) => Promise<string | null>): Promise<string> {
+  let pre: unknown;
+  try { pre = (req as unknown as { body?: unknown }).body; } catch { pre = undefined; }
+  if (pre && typeof pre === "object" && !Buffer.isBuffer(pre)) { const c = (pre as { code?: unknown }).code; return typeof c === "string" ? c.trim() : ""; }
+  const raw = (await readBody(req, 1024)) ?? "";
+  if (raw.trimStart().startsWith("{")) { try { const c = (JSON.parse(raw) as { code?: unknown }).code; return typeof c === "string" ? c.trim() : ""; } catch { return ""; } }
+  return new URLSearchParams(raw).get("code")?.trim() ?? "";
+}
 
 const HEADERS = {
   "cache-control": "no-store",
@@ -113,9 +131,11 @@ export async function handleGuardPreview(req: IncomingMessage, res: ServerRespon
   if (path === "/guard/login") {
     if (req.method !== "POST") return redirect(res, "/guard/app");
     if (isLocked(ip)) return redirect(res, "/guard/app?e=locked");
-    const raw = (await readBody(req, 1024)) ?? "";
-    const given = new URLSearchParams(raw).get("code")?.trim() ?? "";
-    if (!codeMatches(given, code)) { recordFail(ip); return redirect(res, isLocked(ip) ? "/guard/app?e=locked" : "/guard/app?e=wrong"); }
+    const at = Date.now();
+    recordFail(ip, at); // reserved now, released below only for the right code
+    const given = await submittedCode(req, readBody);
+    if (!codeMatches(given, code)) return redirect(res, isLocked(ip) ? "/guard/app?e=locked" : "/guard/app?e=wrong");
+    releaseFail(ip, at);
     return redirect(res, "/guard/app", { "set-cookie": `${COOKIE}=${makeToken(code)}; Path=/guard; Max-Age=${TTL_S}; HttpOnly; Secure; SameSite=Strict` });
   }
   if (path === "/guard/logout") {

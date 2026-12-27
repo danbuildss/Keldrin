@@ -63095,7 +63095,7 @@ var TTL_S = 7 * 86400;
 var LIMITS = { perIp: 5, perIpWindowMs: 15 * 6e4, global: 30, globalWindowMs: 60 * 6e4 };
 function accessCode() {
   const c = process.env.GUARD_ACCESS_CODE ?? "";
-  return /^\d{6}$/.test(c) ? c : null;
+  return /^\d{6}$/.test(c) && (process.env.KELDRIN_ADMIN_TOKEN ?? "").length >= 24 ? c : null;
 }
 function signingKey(code) {
   return createHmac("sha256", "keldrin-guard-preview:" + (process.env.KELDRIN_ADMIN_TOKEN ?? "")).update(code).digest();
@@ -63138,6 +63138,35 @@ function recordFail(ip, now = Date.now()) {
   allFails.push(now);
   if (ipFails.size > 1e4) ipFails.clear();
 }
+function releaseFail(ip, at) {
+  const mine = ipFails.get(ip) ?? [];
+  const i = mine.lastIndexOf(at);
+  if (i >= 0) mine.splice(i, 1);
+  const j = allFails.lastIndexOf(at);
+  if (j >= 0) allFails.splice(j, 1);
+}
+async function submittedCode(req, readBody2) {
+  let pre;
+  try {
+    pre = req.body;
+  } catch {
+    pre = void 0;
+  }
+  if (pre && typeof pre === "object" && !Buffer.isBuffer(pre)) {
+    const c = pre.code;
+    return typeof c === "string" ? c.trim() : "";
+  }
+  const raw = await readBody2(req, 1024) ?? "";
+  if (raw.trimStart().startsWith("{")) {
+    try {
+      const c = JSON.parse(raw).code;
+      return typeof c === "string" ? c.trim() : "";
+    } catch {
+      return "";
+    }
+  }
+  return new URLSearchParams(raw).get("code")?.trim() ?? "";
+}
 var HEADERS = {
   "cache-control": "no-store",
   "x-robots-tag": "noindex, nofollow, noarchive",
@@ -63176,12 +63205,11 @@ async function handleGuardPreview(req, res, path, query, readBody2, ip) {
   if (path === "/guard/login") {
     if (req.method !== "POST") return redirect(res, "/guard/app");
     if (isLocked(ip)) return redirect(res, "/guard/app?e=locked");
-    const raw = await readBody2(req, 1024) ?? "";
-    const given = new URLSearchParams(raw).get("code")?.trim() ?? "";
-    if (!codeMatches(given, code)) {
-      recordFail(ip);
-      return redirect(res, isLocked(ip) ? "/guard/app?e=locked" : "/guard/app?e=wrong");
-    }
+    const at = Date.now();
+    recordFail(ip, at);
+    const given = await submittedCode(req, readBody2);
+    if (!codeMatches(given, code)) return redirect(res, isLocked(ip) ? "/guard/app?e=locked" : "/guard/app?e=wrong");
+    releaseFail(ip, at);
     return redirect(res, "/guard/app", { "set-cookie": `${COOKIE}=${makeToken(code)}; Path=/guard; Max-Age=${TTL_S}; HttpOnly; Secure; SameSite=Strict` });
   }
   if (path === "/guard/logout") {
