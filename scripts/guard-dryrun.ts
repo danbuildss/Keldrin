@@ -1,6 +1,6 @@
 // Guard dry run (G1): read keldrin's public read-only API for a list of stocks, run every detector twice (baseline,
 // then again after a pause) and print what would have fired. Writes nothing, stores nothing, sends nothing.
-// Usage: node scripts/guard-dryrun.ts [--gap-seconds 120] [SYMBOL ...]
+// Usage: node scripts/guard-dryrun.ts [--gap-seconds 120] [--passes 2] [--out events.jsonl] [SYMBOL ...]
 import * as D from "../src/guard/detectors.ts";
 import * as O from "../src/guard/observe.ts";
 
@@ -8,7 +8,12 @@ const BASE = process.env.KELDRIN_API ?? "https://usekeldrin.co";
 const args = process.argv.slice(2);
 const gi = args.indexOf("--gap-seconds");
 const gap = gi >= 0 ? Number(args.splice(gi, 2)[1]) : 120;
-const symbols = args.length ? args : ["NVDAc", "TSLAc", "AAPLc", "MSFTc", "AMZNc", "GOOGLc", "METAc", "AMDc", "COINc", "PLTRc", "MSTRc", "HOODc", "NFLXc", "AVGOc", "JPMc", "LLYc", "KOc", "SPYc", "QQQc", "CRCLc", "ORCLc", "INTCc", "UBERc", "BAc", "AAc"];
+const pi = args.indexOf("--passes");
+const passes = pi >= 0 ? Math.max(2, Number(args.splice(pi, 2)[1])) : 2;
+const oi = args.indexOf("--out");
+const out = oi >= 0 ? args.splice(oi, 2)[1] : null;
+import { appendFileSync } from "node:fs";
+const symbols = args.length ? args : ["NVDAc", "TSLAc", "AAPLc", "MSFTc", "AMZNc", "GOOGLc", "METAc", "AMDc", "PLTRc", "MSTRc", "HOODc", "NFLXc", "AVGOc", "JPMc", "LLYc", "KOc", "QQQc", "ORCLc", "INTCc", "UBERc", "BAc", "AAc"];
 
 async function get(path: string): Promise<any | null> {
   try {
@@ -52,13 +57,24 @@ const state: S = {};
 const t0 = new Date().toISOString();
 const p1 = await pass(state, t0);
 console.log(`pass 1 (baseline) ${t0}: ${p1.events.length} events (must be 0), ${p1.holds.length} held inputs`);
-await new Promise((r) => setTimeout(r, gap * 1000));
-const t1 = new Date().toISOString();
-const p2 = await pass(state, t1);
-console.log(`pass 2 ${t1}: ${p2.events.length} events, ${p2.holds.length} held inputs`);
-for (const e of p2.events) console.log(JSON.stringify({ type: e.type, asset: e.asset?.symbol ?? "all", reason: e.reason, before: e.before, after: e.after, evidence: e.evidence }));
+let total = 0;
+const byType: Record<string, number> = {};
+let last = p1;
+for (let i = 2; i <= passes; i++) {
+  await new Promise((r) => setTimeout(r, gap * 1000));
+  const t = new Date().toISOString();
+  const p = await pass(state, t);
+  last = p;
+  total += p.events.length;
+  console.log(`pass ${i} ${t}: ${p.events.length} events, ${p.holds.length} held inputs`);
+  for (const e of p.events) {
+    byType[e.type] = (byType[e.type] ?? 0) + 1;
+    const line = JSON.stringify({ pass: i, ...e });
+    if (out) appendFileSync(out, line + "\n");
+    console.log(JSON.stringify({ type: e.type, asset: e.asset?.symbol ?? "all", reason: e.reason, before: e.before, after: e.after, evidence: e.evidence }));
+  }
+}
+console.log(`done: ${passes} passes, ${total} events`, JSON.stringify(byType));
 const holdCounts: Record<string, number> = {};
-for (const h of p2.holds) { const k = h.split(":")[1]; holdCounts[k] = (holdCounts[k] ?? 0) + 1; }
-console.log("held (fail-closed) inputs by detector:", JSON.stringify(holdCounts), "examples:", p2.holds.slice(0, 12).join(", "));
-const tracked = Object.entries(state).filter(([k]) => k.startsWith("0x"));
-console.log(`stocks tracked: ${tracked.length}; sample state:`, JSON.stringify(Object.fromEntries(tracked.slice(0, 2).map(([k, v]) => [k, { nav: v.nav, gap: v.gap, liquidity: v.liquidity }]))));
+for (const h of last.holds) { const k = h.split(":")[1]; holdCounts[k] = (holdCounts[k] ?? 0) + 1; }
+console.log("held (fail-closed) inputs by detector (last pass):", JSON.stringify(holdCounts), "examples:", last.holds.slice(0, 12).join(", "));
