@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { GUARD_PREVIEW_PATHS, handleGuardPreview } from "./guardPreview.ts";
 import { submitInvestigation, listInvestigations, getInvestigation, adminInvestigations, moderateInvestigation, ID_RE as INVESTIGATION_ID } from "./investigations.ts";
 import { inbox } from "./inbox.ts";
 import { contentDesk, markItem } from "./contentDesk.ts";
@@ -245,6 +246,8 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (req.method === "OPTIONS") return send(res, 204, "", "text/plain");
     const url = new URL(req.url ?? "/", "http://localhost");
     const p = url.pathname.replace(/\/+$/, "") || "/";
+    // Guard design preview behind the founder's access code (src/api/guardPreview.ts); 404 unless GUARD_ACCESS_CODE is set
+    if (GUARD_PREVIEW_PATHS.has(p)) return handleGuardPreview(req, res, p, url.searchParams, readBody, String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || req.socket?.remoteAddress || "unknown");
     // Ticker lookup: an address passes through; a ticker that names exactly one identity-verified token becomes its
     // contract (and the response says so in x-keldrin-resolved-*); anything else is null and the caller gets 400.
     const toContract = async (v: string, decoded = false): Promise<string | null> => {

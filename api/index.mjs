@@ -231,9 +231,9 @@ var require_postgres_date = __commonJS({
       if (type === "Z") {
         return 0;
       }
-      var sign = type === "-" ? -1 : 1;
+      var sign2 = type === "-" ? -1 : 1;
       var offset = parseInt(zone[2], 10) * 3600 + parseInt(zone[3] || 0, 10) * 60 + parseInt(zone[4] || 0, 10);
-      return offset * sign * 1e3;
+      return offset * sign2 * 1e3;
     }
     function bcYearToNegativeYear(year) {
       return -(year - 1);
@@ -598,11 +598,11 @@ var require_pg_int8 = __commonJS({
     function readInt8(buffer) {
       var high = buffer.readInt32BE(0);
       var low = buffer.readUInt32BE(4);
-      var sign = "";
+      var sign2 = "";
       if (high < 0) {
         high = ~high + (low === 0);
         low = ~low + 1 >>> 0;
-        sign = "-";
+        sign2 = "-";
       }
       var result = "";
       var carry;
@@ -618,7 +618,7 @@ var require_pg_int8 = __commonJS({
         low = t / BASE2 >>> 0;
         digits = "" + (t - BASE2 * low);
         if (low === 0 && high === 0) {
-          return sign + digits + result;
+          return sign2 + digits + result;
         }
         pad2 = "";
         l = 6 - digits.length;
@@ -634,7 +634,7 @@ var require_pg_int8 = __commonJS({
         low = t / BASE2 >>> 0;
         digits = "" + (t - BASE2 * low);
         if (low === 0 && high === 0) {
-          return sign + digits + result;
+          return sign2 + digits + result;
         }
         pad2 = "";
         l = 6 - digits.length;
@@ -650,7 +650,7 @@ var require_pg_int8 = __commonJS({
         low = t / BASE2 >>> 0;
         digits = "" + (t - BASE2 * low);
         if (low === 0 && high === 0) {
-          return sign + digits + result;
+          return sign2 + digits + result;
         }
         pad2 = "";
         l = 6 - digits.length;
@@ -663,7 +663,7 @@ var require_pg_int8 = __commonJS({
         carry = high % BASE2;
         t = 4294967296 * carry + low;
         digits = "" + t % BASE2;
-        return sign + digits + result;
+        return sign2 + digits + result;
       }
     }
     module.exports = readInt8;
@@ -712,7 +712,7 @@ var require_binaryParsers = __commonJS({
     };
     var parseFloatFromBits = function(data, precisionBits, exponentBits) {
       var bias = Math.pow(2, exponentBits - 1) - 1;
-      var sign = parseBits(data, 1);
+      var sign2 = parseBits(data, 1);
       var exponent = parseBits(data, exponentBits, 1);
       if (exponent === 0) {
         return 0;
@@ -733,11 +733,11 @@ var require_binaryParsers = __commonJS({
       var mantissa = parseBits(data, precisionBits, exponentBits + 1, false, parsePrecisionBits);
       if (exponent == Math.pow(2, exponentBits + 1) - 1) {
         if (mantissa === 0) {
-          return sign === 0 ? Infinity : -Infinity;
+          return sign2 === 0 ? Infinity : -Infinity;
         }
         return NaN;
       }
-      return (sign === 0 ? 1 : -1) * Math.pow(2, exponent - bias) * mantissa;
+      return (sign2 === 0 ? 1 : -1) * Math.pow(2, exponent - bias) * mantissa;
     };
     var parseInt16 = function(value) {
       if (parseBits(value, 1) == 1) {
@@ -758,8 +758,8 @@ var require_binaryParsers = __commonJS({
       return parseFloatFromBits(value, 52, 11);
     };
     var parseNumeric = function(value) {
-      var sign = parseBits(value, 16, 32);
-      if (sign == 49152) {
+      var sign2 = parseBits(value, 16, 32);
+      if (sign2 == 49152) {
         return NaN;
       }
       var weight = Math.pow(1e4, parseBits(value, 16, 16));
@@ -771,12 +771,12 @@ var require_binaryParsers = __commonJS({
         weight /= 1e4;
       }
       var scale = Math.pow(10, parseBits(value, 16, 48));
-      return (sign === 0 ? 1 : -1) * Math.round(result * scale) / scale;
+      return (sign2 === 0 ? 1 : -1) * Math.round(result * scale) / scale;
     };
     var parseDate = function(isUTC, value) {
-      var sign = parseBits(value, 1);
+      var sign2 = parseBits(value, 1);
       var rawValue = parseBits(value, 63, 1);
-      var result = new Date((sign === 0 ? 1 : -1) * rawValue / 1e3 + 9466848e5);
+      var result = new Date((sign2 === 0 ? 1 : -1) * rawValue / 1e3 + 9466848e5);
       if (!isUTC) {
         result.setTime(result.getTime() + result.getTimezoneOffset() * 6e4);
       }
@@ -52673,7 +52673,7 @@ var require_sign = __commonJS({
   "node_modules/math-intrinsics/sign.js"(exports, module) {
     "use strict";
     var $isNaN = require_isNaN();
-    module.exports = function sign(number4) {
+    module.exports = function sign2(number4) {
       if ($isNaN(number4) || number4 === 0) {
         return number4;
       }
@@ -53037,7 +53037,7 @@ var require_get_intrinsic = __commonJS({
     var min = require_min();
     var pow = require_pow();
     var round2 = require_round();
-    var sign = require_sign();
+    var sign2 = require_sign();
     var $Function = Function;
     var getEvalledConstructor = function(expressionSyntax) {
       try {
@@ -53151,7 +53151,7 @@ var require_get_intrinsic = __commonJS({
       "%Math.min%": min,
       "%Math.pow%": pow,
       "%Math.round%": round2,
-      "%Math.sign%": sign,
+      "%Math.sign%": sign2,
       "%Reflect.getPrototypeOf%": $ReflectGPO
     };
     if (getProto) {
@@ -61672,10 +61672,10 @@ async function createSignature(input2, key, rejectUnencoded) {
     encodedPayloadCache ? (encodedPayload = encodedPayloadCache[0] ??= encode7(payload), signingPayload = encodedPayloadCache[1] ??= encode6(encodedPayload)) : (encodedPayload = encode7(payload), signingInput = encoder2.encode(`${encodedProtectedHeader}.${encodedPayload}`));
   }
   signingInput ??= concat(encode6(encodedProtectedHeader), encode6("."), signingPayload);
-  const signingKey = await rawKey(await prepareKey(entry, key, "sign"), entry.subtle, "sign");
-  entry.minRsaBits && checkModulusLength(entry.alg, signingKey);
+  const signingKey2 = await rawKey(await prepareKey(entry, key, "sign"), entry.subtle, "sign");
+  entry.minRsaBits && checkModulusLength(entry.alg, signingKey2);
   const jws = {
-    signature: encode7(new Uint8Array(await crypto.subtle.sign(entry.signing, signingKey, signingInput))),
+    signature: encode7(new Uint8Array(await crypto.subtle.sign(entry.signing, signingKey2, signingInput))),
     payload: encodedPayload
   };
   return protectedHeader && (jws.protected = encodedProtectedHeader), unprotectedHeader && (jws.header = unprotectedHeader), [jws, b64];
@@ -62886,8 +62886,8 @@ var init_chunk_K4NJBJSA = __esm({
       }
       return match;
     };
-    findDefaultAsset = (asset, network) => {
-      if (typeof asset !== "string") {
+    findDefaultAsset = (asset2, network) => {
+      if (typeof asset2 !== "string") {
         return void 0;
       }
       const key = resolveNetworkKey(network);
@@ -62895,7 +62895,7 @@ var init_chunk_K4NJBJSA = __esm({
       if (!assets2) {
         return void 0;
       }
-      const normalized = asset.toLowerCase();
+      const normalized = asset2.toLowerCase();
       return assets2.find((entry) => entry.asset.toLowerCase() === normalized);
     };
   }
@@ -62979,8 +62979,8 @@ var init_server2 = __esm({
        * @param network - Target network
        * @returns Decimals when the asset is a known default; otherwise undefined
        */
-      getAssetDecimals(asset, network) {
-        return findDefaultAsset(asset, network)?.decimals;
+      getAssetDecimals(asset2, network) {
+        return findDefaultAsset(asset2, network)?.decimals;
       }
       /**
        * Parses a price into an asset amount.
@@ -63042,13 +63042,13 @@ var init_server2 = __esm({
           requireUint256Amount(rawAmount);
           return paymentRequirements;
         }
-        const asset = findDefaultAsset(paymentRequirements.asset, paymentRequirements.network);
-        if (!asset) {
+        const asset2 = findDefaultAsset(paymentRequirements.asset, paymentRequirements.network);
+        if (!asset2) {
           throw new Error(
             `Token ${paymentRequirements.asset} is not a registered asset for network ${paymentRequirements.network}; provide amount in atomic units`
           );
         }
-        const amount2 = convertToTokenAmount(rawAmount, asset.decimals);
+        const amount2 = convertToTokenAmount(rawAmount, asset2.decimals);
         requireUint256Amount(amount2);
         return { ...paymentRequirements, amount: amount2 };
       }
@@ -63083,7 +63083,120 @@ var init_server2 = __esm({
 });
 
 // src/api/server.ts
-import { timingSafeEqual as timingSafeEqual2 } from "node:crypto";
+import { timingSafeEqual as timingSafeEqual3 } from "node:crypto";
+
+// src/api/guardPreview.ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+var GUARD_PREVIEW_PATHS = /* @__PURE__ */ new Set(["/guard/app", "/guard/app.css", "/guard/app.js", "/guard/login", "/guard/logout"]);
+var COOKIE = "kg_preview";
+var TTL_S = 7 * 86400;
+var LIMITS = { perIp: 5, perIpWindowMs: 15 * 6e4, global: 30, globalWindowMs: 60 * 6e4 };
+function accessCode() {
+  const c = process.env.GUARD_ACCESS_CODE ?? "";
+  return /^\d{6}$/.test(c) ? c : null;
+}
+function signingKey(code) {
+  return createHmac("sha256", "keldrin-guard-preview:" + (process.env.KELDRIN_ADMIN_TOKEN ?? "")).update(code).digest();
+}
+var sign = (code, exp) => createHmac("sha256", signingKey(code)).update("v1." + exp).digest("base64url");
+function makeToken(code, now = Date.now()) {
+  const exp = Math.floor(now / 1e3) + TTL_S;
+  return `v1.${exp}.${sign(code, exp)}`;
+}
+function tokenOk(token, code, now = Date.now()) {
+  const m = /^v1\.(\d{10})\.([A-Za-z0-9_-]{43})$/.exec(token ?? "");
+  if (!m) return false;
+  const exp = Number(m[1]);
+  if (exp * 1e3 <= now) return false;
+  const a = Buffer.from(m[2]), b = Buffer.from(sign(code, exp));
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+function codeMatches(given, code) {
+  const a = Buffer.from(given), b = Buffer.from(code);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+function cookieValue(req) {
+  for (const part2 of String(req.headers.cookie ?? "").split(";")) {
+    const i = part2.indexOf("=");
+    if (i > 0 && part2.slice(0, i).trim() === COOKIE) return part2.slice(i + 1).trim();
+  }
+  return void 0;
+}
+var ipFails = /* @__PURE__ */ new Map();
+var allFails = [];
+function isLocked(ip, now = Date.now()) {
+  allFails = allFails.filter((t) => now - t < LIMITS.globalWindowMs);
+  const mine = (ipFails.get(ip) ?? []).filter((t) => now - t < LIMITS.perIpWindowMs);
+  if (mine.length) ipFails.set(ip, mine);
+  else ipFails.delete(ip);
+  return mine.length >= LIMITS.perIp || allFails.length >= LIMITS.global;
+}
+function recordFail(ip, now = Date.now()) {
+  ipFails.set(ip, [...ipFails.get(ip) ?? [], now]);
+  allFails.push(now);
+  if (ipFails.size > 1e4) ipFails.clear();
+}
+var HEADERS = {
+  "cache-control": "no-store",
+  "x-robots-tag": "noindex, nofollow, noarchive",
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY"
+};
+function reply(res, status, body, type = "text/html; charset=utf-8", extra = {}) {
+  res.writeHead(status, { ...HEADERS, "content-type": type, ...extra });
+  res.end(body);
+}
+var redirect = (res, to, extra = {}) => reply(res, 303, "", "text/plain", { location: to, ...extra });
+var notFound = (res) => reply(res, 404, JSON.stringify({ error: { code: "NOT_FOUND", message: "unknown path", hint: "GET / lists the endpoints" } }), "application/json");
+var files = /* @__PURE__ */ new Map();
+function asset(name) {
+  if (!files.has(name)) files.set(name, readFileSync(join(process.cwd(), "assets", "guard", name), "utf8"));
+  return files.get(name);
+}
+function loginPage(error62) {
+  const msg = error62 === "wrong" ? "That code is not right." : error62 === "locked" ? "Too many wrong codes. Try again in 15 minutes." : "";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>keldrin</title>
+<style>*{box-sizing:border-box;margin:0}body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:#F7F7F8;color:#111;display:grid;place-items:center;min-height:100vh;padding:24px}
+form{background:#fff;border:1px solid #E3E6EA;padding:28px;width:min(360px,100%)}h1{font-size:17px;font-weight:600;display:flex;gap:8px;align-items:center}h1 svg{width:18px;height:18px;color:#0000FF}
+label{display:block;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;color:#6b6b6b;margin-top:20px}input{width:100%;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:22px;letter-spacing:.4em;padding:10px 12px;border:1px solid #cfd4da;margin-top:6px}
+input:focus{outline:2px solid #0000FF;outline-offset:1px}button{width:100%;margin-top:14px;min-height:44px;border:0;background:#0000FF;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+p{font-size:13px;color:#b91c1c;margin-top:12px;min-height:18px}</style></head><body>
+<form method="post" action="/guard/login"><h1><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin</h1>
+<label for="code">Access code</label><input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus aria-describedby="msg">
+<button type="submit">Continue</button><p id="msg" role="alert">${msg}</p></form></body></html>`;
+}
+async function handleGuardPreview(req, res, path, query, readBody2, ip) {
+  const code = accessCode();
+  if (!code) return notFound(res);
+  const signedIn = tokenOk(cookieValue(req), code);
+  const cookieBase = `${COOKIE}=; Path=/guard; HttpOnly; Secure; SameSite=Strict`;
+  if (path === "/guard/login") {
+    if (req.method !== "POST") return redirect(res, "/guard/app");
+    if (isLocked(ip)) return redirect(res, "/guard/app?e=locked");
+    const raw = await readBody2(req, 1024) ?? "";
+    const given = new URLSearchParams(raw).get("code")?.trim() ?? "";
+    if (!codeMatches(given, code)) {
+      recordFail(ip);
+      return redirect(res, isLocked(ip) ? "/guard/app?e=locked" : "/guard/app?e=wrong");
+    }
+    return redirect(res, "/guard/app", { "set-cookie": `${COOKIE}=${makeToken(code)}; Path=/guard; Max-Age=${TTL_S}; HttpOnly; Secure; SameSite=Strict` });
+  }
+  if (path === "/guard/logout") {
+    if (req.method !== "POST") return redirect(res, "/guard/app");
+    return redirect(res, "/guard/app", { "set-cookie": `${cookieBase}; Max-Age=0` });
+  }
+  if (req.method !== "GET" && req.method !== "HEAD") return reply(res, 405, "", "text/plain", { allow: "GET" });
+  if (path === "/guard/app") {
+    if (signedIn) return reply(res, 200, asset("app.html"));
+    const e2 = query.get("e");
+    return reply(res, 200, loginPage(e2 === "wrong" ? "wrong" : e2 === "locked" ? "locked" : ""));
+  }
+  if (!signedIn) return notFound(res);
+  return path === "/guard/app.css" ? reply(res, 200, asset("app.css"), "text/css; charset=utf-8") : reply(res, 200, asset("app.js"), "text/javascript; charset=utf-8");
+}
 
 // src/api/investigations.ts
 import { createHash as createHash2 } from "node:crypto";
@@ -63181,7 +63294,7 @@ var ALLOWED_HOSTS = /* @__PURE__ */ new Set([
 ]);
 var SEC_USER_AGENT = process.env.SEC_USER_AGENT || "Keldrin-Phase1-Research/0.1 (contact pending)";
 var WAD = 10n ** 18n;
-var LIMITS = {
+var LIMITS2 = {
   maxResponseBytes: 32 * 1024 * 1024,
   httpTimeoutMs: 3e4,
   maxAttempts: 4,
@@ -63450,8 +63563,8 @@ async function latestCalendarSnapshot(db2) {
 
 // src/api/assetActions.ts
 async function assetCorporateActions(db2, contract) {
-  const asset = (await db2.query("SELECT contract_address, symbol, multiplier_wad::text AS multiplier_wad FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
-  if (!asset) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
+  const asset2 = (await db2.query("SELECT contract_address, symbol, multiplier_wad::text AS multiplier_wad FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
+  if (!asset2) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
   const events = await listEvents(db2, { contract });
   const ids = [...new Set(events.map((e2) => e2.record_id).filter((x) => !!x))];
   const recs = /* @__PURE__ */ new Map();
@@ -63491,9 +63604,9 @@ async function assetCorporateActions(db2, contract) {
     body: {
       data,
       meta: {
-        token: asset.contract_address,
-        symbol: asset.symbol,
-        current_multiplier_wad: asset.multiplier_wad,
+        token: asset2.contract_address,
+        symbol: asset2.symbol,
+        current_multiplier_wad: asset2.multiplier_wad,
         count: data.length,
         accounting_note: "The token's balance never changes for a dividend or split: the multiplier (WAD, 1e18) does. Shares per token = multiplier / 1e18. The Chainlink NAV is already total-return (it includes the multiplier): never apply the multiplier to the NAV again."
       }
@@ -64201,14 +64314,14 @@ async function readTicks(rpc, items, block) {
   return out;
 }
 async function prepareDex(db2, contract) {
-  const asset = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
-  if (!asset) return { done: { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } } };
+  const asset2 = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
+  if (!asset2) return { done: { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } } };
   const rev = (await db2.query(
     "SELECT verdict, detail, checked_at::text AS checked_at FROM dex_reviews WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY checked_at DESC LIMIT 1",
     [CHAIN_ID, contract]
   )).rows[0];
   const detail = typeof rev?.detail === "string" ? JSON.parse(rev.detail) : rev?.detail;
-  const base = { token: asset.contract_address, symbol: asset.symbol };
+  const base = { token: asset2.contract_address, symbol: asset2.symbol };
   if (!rev || rev.verdict !== "CONFIRMED" || !Array.isArray(detail?.covered) || detail.covered.length === 0) return { done: { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: rev ? "pools_not_verified" : "no_verified_pools" } } } };
   const covered2 = new Set(detail.covered.map((x) => x.toLowerCase()));
   const pools = (await db2.query(
@@ -64216,7 +64329,7 @@ async function prepareDex(db2, contract) {
     [CHAIN_ID, contract]
   )).rows.filter((p) => covered2.has(`${p.venue}:${p.pool_ref}`.toLowerCase()));
   const calls = [
-    { target: asset.contract_address, fn: "decimals" },
+    { target: asset2.contract_address, fn: "decimals" },
     { target: UNI_V3_FACTORY, fn: "getPool", args: [WETH, USDC, 500] },
     { target: ETH_USD_POOL, fn: "slot0", raw: true },
     { target: CL_ETH_USD, fn: "latestRoundData", raw: true },
@@ -64225,13 +64338,13 @@ async function prepareDex(db2, contract) {
   const idx = [];
   for (const p of pools) {
     idx.push(calls.length);
-    const bal = { target: asset.contract_address, fn: "balanceOf", args: [p.pool_ref] };
+    const bal = { target: asset2.contract_address, fn: "balanceOf", args: [p.pool_ref] };
     if (p.venue === "uniswap_v4") calls.push({ target: STATE_VIEW, fn: "getSlot0", args: [p.pool_ref] }, { target: STATE_VIEW, fn: "getLiquidity", args: [p.pool_ref] });
     else if (p.venue === "aerodrome_v2") calls.push({ target: p.pool_ref, fn: "getReserves" }, bal);
     else calls.push({ target: p.pool_ref, fn: "slot0", raw: true }, { target: p.pool_ref, fn: "liquidity" }, bal);
     if (p.venue === "aerodrome_cl") calls.push({ target: p.pool_ref, fn: "fee" });
   }
-  return { asset, base, pools, calls, idx, checkedAt: rev.checked_at };
+  return { asset: asset2, base, pools, calls, idx, checkedAt: rev.checked_at };
 }
 function checkEthUsd(ethUsd, round2, ts3) {
   const feed = { feed: CL_ETH_USD, max_age_s: CL_ETH_MAX_AGE_S, agree_pct: ETH_AGREE_PCT };
@@ -64248,7 +64361,7 @@ function checkEthUsd(ethUsd, round2, ts3) {
   return { ok: true, note: "", evidence: { ...ev, agrees: true } };
 }
 function finishDex(prep, raw, block, walk2 = /* @__PURE__ */ new Map()) {
-  const { asset, base, pools, idx } = prep;
+  const { asset: asset2, base, pools, idx } = prep;
   const rev = { checked_at: prep.checkedAt };
   const decRaw = raw[0] ? firstWord(raw[0]) : null;
   if (decRaw === null) return { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: "rpc_unavailable" } } };
@@ -64259,7 +64372,7 @@ function finishDex(prep, raw, block, walk2 = /* @__PURE__ */ new Map()) {
   const ethCheck = checkEthUsd(ethUsd, raw[3] ?? null, raw[4] ?? null);
   const out = pools.map((p0, i) => {
     let p = p0;
-    const stockIsToken0 = p.currency0.toLowerCase() === asset.contract_address.toLowerCase();
+    const stockIsToken0 = p.currency0.toLowerCase() === asset2.contract_address.toLowerCase();
     const decQuote = p.quote === "USDC" ? 6 : 18;
     const usdPer = p.quote === "USDC" ? 1 : ethCheck.ok ? Number(ethUsd) : null;
     const q = { venue: p.venue, pool: p.pool_ref, quote: p.quote, fee: p.fee, price_quote: null, price_usd: null, depth_2pct_usd: null, depth_capped_by_balance: false, balance_checked: false, status: "unreadable" };
@@ -64407,8 +64520,8 @@ var liveLatestRound = async (feed) => {
   return value;
 };
 async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), readRound = liveLatestRound, readDex = liveDex) {
-  const asset = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
-  if (!asset) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
+  const asset2 = (await db2.query("SELECT contract_address, symbol FROM assets WHERE lower(contract_address)=lower($1)", [contract])).rows[0];
+  if (!asset2) return { status: 404, body: { error: { code: "UNKNOWN_ASSET", message: `no tracked asset ${contract}`, hint: "GET /v1/assets lists tracked tokens" } } };
   const nowSec = Math.floor(now.getTime() / 1e3);
   const market = marketNow(nowSec);
   const dexP = (async () => {
@@ -64421,7 +64534,7 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
     }
   })();
   const feed = (await db2.query("SELECT feed_address, decimals FROM nav_feeds WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY discovered_at DESC LIMIT 1", [CHAIN_ID, contract])).rows[0];
-  const out = async (data) => ({ status: 200, body: { data: { token: asset.contract_address, symbol: asset.symbol, market, dex: await dexP, ...data } } });
+  const out = async (data) => ({ status: 200, body: { data: { token: asset2.contract_address, symbol: asset2.symbol, market, dex: await dexP, ...data } } });
   if (!feed) return out({ feed: null, nav: null, nav_unavailable_reason: "no_nav_feed", staleness: { state: "unknown", threshold_s: null } });
   const rev = (await db2.query(
     "SELECT verdict, detail, checked_at::text AS checked_at FROM nav_reviews WHERE chain_id=$1 AND feed_address=$2 ORDER BY checked_at DESC LIMIT 1",
@@ -64468,8 +64581,8 @@ async function marketContext(db2, contract, now = /* @__PURE__ */ new Date(), re
     status: 200,
     body: {
       data: {
-        token: asset.contract_address,
-        symbol: asset.symbol,
+        token: asset2.contract_address,
+        symbol: asset2.symbol,
         market,
         dex,
         feed: feed.feed_address,
@@ -64695,10 +64808,10 @@ async function submitInvestigation(db2, raw, client) {
   if (typeof b.website === "string" && b.website.trim()) return { status: 200, body: { data: { received: true } } };
   const category = typeof b.category === "string" ? b.category : "";
   if (!CATEGORIES[category]) return err2(400, "BAD_CATEGORY", "Please choose what kind of issue it is.");
-  const asset = typeof b.asset === "string" ? b.asset.trim() : "";
+  const asset2 = typeof b.asset === "string" ? b.asset.trim() : "";
   let contract = "", ticker = "";
-  if (/^0x[0-9a-fA-F]{40}$/.test(asset)) contract = asset.toLowerCase();
-  else if (/^\$?[A-Za-z0-9.]{1,12}$/.test(asset)) ticker = asset.replace(/^\$/, "");
+  if (/^0x[0-9a-fA-F]{40}$/.test(asset2)) contract = asset2.toLowerCase();
+  else if (/^\$?[A-Za-z0-9.]{1,12}$/.test(asset2)) ticker = asset2.replace(/^\$/, "");
   else return err2(400, "BAD_ASSET", "Enter a token contract (0x\u2026) or a ticker such as NVDAc.");
   const description = cleanText(b.description, 600);
   const chars = [...description].length;
@@ -64871,8 +64984,8 @@ async function moderateInvestigation(db2, raw) {
 }
 
 // src/api/stockid.ts
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync as readFileSync2 } from "node:fs";
+import { join as join2 } from "node:path";
 
 // src/pipeline/walletKind.ts
 var ENTRY_POINT_SELECTOR = "0xb0d691fe";
@@ -65086,10 +65199,10 @@ ${extra ? `<text x="72" y="500" font-family="Inter" font-size="16" fill="#fff" f
 var ready = null;
 function assets() {
   ready ??= (async () => {
-    const dir = join(process.cwd(), "assets", "stockid");
+    const dir = join2(process.cwd(), "assets", "stockid");
     const mod = await Promise.resolve().then(() => (init_resvg_wasm(), resvg_wasm_exports));
-    await mod.initWasm(readFileSync(join(dir, "resvg.wasm")));
-    const fonts = ["Inter_400Regular.ttf", "Inter_600SemiBold.ttf", "Inter_700Bold.ttf", "JetBrainsMono_400Regular.ttf"].map((f) => new Uint8Array(readFileSync(join(dir, f))));
+    await mod.initWasm(readFileSync2(join2(dir, "resvg.wasm")));
+    const fonts = ["Inter_400Regular.ttf", "Inter_600SemiBold.ttf", "Inter_700Bold.ttf", "JetBrainsMono_400Regular.ttf"].map((f) => new Uint8Array(readFileSync2(join2(dir, f))));
     return { Resvg: mod.Resvg, fonts };
   })();
   return ready;
@@ -72508,14 +72621,14 @@ async function handleMcp(db2, raw, client = "mcp") {
   if (!isObj(raw)) return { status: 400, body: { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request: one JSON-RPC object per POST (batches are not supported)" } } };
   const msg = raw;
   const isRequest2 = msg.id !== void 0 && msg.id !== null;
-  const reply = (result) => ({ status: 200, body: { jsonrpc: "2.0", id: msg.id, result } });
+  const reply2 = (result) => ({ status: 200, body: { jsonrpc: "2.0", id: msg.id, result } });
   const error62 = (code, message3) => ({ status: 200, body: { jsonrpc: "2.0", id: msg.id ?? null, error: { code, message: message3 } } });
   try {
     switch (msg.method) {
       case "initialize": {
         const asked = isObj(msg.params) ? msg.params.protocolVersion : void 0;
         const version5 = typeof asked === "string" && PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0];
-        return reply({
+        return reply2({
           protocolVersion: version5,
           capabilities: { tools: {} },
           serverInfo: { name: "keldrin", title: "keldrin", version: PACKAGE_VERSION },
@@ -72523,9 +72636,9 @@ async function handleMcp(db2, raw, client = "mcp") {
         });
       }
       case "ping":
-        return reply({});
+        return reply2({});
       case "tools/list":
-        return reply({ tools: TOOLS });
+        return reply2({ tools: TOOLS });
       case "tools/call": {
         const p = isObj(msg.params) ? msg.params : {};
         const args = isObj(p.arguments) ? p.arguments : {};
@@ -72534,7 +72647,7 @@ async function handleMcp(db2, raw, client = "mcp") {
           const extra = Object.keys(args).filter((k) => !Object.prototype.hasOwnProperty.call(schema.properties ?? {}, k));
           if (extra.length) return error62(-32602, `Invalid params: unknown argument${extra.length > 1 ? "s" : ""} ${extra.slice(0, 5).map((k) => JSON.stringify(k.slice(0, 40))).join(", ")}`);
         }
-        return reply(await callTool(db2, p.name, args, client));
+        return reply2(await callTool(db2, p.name, args, client));
       }
       default:
         if (!isRequest2) return { status: 202, body: null };
@@ -72547,7 +72660,7 @@ async function handleMcp(db2, raw, client = "mcp") {
 }
 
 // src/api/campaignCheck.ts
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac as createHmac2, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
 var RULE_VERSION = "first_stock_v1";
 var RULE_VERSION_V2 = "first_stock_v2";
 var RULES = /* @__PURE__ */ new Set([RULE_VERSION, RULE_VERSION_V2]);
@@ -72569,10 +72682,10 @@ function signedByPartner(headers2, raw, key, nowS = Math.floor(Date.now() / 1e3)
   if (!apiKey || !ts3 || !sig2 || !/^\d{9,11}$/.test(ts3) || !/^[0-9a-f]{64}$/i.test(sig2)) return false;
   if (Math.abs(nowS - Number(ts3)) > REPLAY_WINDOW_S) return false;
   const a = Buffer.from(apiKey), b = Buffer.from(key);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
-  const want = Buffer.from(createHmac("sha256", key).update(`${ts3}.${raw}`).digest("hex"), "hex");
+  if (a.length !== b.length || !timingSafeEqual2(a, b)) return false;
+  const want = Buffer.from(createHmac2("sha256", key).update(`${ts3}.${raw}`).digest("hex"), "hex");
   const got = Buffer.from(sig2, "hex");
-  return want.length === got.length && timingSafeEqual(want, got);
+  return want.length === got.length && timingSafeEqual2(want, got);
 }
 var REVEAL_HINT = "This wallet has held a tokenized stock. Reveal its Stock ID at usekeldrin.co/stockid, then verify again.";
 function message(r, c) {
@@ -72726,26 +72839,26 @@ async function campaignCheck(db2, rpc, raw, opts = {}) {
       clearTimeout(t2);
     }
   };
-  const reply = async (result, evidence) => {
+  const reply2 = async (result, evidence) => {
     const logged = await log(result, evidence);
     if (result === "eligible") return logged ? { status: 200, body: { ok: true } } : { status: 503, body: { error: "could not record the answer; try again" } };
     if (result === "unknown") return { status: 503, body: { error: "could not check this wallet right now" } };
     return { status: 400, body: { message: message(result, c) } };
   };
   if (!RULES.has(c.rule_version)) return { status: 503, body: { error: "unsupported rule version" } };
-  if (!(Number(b.chainId) === 8453 && String(b.blockchain).toLowerCase() === "base")) return reply("wrong_chain", { rule_version: c.rule_version, chain: String(b.chainId) });
+  if (!(Number(b.chainId) === 8453 && String(b.blockchain).toLowerCase() === "base")) return reply2("wrong_chain", { rule_version: c.rule_version, chain: String(b.chainId) });
   const now = (opts.now ?? /* @__PURE__ */ new Date()).getTime();
   const open2 = c.status === "live" && now >= Date.parse(c.starts_at) && now < Date.parse(c.ends_at);
-  if (!isTest && !open2) return reply("closed", { rule_version: c.rule_version, status: c.status });
+  if (!isTest && !open2) return reply2("closed", { rule_version: c.rule_version, status: c.status });
   let t;
   try {
     const out = await Promise.race([
       evaluate(db2, rpc, c, wallet),
       new Promise((_, rej) => t = setTimeout(() => rej(new Error("timeout")), opts.timeoutMs ?? 6500))
     ]);
-    return reply(out.result, out.evidence);
+    return reply2(out.result, out.evidence);
   } catch (e2) {
-    return reply("unknown", { rule_version: c.rule_version, reason: String(e2.message).slice(0, 120) });
+    return reply2("unknown", { rule_version: c.rule_version, reason: String(e2.message).slice(0, 120) });
   } finally {
     clearTimeout(t);
   }
@@ -72913,7 +73026,7 @@ var section = async (fn) => {
   }
 };
 var withReason = (s, unavailable) => s.v ?? { value: null, unavailable_reason: s.reason ? `${unavailable} (${s.reason})` : unavailable };
-function notFound(top) {
+function notFound2(top) {
   const hit = (Array.isArray(top) ? top : []).find((r) => r.route === "(not found)");
   return hit ? { not_found_requests: hit.requests } : { not_found_requests: null, not_found_unavailable_reason: "not in the top 10 routes of /v1/stats this window, so the exact count is not published" };
 }
@@ -73039,7 +73152,7 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
         freshness: fresh,
         uptime: up.v ?? { value: null, status: "not_yet_measured", reason: up.reason },
         weekly_verification: wk.v ?? { value: null, status: "not_yet_measured", reason: wk.reason },
-        usage: u ? { window_days: u.window_days, all_time: u.all_time ?? null, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, ...notFound(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." } : { value: null, unavailable_reason: "usage log unavailable right now" },
+        usage: u ? { window_days: u.window_days, all_time: u.all_time ?? null, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, ...notFound2(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." } : { value: null, unavailable_reason: "usage log unavailable right now" },
         payments: pay ? { x402_payments: pay.payments, internal_test_payments: pay.internal_test_payments, external_payments: pay.external_payments, external_paying_wallets: pay.external_paying_wallets, counted_at: pay.counted_at, source: "/v1/stats#x402_payments", note: "Payments from keldrin's own wallets are internal tests, not revenue." } : { value: null, unavailable_reason: String(d?.x402_payments_unavailable_reason ?? "payment records unavailable right now") },
         integrations: d ? { confirmed_external_integrations: d.confirmed_external_integrations.length, source: "/v1/stats#confirmed_external_integrations", note: "Counted only when the other team confirms in writing." } : { value: null, unavailable_reason: "counts unavailable right now" },
         stockid: sid.v ? { cards_generated: sid.v.cards_generated ?? null, share_clicks: sid.v.share_clicks ?? null, downloads: sid.v.downloads ?? null, page_views: sid.v.page_views ?? null, since: sid.v.since ?? null, source: "/v1/stockid/stats", note: "Includes team testing. Share clicks are button clicks, not confirmed posts." } : { value: null, unavailable_reason: `Stock ID counters unavailable right now${sid.reason ? ` (${sid.reason})` : ""}` },
@@ -73379,7 +73492,7 @@ var escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;",
 function adminOk(req) {
   const want = process.env.KELDRIN_ADMIN_TOKEN ?? "";
   const got = String(req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "");
-  return want.length >= 24 && got.length === want.length && timingSafeEqual2(Buffer.from(got), Buffer.from(want));
+  return want.length >= 24 && got.length === want.length && timingSafeEqual3(Buffer.from(got), Buffer.from(want));
 }
 function send(res, status, body, type = "application/json", cacheOverride) {
   if (typeof body === "object" && body !== null && typeof body.meta === "object" && body.meta !== null && !Array.isArray(body.meta)) body = { ...body, meta: { ...body.meta, api_version: API_VERSION } };
@@ -73400,7 +73513,7 @@ function internalOk(v, key = process.env.KELDRIN_INTERNAL_KEY ?? "") {
   if (typeof v !== "string") return false;
   if (key.length < 24) return v === "1";
   const a = Buffer.from(v), b = Buffer.from(key);
-  return a.length === b.length && timingSafeEqual2(a, b);
+  return a.length === b.length && timingSafeEqual3(a, b);
 }
 var HEAVY_LIMIT = Number(process.env.RATE_LIMIT_HEAVY_PER_MIN ?? 30);
 var isHeavyPath = (p) => /^\/stocks\/[^/]+$/.test(p) || /^\/stockid\/0x[0-9a-fA-F]{40}(\.png)?$/.test(p) || /^\/research\/[^/]+\.png$/.test(p);
@@ -73568,6 +73681,7 @@ async function handleRoute(db2, req, res) {
     if (req.method === "OPTIONS") return send(res, 204, "", "text/plain");
     const url3 = new URL(req.url ?? "/", "http://localhost");
     const p = url3.pathname.replace(/\/+$/, "") || "/";
+    if (GUARD_PREVIEW_PATHS.has(p)) return handleGuardPreview(req, res, p, url3.searchParams, readBody, String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || req.socket?.remoteAddress || "unknown");
     const toContract = async (v, decoded = false) => {
       if (ADDR7.test(v)) return v;
       const t = await lookupTicker(db2, v, decoded);
