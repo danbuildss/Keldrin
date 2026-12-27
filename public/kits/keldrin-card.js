@@ -63,7 +63,7 @@ export async function renderKeldrinCard(el, token, opts = {}) {
   const keys = opts.checks ?? ["identity", "nav_freshness", "market_session", "liquidity", "corporate_action"];
   // always show any check that is not a pass or information, so a red or grey badge is never unexplained
   const rows = (d.checks ?? []).filter((c) => keys.includes(c.id) || (c.result !== "pass" && c.result !== "info")).map((c) =>
-    `<li><span>${esc(LABEL[c.id] ?? c.id)}</span><span class="r-${esc(c.result)}" title="${esc(c.detail)}">${esc(c.result === "pass" ? "pass" : c.result === "info" ? info(c) : c.result)}</span></li>`).join("");
+    `<li><span>${esc(LABEL[c.id] ?? c.id)}</span><span class="r-${esc(c.result)}" title="${esc(c.detail)}">${esc(c.result === "pass" ? (c.id === "dex_price" && c.evidence?.corroborated === false ? "pass · one pool" : "pass") : c.result === "info" ? info(c) : c.result)}</span></li>`).join("");
   const n = d.counts ?? {};
   el.innerHTML = `<div class="kc" data-status="${esc(d.status)}">
   <div class="kc-h"><div><div class="kc-sym">${esc(d.symbol ?? token)}</div><div class="kc-by">checked by keldrin</div></div><span class="kc-s ${cls}">${esc(label)}</span></div>
@@ -74,7 +74,7 @@ export async function renderKeldrinCard(el, token, opts = {}) {
 }
 function info(c) {
   const e = c.evidence ?? {};
-  if (c.id === "liquidity" && Number.isFinite(Number(e.depth_2pct_usd))) return `~$${Math.round(Number(e.depth_2pct_usd)).toLocaleString("en-US")} to move price 2% (main pool)${e.depth_capped_by_balance ? ", capped by pool balance" : ""}`;
+  if (c.id === "liquidity" && Number.isFinite(Number(e.depth_2pct_usd))) return `~$${Math.round(Number(e.depth_2pct_usd)).toLocaleString("en-US")} to move price 2% (${e.single_pool === true ? "only pool" : "main pool"})${e.depth_capped_by_balance ? ", capped by pool balance" : ""}`;
   if (c.id === "multiplier" && e.shares_per_token != null) return `${e.shares_per_token} share per token`;
   return short(c.detail);
 }

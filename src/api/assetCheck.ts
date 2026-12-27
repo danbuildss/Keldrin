@@ -62,7 +62,8 @@ export const CODES: Record<string, string> = {
   market_open: "The US exchange regular session for the underlying stock is open (this is not venue availability)",
   market_closed: "The US exchange regular session for the underlying stock is closed (pre/after hours, overnight, weekend or holiday). This is not venue availability: DEXs and other venues may still trade. The NAV may update in extended hours or be held",
   market_calendar_not_covered: "The date is outside keldrin's NYSE calendar",
-  dex_price_verified: "A live DEX price was read from an independently verified pool",
+  dex_price_verified: "A live DEX price was read from an independently verified pool and matched by another verified, balance-checked pool (with at least 1,000 USD of 2% depth) within 2%",
+  dex_price_one_pool: "A live DEX price was read from one independently verified pool; no other balance-checked pool with at least 1,000 USD of 2% depth agreed within 2%, so the price rests on that pool alone (the NAV vs DEX gap check compares it with the official NAV)",
   no_verified_dex_price: "No verified DEX pool gave a usable price",
   gap_within_threshold: "DEX price and NAV differ by no more than the threshold",
   gap_over_threshold: "DEX price and NAV differ by more than the threshold",
@@ -163,7 +164,9 @@ export async function assetCheck(db: PGlite, contract: string, now = new Date(),
   // 6. verified DEX price
   const dex = m?.dex;
   const dexOk = !!dex?.price_usd;
-  checks.push(dexOk ? check("dex_price", "pass", "dex_price_verified", at, { price_usd: dex.price_usd, venue: dex.venue, pool: dex.pool, quote: dex.quote, block: dex.block })
+  // pass either way (the price is read from a verified pool, and the gap check compares it with the NAV), but say whether a
+  // second pool backed it up: a verified pool is not the same as a cross-checked price
+  checks.push(dexOk ? check("dex_price", "pass", dex.corroborated === true ? "dex_price_verified" : "dex_price_one_pool", at, { price_usd: dex.price_usd, venue: dex.venue, pool: dex.pool, quote: dex.quote, block: dex.block, single_pool: dex.single_pool === true, corroborated: dex.corroborated === true })
     : check("dex_price", "unknown", "no_verified_dex_price", at, null, String(dex?.unavailable_reason ?? "no_verified_pools")));
   // 7. NAV vs DEX gap
   const gap = typeof dex?.nav_premium_pct === "number" ? dex.nav_premium_pct : null;

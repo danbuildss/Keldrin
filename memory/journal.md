@@ -201,3 +201,8 @@
 - Also misleading: `depth_capped_by_balance` was true whenever the balance was readable, not when it capped. Fixed (new `balance_checked`).
 - Independent cross-checks: the outside quote; pool balance exhausted near +5% as the walk predicts; a separate float implementation in tests. Aerodrome QuoterV2 0x254c…15b0 serves only the old CL factory, not CL2; no quoter address guessed.
 - Lessons: (1) a flag's name must match what the code proves; (2) any approximation in a published metric needs a test against real chain state, not only a closed form; (3) partner questions about our numbers are the cheapest audit there is: re-check before explaining.
+
+2026-12-27 (evening) — T157 honest labels.
+- Measured first on production (43 priced stocks): 27 single-pool prices all said "verified"; 8 "corroborated" only by pools under 1,000 USD depth; 0 WETH-quoted mains.
+- Chainlink's Base directory lists three ETH/USD proxies (all SVR variants; the old standard proxy 0x71041d… is now the secondary proxy of the shared one). Chose the shared feed after review flagged that the first pick was Aave's dedicated proxy. Lesson: read the directory's labels, not only name and decimals.
+- Review also caught that an unverified (v4) pool could vouch for another; corroboration now needs a balance-checked pool.

@@ -20,6 +20,14 @@ const UNI_V3_FACTORY = "0x33128a8fC17869897dcE68Ed026d694621f6FDfD";
 const WETH = "0x4200000000000000000000000000000000000006";
 const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const ETH_USD_POOL = "0xd0b53D9277642d899DF5C87A3966A349A798F224"; // Uniswap v3 WETH/USDC 0.05%, re-checked via the factory on every read
+// Chainlink ETH/USD on Base, the shared feed (directory path "eth-usd-shared-svr-2", 8 decimals, 1200 s heartbeat; the
+// long-standing standard proxy 0x71041d…Bb70 is its secondary proxy and returns the same answer), taken from Chainlink's
+// official Base feed directory and checked onchain (description "ETH / USD", live, within 0.06% of the DEX) on 27 Dec 2026.
+// Second source for ETH/USD: WETH/ETH-quoted pools get a USD price only when the DEX reference and this feed agree.
+export const CL_ETH_USD = "0x50015f8b17fb2C290Dde41fDc246ed0dcEE93a8b";
+export const CL_ETH_DECIMALS = 8;
+export const CL_ETH_MAX_AGE_S = 2400; // two heartbeats
+export const ETH_AGREE_PCT = 1;
 export const MIN_DEPTH_USD = 100;
 export const THIN_DEPTH_USD = 1000;
 /** One wording for the metric, used by the API, MCP, docs and cards. */
@@ -44,6 +52,7 @@ const ABI = parseAbi([
   "function getLiquidity(bytes32) view returns (uint128)",
   "function getPool(address,address,uint24) view returns (address)",
   "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)",
+  "function getCurrentBlockTimestamp() view returns (uint256)",
   "function tickBitmap(int16) view returns (uint256)",
   "function ticks(int24) view returns (uint128, int128)",
   "function getTickBitmap(bytes32, int16) view returns (uint256)",
@@ -107,6 +116,13 @@ export type PoolQuote = {
 };
 
 /** Pick the main market from priced pools (mutates statuses). Exported for tests. */
+/** y corroborates x: a different priced pool whose stock balance was checked (an uncapped pool's depth can be inflated, so
+ *  it cannot vouch), with real depth (at least the thin-market floor, so a tiny pool cannot vouch for a big one), whose
+ *  price agrees within ±AGREE_PCT. */
+export function corroborates(y: PoolQuote, x: PoolQuote): boolean {
+  return y !== x && y.status === "ok" && y.balance_checked && (y.depth_2pct_usd ?? 0) >= THIN_DEPTH_USD && Math.abs(Number(y.price_usd) / Number(x.price_usd) - 1) * 100 <= AGREE_PCT;
+}
+
 export function selectMain(out: PoolQuote[]): { main: (PoolQuote & { corroborated: boolean; single_pool: boolean }) | null; reason?: string } {
   for (const x of out) if (x.status === "ok" && (x.depth_2pct_usd ?? 0) < MIN_DEPTH_USD) x.status = "too_thin";
   const eligible = out.filter((x) => x.status === "ok");
@@ -116,7 +132,7 @@ export function selectMain(out: PoolQuote[]): { main: (PoolQuote & { corroborate
   const median = refPrices.length ? refPrices[Math.floor(refPrices.length / 2)] : null;
   for (const x of eligible) if (median !== null && Math.abs(Number(x.price_usd) / median - 1) * 100 > BAND_PCT) x.status = "outlier";
   const ok = out.filter((x) => x.status === "ok");
-  const corroborated = (x: PoolQuote) => ok.some((y) => y !== x && Math.abs(Number(y.price_usd) / Number(x.price_usd) - 1) * 100 <= AGREE_PCT);
+  const corroborated = (x: PoolQuote) => ok.some((y) => corroborates(y, x));
   const candidates = ok.filter((x) => x.balance_checked || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
   const m = candidates[0];
   if (!m) return { main: null, reason: ok.length ? "uncorroborated_uncapped_pools_only" : "no_pool_with_usable_depth" };
@@ -127,7 +143,7 @@ export function selectMain(out: PoolQuote[]): { main: (PoolQuote & { corroborate
  *  within ±AGREE_PCT (an uncapped, uncorroborated Uniswap v4 pool is left out, as selectMain leaves it out). Not a routed quote. */
 export function sumMainEligible(out: PoolQuote[]): { okPools: PoolQuote[]; allPools: number | null } {
   const okAll = out.filter((x) => x.status === "ok");
-  const okPools = okAll.filter((x) => x.balance_checked || okAll.some((y) => y !== x && Math.abs(Number(y.price_usd) / Number(x.price_usd) - 1) * 100 <= AGREE_PCT));
+  const okPools = okAll.filter((x) => x.balance_checked || okAll.some((y) => corroborates(y, x)));
   return { okPools, allPools: okPools.length ? okPools.reduce((a, x) => a + (x.depth_2pct_usd ?? 0), 0) : null };
 }
 
@@ -264,6 +280,8 @@ export async function prepareDex(db: PGlite, contract: string): Promise<DexPrep>
     { target: asset.contract_address, fn: "decimals" },
     { target: UNI_V3_FACTORY, fn: "getPool", args: [WETH, USDC, 500] },
     { target: ETH_USD_POOL, fn: "slot0", raw: true },
+    { target: CL_ETH_USD, fn: "latestRoundData", raw: true },
+    { target: MULTICALL3, fn: "getCurrentBlockTimestamp" },
   ];
   const idx: number[] = [];
   for (const p of pools) {
@@ -278,6 +296,22 @@ export async function prepareDex(db: PGlite, contract: string): Promise<DexPrep>
   return { asset, base, pools, calls, idx, checkedAt: rev.checked_at };
 }
 
+/** ETH/USD second source: the DEX reference must agree with a fresh Chainlink ETH/USD answer, else no WETH/ETH pool is priced. */
+export function checkEthUsd(ethUsd: string | null, round: string | null, ts: string | null): { ok: boolean; note: string; evidence: Record<string, unknown> } {
+  const feed = { feed: CL_ETH_USD, max_age_s: CL_ETH_MAX_AGE_S, agree_pct: ETH_AGREE_PCT };
+  if (ethUsd === null) return { ok: false, note: "ETH/USD reference pool unreadable at this block", evidence: { ...feed, agrees: false, reason: "dex_reference_unreadable" } };
+  if (!round || round.length < 2 + 64 * 5 || !ts) return { ok: false, note: "Chainlink ETH/USD unreadable at this block: WETH/ETH pools not priced", evidence: { ...feed, agrees: false, reason: "chainlink_unreadable" } };
+  const answer = signed(word(round, 1), 256);
+  const age = Number(firstWord(ts) - word(round, 3));
+  const cl = Number(answer) / 10 ** CL_ETH_DECIMALS;
+  if (answer <= 0n) return { ok: false, note: "Chainlink ETH/USD answer not positive: WETH/ETH pools not priced", evidence: { ...feed, agrees: false, reason: "chainlink_invalid" } };
+  if (age > CL_ETH_MAX_AGE_S || age < 0) return { ok: false, note: `Chainlink ETH/USD is ${age} s old (limit ${CL_ETH_MAX_AGE_S} s): WETH/ETH pools not priced`, evidence: { ...feed, chainlink_eth_usd: cl, age_s: age, agrees: false, reason: "chainlink_stale" } };
+  const diff = (Number(ethUsd) / cl - 1) * 100;
+  const ev = { ...feed, chainlink_eth_usd: cl, age_s: age, diff_pct: Math.round(diff * 1000) / 1000 };
+  if (Math.abs(diff) > ETH_AGREE_PCT) return { ok: false, note: `DEX ETH/USD and Chainlink differ by ${diff.toFixed(2)}% (limit ±${ETH_AGREE_PCT}%): WETH/ETH pools not priced`, evidence: { ...ev, agrees: false, reason: "sources_disagree" } };
+  return { ok: true, note: "", evidence: { ...ev, agrees: true } };
+}
+
 /** Turn the raw results of prepareDex's calls (read at one block) into the /dex answer. */
 export function finishDex(prep: Ready, raw: (string | null)[], block: bigint, walk: WalkData = new Map()): DexOut {
   const { asset, base, pools, idx } = prep;
@@ -288,11 +322,12 @@ export function finishDex(prep: Ready, raw: (string | null)[], block: bigint, wa
   const dec = Number(decRaw);
   const refOk = raw[1] !== null && "0x" + raw[1].slice(-40).toLowerCase() === ETH_USD_POOL.toLowerCase() && raw[2] !== null;
   const ethUsd = refOk ? priceFromSqrt(firstWord(raw[2]!), true, 18, 6) : null; // WETH (token0) priced in USDC (token1)
+  const ethCheck = checkEthUsd(ethUsd, raw[3] ?? null, raw[4] ?? null);
   const out: PoolQuote[] = pools.map((p0, i) => {
     let p = p0;
     const stockIsToken0 = p.currency0.toLowerCase() === asset.contract_address.toLowerCase();
     const decQuote = p.quote === "USDC" ? 6 : 18;
-    const usdPer = p.quote === "USDC" ? 1 : ethUsd === null ? null : Number(ethUsd);
+    const usdPer = p.quote === "USDC" ? 1 : ethCheck.ok ? Number(ethUsd) : null;
     const q: PoolQuote = { venue: p.venue, pool: p.pool_ref, quote: p.quote, fee: p.fee, price_quote: null, price_usd: null, depth_2pct_usd: null, depth_capped_by_balance: false, balance_checked: false, status: "unreadable" };
     if (p.venue === "aerodrome_cl") {
       const f = raw[idx[i] + 3];
@@ -304,7 +339,7 @@ export function finishDex(prep: Ready, raw: (string | null)[], block: bigint, wa
     const a = raw[idx[i]];
     const b = raw[idx[i] + 1];
     if (a === null || b === null) return q;
-    if (usdPer === null) return { ...q, status: "no_eth_usd", note: "ETH/USD reference pool unreadable at this block" };
+    if (usdPer === null) return { ...q, status: "no_eth_usd", note: ethCheck.note };
     let stockBal: bigint | null = null;
     if (p.venue === "aerodrome_v2") {
       if (p.stable) return { ...q, status: "unsupported", note: "stable-curve pool: price is not x*y" };
@@ -360,11 +395,12 @@ export function finishDex(prep: Ready, raw: (string | null)[], block: bigint, wa
         depth_2pct_all_pools_count: okPools.length,
         depth_definition: DEPTH_DEFINITION,
         ...(main ? {} : { unavailable_reason: reason }),
-        eth_usd: ethUsd,
+        eth_usd: ethCheck.ok ? ethUsd : null,
+        eth_usd_check: ethCheck.evidence,
         pools: out.slice(0, 10),
         pools_total: out.length,
         pool_status_counts: out.reduce((m: Record<string, number>, x) => ((m[x.status] = (m[x.status] ?? 0) + 1), m), {}),
-        method: `Read onchain at block ${block} (Base public RPC). Price per token from slot0/getReserves; depth_2pct_usd = USD of quote needed to push the stock's price up 2% inside that one pool (swap fees not included): concentrated-liquidity pools are walked over their real initialized ticks at this block (depth_method tick_walk), Aerodrome v2 pools use the exact x*y form; capped by the pool's real stock balance where readable (not Uniswap v4, whose pools share one balance), and depth_capped_by_balance is true only when that cap lowered the number. depth_2pct_usd_all_pools adds up the 2% depth of each priced pool that could serve as main (balance checked, or corroborated within ±${AGREE_PCT}%): a sum, not a routed quote. Pools above 1% fee are excluded. Main market = deepest pool with depth >= $${MIN_DEPTH_USD}, within ±${BAND_PCT}% of the median of balance-capped pools, and, if its depth is uncapped, corroborated by another pool within ±${AGREE_PCT}%. Pools come from canonical factories and plain (no-hook) Uniswap v4 pools, independently re-derived (review ${rev.checked_at}).`,
+        method: `Read onchain at block ${block} (Base public RPC). Price per token from slot0/getReserves; depth_2pct_usd = USD of quote needed to push the stock's price up 2% inside that one pool (swap fees not included): concentrated-liquidity pools are walked over their real initialized ticks at this block (depth_method tick_walk), Aerodrome v2 pools use the exact x*y form; capped by the pool's real stock balance where readable (not Uniswap v4, whose pools share one balance), and depth_capped_by_balance is true only when that cap lowered the number. depth_2pct_usd_all_pools adds up the 2% depth of each priced pool that could serve as main (balance checked, or corroborated within ±${AGREE_PCT}% by a balance-checked pool with at least $${THIN_DEPTH_USD} of depth): a sum, not a routed quote. WETH/ETH pools are priced in USD only when the Uniswap v3 WETH/USDC reference and Chainlink ETH/USD (${CL_ETH_USD}, updated within ${CL_ETH_MAX_AGE_S} s) agree within ±${ETH_AGREE_PCT}%. Pools above 1% fee are excluded. Main market = deepest pool with depth >= $${MIN_DEPTH_USD}, within ±${BAND_PCT}% of the median of balance-capped pools, and, if its depth is uncapped, corroborated by a balance-checked pool within ±${AGREE_PCT}% that has at least $${THIN_DEPTH_USD} of 2% depth. Pools come from canonical factories and plain (no-hook) Uniswap v4 pools, independently re-derived (review ${rev.checked_at}).`,
       },
     },
   };
