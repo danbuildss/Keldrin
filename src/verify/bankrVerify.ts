@@ -85,9 +85,6 @@ export function judgeBankrPool(p: Stored, assetData: string | null, slot0: strin
   return c;
 }
 
-/** When Feel.cash's partner ending (a1a1) was accepted: earlier rejections for the ending alone are reviewed once more. */
-export const SUFFIX_RULE_SINCE = "2026-12-27T12:00:00Z";
-
 export async function verifyBankrPools(db: PGlite, rpc: Rpc = (m, p) => navTransport.rpc(m, p), limit = 20000, app: DopplerApp = DOPPLER_APPS.bankr): Promise<Record<string, number>> {
   const rows = await dopplerReviewQueue(db, app, limit);
   const tally: Record<string, number> = {};
@@ -102,9 +99,12 @@ export async function dopplerReviewQueue(db: PGlite, app: DopplerApp, limit = 20
        FROM platform_launches l
       WHERE l.platform=$1 AND l.version=$2
         AND NOT EXISTS (SELECT 1 FROM platform_pool_reviews r WHERE r.pool_ref=l.pool_ref AND r.verdict IN ('CONFIRMED','REJECTED')
-              -- one-time re-review (2026-12-27): a rejection made before the partner ending was added, whose only failed claim
-              -- was the address ending, is not final; any other rejection, or a later one, stays final
-              AND NOT (r.verdict='REJECTED' AND r.checked_at < '${SUFFIX_RULE_SINCE}'::timestamptz
+              -- one-time re-review (2026-12-27): a rejection written by the old single-ending rule (its claim reads
+              -- 'documented suffix "…"'; the current rule writes 'documented suffixes (…)') whose only failed claim was the
+              -- address ending is not final. Keyed on wording only the old code wrote, so it ends by itself once deployed.
+              AND NOT (r.verdict='REJECTED' AND jsonb_typeof(r.detail->'claims')='array'
+                       AND EXISTS (SELECT 1 FROM jsonb_array_elements(r.detail->'claims') c
+                                    WHERE c->>'verdict'='REJECTED' AND c->>'claim' LIKE 'token address ends in %documented suffix "%')
                        AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r.detail->'claims') c
                                         WHERE c->>'verdict'='REJECTED' AND c->>'claim' NOT LIKE 'token address ends in%')))
         AND (SELECT count(*) FROM platform_pool_reviews u WHERE u.pool_ref=l.pool_ref AND u.verdict='UNSURE') < 3

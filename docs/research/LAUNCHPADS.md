@@ -37,8 +37,8 @@ numbers served on the site are only those whose pools and scan windows the verif
   (a second, separate signal; residual risk: someone could mine a `fee1` address and set Feel.cash's integrator).
 - 2026-12-27: Feel.cash's contracts page (updated 2026-12-23) adds that partner launches can use the partner's ending:
   "Agent Launchpad coins end in a1a1". 4 a1a1 pools rejected on 23 and 26 Dec all returned `officialFeelLaunch: true` in
-  Feel.cash's API. The verifier now accepts `fee1` or `a1a1`, and suffix-only rejections made before
-  2026-12-27 12:00 UTC get one more review (`SUFFIX_RULE_SINCE`).
+  Feel.cash's API. The verifier now accepts `fee1` or `a1a1`, and suffix-only rejections written by the old
+  single-ending rule get one more review (matched on the old claim wording, so it stops once the new code runs).
 - Volume: gross only, as for Bankr (the fee sits inside the swap).
 - Note: Feel.cash also offers its own tokenized-stocks API and MCP, so it is partly a competitor of keldrin.
 

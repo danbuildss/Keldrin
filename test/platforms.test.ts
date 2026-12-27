@@ -418,8 +418,8 @@ test("MCP list_stock_pairs keeps answers a reasonable size: top 25 rows by defau
   }
 });
 
-test("feel.cash partner ending: suffix-only rejections from before the rule change get one more review; others stay final", async () => {
-  const { dopplerReviewQueue, DOPPLER_APPS: APPS, SUFFIX_RULE_SINCE } = await import("../src/verify/bankrVerify.ts");
+test("feel.cash partner ending: suffix-only rejections by the old rule get one more review; others and new-rule rejections stay final", async () => {
+  const { dopplerReviewQueue, DOPPLER_APPS: APPS } = await import("../src/verify/bankrVerify.ts");
   const db = await seededDb();
   try {
     const launch = (ref: string, block: number) => db.query(
@@ -430,12 +430,13 @@ test("feel.cash partner ending: suffix-only rejections from before the rule chan
       `INSERT INTO platform_pool_reviews (review_id, chain_id, platform, pool_ref, verdict, detail, checked_at) VALUES ($1,8453,'feelcash',$2,'REJECTED',$3,$4)`,
       [ref + at, ref, JSON.stringify({ claims }), at]);
     const ok = { claim: "pool id = keccak256(PoolKey)", verdict: "CONFIRMED" };
-    const suffix = { claim: 'token address ends in Feel.cash\'s documented suffix "fee1"', verdict: "REJECTED" };
+    const suffix = { claim: 'token address ends in Feel.cash\'s documented suffix "fee1"', verdict: "REJECTED" }; // old rule's wording
+    const suffixNew = { claim: 'token address ends in one of Feel.cash\'s documented suffixes ("fee1", "a1a1")', verdict: "REJECTED" };
     const integ = { claim: "Doppler records Feel.cash's integrator for the token", verdict: "REJECTED" };
     for (const [r, b] of [["0xa", 1], ["0xb", 2], ["0xc", 3]] as const) await launch(r, b);
-    await review("0xa", "2026-12-26T22:12:08Z", [ok, suffix]);          // old, ending only → reviewed again
-    await review("0xb", "2026-12-26T22:12:08Z", [ok, suffix, integ]);   // old, another failed claim → final
-    await review("0xc", new Date(Date.parse(SUFFIX_RULE_SINCE) + 60_000).toISOString(), [ok, suffix]); // after the change → final
+    await review("0xa", "2026-12-26T22:12:08Z", [ok, suffix]);          // old rule, ending only → reviewed again
+    await review("0xb", "2026-12-26T22:12:08Z", [ok, suffix, integ]);   // old rule, another failed claim → final
+    await review("0xc", "2026-12-28T00:00:00Z", [ok, suffixNew]);       // new rule rejected it → final (no loop)
     assert.deepEqual((await dopplerReviewQueue(db, APPS.feelcash)).map((r) => r.pool_ref), ["0xa"]);
     // once it has a review after the change, it is no longer queued
     await db.query(`INSERT INTO platform_pool_reviews (review_id, chain_id, platform, pool_ref, verdict, detail) VALUES ('n1',8453,'feelcash','0xa','CONFIRMED','{"claims":[]}')`);
