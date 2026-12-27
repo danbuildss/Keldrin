@@ -74,7 +74,7 @@ export async function renderKeldrinCard(el, token, opts = {}) {
 }
 function info(c) {
   const e = c.evidence ?? {};
-  if (c.id === "liquidity" && Number.isFinite(Number(e.depth_2pct_usd))) return `~$${Math.round(Number(e.depth_2pct_usd)).toLocaleString("en-US")} depth (2% move)`;
+  if (c.id === "liquidity" && Number.isFinite(Number(e.depth_2pct_usd))) return `~$${Math.round(Number(e.depth_2pct_usd)).toLocaleString("en-US")} to move price 2% (main pool)${e.depth_capped_by_balance ? ", capped by pool balance" : ""}`;
   if (c.id === "multiplier" && e.shares_per_token != null) return `${e.shares_per_token} share per token`;
   return short(c.detail);
 }

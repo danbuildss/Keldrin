@@ -2,12 +2,14 @@ import type { PGlite } from "@electric-sql/pglite";
 import { decodeFunctionResult, encodeFunctionData, parseAbi, type Hex } from "viem";
 import { CHAIN_ID } from "../config.ts";
 import { retryOnce } from "../lib/retry.ts";
+import { bitmapWords, ticksInWord, ticksToCross, walk2pct } from "./tickWalk.ts";
 
 // GET /v1/assets/{contract}/dex (Phase 8). Live DEX price of a tokenized stock on Base, read onchain at ONE pinned
 // block from Base's public RPC, over the pools Keldrin discovered and independently verified (dex_reviews CONFIRMED).
-// For each pool: price per token in the quote and in USD, and an estimated 2% depth (quote needed to move the price
-// up 2%, assuming the active liquidity is constant over that move), capped by the stock the pool really holds where
-// that balance is readable. Pools above 1% fee are excluded. The main market = the deepest eligible pool; a pool whose
+// For each pool: price per token in the quote and in USD, and its 2% buy depth (quote needed to push the stock's price
+// up 2% inside that one pool). Concentrated-liquidity pools are walked tick by tick over their real initialized ticks
+// (tickWalk.ts; since 27 Dec 2026, replacing a constant-liquidity estimate that was wrong in both directions); x*y pools
+// use the exact closed form. The depth is capped by the stock the pool really holds where that balance is readable. Pools above 1% fee are excluded. The main market = the deepest eligible pool; a pool whose
 // depth cannot be capped (Uniswap v4: all v4 pools share one PoolManager balance) must be corroborated by another pool.
 // Nothing is stored or interpolated; every value names its pool and block.
 
@@ -20,6 +22,8 @@ const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const ETH_USD_POOL = "0xd0b53D9277642d899DF5C87A3966A349A798F224"; // Uniswap v3 WETH/USDC 0.05%, re-checked via the factory on every read
 export const MIN_DEPTH_USD = 100;
 export const THIN_DEPTH_USD = 1000;
+/** One wording for the metric, used by the API, MCP, docs and cards. */
+export const DEPTH_DEFINITION = "Main-pool 2% buy depth: the USD of quote needed to push the stock's price up 2% inside keldrin's main verified pool, read onchain at one block (swap fees not included). Not total liquidity, not a routed quote across pools, and not a price or trading signal. Hooked launch pools (Clanker, Doppler) are excluded by design.";
 export const MAX_FEE_PPM = 10_000; // above 1% a pool is not a market price
 export const AGREE_PCT = 2; // an uncapped pool must be corroborated by another pool within ±2%
 export const BAND_PCT = 20; // eligible pools must sit within ±20% of the reference median
@@ -27,7 +31,6 @@ const MAX_DECIMALS = 36;
 const CACHE_MS = 8_000;
 const PREP_CONCURRENCY = 3;
 const SQRT_102_MINUS_1 = Math.sqrt(1.02) - 1;
-const Q96 = 2n ** 96n;
 
 const ABI = parseAbi([
   "function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])",
@@ -41,7 +44,16 @@ const ABI = parseAbi([
   "function getLiquidity(bytes32) view returns (uint128)",
   "function getPool(address,address,uint24) view returns (address)",
   "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)",
+  "function tickBitmap(int16) view returns (uint256)",
+  "function ticks(int24) view returns (uint128, int128)",
+  "function getTickBitmap(bytes32, int16) view returns (uint256)",
+  "function getTickLiquidity(bytes32, int24) view returns (uint128, int128)",
 ]);
+/** Uniswap v3 tick spacing by fee tier (v3 pools are stored without a spacing). */
+const V3_SPACING: Record<number, number> = { 100: 1, 500: 10, 3000: 60, 10000: 200 };
+const word = (hex: string, n: number) => BigInt("0x" + hex.slice(2 + 64 * n, 2 + 64 * (n + 1)));
+const signed = (v: bigint, bits: number) => { const m = 1n << BigInt(bits - 1); const x = v & ((1n << BigInt(bits)) - 1n); return x >= m ? x - (1n << BigInt(bits)) : x; };
+const CL_VENUES = new Set(["uniswap_v3", "aerodrome_cl", "uniswap_v4"]);
 // Aerodrome Slipstream slot0 has 6 fields; only the first word (sqrtPriceX96) is read, so decode it by hand.
 const firstWord = (hex: string) => BigInt("0x" + hex.slice(2, 66));
 
@@ -82,16 +94,15 @@ export function fmt18(v: bigint): string {
   const f = s.slice(-18).replace(/0+$/, "");
   return s.slice(0, -18) + (f ? "." + f : "");
 }
-/** Estimated quote (in quote units) needed to move the stock price up 2% in a concentrated-liquidity pool. */
-export function depth2pctConcentrated(L: bigint, sqrtP: bigint, stockIsToken0: boolean, decQuote: number): number {
-  if (L === 0n || sqrtP === 0n) return 0;
-  const raw = stockIsToken0 ? (Number(L) * Number(sqrtP) * SQRT_102_MINUS_1) / Number(Q96) : (Number(L) * Number(Q96) * SQRT_102_MINUS_1) / Number(sqrtP);
-  return raw / 10 ** decQuote;
-}
 
 export type PoolQuote = {
   venue: string; pool: string; quote: string; fee: number | null; price_quote: string | null; price_usd: string | null; depth_2pct_usd: number | null;
+  /** true only when the pool's real stock balance LOWERED the depth (before 27 Dec 2026 it meant "balance readable"). */
   depth_capped_by_balance: boolean;
+  /** the pool's stock balance was readable, so the depth is backed by stock the pool really holds (not Uniswap v4). */
+  balance_checked: boolean;
+  /** "tick_walk" (concentrated liquidity, real initialized ticks) or "x_y" (Aerodrome v2 closed form). */
+  depth_method?: "tick_walk" | "x_y";
   status: "ok" | "unreadable" | "unsupported" | "outlier" | "too_thin" | "high_fee" | "no_eth_usd"; note?: string;
 };
 
@@ -100,16 +111,24 @@ export function selectMain(out: PoolQuote[]): { main: (PoolQuote & { corroborate
   for (const x of out) if (x.status === "ok" && (x.depth_2pct_usd ?? 0) < MIN_DEPTH_USD) x.status = "too_thin";
   const eligible = out.filter((x) => x.status === "ok");
   // reference median: balance-capped pools (cannot be inflated by unbacked liquidity); fall back to all eligible pools
-  const capped = eligible.filter((x) => x.depth_capped_by_balance);
+  const capped = eligible.filter((x) => x.balance_checked);
   const refPrices = (capped.length ? capped : eligible).map((x) => Number(x.price_usd)).sort((a, b) => a - b);
   const median = refPrices.length ? refPrices[Math.floor(refPrices.length / 2)] : null;
   for (const x of eligible) if (median !== null && Math.abs(Number(x.price_usd) / median - 1) * 100 > BAND_PCT) x.status = "outlier";
   const ok = out.filter((x) => x.status === "ok");
   const corroborated = (x: PoolQuote) => ok.some((y) => y !== x && Math.abs(Number(y.price_usd) / Number(x.price_usd) - 1) * 100 <= AGREE_PCT);
-  const candidates = ok.filter((x) => x.depth_capped_by_balance || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
+  const candidates = ok.filter((x) => x.balance_checked || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
   const m = candidates[0];
   if (!m) return { main: null, reason: ok.length ? "uncorroborated_uncapped_pools_only" : "no_pool_with_usable_depth" };
   return { main: { ...m, corroborated: corroborated(m), single_pool: ok.length === 1 } };
+}
+
+/** Sum of 2% depth over priced pools that could serve as main: balance checked, or corroborated by another priced pool
+ *  within ±AGREE_PCT (an uncapped, uncorroborated Uniswap v4 pool is left out, as selectMain leaves it out). Not a routed quote. */
+export function sumMainEligible(out: PoolQuote[]): { okPools: PoolQuote[]; allPools: number | null } {
+  const okAll = out.filter((x) => x.status === "ok");
+  const okPools = okAll.filter((x) => x.balance_checked || okAll.some((y) => y !== x && Math.abs(Number(y.price_usd) / Number(x.price_usd) - 1) * 100 <= AGREE_PCT));
+  return { okPools, allPools: okPools.length ? okPools.reduce((a, x) => a + (x.depth_2pct_usd ?? 0), 0) : null };
 }
 
 const cache = new Map<string, { at: number; value: { status: number; body: unknown } }>();
@@ -130,7 +149,11 @@ export async function liveDex(db: PGlite, contract: string, rpc: Rpc = publicRpc
 }
 
 type DexOut = { status: number; body: unknown };
-type DexPrep = { done: DexOut } | { asset: { contract_address: string; symbol: string }; base: { token: string; symbol: string }; pools: { venue: string; pool_ref: string; currency0: string; currency1: string; quote: string; fee: number | null; stable: boolean | null }[]; calls: Call[]; idx: number[]; checkedAt: string };
+type PoolRow = { venue: string; pool_ref: string; currency0: string; currency1: string; quote: string; fee: number | null; stable: boolean | null; tick_spacing: number | null };
+type DexPrep = { done: DexOut } | { asset: { contract_address: string; symbol: string }; base: { token: string; symbol: string }; pools: PoolRow[]; calls: Call[]; idx: number[]; checkedAt: string };
+type Ready = Exclude<DexPrep, { done: DexOut }>;
+/** Per pool (by index): the initialized ticks seen on the buy side and their liquidityNet, or null when unreadable. */
+export type WalkData = Map<number, { initialized: number[]; net: Map<number, bigint> } | null>;
 
 async function liveDexUncached(db: PGlite, contract: string, rpc: Rpc): Promise<DexOut> {
   const prep = await prepareDex(db, contract);
@@ -143,7 +166,81 @@ async function liveDexUncached(db: PGlite, contract: string, rpc: Rpc): Promise<
   } catch {
     return { status: 200, body: { data: { ...prep.base, main: null, pools: [], unavailable_reason: "rpc_unavailable" } } };
   }
-  return finishDex(prep, raw, block);
+  const [walk] = await readTicks(rpc, [{ prep, raw }], block);
+  return finishDex(prep, raw, block, walk);
+}
+
+const TICK_CHUNK = 300;
+/** Multicall in chunks; a chunk that fails yields nulls for its calls only (their pools then fail closed). */
+async function multicallChunked(rpc: Rpc, calls: Call[], block: bigint): Promise<(string | null)[]> {
+  const out: (string | null)[] = [];
+  for (let i = 0; i < calls.length; i += TICK_CHUNK) {
+    const part = calls.slice(i, i + TICK_CHUNK);
+    try { out.push(...(await multicall(rpc, part, block))); } catch { out.push(...part.map(() => null)); }
+  }
+  return out;
+}
+
+/** Current tick and tick spacing of a concentrated-liquidity pool from its first-round reads (null when unknown). */
+function clState(p: PoolRow, raw: (string | null)[], at: number): { tick: number; spacing: number } | null {
+  const s = raw[at];
+  if (!s || s.length < 2 + 128) return null;
+  const spacing = p.tick_spacing ?? (p.venue === "uniswap_v3" && p.fee !== null ? V3_SPACING[p.fee] : undefined);
+  if (!spacing || spacing <= 0) return null;
+  return { tick: Number(signed(word(s, 1), 24)), spacing };
+}
+
+/**
+ * Rounds 2 and 3 for concentrated-liquidity pools, at the SAME block as round 1: the tickBitmap words covering the
+ * buy side of a 2% move, then liquidityNet for every initialized tick found there. One multicall per round for all
+ * tokens. A pool whose data cannot be read is null (its depth then fails closed as "unreadable").
+ */
+export async function readTicks(rpc: Rpc, items: { prep: Ready; raw: (string | null)[] }[], block: bigint): Promise<WalkData[]> {
+  const out: WalkData[] = items.map(() => new Map());
+  type Job = { item: number; pool: number; p: PoolRow; tick: number; spacing: number; stock0: boolean; words: number[]; initialized: number[] };
+  const jobs: Job[] = [];
+  items.forEach(({ prep, raw }, item) => {
+    prep.pools.forEach((p, pool) => {
+      if (!CL_VENUES.has(p.venue)) return;
+      const st = clState(p, raw, prep.idx[pool]);
+      if (!st) return void out[item].set(pool, null);
+      const stock0 = p.currency0.toLowerCase() === prep.asset.contract_address.toLowerCase();
+      jobs.push({ item, pool, p, ...st, stock0, words: bitmapWords(st.tick, st.spacing, stock0), initialized: [] });
+    });
+  });
+  if (!jobs.length) return out;
+  const bitCalls: Call[] = [];
+  for (const j of jobs) for (const w of j.words) bitCalls.push(j.p.venue === "uniswap_v4" ? { target: STATE_VIEW, fn: "getTickBitmap", args: [j.p.pool_ref, w] } : { target: j.p.pool_ref, fn: "tickBitmap", args: [w] });
+  const bits = await multicallChunked(rpc, bitCalls, block);
+  let k = 0;
+  const failed = new Set<Job>();
+  for (const j of jobs) for (const w of j.words) {
+    const b = bits[k++];
+    if (b === null || b === undefined) { failed.add(j); continue; }
+    j.initialized.push(...ticksInWord(w, word(b, 0), j.spacing));
+  }
+  const tickCalls: Call[] = [];
+  const owners: { j: Job; t: number }[] = [];
+  for (const j of jobs) {
+    if (failed.has(j)) continue;
+    for (const t of ticksToCross(j.tick, j.initialized, j.stock0)) {
+      tickCalls.push(j.p.venue === "uniswap_v4" ? { target: STATE_VIEW, fn: "getTickLiquidity", args: [j.p.pool_ref, t] } : { target: j.p.pool_ref, fn: "ticks", args: [t] });
+      owners.push({ j, t });
+    }
+  }
+  let nets: (string | null)[] = [];
+  if (tickCalls.length) {
+    nets = await multicallChunked(rpc, tickCalls, block);
+  }
+  const netByJob = new Map<Job, Map<number, bigint>>();
+  owners.forEach(({ j, t }, i) => {
+    const r = nets[i];
+    if (r === null || r === undefined || r.length < 2 + 128) return void failed.add(j);
+    if (!netByJob.has(j)) netByJob.set(j, new Map());
+    netByJob.get(j)!.set(t, signed(word(r, 1), 128));
+  });
+  for (const j of jobs) out[j.item].set(j.pool, failed.has(j) ? null : { initialized: j.initialized, net: netByJob.get(j) ?? new Map() });
+  return out;
 }
 
 /** Read the verified pools and build the onchain calls for one token (no RPC). */
@@ -159,8 +256,8 @@ export async function prepareDex(db: PGlite, contract: string): Promise<DexPrep>
   if (!rev || rev.verdict !== "CONFIRMED" || !Array.isArray(detail?.covered) || detail.covered.length === 0) return { done: { status: 200, body: { data: { ...base, main: null, pools: [], unavailable_reason: rev ? "pools_not_verified" : "no_verified_pools" } } } };
   // coverage entries are "venue:pool_ref", so a pool is only served under the venue it was reviewed as
   const covered = new Set((detail.covered as string[]).map((x) => x.toLowerCase()));
-  const pools = (await db.query<{ venue: string; pool_ref: string; currency0: string; currency1: string; quote: string; fee: number | null; stable: boolean | null }>(
-    "SELECT venue, pool_ref, currency0, currency1, quote, fee, stable FROM dex_pools WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY venue, pool_ref",
+  const pools = (await db.query<PoolRow>(
+    "SELECT venue, pool_ref, currency0, currency1, quote, fee, stable, tick_spacing FROM dex_pools WHERE chain_id=$1 AND lower(token_address)=lower($2) ORDER BY venue, pool_ref",
     [CHAIN_ID, contract],
   )).rows.filter((p) => covered.has(`${p.venue}:${p.pool_ref}`.toLowerCase()));
   const calls: Call[] = [
@@ -182,7 +279,7 @@ export async function prepareDex(db: PGlite, contract: string): Promise<DexPrep>
 }
 
 /** Turn the raw results of prepareDex's calls (read at one block) into the /dex answer. */
-export function finishDex(prep: Exclude<DexPrep, { done: DexOut }>, raw: (string | null)[], block: bigint): DexOut {
+export function finishDex(prep: Ready, raw: (string | null)[], block: bigint, walk: WalkData = new Map()): DexOut {
   const { asset, base, pools, idx } = prep;
   const rev = { checked_at: prep.checkedAt };
   const decRaw = raw[0] ? firstWord(raw[0]) : null;
@@ -196,7 +293,7 @@ export function finishDex(prep: Exclude<DexPrep, { done: DexOut }>, raw: (string
     const stockIsToken0 = p.currency0.toLowerCase() === asset.contract_address.toLowerCase();
     const decQuote = p.quote === "USDC" ? 6 : 18;
     const usdPer = p.quote === "USDC" ? 1 : ethUsd === null ? null : Number(ethUsd);
-    const q: PoolQuote = { venue: p.venue, pool: p.pool_ref, quote: p.quote, fee: p.fee, price_quote: null, price_usd: null, depth_2pct_usd: null, depth_capped_by_balance: false, status: "unreadable" };
+    const q: PoolQuote = { venue: p.venue, pool: p.pool_ref, quote: p.quote, fee: p.fee, price_quote: null, price_usd: null, depth_2pct_usd: null, depth_capped_by_balance: false, balance_checked: false, status: "unreadable" };
     if (p.venue === "aerodrome_cl") {
       const f = raw[idx[i] + 3];
       if (f === null || f === undefined) return { ...q, note: "fee() unreadable: the 1% rule cannot be applied" };
@@ -218,41 +315,56 @@ export function finishDex(prep: Exclude<DexPrep, { done: DexOut }>, raw: (string
       const v = (rq * 10n ** 18n * 10n ** BigInt(dec)) / (rs * 10n ** BigInt(decQuote));
       q.price_quote = fmt18(v);
       q.depth_2pct_usd = (Number(rq) / 10 ** decQuote) * SQRT_102_MINUS_1 * usdPer;
+      q.depth_method = "x_y";
       stockBal = firstWord(b);
     } else {
       const sqrtP = firstWord(a);
       const L = firstWord(b);
       if (sqrtP === 0n) return { ...q, status: "too_thin" };
       q.price_quote = priceFromSqrt(sqrtP, stockIsToken0, dec, decQuote);
-      q.depth_2pct_usd = depth2pctConcentrated(L, sqrtP, stockIsToken0, decQuote) * usdPer;
+      const st = clState(p, raw, idx[i]);
+      const w = walk.get(i);
+      const r = st && w ? walk2pct({ sqrtP, tick: st.tick, liquidity: L, stockIsToken0, initialized: w.initialized, liquidityNet: w.net }) : null;
+      if (!r) return { ...q, price_usd: (Number(q.price_quote) * usdPer).toFixed(8), note: "tick data unreadable at this block: depth not computed" };
+      q.depth_2pct_usd = (Number(r.quoteIn) / 10 ** decQuote) * usdPer;
+      q.depth_method = "tick_walk";
       const c = raw[idx[i] + 2];
-      if (p.venue !== "uniswap_v4" && c !== null && c !== undefined) stockBal = firstWord(c);
+      if (p.venue !== "uniswap_v4" && c !== null && c !== undefined) {
+        stockBal = firstWord(c);
+        // the walk says how much stock a 2% push takes out; a pool holding less than that has liquidity data that does
+        // not add up, so no depth is served for it (fail closed, not "capped")
+        if (r.stockOut > stockBal) return { ...q, depth_2pct_usd: null, depth_method: undefined, price_usd: (Number(q.price_quote) * usdPer).toFixed(8), note: "pool holds less stock than its liquidity implies at this block: depth not computed" };
+      }
     }
     q.price_usd = (Number(q.price_quote) * usdPer).toFixed(8);
     // cap the estimate by the value of the stock the pool really holds (liquidity math alone can be inflated)
     if (stockBal !== null) {
       const heldUsd = (Number(stockBal) / 10 ** dec) * Number(q.price_usd);
-      if (heldUsd < (q.depth_2pct_usd ?? 0)) q.depth_2pct_usd = heldUsd;
-      q.depth_capped_by_balance = true;
+      if (heldUsd < (q.depth_2pct_usd ?? 0)) { q.depth_2pct_usd = heldUsd; q.depth_capped_by_balance = true; }
+      q.balance_checked = true;
     }
     q.status = "ok";
     return q;
   });
   const { main, reason } = selectMain(out);
   out.sort((x, y) => (y.depth_2pct_usd ?? -1) - (x.depth_2pct_usd ?? -1));
+  const { okPools, allPools } = sumMainEligible(out);
   return {
     status: 200,
     body: {
       data: {
         ...base,
         block: block.toString(),
-        main: main ? { ...main, thin_market: (main.depth_2pct_usd ?? 0) < THIN_DEPTH_USD } : null,
+        main: main ? { ...main, depth_scope: "main_pool", thin_market: (main.depth_2pct_usd ?? 0) < THIN_DEPTH_USD } : null,
+        depth_2pct_usd_all_pools: allPools,
+        depth_2pct_all_pools_count: okPools.length,
+        depth_definition: DEPTH_DEFINITION,
         ...(main ? {} : { unavailable_reason: reason }),
         eth_usd: ethUsd,
         pools: out.slice(0, 10),
         pools_total: out.length,
         pool_status_counts: out.reduce((m: Record<string, number>, x) => ((m[x.status] = (m[x.status] ?? 0) + 1), m), {}),
-        method: `Read onchain at block ${block} (Base public RPC). Price per token from slot0/getReserves; depth_2pct_usd = estimated quote needed to move the price up 2% (assumes constant active liquidity over the move), capped by the pool's real stock balance where readable (not Uniswap v4, whose pools share one balance). Pools above 1% fee are excluded. Main market = deepest pool with depth >= $${MIN_DEPTH_USD}, within ±${BAND_PCT}% of the median of balance-capped pools, and, if its depth is uncapped, corroborated by another pool within ±${AGREE_PCT}%. Pools come from canonical factories and plain (no-hook) Uniswap v4 pools, independently re-derived (review ${rev.checked_at}).`,
+        method: `Read onchain at block ${block} (Base public RPC). Price per token from slot0/getReserves; depth_2pct_usd = USD of quote needed to push the stock's price up 2% inside that one pool (swap fees not included): concentrated-liquidity pools are walked over their real initialized ticks at this block (depth_method tick_walk), Aerodrome v2 pools use the exact x*y form; capped by the pool's real stock balance where readable (not Uniswap v4, whose pools share one balance), and depth_capped_by_balance is true only when that cap lowered the number. depth_2pct_usd_all_pools adds up the 2% depth of each priced pool that could serve as main (balance checked, or corroborated within ±${AGREE_PCT}%): a sum, not a routed quote. Pools above 1% fee are excluded. Main market = deepest pool with depth >= $${MIN_DEPTH_USD}, within ±${BAND_PCT}% of the median of balance-capped pools, and, if its depth is uncapped, corroborated by another pool within ±${AGREE_PCT}%. Pools come from canonical factories and plain (no-hook) Uniswap v4 pools, independently re-derived (review ${rev.checked_at}).`,
       },
     },
   };
@@ -260,7 +372,7 @@ export function finishDex(prep: Exclude<DexPrep, { done: DexOut }>, raw: (string
 
 /**
  * Snapshot read (all stocks at once): every token's DEX calls plus each NAV feed's latestRoundData in ONE multicall at
- * ONE block (two RPC requests in total instead of ~40). Returns per-token /dex answers and per-feed NAV rounds; a
+ * ONE block (plus up to two tick-data rounds at the same block for concentrated-liquidity pools). Returns per-token /dex answers and per-feed NAV rounds; a
  * feed whose read fails is simply missing from `rounds` (the caller reports it as unavailable).
  */
 export async function batchRead(db: PGlite, tokens: string[], feeds: string[], rpc: Rpc = publicRpc): Promise<{ block: bigint; dex: Map<string, DexOut>; rounds: Map<string, { round_id: string; answer_raw: string; updated_unix: number; read_at: string }> }> {
@@ -282,10 +394,14 @@ export async function batchRead(db: PGlite, tokens: string[], feeds: string[], r
   const block = BigInt((await rpc("eth_blockNumber", [])) as string);
   const raw = await multicall(rpc, calls, block);
   const dex = new Map<string, DexOut>();
+  const ready = preps.map((pr, i) => ("done" in pr ? null : { prep: pr, raw: raw.slice(offsets[i], offsets[i] + pr.calls.length) }));
+  const items = ready.filter((x): x is { prep: Ready; raw: (string | null)[] } => x !== null);
+  const walks = await readTicks(rpc, items, block);
+  let wi = 0;
   preps.forEach((pr, i) => {
     const key = tokens[i].toLowerCase();
     if ("done" in pr) dex.set(key, pr.done);
-    else dex.set(key, finishDex(pr, raw.slice(offsets[i], offsets[i] + pr.calls.length), block));
+    else dex.set(key, finishDex(pr, ready[i]!.raw, block, walks[wi++]));
   });
   const rounds = new Map<string, { round_id: string; answer_raw: string; updated_unix: number; read_at: string }>();
   const readAt = new Date().toISOString();

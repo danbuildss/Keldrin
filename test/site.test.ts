@@ -61,7 +61,9 @@ test("feedback: validated, stored with a hashed client (no IP), honeypot ignored
 test("product pages: no hard-coded financial figures; every number comes from the API at load time", () => {
   for (const f of ["explorer", "playground", "analytics", "adoption", "docs", "contact", "cards", "gaps", "status", "mismatches"]) {
     const page = readFileSync(new URL(`../public/${f}.html`, import.meta.url), "utf8");
-    const body = page.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/\$0\.05 USDC/g, "PRICE");
+    const body = page.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/\$0\.05 USDC/g, "PRICE")
+      // a worked example frozen at a stated date and block (docs#depth) is a dated snapshot, not a live figure
+      .replace(/<div class="dated-example">[\s\S]*?<\/div>/g, "");
     assert.doesNotMatch(body, /\$\s?\d/, `${f}: a dollar figure is hard-coded`);
     assert.doesNotMatch(body, /\b\d{2,3},\d{3}\b/, `${f}: a count is hard-coded`);
     assert.match(page, /A product of|nav\(/, `${f}: shared nav/footer`);

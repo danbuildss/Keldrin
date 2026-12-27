@@ -55,7 +55,7 @@ const ROUTES: Record<string, Omit<Route, "description">> = {
   },
   "/x402/dex": {
     name: "keldrin DEX Price", price: "$0.001", token: "required", free: "/v1/assets/{token}/dex",
-    what: "onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, depth within 2%, whether other pools corroborate it, and every verified pool. Thin markets are flagged.",
+    what: "onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, its 2% buy depth (main pool only, not a routed quote), whether other pools corroborate it, and every verified pool. Thin markets are flagged.",
     example: { data: { symbol: "NVDAc", block: "69048280", main: { venue: "uniswap_v3", quote: "WETH", price_usd: "124.83148936", depth_2pct_usd: 6844.79, corroborated: true, thin_market: false } } },
   },
   "/x402/adoption": {

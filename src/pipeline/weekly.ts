@@ -66,7 +66,8 @@ export async function buildWeekly(db: PGlite, now = new Date(), opts: { live?: b
         top5_share_pct: total ? round((depths.slice(0, 5).reduce((s, d) => s + d.depth, 0) / total) * 100, 1) : null,
         thin_market_tokens: depths.filter((d) => d.thin).length, tokens_over_10k_depth: depths.filter((d) => d.depth >= 10_000).length,
         top: depths.slice(0, 10).map((d) => ({ token: d.token, symbol: sym(d.token), depth_2pct_usd: Math.round(d.depth) })),
-        method: "Estimated USD depth for a 2% price move in each token's main verified pool (Uniswap v3, hookless v4, Aerodrome vs USDC/WETH/ETH), read in one multicall at one block.",
+        depth_calc: "tick-walk-2026-12-27",
+        method: "Main-pool 2% buy depth: USD needed to push each token's price up 2% in its main verified pool (Uniswap v3, hookless v4, Aerodrome vs USDC/WETH/ETH), walked over the pool's real initialized ticks at one block (since 27 Dec 2026). Not total liquidity or a routed quote; the total is a sum of main pools.",
       };
     } catch (e) {
       liquidity = { unavailable_reason: "live read failed: " + String((e as Error).message).slice(0, 80) };
@@ -140,7 +141,7 @@ export function renderMarkdown(r: J): string {
   const q = r.liquidity;
   L.push("", "## Liquidity (point in time)", "");
   if (q.unavailable_reason) L.push(`Not available: ${q.unavailable_reason}.`);
-  else L.push(`${n(q.tokens_priceable)} of ${n(q.tokens_with_verified_pools)} tokens with verified pools were priceable at block ${q.observed_block}. Total 2% depth $${n(q.total_depth_2pct_usd)}; median $${n(q.median_depth_2pct_usd)}; the top 5 tokens hold ${q.top5_share_pct}% of it. ${n(q.tokens_over_10k_depth)} tokens have at least $10,000 of 2% depth; ${n(q.thin_market_tokens)} are flagged thin.`, "", "| Token | 2% depth (USD) |", "|---|---|", ...q.top.map((t: J) => `| ${t.symbol ?? t.token} | ${n(t.depth_2pct_usd)} |`));
+  else L.push(`${n(q.tokens_priceable)} of ${n(q.tokens_with_verified_pools)} tokens with verified pools were priceable at block ${q.observed_block}. Sum of main-pool 2% buy depth $${n(q.total_depth_2pct_usd)}; median $${n(q.median_depth_2pct_usd)}; the top 5 tokens hold ${q.top5_share_pct}% of it. ${n(q.tokens_over_10k_depth)} tokens have at least $10,000 of main-pool 2% buy depth; ${n(q.thin_market_tokens)} are flagged thin.`, "", "| Token | Main-pool 2% buy depth (USD) |", "|---|---|", ...q.top.map((t: J) => `| ${t.symbol ?? t.token} | ${n(t.depth_2pct_usd)} |`));
   const v = r.nav_dex_divergence;
   L.push("", "## NAV vs DEX (point in time)", "");
   if (v.unavailable_reason) L.push(`Not available: ${v.unavailable_reason}.`);

@@ -79,7 +79,7 @@ var commands = {
   },
   async dex() {
     const d = (await api(`/v1/assets/${await resolve(pos[1])}/dex`)).data;
-    out(d.main ? `${d.symbol}: $${d.main.price_usd} on ${d.main.venue} (${d.main.quote}), est. 2% depth $${Math.round(d.main.depth_2pct_usd)}${d.main.thin_market ? " (thin)" : ""}, block ${d.block}
+    out(d.main ? `${d.symbol}: $${d.main.price_usd} on ${d.main.venue} (${d.main.quote}), main-pool 2% buy depth $${Math.round(d.main.depth_2pct_usd)}${d.main.thin_market ? " (thin)" : ""}, block ${d.block}
 ` + d.pools.map((p) => `  ${p.status.padEnd(10)} ${p.venue.padEnd(13)} ${p.quote.padEnd(4)} ${String(p.price_usd ?? "-").padStart(14)}  depth ${p.depth_2pct_usd === null ? "-" : "$" + Math.round(p.depth_2pct_usd)}  ${p.pool}`).join("\n") : `${d.symbol}: no usable DEX price (${d.unavailable_reason})`, d);
     return 0;
   },

@@ -190,7 +190,7 @@ export function drawGap(ctx, overview) {
     { label: "official NAV", x: 470, align: "right", get: (r) => r.nav },
     { label: "main DEX price", x: 720, align: "right", get: (r) => r.dex },
     { label: "gap vs NAV", x: 930, align: "right", get: (r) => r.gap, font: "700 24px Inter, system-ui, sans-serif", color: (r) => (r.gap === "withheld" ? COLORS.warn : COLORS.blue) },
-    { label: "2% depth", x: 1130, align: "right", get: (r) => r.depth },
+    { label: "main-pool 2% depth", x: 1130, align: "right", get: (r) => r.depth },
     { label: "flags", x: 1180, get: (r) => r.flags.join(" · ") || "—", font: "500 20px Inter, system-ui, sans-serif", color: flagColor, max: 356 },
   ], rows, 220, rowH);
 }
@@ -238,7 +238,7 @@ export function drawStock(ctx, overview, symbol) {
   const c = stockCard(overview, symbol);
   frame(ctx, "stock", overview?.meta?.as_of, { title: `${c ? c.symbol : "Unknown stock"}: verified snapshot`, right: c ? c.session : "" });
   if (!c) return;
-  const tiles = [["official NAV", c.nav], ["main DEX price", c.dex], ["gap vs NAV", c.gap], ["2% depth", c.depth]];
+  const tiles = [["official NAV", c.nav], ["main DEX price", c.dex], ["gap vs NAV", c.gap], ["main-pool 2% depth", c.depth]];
   tiles.forEach(([label, v], i) => {
     const x = 64 + i * 374, y = 230, w = 350, h = 250;
     ctx.fillStyle = i === 2 ? COLORS.blue : COLORS.tint; roundRect(ctx, x, y, w, h, 22); ctx.fill();
@@ -260,7 +260,7 @@ export function drawRank(ctx, card) {
   table(ctx, [
     { label: "#", x: 64, get: (r) => r.rank, font: "700 26px Inter, system-ui, sans-serif", color: () => COLORS.blue, max: 60 },
     { label: "stock", x: 140, get: (r) => r.symbol, font: "700 30px Inter, system-ui, sans-serif", max: 300 },
-    { label: "2% depth", x: 900, align: "right", get: (r) => r.depth, font: "700 30px Inter, system-ui, sans-serif", color: () => COLORS.blue },
+    { label: "main-pool 2% depth", x: 900, align: "right", get: (r) => r.depth, font: "700 30px Inter, system-ui, sans-serif", color: () => COLORS.blue },
     { label: "main DEX price", x: 1300, align: "right", get: (r) => r.dex },
   ], rows, 230, 92);
 }

@@ -78,7 +78,7 @@ curl "https://usekeldrin.co/v1/assets/0xb20000000000000000000078ee7ce2fE4908108C
 - `staleness.state`: `fresh`, `expected_closed` (market closed; the NAV correctly holds), `unexpectedly_stale`
   (should have updated: don't rely on it), `unknown`. Judged in trading time against the feed's own verified update rhythm.
 - `dex.nav_premium_pct`: main DEX price vs the last NAV; withheld (`null` + reason) when the NAV is stale or unknown.
-  `/dex` lists every verified pool with price, 2% depth (capped by the stock the pool holds) and the block.
+  `/dex` lists every verified pool with price, its own 2% buy depth (walked over the pool's real liquidity, capped by the stock it holds) and the block; the main pool's figure is the main-pool 2% buy depth.
 
 ## 5. Access and limits
 

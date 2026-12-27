@@ -110,7 +110,7 @@ ${o.draft ? `<div class="draft"><div class="wrap"><b>DRAFT · not published.</b>
   <div class="scroll"><table><thead><tr><th>Stock</th><th>Trades (7d)</th><th>Launches (7d)</th><th>Platforms</th></tr></thead><tbody>
   ${most.map((s) => `<tr><td><b><a href="/explorer?token=${encodeURIComponent(s.symbol)}" style="color:inherit">${esc(s.symbol)}</a></b></td><td>${n(s.swaps_7d)}</td><td>${n(s.launches_7d)}</td><td>${esc((s.platforms ?? []).join(", "))}</td></tr>`).join("")}</tbody></table></div>
 
-  <h2>Liquidity</h2><p class="h2sub">Estimated USD depth for a 2% price move in each stock's main verified pool${liq.observed_block ? `, at block ${n(Number(liq.observed_block))}` : ""}. ${n(liq.tokens_priceable)} of ${n(liq.tokens_with_verified_pools)} stocks with verified pools were priceable.</p>
+  <h2>Liquidity</h2><p class="h2sub">Main-pool 2% buy depth: USD needed to push each stock's price up 2% in its main verified pool${liq.observed_block ? `, at block ${n(Number(liq.observed_block))}` : ""}.${liq.depth_calc === "tick-walk-2026-12-27" ? "" : " <b>Correction:</b> reports before 27 Dec 2026 used an estimate that was later found wrong for concentrated-liquidity pools (too low for some stocks, too high for others); see usekeldrin.co/docs#depth."} ${n(liq.tokens_priceable)} of ${n(liq.tokens_with_verified_pools)} stocks with verified pools were priceable.</p>
   <div class="scroll"><table><tbody>${ltop.map((t) => `<tr><td style="width:100px"><b>${esc(t.symbol)}</b></td><td><div class="bar" style="width:${((Number(t.depth_2pct_usd) || 0) / lmax) * 100}%"></div></td><td style="width:100px;text-align:right">$${n(Number(t.depth_2pct_usd))}</td></tr>`).join("")}</tbody></table></div>
 
   <h2>NAV vs DEX</h2><p class="h2sub">${esc(div.method ?? "")}</p>
