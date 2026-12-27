@@ -171,4 +171,4 @@ Phase 2 (2026-11-27): DONE — gate passed (BACKEND_PROOF.md). P2-01 SEC calenda
 | T152 | P2 | Q2 test: paid multi-stock due diligence report for agents (Requests phase 1 + evidence receipts), 3–5 external agents; measure completed tasks, repeat use, cost per task | PLANNED
 | T153 | P1 | Starter kits: /kits, Launch Kit and Agent Kit pages, copyable card, keldrin-skills READMEs (approved 26 Dec) | DONE (#188 + keldrin-skills#4, live 26 Dec)
 | T154 | P2 | Starter kits next: lookalike/copycat ticker warning (new feature), DM drafts per launchpad for founder approval, Kit 3 trading and lending | PLANNED
-| T155 | P1 | Research run red (23 and 26 Dec): read the Feel.cash REJECTED reasons from keldrin.platform_pool_reviews; correct rejection → document it; verifier/indexer mismatch → fix with a test | OPEN
+| T155 | P1 | Research run red (23 and 26 Dec): Feel.cash verifier rejected 4 official a1a1 (Agent Launchpad partner) launches on the address-ending rule; fix: accept a1a1 + one more review for suffix-only rejections | FIX PR OPEN
