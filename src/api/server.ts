@@ -62,7 +62,7 @@ function send(res: ServerResponse, status: number, body: Json | string, type = "
   { const dep = deprecationHeaders(new URL((res as unknown as { req?: IncomingMessage }).req?.url ?? "/", "http://localhost").pathname); for (const [k, v] of Object.entries(dep)) res.setHeader(k, v); }
   const cache = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
   if (status >= 400) { res.removeHeader("x-keldrin-resolved-symbol"); res.removeHeader("x-keldrin-resolved-contract"); }
-  res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing, x-keldrin-api-version, deprecation, sunset, link, x-keldrin-deprecated" });
+  res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing, x-keldrin-api-version, deprecation, sunset, link, x-keldrin-deprecated, x-keldrin-served-age" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
 
@@ -218,6 +218,58 @@ export async function readRawBody(req: IncomingMessage, max: number): Promise<st
 
 /** Every request: answer it, then append one row to the private request log before the response is finished
  *  (strategy v2 Phase 3; src/api/usage.ts). Logging is bounded to 250 ms and can never change an answer. */
+/**
+ * Speed (founder report 2026-12-28: numbers took seconds to appear, once a 504). The website's shared summary reads are
+ * kept ready on this server instance, so a visitor gets the last answer read from the database instead of waiting on it.
+ * - A visitor's request is answered from the stored answer while it is younger than its limit (HOT_MAX_AGE_MS); older,
+ *   it is read fresh from the database (and stored again). Nothing is typed in: every stored answer came from the database.
+ * - keldrin's own requests (valid x-keldrin-internal) always read fresh and refresh the store. The warm-up job
+ *   (.github/workflows/warm.yml) does this every ~90 s; the status checks and watchdog are never answered from the store.
+ * - Only 200 answers are stored; an error is never replayed. Each answer says its age in x-keldrin-served-age (seconds).
+ */
+export const HOT_KEYS = new Set([
+  "/health", "/v1/stats", "/v1/analytics", "/v1/overview", "/v1/assets", "/v1/assets?summary=1",
+  "/v1/investigations", "/v1/status/history", "/v1/events?within_days=7",
+  "/v1/pairs/overview?sort=all", "/v1/pairs/overview?sort=7d",
+  "/v1/comparisons?state=all&days=1", "/v1/comparisons?state=all&days=7", "/v1/comparisons?state=all&days=30",
+]);
+export const HOT_MAX_AGE_MS = (key: string) => (key === "/health" ? 3 * 60_000 : 10 * 60_000);
+type HotEntry = { at: number; headers: Record<string, string>; body: Buffer };
+// one store per database connection (a server instance has one; tests open several)
+let hotStores = new WeakMap<object, Map<string, HotEntry>>();
+const hotStore = (db: object) => { let m = hotStores.get(db); if (!m) hotStores.set(db, (m = new Map())); return m; };
+export const hotKey = (url: string | undefined) => { const u = new URL(url ?? "/", "http://localhost"); return (u.pathname.replace(/\/+$/, "") || "/") + u.search; };
+/** Test hook: forget every stored answer. */
+export const hotReset = () => { hotStores = new WeakMap(); };
+/** On only in the deployed server (src/api/vercel.ts) and the tests that ask for it; local runs and other tests read fresh. */
+let hotOn = false;
+export const setHotEnabled = (on: boolean) => { hotOn = on; };
+
+async function serveHot(db: PGlite, req: IncomingMessage, res: ServerResponse) {
+  const key = req.method === "GET" ? hotKey(req.url) : "";
+  if (!hotOn || !HOT_KEYS.has(key)) return handleRoute(db, req, res);
+  const own = internalOk(req.headers["x-keldrin-internal"]);
+  const store = hotStore(db);
+  const hit = store.get(key);
+  if (!own && hit && Date.now() - hit.at < HOT_MAX_AGE_MS(key)) {
+    // a short CDN lifetime on replays, so a stored answer is never given a fresh long cache life (review 2026-12-28)
+    res.writeHead(200, { ...hit.headers, "cache-control": "public, max-age=30, s-maxage=60", "x-keldrin-served-age": String(Math.round((Date.now() - hit.at) / 1000)) });
+    res.end(hit.body);
+    return;
+  }
+  const end = res.end.bind(res) as (...a: unknown[]) => ServerResponse;
+  (res as unknown as { end: (...a: unknown[]) => ServerResponse }).end = (...args: unknown[]) => {
+    const chunk = args[0];
+    if (res.statusCode === 200 && (typeof chunk === "string" || Buffer.isBuffer(chunk))) {
+      const headers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(res.getHeaders())) if (v !== undefined && k !== "set-cookie") headers[k] = Array.isArray(v) ? v.join(", ") : String(v);
+      store.set(key, { at: Date.now(), headers, body: Buffer.from(chunk as string) });
+    }
+    return end(...args);
+  };
+  return handleRoute(db, req, res);
+}
+
 export async function handle(db: PGlite, req: IncomingMessage, res: ServerResponse) {
   const started = Date.now();
   if (req.method === "OPTIONS") return handleRoute(db, req, res);
@@ -238,7 +290,7 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
     }).finally(() => end(...args));
     return res;
   };
-  return handleRoute(db, req, res);
+  return serveHot(db, req, res);
 }
 
 async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse) {
@@ -707,7 +759,8 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       // market label plan (2026-12-19): how many tokens a verified pool can price right now, and when that was checked
       const scan = await latestDexScan(db as never);
       const usableCount = scan && cov ? data.filter((d) => (d.capabilities as Record<string, unknown>).dex_price_usable === true).length : null;
-      return send(res, 200, ok(data, { count: data.length, ...(type !== null ? { type } : {}), instrument_types: types, instrument_type_note: "Coinbase's own label for what each token represents: common_stock, etf (exchange-traded fund) or adr (a foreign company's US depositary receipt); unknown = not read yet (it is stored with the next nightly registry run). instrument_types counts every tracked token, before any type filter.", supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...(cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }), coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where a verified pool is usable); market = verified DEX pools without a verified NAV: the pools are real, but a DEX price is served only when one has at least $100 of 2% depth at a fee of 1% or less (capabilities.dex_price_usable, from the latest 15-minute check; capabilities.dex_price is the same value); identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read", dex_price_usable: usableCount, dex_scan: scan ? { checked_at: scan.checked_at, block: scan.block, max_age_hours: DEX_SCAN_MAX_AGE_MS / 3600_000 } : { unavailable_reason: "no DEX price check in the last 2 hours; dex_price_usable is null (unknown) per token" } }));
+      // ?summary=1 (speed fix 2026-12-28): the same counts in meta with an empty list, for pages that only show counts
+      return send(res, 200, ok(url.searchParams.get("summary") === "1" ? [] : data, { count: data.length, ...(type !== null ? { type } : {}), instrument_types: types, instrument_type_note: "Coinbase's own label for what each token represents: common_stock, etf (exchange-traded fund) or adr (a foreign company's US depositary receipt); unknown = not read yet (it is stored with the next nightly registry run). instrument_types counts every tracked token, before any type filter.", supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...(cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }), coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where a verified pool is usable); market = verified DEX pools without a verified NAV: the pools are real, but a DEX price is served only when one has at least $100 of 2% depth at a fee of 1% or less (capabilities.dex_price_usable, from the latest 15-minute check; capabilities.dex_price is the same value); identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read", dex_price_usable: usableCount, dex_scan: scan ? { checked_at: scan.checked_at, block: scan.block, max_age_hours: DEX_SCAN_MAX_AGE_MS / 3600_000 } : { unavailable_reason: "no DEX price check in the last 2 hours; dex_price_usable is null (unknown) per token" } }));
     }
     const meta = (body: Json) => ({ ...body, meta: { as_of: new Date().toISOString(), schema_version: SCHEMA_VERSION, ...((body.meta as Json) ?? {}) } });
     if (p === "/v1/reason-codes") return send(res, 200, reasonCodes() as Json);

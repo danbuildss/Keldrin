@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { PGlite } from "@electric-sql/pglite";
-import { handle } from "./server.ts";
+import { handle, setHotEnabled } from "./server.ts";
 import { openPg, type ReadDb } from "../db/pg.ts";
 
 // Vercel Node.js function entry. Bundled to api/index.mjs by `npm run build:api`.
@@ -32,6 +32,7 @@ export function normalisePath(url: string | undefined): string {
 }
 
 export function createHandler(db: ReadDb | PGlite) {
+  setHotEnabled(true); // keep the website's shared summaries ready (speed fix 2026-12-28, see serveHot in server.ts)
   return (req: IncomingMessage, res: ServerResponse) => {
     req.url = normalisePath(req.url);
     return handle(db as unknown as PGlite, req, res);

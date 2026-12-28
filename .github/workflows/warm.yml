@@ -1,0 +1,29 @@
+name: keldrin warm-up
+# Speed fix (founder report 2026-12-28): keeps the website's numbers ready so a visitor never waits on the database.
+# Every 5 minutes (GitHub may start it late, so each run reads 4 rounds about 90 s apart). Read-only GET requests to
+# keldrin's own site, marked internal so they never count as usage. No writes, no payments, nothing published.
+# If GitHub skips runs, cron-job.org can also start it through workflow_dispatch (as it does for the status check).
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: warm
+  cancel-in-progress: false
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - run: node scripts/warm.mjs 4 90
+        env:
+          NODE_OPTIONS: --import ./scripts/internal-preload.mjs  # keldrin's own request: excluded from usage counts
+          KELDRIN_INTERNAL_KEY: ${{ secrets.KELDRIN_INTERNAL_KEY }} # marks keldrin's own requests: kept out of usage counts, and they read fresh to refresh the stored answers
