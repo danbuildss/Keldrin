@@ -498,10 +498,10 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       const won = exp.claims.filter((c) => c.result === "eligible");
       const summary = {
         page_views: by("page_view").length, unique_visitors: uniq(by("page_view").map((e) => e.visitor)),
-        wallets_passed: uniq(by("wallet_pass").map((e) => e.address)), wallets_rejected: uniq(by("wallet_reject").map((e) => e.address)), reject_reasons: rejects,
+        wallets_passed: uniq(by("wallet_pass").map((e) => e.address)), wallets_rejected_never_passed: uniq(by("wallet_reject").map((e) => e.address).filter((a) => !by("wallet_pass").some((p) => p.address === a))), reject_reasons: rejects,
         checks_run: exp.checks.length, check_wallets: uniq(exp.checks.map((c) => c.address)), tickers,
         cards_made: by("card_made").length, share_clicks: by("share_click").length, claim_clicks: by("claim_click").length,
-        boxes_claimed: uniq(won.map((c) => c.wallet)), boxes_first_timers: uniq(won.filter((c) => c.eligible_by === "checked_first_time").map((c) => c.wallet)), boxes_holders: uniq(won.filter((c) => c.eligible_by === "checked_holder").map((c) => c.wallet)),
+        wallets_eligible: uniq(won.map((c) => c.wallet)), eligible_first_timers: uniq(won.filter((c) => c.eligible_by === "checked_first_time").map((c) => c.wallet)), eligible_holders: uniq(won.filter((c) => c.eligible_by === "checked_holder").map((c) => c.wallet)),
         claim_refusals: exp.claims.filter((c) => c.result !== "eligible").length,
       };
       const comparison = { window: { from, to, usage: await usage(from, to), investigations_filed: await reports(from, to) }, before: { from: before, to: from, usage: await usage(before, from), investigations_filed: await reports(before, from) }, note: "usage_daily rolls up whole UTC days; the window's last day appears after the nightly roll-up" };
@@ -523,7 +523,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
         FROM holder_index`).catch(() => ({ rows: [] }))).rows[0] ?? null;
       // a live partner campaign with a known link: the page shows a banner pointing to the partner's claim page
       const lc = (await db.query<{ code: string; title: string; ends_at: string }>(`SELECT code, title, to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') ends_at FROM stockid_campaigns
-          WHERE status = 'live' AND now() >= starts_at AND now() < ends_at ORDER BY starts_at DESC LIMIT 1`).catch(() => ({ rows: [] }))).rows[0];
+          WHERE status = 'live' AND rule_version LIKE 'first\\_stock\\_%' AND now() >= starts_at AND now() < ends_at ORDER BY starts_at DESC LIMIT 1`).catch(() => ({ rows: [] }))).rows[0];
       const lcUrl = lc ? campaignLink(lc.code) : null;
       const liveCampaign = lc && lcUrl ? { title: lc.title, ends_at: lc.ends_at, url: lcUrl, partner: "GiftedStock" } : null;
       return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, series: typeof se === "string" ? JSON.parse(se) : se, holder_index: idx, genesis_snapshot: snap, live_campaign: liveCampaign }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude app contracts (smart wallets count). series: cards revealed per UTC hour (last 24) and per UTC day (last 30), zero-filled. genesis_snapshot applies the identity rules to every indexed wallet at the index block (pioneers: first held in the first 7 days; holdings-based groups overlap with pioneers). An address is not a person." } }, undefined, "public, max-age=60, s-maxage=120");

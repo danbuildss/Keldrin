@@ -7,9 +7,10 @@ ALTER FUNCTION keldrin.checked_campaign_open() SECURITY DEFINER SET search_path 
 ALTER FUNCTION keldrin.campaign_asset_check_record(text, text, text, text, text[]) SECURITY DEFINER SET search_path = keldrin, pg_temp;
 ALTER FUNCTION keldrin.campaign_event(text, text, text, text) SECURITY DEFINER SET search_path = keldrin, pg_temp;
 ALTER FUNCTION keldrin.campaign_checked(text, text) SECURITY DEFINER SET search_path = keldrin, pg_temp;
+ALTER FUNCTION keldrin.campaign_won_elsewhere(text, text) SECURITY DEFINER SET search_path = keldrin, pg_temp;
 ALTER FUNCTION keldrin.campaign_last_check(text) SECURITY DEFINER SET search_path = keldrin, pg_temp;
 ALTER FUNCTION keldrin.campaign_export(timestamptz, timestamptz) SECURITY DEFINER SET search_path = keldrin, pg_temp;
 REVOKE ALL ON FUNCTION keldrin.checked_campaign_open(), keldrin.campaign_asset_check_record(text, text, text, text, text[]), keldrin.campaign_event(text, text, text, text),
-  keldrin.campaign_checked(text, text), keldrin.campaign_last_check(text), keldrin.campaign_export(timestamptz, timestamptz) FROM PUBLIC, anon, authenticated, keldrin_writer, keldrin_verifier;
+  keldrin.campaign_checked(text, text), keldrin.campaign_won_elsewhere(text, text), keldrin.campaign_last_check(text), keldrin.campaign_export(timestamptz, timestamptz) FROM PUBLIC, anon, authenticated, keldrin_writer, keldrin_verifier;
 GRANT EXECUTE ON FUNCTION keldrin.checked_campaign_open(), keldrin.campaign_asset_check_record(text, text, text, text, text[]), keldrin.campaign_event(text, text, text, text),
-  keldrin.campaign_checked(text, text), keldrin.campaign_last_check(text), keldrin.campaign_export(timestamptz, timestamptz) TO keldrin_reader;
+  keldrin.campaign_checked(text, text), keldrin.campaign_won_elsewhere(text, text), keldrin.campaign_last_check(text), keldrin.campaign_export(timestamptz, timestamptz) TO keldrin_reader;

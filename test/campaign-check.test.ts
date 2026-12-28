@@ -381,16 +381,16 @@ test("new year: no check → told to run one first (400); after a server-run che
     assert.equal(r.status, 400); assert.equal(r.body.message, NO_CHECK_HINT);
     assert.equal(await recordAssetCheck(db as never, W(1), T[1], "NVDAc", "review_required", CHECKS), true);
     assert.equal(await recordAssetCheck(db as never, W(3), T[1], "NVDAc", "review_required", CHECKS), true);
-    r = await runNy(db, ACTIVE, W(1), "ny27new");
-    assert.equal(r.status, 200, "a checked first-timer enters the first-timers campaign");
     r = await runNy(db, ACTIVE, W(1), "ny27hold");
-    assert.equal(r.status, 400); assert.equal(r.body.message, NEW_HINT, "…and not the holders one");
+    assert.equal(r.status, 400); assert.equal(r.body.message, NEW_HINT, "a checked first-timer is pointed away from the holders campaign");
+    r = await runNy(db, ACTIVE, W(1), "ny27new");
+    assert.equal(r.status, 200, "…and enters the first-timers campaign");
     r = await runNy(db, ACTIVE, W(3), "ny27new");
     assert.equal(r.status, 400); assert.equal(r.body.message, HOLDER_HINT, "a past holder is pointed to the holders campaign");
     r = await runNy(db, ACTIVE, W(3), "ny27hold");
     assert.equal(r.status, 200, "a checked past holder enters the holders campaign");
     const rows: any[] = (await db.query("SELECT campaign, wallet, result, evidence->>'eligible_by' AS by FROM stockid_campaign_checks ORDER BY id")).rows;
-    assert.deepEqual(rows.map((x) => x.result), ["no_check", "eligible", "never_held", "held_before", "eligible"]);
+    assert.deepEqual(rows.map((x) => x.result), ["no_check", "never_held", "eligible", "held_before", "eligible"]);
     assert.deepEqual(rows.filter((x) => x.result === "eligible").map((x) => x.by), ["checked_first_time", "checked_holder"]);
   } finally { await db.close(); }
 });
@@ -497,4 +497,28 @@ test("new year routes: config from the campaigns table, page events, card only a
     if (prevAdmin === undefined) delete process.env.KELDRIN_ADMIN_TOKEN; else process.env.KELDRIN_ADMIN_TOKEN = prevAdmin;
     srv.close(); await db.close();
   }
+});
+
+test("new year: one box per wallet across both campaigns — a first-timer who then receives a stock is refused by the holders campaign", async () => {
+  const db = await seededNy();
+  try {
+    await recordAssetCheck(db as never, W(1), T[1], "NVDAc", "review_required", CHECKS);
+    assert.equal((await runNy(db, ACTIVE, W(1), "ny27new")).status, 200);
+    const r = await runNy(db, { ...ACTIVE, balances: [0n, 5n] }, W(1), "ny27hold"); // it now holds its box
+    assert.equal(r.status, 400); assert.match(String(r.body.message), /One box per wallet/);
+    assert.equal((await runNy(db, ACTIVE, W(1), "ny27new")).status, 200, "a retry in its own campaign still answers yes");
+  } finally { await db.close(); }
+});
+
+test("new year: visitor hash changes daily, differs from the usage log's, and is empty on rows with an address", async () => {
+  const { visitorHash } = await import("../src/api/newyear.ts");
+  const { clientHash } = await import("../src/api/trial.ts");
+  const d1 = new Date("2027-01-02T10:00:00Z"), d2 = new Date("2027-01-03T10:00:00Z");
+  assert.notEqual(visitorHash("1.2.3.4", d1), visitorHash("1.2.3.4", d2));
+  assert.notEqual(visitorHash("1.2.3.4", d1), clientHash("1.2.3.4"));
+  const db = await seededNy();
+  try {
+    await campaignEvent(db as never, "card_made", W(1), "NVDAc", "1.2.3.4");
+    assert.equal((await db.query<any>("SELECT client_hash FROM campaign_events")).rows[0].client_hash, "");
+  } finally { await db.close(); }
 });

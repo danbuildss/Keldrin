@@ -22,13 +22,19 @@ async function write(db: Db, sql: string, args: unknown[], ms: number): Promise<
   } catch { return false; } finally { clearTimeout(t); }
 }
 
+/** Counts unique visitors without an address: keyed, changes every UTC day, and never equal to the usage log's hash,
+ *  so a visitor cannot be joined to API requests or followed across days. Rows with an address carry no hash. */
+export function visitorHash(client: string, now = new Date()): string {
+  return clientHash(`newyear|${now.toISOString().slice(0, 10)}|${client}`);
+}
+
 /** One page event. Never throws, never slows the page. A bad kind, address or label is dropped. */
 export async function campaignEvent(db: Db, kind: string, address: string | null, label: string, client: string): Promise<boolean> {
   if (!EVENT_KINDS.has(kind)) return false;
   const a = address ? address.toLowerCase() : "";
   if (a && !ADDR.test(a)) return false;
   const l = /^[A-Za-z0-9_.]{0,40}$/.test(label) ? label : "";
-  return write(db, CAMPAIGN_EVENT_SQL, [kind, a, l, clientHash(client)], 400);
+  return write(db, CAMPAIGN_EVENT_SQL, [kind, a, l, a ? "" : visitorHash(client)], 400);
 }
 
 /** Store an Asset Check that keldrin's server just ran for this address (results as "check_id:result"). */
@@ -83,7 +89,7 @@ export function newyearCardSvg(d: { title?: string; address_short?: string; hold
 <text x="72" y="356" font-family="Inter" font-weight="700" font-size="44" letter-spacing="-1" fill="#fff">${esc(chk.symbol)}</text>
 ${placed.join("\n")}
 <text x="72" y="566" font-family="Inter" font-weight="600" font-size="26" letter-spacing="-0.8" fill="#fff">keldrin</text>
-<text x="180" y="566" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.7">checked before held · usekeldrin.co/newyear · public data, not advice</text>
+<text x="180" y="566" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.7">check before you hold · usekeldrin.co/newyear · public data, not advice</text>
 </svg>`;
 }
 

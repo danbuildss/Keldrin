@@ -2,17 +2,18 @@
 -- keldrin Asset Check on /newyear while the campaign is open. Two GiftedStock campaigns split the boxes:
 --   checked_new_v1:    anti-bot rules + a check run during the campaign + never held a tokenized stock (first-timers)
 --   checked_holder_v1: anti-bot rules + a check run during the campaign + has held one (existing holders)
--- The two are disjoint, so one wallet can win in only one of them. Rules live in src/api/campaignCheck.ts.
+-- A wallet can win in only one of them: once it is eligible in one, the other refuses it (campaign_won_elsewhere),
+-- because "has held" is read live and a first-timer becomes a holder the moment it receives its box. Rules live in src/api/campaignCheck.ts.
 --
 -- Stored only while such a campaign is open (the functions decide); outside it nothing is kept, as before.
--- Entrants: the address they typed, what they did and when. Visitors without an address: a daily-salted hash only (the
--- same method as the usage log), never an IP address. A typed address is not proof of ownership; GiftedStock verifies
+-- Entrants: the address they typed, what they did and when (no visitor hash on those rows). Visitors without an
+-- address: a keyed hash that changes every day and differs from the usage log's, never an IP address. A typed address is not proof of ownership; GiftedStock verifies
 -- the owner by signature when they claim, and the anti-bot rules apply either way.
 
 ALTER TABLE stockid_campaigns DROP CONSTRAINT IF EXISTS stockid_campaigns_rule_version_check;
 ALTER TABLE stockid_campaigns ADD CONSTRAINT stockid_campaigns_rule_version_check CHECK (rule_version ~ '^(first_stock|checked_new|checked_holder)_v[0-9]+$');
 ALTER TABLE stockid_campaign_checks DROP CONSTRAINT IF EXISTS stockid_campaign_checks_result_check;
-ALTER TABLE stockid_campaign_checks ADD CONSTRAINT stockid_campaign_checks_result_check CHECK (result IN ('eligible', 'holds_now', 'held_before', 'not_active_before', 'too_few_tx', 'contract', 'closed', 'wrong_chain', 'unknown', 'no_check', 'never_held'));
+ALTER TABLE stockid_campaign_checks ADD CONSTRAINT stockid_campaign_checks_result_check CHECK (result IN ('eligible', 'holds_now', 'held_before', 'not_active_before', 'too_few_tx', 'contract', 'closed', 'wrong_chain', 'unknown', 'no_check', 'never_held', 'won_other'));
 
 -- Asset Checks run on /newyear by the server itself (not reported by the page), one row per check
 CREATE TABLE IF NOT EXISTS campaign_asset_checks (
@@ -64,6 +65,14 @@ CREATE OR REPLACE FUNCTION campaign_checked(p_campaign text, p_address text) RET
 LANGUAGE sql STABLE AS $$
   SELECT EXISTS (SELECT 1 FROM campaign_asset_checks k JOIN stockid_campaigns c ON c.code = p_campaign
                   WHERE k.address = p_address AND k.at >= c.starts_at AND k.at < c.ends_at)
+$$;
+
+-- has this wallet already been answered eligible in the other checked campaign? (one box per wallet across both)
+CREATE OR REPLACE FUNCTION campaign_won_elsewhere(p_campaign text, p_wallet text) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM stockid_campaign_checks k JOIN stockid_campaigns c ON c.code = k.campaign
+                  WHERE k.wallet = p_wallet AND k.campaign <> p_campaign AND k.result = 'eligible' AND NOT k.is_test
+                    AND c.rule_version IN ('checked_new_v1', 'checked_holder_v1'))
 $$;
 
 -- the address's latest check in an open campaign (for its card); null outside a campaign

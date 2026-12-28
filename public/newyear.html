@@ -89,7 +89,7 @@
 <div class="row"><a class="btn primary" id="claim" target="_blank" rel="noopener">Claim on GiftedStock</a></div>
 <p class="fine">On GiftedStock you sign in with this same wallet, which proves it's yours. GiftedStock then asks keldrin whether this wallet ran its check. One box per wallet.</p></section>
 
-<section class="step done" id="s5" hidden><span class="label" style="color:#fff">Done</span><h2>you checked before you held. that's the whole habit.</h2>
+<section class="step done" id="s5" hidden><span class="label" style="color:#fff">Done</span><h2 id="h5">you checked before you held. that's the whole habit.</h2>
 <p>Run a check any time at <a href="/">usekeldrin.co</a> or through the API (no api key). See something wrong? <a href="/investigations">Report it on keldrin Investigations</a>.</p></section>
 
 <p class="fine">keldrin reads public chain data and records only what you do on this page during the campaign: the address you enter, your check and the time. No IP address. See <a href="/legal">privacy and terms</a>. Facts, not investment advice: a check is never a reason to buy or sell. GiftedStock runs the boxes and the claim.</p>
@@ -149,11 +149,11 @@ $("#f2").addEventListener("submit", async (e) => {
   $("#go2").disabled = false;
   if (status !== 200) { m.className = "msg bad"; m.textContent = j.error?.message || "The check could not run right now. Try again in a minute."; return; }
   const d = j.data;
-  m.innerHTML = `<b>${esc(d.symbol)}</b> checked at ${esc(new Date(d.checked_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}. ${d.counts?.pass ?? 0} passed, ${d.counts?.review ?? 0} need review, ${d.counts?.fail ?? 0} failed.`;
+  m.innerHTML = `<b>${esc(d.symbol)}</b> checked at ${esc(new Date(d.checked_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}. ${Number(d.counts?.pass ?? 0)} passed, ${Number(d.counts?.review ?? 0)} need review, ${Number(d.counts?.fail ?? 0)} failed.`;
   $("#checks").innerHTML = d.checks.map((k) => `<li><span class="q">${esc(QUESTIONS[k.id] || k.id)}</span><span class="st ${esc(k.result)}">${esc(WORD[k.result] || k.result)}</span><span class="d">${esc(k.detail)}</span></li>`).join("");
   $("#checks").hidden = false;
   if (!j.newyear?.recorded) { $("#m3").textContent = st.open ? "Your check ran but could not be saved. Run it once more." : "The campaign is not open right now, so this check was not saved for a box."; $("#s3").hidden = false; $("#card").hidden = true; $("#share").hidden = $("#dl").hidden = true; return; }
-  const src = `/newyear/card/${st.address}.png?t=${Date.now()}`;
+  const src = `/newyear/card/${st.address}.png`;
   $("#card").hidden = false; $("#card").src = src; $("#dl").href = src; $("#dl").setAttribute("download", `keldrin-2027-${d.symbol}.png`);
   $("#share").hidden = $("#dl").hidden = false;
   const facts = (j.newyear.card?.lines ?? []).slice(0, 3).join(" · ");
@@ -166,7 +166,7 @@ $("#f2").addEventListener("submit", async (e) => {
   show(3); setTimeout(() => show(4), 400);
 });
 $("#share").addEventListener("click", () => ev("share_click", { address: st.address }));
-$("#claim").addEventListener("click", () => { ev("claim_click", { address: st.address }); ev("done_view", { address: st.address }); show(5); });
+$("#claim").addEventListener("click", () => { if (st.first === false) $("#h5").textContent = "you checked first. keep it the habit for every hold."; ev("claim_click", { address: st.address }); ev("done_view", { address: st.address }); show(5); });
 </script>
 </body>
 </html>

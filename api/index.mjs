@@ -72724,6 +72724,7 @@ function signedByPartner(headers2, raw, key, nowS = Math.floor(Date.now() / 1e3)
 var REVEAL_HINT = "This wallet has held a tokenized stock. Reveal its Stock ID at usekeldrin.co/stockid, then verify again.";
 var NO_CHECK_HINT = "Run your first check at usekeldrin.co/newyear with this wallet address, then verify again.";
 var HOLDER_HINT = "This wallet has held a tokenized stock. Use the holders campaign linked on usekeldrin.co/newyear.";
+var WON_HINT = "This wallet already got a box in the other check in for 2027 campaign. One box per wallet.";
 var NEW_HINT = "This wallet has never held a tokenized stock. Use the first-timers campaign linked on usekeldrin.co/newyear.";
 function message(r, c) {
   if (c?.rule_version === RULE_VERSION_V2 && (r === "holds_now" || r === "held_before")) return REVEAL_HINT;
@@ -72751,6 +72752,8 @@ function message(r, c) {
       return NO_CHECK_HINT;
     case "never_held":
       return NEW_HINT;
+    case "won_other":
+      return WON_HINT;
   }
 }
 var hex = (n2) => "0x" + n2.toString(16);
@@ -72845,6 +72848,8 @@ async function evaluate(db2, rpc, c, wallet) {
   if (CHECKED_RULES.has(c.rule_version)) {
     const act2 = await activity();
     if (act2) return { result: act2, evidence: ev };
+    const other = (await db2.query("SELECT campaign_won_elsewhere($1, $2) AS r", [c.code, a])).rows[0]?.r === true;
+    if (other) return { result: "won_other", evidence: { ...ev, won_other: true } };
     const checked = (await db2.query("SELECT campaign_checked($1, $2) AS r", [c.code, a])).rows[0]?.r === true;
     ev.checked = checked;
     if (!checked) return { result: "no_check", evidence: ev };
@@ -72936,7 +72941,8 @@ async function newyearPreflight(db2, rpc, wallet, opts = {}) {
   const a = wallet.toLowerCase();
   const live = (await db2.query(`SELECT code, provider, partner_slug, title, rule_version, active_block::text, active_label, min_tx, starts_at::text, ends_at::text, status
       FROM stockid_campaigns WHERE status = 'live' AND rule_version IN ($1, $2) AND now() >= starts_at AND now() < ends_at ORDER BY rule_version DESC`, [RULE_CHECKED_NEW, RULE_CHECKED_HOLDER])).rows;
-  const base = live.find((c) => c.rule_version === RULE_CHECKED_NEW) ?? live[0];
+  const first = live.find((c) => c.rule_version === RULE_CHECKED_NEW) ?? live[0];
+  const base = first && { ...first, active_block: live.map((c) => BigInt(c.active_block)).reduce((x, y) => y < x ? y : x).toString(), min_tx: Math.max(...live.map((c) => c.min_tx)) };
   if (!base) return { ok: false, reason: "closed", message: message("closed"), first_timer: null, campaign: null };
   let t;
   try {
@@ -72967,12 +72973,15 @@ async function write(db2, sql, args, ms) {
     clearTimeout(t);
   }
 }
+function visitorHash(client, now = /* @__PURE__ */ new Date()) {
+  return clientHash(`newyear|${now.toISOString().slice(0, 10)}|${client}`);
+}
 async function campaignEvent(db2, kind, address, label, client) {
   if (!EVENT_KINDS.has(kind)) return false;
   const a = address ? address.toLowerCase() : "";
   if (a && !ADDR6.test(a)) return false;
   const l = /^[A-Za-z0-9_.]{0,40}$/.test(label) ? label : "";
-  return write(db2, CAMPAIGN_EVENT_SQL, [kind, a, l, clientHash(client)], 400);
+  return write(db2, CAMPAIGN_EVENT_SQL, [kind, a, l, a ? "" : visitorHash(client)], 400);
 }
 async function recordAssetCheck(db2, address, contract, symbol2, status, checks) {
   const a = address.toLowerCase(), c = contract.toLowerCase();
@@ -73024,7 +73033,7 @@ function newyearCardSvg(d, chk) {
 <text x="72" y="356" font-family="Inter" font-weight="700" font-size="44" letter-spacing="-1" fill="#fff">${esc3(chk.symbol)}</text>
 ${placed.join("\n")}
 <text x="72" y="566" font-family="Inter" font-weight="600" font-size="26" letter-spacing="-0.8" fill="#fff">keldrin</text>
-<text x="180" y="566" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.7">checked before held \xB7 usekeldrin.co/newyear \xB7 public data, not advice</text>
+<text x="180" y="566" font-family="JetBrains Mono" font-size="14" fill="#fff" fill-opacity="0.7">check before you hold \xB7 usekeldrin.co/newyear \xB7 public data, not advice</text>
 </svg>`;
 }
 async function newyearCardPng(d, chk) {
@@ -74088,7 +74097,7 @@ async function handleRoute(db2, req, res) {
         page_views: by("page_view").length,
         unique_visitors: uniq(by("page_view").map((e2) => e2.visitor)),
         wallets_passed: uniq(by("wallet_pass").map((e2) => e2.address)),
-        wallets_rejected: uniq(by("wallet_reject").map((e2) => e2.address)),
+        wallets_rejected_never_passed: uniq(by("wallet_reject").map((e2) => e2.address).filter((a) => !by("wallet_pass").some((p2) => p2.address === a))),
         reject_reasons: rejects,
         checks_run: exp.checks.length,
         check_wallets: uniq(exp.checks.map((c) => c.address)),
@@ -74096,9 +74105,9 @@ async function handleRoute(db2, req, res) {
         cards_made: by("card_made").length,
         share_clicks: by("share_click").length,
         claim_clicks: by("claim_click").length,
-        boxes_claimed: uniq(won.map((c) => c.wallet)),
-        boxes_first_timers: uniq(won.filter((c) => c.eligible_by === "checked_first_time").map((c) => c.wallet)),
-        boxes_holders: uniq(won.filter((c) => c.eligible_by === "checked_holder").map((c) => c.wallet)),
+        wallets_eligible: uniq(won.map((c) => c.wallet)),
+        eligible_first_timers: uniq(won.filter((c) => c.eligible_by === "checked_first_time").map((c) => c.wallet)),
+        eligible_holders: uniq(won.filter((c) => c.eligible_by === "checked_holder").map((c) => c.wallet)),
         claim_refusals: exp.claims.filter((c) => c.result !== "eligible").length
       };
       const comparison = { window: { from, to, usage: await usage(from, to), investigations_filed: await reports(from, to) }, before: { from: before, to: from, usage: await usage(before, from), investigations_filed: await reports(before, from) }, note: "usage_daily rolls up whole UTC days; the window's last day appears after the nightly roll-up" };
@@ -74121,7 +74130,7 @@ async function handleRoute(db2, req, res) {
           (SELECT count(DISTINCT lower(l.creator))::int FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk', 'sento') AND l.creator <> '' AND EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started) AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') builders
         FROM holder_index`).catch(() => ({ rows: [] }))).rows[0] ?? null;
       const lc = (await db2.query(`SELECT code, title, to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') ends_at FROM stockid_campaigns
-          WHERE status = 'live' AND now() >= starts_at AND now() < ends_at ORDER BY starts_at DESC LIMIT 1`).catch(() => ({ rows: [] }))).rows[0];
+          WHERE status = 'live' AND rule_version LIKE 'first\\_stock\\_%' AND now() >= starts_at AND now() < ends_at ORDER BY starts_at DESC LIMIT 1`).catch(() => ({ rows: [] }))).rows[0];
       const lcUrl = lc ? campaignLink(lc.code) : null;
       const liveCampaign = lc && lcUrl ? { title: lc.title, ends_at: lc.ends_at, url: lcUrl, partner: "GiftedStock" } : null;
       return send(res, 200, { data: { campaign: typeof st === "string" ? JSON.parse(st) : st, series: typeof se === "string" ? JSON.parse(se) : se, holder_index: idx, genesis_snapshot: snap, live_campaign: liveCampaign }, meta: { note: "Campaign counters are aggregates without addresses; share_clicks are button clicks, not confirmed posts. holder_index counts addresses that received a Coinbase tokenized stock on Base since the first mint (12 Aug 2026), from public Transfer events; wallets exclude app contracts (smart wallets count). series: cards revealed per UTC hour (last 24) and per UTC day (last 30), zero-filled. genesis_snapshot applies the identity rules to every indexed wallet at the index block (pioneers: first held in the first 7 days; holdings-based groups overlap with pioneers). An address is not a person." } }, void 0, "public, max-age=60, s-maxage=120");
