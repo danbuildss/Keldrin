@@ -306,7 +306,12 @@ if (campaignLive()) { const l = document.querySelector(".hero .label"); if (l) l
   const fmt = (n) => (typeof n === "number" && isFinite(n) ? n.toLocaleString("en-US") : "—");
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const day = (iso) => { const d = new Date(iso); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
-  const getJson = (u, init) => fetch(u, init).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+  // a gateway failure (502/504) or network error is tried once more after a short pause before the page says "unavailable"
+  const getJson = (u, init) => {
+    const once = () => fetch(u, init).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+    const retry = (e) => ((init?.method ?? "GET") === "GET" && (typeof e !== "number" || e === 502 || e === 504) ? new Promise((ok) => setTimeout(ok, 1500)).then(once) : Promise.reject(e));
+    return once().catch(retry);
+  };
   const sleep = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
 
   // generative web (same family as Stock ID): hero backdrop and footer glow
@@ -354,14 +359,14 @@ if (campaignLive()) { const l = document.querySelector(".hero .label"); if (l) l
   }).catch(() => {});
 
   // coverage split, from the asset list
-  getJson("/v1/assets").then((j) => {
-    const c = {}; for (const a of j.data) c[a.coverage_level] = (c[a.coverage_level] ?? 0) + 1;
+  getJson("/v1/assets?summary=1").then((j) => {
+    const c = { ...(j.meta?.coverage_levels ?? {}) };
     setNum("#c-full", c.full ?? 0); setNum("#c-market", c.market ?? 0); setNum("#c-identity", c.identity ?? 0);
     const other = Object.entries(c).filter(([k]) => !["full", "market", "identity"].includes(k)).reduce((s, [, v]) => s + v, 0);
     const col = { full: "var(--cov-full)", market: "var(--cov-market)", identity: "var(--cov-identity)" };
     $("#covbar").innerHTML = ["full", "market", "identity"].map((k) => `<i style="flex-grow:${c[k] ?? 0};background:${col[k]}" title="${k}: ${c[k] ?? 0}"></i>`).join("") + (other ? `<i style="flex-grow:${other};background:var(--cov-other)" title="other: ${other}"></i>` : "");
     $("#covbar").setAttribute("aria-label", `Coverage: full ${c.full ?? 0}, market ${c.market ?? 0}, identity ${c.identity ?? 0}${other ? ", other " + other : ""}`);
-    $("#cov-note").textContent = `${fmt(j.data.length)} tokenized stocks in Coinbase's registry, read live.${other ? ` ${fmt(other)} not yet verified.` : ""}`;
+    $("#cov-note").textContent = `${fmt(j.meta.count)} tokenized stocks in Coinbase's registry, read live.${other ? ` ${fmt(other)} not yet verified.` : ""}`;
   }).catch(() => {});
 
   // Try it: a real Asset Check, shown step by step like the Stock ID reveal

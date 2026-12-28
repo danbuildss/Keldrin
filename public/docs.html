@@ -242,6 +242,7 @@ curl -X POST BASE/v1/investigations -H 'content-type: application/json' \
 <li>Live reads at request time: market context NAV, DEX prices, the session.</li>
 <li>Indexed by the research robot, which runs once a day: corporate actions, NAV history, earnings, DEX pool discovery, onchain adoption. <code>GET /health</code> shows the last run.</li>
 <li>Cached: <code>/v1/overview</code> (a few minutes), <code>/v1/stats</code> (up to about 20 minutes).</li>
+<li>The website's shared summaries (<code>/health</code>, <code>/v1/stats</code>, <code>/v1/analytics</code>, <code>/v1/overview</code>, <code>/v1/assets</code> and a few list views) are kept ready on the server and refreshed from the database about every 90 seconds, at most 10 minutes old (3 for <code>/health</code>). A stored answer carries <code>x-keldrin-served-age</code> (seconds) and keeps its own <code>meta.as_of</code>. <code>GET /v1/assets?summary=1</code> returns the counts in <code>meta</code> with an empty list.</li>
 <li>The session is the US exchange's regular session for the underlying stock, not whether a venue is trading the token: DEXs and other venues can trade outside these hours. <code>extended_session</code> labels pre, post and overnight hours.</li>
 <li>The Chainlink NAV updates during US market hours and holds its last value while the market is closed; <code>expected_closed</code> tells you that apart from a stale feed.</li>
 </ul>
