@@ -64,3 +64,16 @@ test("the warm-up job reads exactly the stored list", () => {
   const list = [...src.matchAll(/"(\/[^"]+)"/g)].map((m) => m[1]).filter((p) => p.startsWith("/v1") || p === "/health");
   assert.deepEqual(new Set(list), HOT_KEYS);
 });
+
+test("the warm-up's ?_warm= reaches the stored key for keldrin's own reads only", async () => {
+  hotReset();
+  const { srv, base } = await serve();
+  try {
+    const own = await fetch(base + "/v1/stats?_warm=123", { headers: { "x-keldrin-internal": "1" } });
+    assert.equal(own.status, 200);
+    const v = await fetch(base + "/v1/stats");
+    assert.ok(v.headers.get("x-keldrin-served-age") !== null, "the warm read filled the plain /v1/stats key");
+    const anon = await fetch(base + "/v1/stats?_warm=9");
+    assert.equal(anon.headers.get("x-keldrin-served-age"), null, "for anyone else _warm is just an unknown parameter");
+  } finally { srv.close(); }
+});
