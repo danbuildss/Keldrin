@@ -206,3 +206,8 @@
 - Measured first on production (43 priced stocks): 27 single-pool prices all said "verified"; 8 "corroborated" only by pools under 1,000 USD depth; 0 WETH-quoted mains.
 - Chainlink's Base directory lists three ETH/USD proxies (all SVR variants; the old standard proxy 0x71041d… is now the secondary proxy of the shared one). Chose the shared feed after review flagged that the first pick was Aave's dedicated proxy. Lesson: read the directory's labels, not only name and decimals.
 - Review also caught that an unverified (v4) pool could vouch for another; corroboration now needs a balance-checked pool.
+
+2026-12-28 — Payment window and previews.
+- Bankr review: live terms maxTimeoutSeconds 120 vs registry skill "60 or less". Re-fetched both routes: every other field matched. Founder chose 120 (not 300) to match Bankr's wording; #196 merged, BankrBot/skills#947 updated (f776f71). Drift test now pins 120 and checks the Bankr copy.
+- 402 description link moved to usekeldrin.co by the founder in Bankr chat (description only); verified live, word for word against bankr/bankr.x402.json. Handlers still read keldrin.vercel.app (same deployment); README corrected to say so.
+- Guard preview: #194 gate (6-digit code + admin-token-keyed cookie, fail-closed 404 without config) and #195 v3. Independent review of v3 found a fail-open (failed API calls shown as LIVE "none"), Enter on buttons opening alerts, an unescaped rule id and unchecked link schemes; all fixed and re-reviewed.
