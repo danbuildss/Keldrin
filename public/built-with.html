@@ -78,7 +78,7 @@ section.bw{padding:56px 0 0}
   <div class="kick">Ecosystem</div>
   <h1>Built with <em>keldrin</em></h1>
   <p class="lead">Teams using keldrin's verified record for tokenized stocks on Base, live in production. Every team here confirmed it in writing.</p>
-  <div class="bw-facts"><div><b id="n">8</b><span>Teams live</span></div><div><b>7 Dec</b><span>First integration</span></div><div><b>1</b><span>Case study</span></div></div>
+  <div class="bw-facts"><div><b id="n">9</b><span>Teams live</span></div><div><b>7 Dec</b><span>First integration</span></div><div><b>1</b><span>Case study</span></div></div>
 </div></header>
 <main class="wrap">
 <section class="bw">
@@ -99,7 +99,7 @@ section.bw{padding:56px 0 0}
 <script type="module">
 import { esc, nav } from "/site.js";
 nav("Built with keldrin");
-const LOGOS = { Sotano: "sotano", ZEUS: "zeus", "Agent Launchpad": "agentlaunchpad", ChipWorks: "chipworks", r0: "r0", agentSTAQ: "agentstaq", Metraxia: "metraxia" }; // /logos/SOURCES.md
+const LOGOS = { Sotano: "sotano", ZEUS: "zeus", "Agent Launchpad": "agentlaunchpad", ChipWorks: "chipworks", r0: "r0", Bibbvy: "bibbvy", agentSTAQ: "agentstaq", Metraxia: "metraxia" }; // /logos/SOURCES.md
 // one card per team in /v1/stats confirmed_external_integrations (test: names must match); links only to sites keldrin has checked
 const TEAMS = [
   ["NAVigator", "7 Dec", "Open-source agent tool that runs keldrin's Asset Check, events and overview on tokenized stocks.", ["Asset Check", "Events"], "https://github.com/DeepFriedDog/NAVigator", "GitHub"],
@@ -110,6 +110,7 @@ const TEAMS = [
   ["Agent Launchpad", "22 Dec", "Asset Check in its launch preview for stock-paired launches, stock cards on token pages and popular pairs.", ["Asset Check", "Pairs"], "https://agentlpad.xyz", "agentlpad.xyz"],
   ["ChipWorks", "24 Dec", "Market session, price age, deepest pool and dividends for its automated buys and CHIPX index.", ["Session", "NAV", "Pools", "Dividends"], "https://getchipped.xyz", "getchipped.xyz", "/built-with/chipworks"],
   ["r0", "24 Dec", "Its private AI chat fetches keldrin's record whenever a message names a tokenized stock on Base.", ["Identity", "NAV", "Market hours"], "https://app.r0.computer", "app.r0.computer"],
+  ["Bibbvy", "28 Dec", "AI agents bound to a tokenized stock pull keldrin's market context and Asset Check into their live data panel and replies.", ["Market context", "Asset Check", "NAV"], "https://www.bibbvy.xyz", "bibbvy.xyz"],
 ];
 document.getElementById("grid").innerHTML = TEAMS.map(([n, since, what, tags, url, host, cs]) => `<div class="card"><div class="top">${LOGOS[n] ? `<img class="mono" src="/logos/${LOGOS[n]}.png" alt="${esc(n)} logo" width="34" height="34">` : `<div class="mono">${esc(n[0].toUpperCase())}</div>`}<div><h4>${esc(n)}</h4><div class="since">Live since ${esc(since)}</div></div></div><p>${esc(what)}</p><div class="chips">${tags.map((t) => `<i>${esc(t)}</i>`).join("")}</div><div class="lk">${cs ? `<a href="${cs}">Case study →</a>` : ""}${url ? `<a href="${url}" target="_blank" rel="noopener">${esc(host)} ↗</a>` : `<em>Site link coming</em>`}</div></div>`).join("");
 document.getElementById("n").textContent = String(TEAMS.length);

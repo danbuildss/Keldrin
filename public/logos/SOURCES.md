@@ -29,3 +29,4 @@ GitHub's auto-generated pattern), so it shows its initial.
 | r0.png | https://app.r0.computer/icons/apple-touch-icon.png |
 | agentstaq.png | https://agentstaq.xyz/favicon-512.png |
 | metraxia.png | the logo image on https://metraxia-web.vercel.app |
+| bibbvy.png | https://www.bibbvy.xyz/brand/icon-256.png (resized to 128 px) |
