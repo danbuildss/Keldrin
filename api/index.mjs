@@ -73679,6 +73679,7 @@ var HOT_KEYS = /* @__PURE__ */ new Set([
   "/v1/overview",
   "/v1/assets",
   "/v1/assets?summary=1",
+  "/v1/stockid/stats",
   "/v1/investigations",
   "/v1/status/history",
   "/v1/events?within_days=7",
@@ -73688,7 +73689,7 @@ var HOT_KEYS = /* @__PURE__ */ new Set([
   "/v1/comparisons?state=all&days=7",
   "/v1/comparisons?state=all&days=30"
 ]);
-var HOT_MAX_AGE_MS = (key) => key === "/health" ? 3 * 6e4 : 10 * 6e4;
+var HOT_MAX_AGE_MS = (key) => key === "/health" ? 3 * 6e4 : key === "/v1/stockid/stats" ? 2 * 6e4 : 10 * 6e4;
 var hotStores = /* @__PURE__ */ new WeakMap();
 var hotStore = (db2) => {
   let m = hotStores.get(db2);
@@ -73704,6 +73705,11 @@ var setHotEnabled = (on) => {
   hotOn = on;
 };
 async function serveHot(db2, req, res) {
+  if (req.method === "GET" && internalOk(req.headers["x-keldrin-internal"]) && /[?&]_warm=/.test(req.url ?? "")) {
+    const u = new URL(req.url ?? "/", "http://localhost");
+    u.searchParams.delete("_warm");
+    req.url = u.pathname + (u.searchParams.toString() ? "?" + u.searchParams.toString() : "");
+  }
   const key = req.method === "GET" ? hotKey(req.url) : "";
   if (!hotOn || !HOT_KEYS.has(key)) return handleRoute(db2, req, res);
   const own3 = internalOk(req.headers["x-keldrin-internal"]);

@@ -228,12 +228,13 @@ export async function readRawBody(req: IncomingMessage, max: number): Promise<st
  * - Only 200 answers are stored; an error is never replayed. Each answer says its age in x-keldrin-served-age (seconds).
  */
 export const HOT_KEYS = new Set([
-  "/health", "/v1/stats", "/v1/analytics", "/v1/overview", "/v1/assets", "/v1/assets?summary=1",
+  "/health", "/v1/stats", "/v1/analytics", "/v1/overview", "/v1/assets", "/v1/assets?summary=1", "/v1/stockid/stats",
   "/v1/investigations", "/v1/status/history", "/v1/events?within_days=7",
   "/v1/pairs/overview?sort=all", "/v1/pairs/overview?sort=7d",
   "/v1/comparisons?state=all&days=1", "/v1/comparisons?state=all&days=7", "/v1/comparisons?state=all&days=30",
 ]);
-export const HOT_MAX_AGE_MS = (key: string) => (key === "/health" ? 3 * 60_000 : 10 * 60_000);
+// /v1/stockid/stats holds the live campaign banner: kept at most 2 minutes so a banner never outlives its campaign by more
+export const HOT_MAX_AGE_MS = (key: string) => (key === "/health" ? 3 * 60_000 : key === "/v1/stockid/stats" ? 2 * 60_000 : 10 * 60_000);
 type HotEntry = { at: number; headers: Record<string, string>; body: Buffer };
 // one store per database connection (a server instance has one; tests open several)
 let hotStores = new WeakMap<object, Map<string, HotEntry>>();
@@ -246,6 +247,13 @@ let hotOn = false;
 export const setHotEnabled = (on: boolean) => { hotOn = on; };
 
 async function serveHot(db: PGlite, req: IncomingMessage, res: ServerResponse) {
+  // the warm-up adds ?_warm=<time> so Vercel's CDN cannot answer it and it reaches this server (seen 28 Dec: CDN hits
+  // meant the store was never refreshed). Only keldrin's own requests have it removed; for anyone else it is an
+  // ordinary unknown parameter, so the URL matches no stored key and is read fresh.
+  if (req.method === "GET" && internalOk(req.headers["x-keldrin-internal"]) && /[?&]_warm=/.test(req.url ?? "")) {
+    const u = new URL(req.url ?? "/", "http://localhost"); u.searchParams.delete("_warm");
+    req.url = u.pathname + (u.searchParams.toString() ? "?" + u.searchParams.toString() : "");
+  }
   const key = req.method === "GET" ? hotKey(req.url) : "";
   if (!hotOn || !HOT_KEYS.has(key)) return handleRoute(db, req, res);
   const own = internalOk(req.headers["x-keldrin-internal"]);
