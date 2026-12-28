@@ -20,8 +20,9 @@ import { liveDex, rpcAt } from "./dex.ts";
 import { handleMcp } from "./mcp.ts";
 import { assetCheck } from "./assetCheck.ts";
 import { campaignLink, campaignPng, cardPng, stockId } from "./stockid.ts";
-import { campaignCheck, recordReveal, signedByPartner } from "./campaignCheck.ts";
+import { campaignCheck, newyearPreflight, recordReveal, signedByPartner } from "./campaignCheck.ts";
 import { stockIdEvent } from "./usage.ts";
+import { campaignEvent, PAGE_KINDS, recordAssetCheck, cardFacts, newyearCardPng } from "./newyear.ts";
 import { agentApp, clientKind, clientName, logRequest, mcpClientName, referrerHost, refTag, routeTemplate, usageAllTime, usageSummary, usageWeekly } from "./usage.ts";
 import { badAddress, isMcpGuess, lookupTicker, mcpWrongPath } from "./helpErrors.ts";
 import { submitContact, submitFeedback } from "./feedback.ts";
@@ -80,7 +81,7 @@ export function internalOk(v: unknown, key = process.env.KELDRIN_INTERNAL_KEY ??
 /** Image and share-page routes draw a picture or read the chain per request: a second, tighter budget per client, and
  *  a query string never makes a new cache entry (it redirects to the plain address, like /v1/overview). */
 export const HEAVY_LIMIT = Number(process.env.RATE_LIMIT_HEAVY_PER_MIN ?? 30);
-export const isHeavyPath = (p: string) => /^\/stocks\/[^/]+$/.test(p) || /^\/stockid\/0x[0-9a-fA-F]{40}(\.png)?$/.test(p) || /^\/research\/[^/]+\.png$/.test(p);
+export const isHeavyPath = (p: string) => /^\/stocks\/[^/]+$/.test(p) || /^\/stockid\/0x[0-9a-fA-F]{40}(\.png)?$/.test(p) || /^\/newyear\/card\/0x[0-9a-fA-F]{40}\.png$/.test(p) || /^\/research\/[^/]+\.png$/.test(p);
 
 /** This instance's last complete /v1/overview, served (labelled) if a rebuild fails within 30 minutes. */
 let lastOverview: { at: number; body: Json } | null = null;
@@ -105,6 +106,8 @@ const err = (code: string, message: string, hint?: string) => ({ error: { code, 
 const OPENAPI = OPENAPI_DOC as unknown as Json;
 const CAMPAIGN_CHECK_PATH = "/v1/stockid/campaign-check";
 const REVEAL_PATH = "/v1/stockid/reveal";
+/** "check in for 2027" (founder approved 2026-12-28): counted in campaign_events, not in the public usage log */
+const NEWYEAR_POSTS = new Set(["/v1/newyear/start", "/v1/newyear/check", "/v1/newyear/event"]);
 
 export const LLMS_TXT = `# keldrin
 > Know a tokenized stock is real before you act on it. The verified record for tokenized stocks on Base (chain 8453); today it covers those issued by Coinbase (B20): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
@@ -222,7 +225,7 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
   const started = Date.now();
   if (req.method === "OPTIONS") return handleRoute(db, req, res);
   // partner campaign checks are recorded in their own table (stockid_campaign_checks), never in the public usage log
-  { const pp = new URL(req.url ?? "/", "http://localhost").pathname.replace(/\/+$/, ""); if (pp === CAMPAIGN_CHECK_PATH || pp === REVEAL_PATH) return handleRoute(db, req, res); }
+  { const pp = new URL(req.url ?? "/", "http://localhost").pathname.replace(/\/+$/, ""); if (pp === CAMPAIGN_CHECK_PATH || pp === REVEAL_PATH || NEWYEAR_POSTS.has(pp)) return handleRoute(db, req, res); }
   const end = res.end.bind(res) as (...a: unknown[]) => ServerResponse;
   let logged = false;
   (res as unknown as { end: (...a: unknown[]) => ServerResponse }).end = (...args: unknown[]) => {
@@ -283,6 +286,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     const isFeedback = (p === "/v1/feedback" || p === "/v1/contact") && req.method === "POST";
     const isStockEvent = p === "/v1/stockid/event" && req.method === "POST";
     const isReveal = p === REVEAL_PATH && req.method === "POST";
+    const isNewyear = NEWYEAR_POSTS.has(p) && req.method === "POST";
     const isDeskMark = p === "/v1/internal/content-desk" && req.method === "POST";
     // keldrin Investigations (founder-approved 2026-12-24): the public submission and the founder's moderation
     const isInvSubmit = p === "/v1/investigations" && req.method === "POST";
@@ -315,7 +319,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), undefined, "no-store");
     // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isDeskMark && !isInvSubmit && !isInvModerate) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isNewyear && !isDeskMark && !isInvSubmit && !isInvModerate) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db, req, res, p, url);
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
@@ -402,6 +406,45 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       if (rateLimited("reveal:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), 10) === null) await recordReveal(db as never, a);
       return send(res, 200, { data: { ok: true } }, undefined, "no-store");
     }
+    // "check in for 2027" (keldrin x GiftedStock): /newyear's steps. Every write is kept only while a checked campaign
+    // is open (the database decides); outside it these answer normally and store nothing.
+    if (NEWYEAR_POSTS.has(p) && !isNewyear) return send(res, 405, err("METHOD_NOT_ALLOWED", "New Year campaign step", "POST JSON"), undefined, "no-store");
+    if (isNewyear) {
+      const who = fwd || req.socket?.remoteAddress || "unknown";
+      const raw = await readBody(req, 1024);
+      let b: { address?: unknown; token?: unknown; kind?: unknown; label?: unknown } = {};
+      try { b = JSON.parse(raw ?? "{}"); } catch { /* ignore */ }
+      const a = typeof b.address === "string" ? b.address.trim().toLowerCase() : "";
+      if (p === "/v1/newyear/event") {
+        const kind = typeof b.kind === "string" && PAGE_KINDS.has(b.kind) ? b.kind : null;
+        if (!kind) return send(res, 400, err("BAD_EVENT", "kind must be one of " + [...PAGE_KINDS].join(", ")), undefined, "no-store");
+        if (rateLimited("nyev:" + who, Date.now(), 30) === null) await campaignEvent(db as never, kind, /^0x[0-9a-f]{40}$/.test(a) ? a : null, typeof b.label === "string" ? b.label : "", who);
+        return send(res, 200, { data: { ok: true } }, undefined, "no-store");
+      }
+      if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err("BAD_ADDRESS", "address must be a Base wallet address (0x + 40 hex)"), undefined, "no-store");
+      const wait = rateLimited("ny:" + who, Date.now(), 12);
+      if (wait !== null) { res.setHeader("retry-after", String(wait)); return send(res, 429, err("RATE_LIMITED", "too many tries", `retry after ${wait} s`), undefined, "no-store"); }
+      if (p === "/v1/newyear/start") {
+        const rpcUrl = process.env.CAMPAIGN_RPC_URL ?? "";
+        if (!rpcUrl) return send(res, 503, err("NOT_CONFIGURED", "campaign checks are not switched on"), undefined, "no-store");
+        const out = await newyearPreflight(db as never, rpcAt(rpcUrl), a);
+        if (out.reason !== "closed") await campaignEvent(db as never, out.ok ? "wallet_pass" : "wallet_reject", a, out.ok ? (out.first_timer ? "first_timer" : "holder") : String(out.reason), who);
+        const claim = out.campaign ? campaignLink(out.campaign) : null;
+        return send(res, 200, { data: { ...out, claim_url: claim } as unknown as Json }, undefined, "no-store");
+      }
+      // /v1/newyear/check: keldrin's server runs the real Asset Check, so a stored check cannot be made up by the page
+      const tok = typeof b.token === "string" ? b.token.trim() : "";
+      const ckc = tok ? await toContract(tok) : null;
+      if (!ckc) return send(res, 400, err("UNKNOWN_TOKEN", "pick a tokenized stock from the list"), undefined, "no-store");
+      const out = await assetCheck(db, ckc);
+      if (out.status !== 200) return send(res, out.status, out.body as Json, undefined, "no-store");
+      const body = out.body as { data?: { symbol?: string; status?: string; checks?: { id: string; result: string }[] } };
+      const d = body.data ?? {};
+      const results = (d.checks ?? []).map((k) => `${k.id}:${k.result}`);
+      const recorded = await recordAssetCheck(db as never, a, ckc, String(d.symbol ?? ""), String(d.status ?? ""), d.checks ?? []);
+      if (recorded) await campaignEvent(db as never, "check_run", a, String(d.symbol ?? ""), who);
+      return send(res, 200, { ...withMeta(out.body as Json), newyear: { recorded, card: cardFacts(String(d.status ?? ""), results) } } as Json, undefined, "no-store");
+    }
     if (isStockEvent) {
       const raw = await readBody(req, 1024);
       let b: { kind?: unknown; label?: unknown } = {};
@@ -410,6 +453,60 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       if (!kind) return send(res, 400, err("BAD_EVENT", "kind must be downloaded, share_clicked, page_view or failed"), undefined, "no-store");
       await stockIdEvent(db as never, kind, typeof b.label === "string" ? b.label : null, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, 200, { data: { ok: true } }, undefined, "no-store");
+    }
+    // /newyear's settings: the live window and claim links come from stockid_campaigns, never from the page
+    if (p === "/v1/newyear/config") {
+      const rows = (await db.query<{ code: string; rule_version: string; starts_at: string; ends_at: string; status: string }>(`SELECT code, rule_version, to_char(starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') starts_at,
+          to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') ends_at, status FROM stockid_campaigns WHERE rule_version IN ('checked_new_v1', 'checked_holder_v1') AND status IN ('live', 'ended') ORDER BY starts_at DESC LIMIT 4`).catch(() => ({ rows: [] }))).rows;
+      const now = Date.now();
+      const campaigns = rows.map((r) => ({ for: r.rule_version === "checked_new_v1" ? "first_timers" : "holders", starts_at: r.starts_at, ends_at: r.ends_at, open: r.status === "live" && now >= Date.parse(r.starts_at) && now < Date.parse(r.ends_at), claim_url: campaignLink(r.code) }));
+      return send(res, 200, { data: { open: campaigns.some((c) => c.open), campaigns, partner: "GiftedStock" } as unknown as Json }, undefined, "no-store");
+    }
+    // the 2027 card: the address's latest check stored while the campaign is open (none outside it: 404)
+    const nyc = p.match(/^\/newyear\/card\/(0x[0-9a-fA-F]{40})\.png$/);
+    if (nyc) {
+      const a = nyc[1].toLowerCase();
+      const raw = (await db.query<{ c: Json | string | null }>("SELECT campaign_last_check($1) AS c", [a]).catch(() => ({ rows: [] }))).rows[0]?.c;
+      const chk = (typeof raw === "string" ? JSON.parse(raw) : raw) as { symbol: string; status: string; results: string[] } | null;
+      if (!chk) return send(res, 404, err("NO_CHECK", "no check for this address in an open campaign", "run your first check at usekeldrin.co/newyear"), undefined, "no-store");
+      const sid = await stockId(db, a).catch(() => null);
+      const png = await newyearCardPng((sid?.status === 200 ? (sid.body as { data?: Json }).data ?? {} : {}) as never, chk);
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store", "access-control-allow-origin": "*" });
+      return res.end(png);
+    }
+    // the founder's campaign view: every event, check and claim answer, plus the window comparison; admin key only
+    if (p === "/v1/internal/newyear") {
+      if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
+      const iso = (v: string | null, d: string) => (v && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : d);
+      const win = (await db.query<{ f: string; t: string }>(`SELECT min(starts_at)::text f, max(ends_at)::text t FROM stockid_campaigns WHERE rule_version IN ('checked_new_v1', 'checked_holder_v1')`).catch(() => ({ rows: [] }))).rows[0];
+      const from = iso(url.searchParams.get("from"), win?.f ? new Date(win.f).toISOString() : new Date(Date.now() - 7 * 86_400_000).toISOString());
+      const to = iso(url.searchParams.get("to"), win?.t ? new Date(win.t).toISOString() : new Date().toISOString());
+      const ex = (await db.query<{ x: Json | string }>("SELECT campaign_export($1::timestamptz, $2::timestamptz) AS x", [from, to])).rows[0]?.x;
+      const exp = (typeof ex === "string" ? JSON.parse(ex) : ex) as { events: { kind: string; address: string | null; label: string; visitor: string }[]; checks: { address: string; symbol: string }[]; claims: { wallet: string; result: string; campaign: string; eligible_by: string | null }[] };
+      const ms = Date.parse(to) - Date.parse(from);
+      const before = new Date(Date.parse(from) - Math.min(ms, 3 * 86_400_000)).toISOString();
+      const usage = async (f: string, t: string) => (await db.query<Json>(`SELECT coalesce(sum(requests_external), 0)::int requests_external, coalesce(sum(mcp_tool_calls), 0)::int mcp_tool_calls,
+          coalesce(sum(new_users_approx), 0)::int new_clients_approx, coalesce(sum((new_by_channel->>'mcp')::int), 0)::int new_mcp_clients_approx, count(*)::int days
+          FROM usage_daily WHERE day >= $1::timestamptz::date AND day < $2::timestamptz::date`, [f, t]).catch(() => ({ rows: [null] }))).rows[0];
+      const reports = async (f: string, t: string) => (await db.query<{ n: number }>("SELECT count(*)::int n FROM investigations WHERE created_at >= $1 AND created_at < $2", [f, t]).catch(() => ({ rows: [{ n: null as unknown as number }] }))).rows[0]?.n ?? null;
+      const ev = exp.events, by = (k: string) => ev.filter((e) => e.kind === k);
+      const uniq = (xs: (string | null)[]) => new Set(xs.filter(Boolean)).size;
+      const rejects: Record<string, number> = {};
+      for (const e of by("wallet_reject")) rejects[e.label || "unknown"] = (rejects[e.label || "unknown"] ?? 0) + 1;
+      const tickers: Record<string, number> = {};
+      for (const c of exp.checks) tickers[c.symbol] = (tickers[c.symbol] ?? 0) + 1;
+      const won = exp.claims.filter((c) => c.result === "eligible");
+      const summary = {
+        page_views: by("page_view").length, unique_visitors: uniq(by("page_view").map((e) => e.visitor)),
+        wallets_passed: uniq(by("wallet_pass").map((e) => e.address)), wallets_rejected: uniq(by("wallet_reject").map((e) => e.address)), reject_reasons: rejects,
+        checks_run: exp.checks.length, check_wallets: uniq(exp.checks.map((c) => c.address)), tickers,
+        cards_made: by("card_made").length, share_clicks: by("share_click").length, claim_clicks: by("claim_click").length,
+        boxes_claimed: uniq(won.map((c) => c.wallet)), boxes_first_timers: uniq(won.filter((c) => c.eligible_by === "checked_first_time").map((c) => c.wallet)), boxes_holders: uniq(won.filter((c) => c.eligible_by === "checked_holder").map((c) => c.wallet)),
+        claim_refusals: exp.claims.filter((c) => c.result !== "eligible").length,
+      };
+      const comparison = { window: { from, to, usage: await usage(from, to), investigations_filed: await reports(from, to) }, before: { from: before, to: from, usage: await usage(before, from), investigations_filed: await reports(before, from) }, note: "usage_daily rolls up whole UTC days; the window's last day appears after the nightly roll-up" };
+      if (url.searchParams.get("format") === "export") { res.setHeader("content-disposition", `attachment; filename="newyear-${from.slice(0, 10)}.json"`); return send(res, 200, { data: { summary, comparison, ...exp } as unknown as Json }, undefined, "no-store"); }
+      return send(res, 200, { data: { from, to, summary, comparison } as unknown as Json }, undefined, "no-store");
     }
     if (p === "/v1/stockid/stats") {
       const st = await db.query<{ s: Json | string }>("SELECT stockid_stats() AS s").then((r) => r.rows[0]?.s).catch(() => null);

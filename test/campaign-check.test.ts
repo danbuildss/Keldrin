@@ -356,3 +356,145 @@ test("Christmas banner: the live khot3 campaign links to its GiftedStock page", 
   const { campaignLink } = await import("../src/api/stockid.ts");
   assert.equal(campaignLink("khot3"), "https://www.giftedstock.com/campaign/keldrin/khot3");
 });
+
+// ---- "check in for 2027" (founder approved 2026-12-28): checked_new_v1 / checked_holder_v1 + the /newyear steps ----
+import { newyearPreflight, NO_CHECK_HINT, HOLDER_HINT, NEW_HINT, RULE_CHECKED_NEW, RULE_CHECKED_HOLDER } from "../src/api/campaignCheck.ts";
+import { cardFacts, recordAssetCheck, campaignEvent, newyearCardSvg } from "../src/api/newyear.ts";
+
+/** Two live campaigns around the real clock (the database functions use now()), plus the seeded registry and index. */
+async function seededNy(opts: { open?: boolean } = {}) {
+  const db = await seeded({ status: "ended" });
+  const [s, e] = opts.open === false ? ["now() - interval '3 hours'", "now() - interval '1 hour'"] : ["now() - interval '1 hour'", "now() + interval '1 hour'"];
+  for (const [code, rule] of [["ny27new", RULE_CHECKED_NEW], ["ny27hold", RULE_CHECKED_HOLDER]])
+    await db.query(`INSERT INTO stockid_campaigns (code, provider, partner_slug, title, rule_version, active_block, active_label, min_tx, starts_at, ends_at, status)
+      VALUES ($1, 'giftedstock', 'keldrin', 'check in for 2027', $2, $3, '1 Nov 2026', 10, ${s}, ${e}, 'live')`, [code, rule, CUT.toString()]);
+  return db;
+}
+const NOW = () => new Date();
+const CHECKS = [{ id: "identity", result: "pass" }, { id: "nav_feed", result: "pass" }, { id: "nav_freshness", result: "pass" }, { id: "market_session", result: "review" }, { id: "nav_dex_gap", result: "pass" }];
+const runNy = (db: any, chain: Chain, wallet: string, code: string) => campaignCheck(db, fakeRpc(chain) as never, body(wallet, { campaignId: code }), { now: NOW() });
+
+test("new year: no check → told to run one first (400); after a server-run check, first-timer and holder each pass only their own campaign", async () => {
+  const db = await seededNy();
+  try {
+    let r = await runNy(db, ACTIVE, W(1), "ny27new");
+    assert.equal(r.status, 400); assert.equal(r.body.message, NO_CHECK_HINT);
+    assert.equal(await recordAssetCheck(db as never, W(1), T[1], "NVDAc", "review_required", CHECKS), true);
+    assert.equal(await recordAssetCheck(db as never, W(3), T[1], "NVDAc", "review_required", CHECKS), true);
+    r = await runNy(db, ACTIVE, W(1), "ny27new");
+    assert.equal(r.status, 200, "a checked first-timer enters the first-timers campaign");
+    r = await runNy(db, ACTIVE, W(1), "ny27hold");
+    assert.equal(r.status, 400); assert.equal(r.body.message, NEW_HINT, "…and not the holders one");
+    r = await runNy(db, ACTIVE, W(3), "ny27new");
+    assert.equal(r.status, 400); assert.equal(r.body.message, HOLDER_HINT, "a past holder is pointed to the holders campaign");
+    r = await runNy(db, ACTIVE, W(3), "ny27hold");
+    assert.equal(r.status, 200, "a checked past holder enters the holders campaign");
+    const rows: any[] = (await db.query("SELECT campaign, wallet, result, evidence->>'eligible_by' AS by FROM stockid_campaign_checks ORDER BY id")).rows;
+    assert.deepEqual(rows.map((x) => x.result), ["no_check", "eligible", "never_held", "held_before", "eligible"]);
+    assert.deepEqual(rows.filter((x) => x.result === "eligible").map((x) => x.by), ["checked_first_time", "checked_holder"]);
+  } finally { await db.close(); }
+});
+
+test("new year: anti-bot rules still come first, and unknown never passes", async () => {
+  const db = await seededNy();
+  try {
+    await recordAssetCheck(db as never, W(1), T[1], "NVDAc", "review_required", CHECKS);
+    let r = await runNy(db, { nonceThen: 0n, nonceNow: 40n }, W(1), "ny27new");
+    assert.equal(r.status, 400); assert.match(String(r.body.message), /not active on Base/);
+    r = await runNy(db, { ...ACTIVE, codeNow: "app" }, W(1), "ny27hold");
+    assert.equal(r.status, 400); assert.match(String(r.body.message), /app contract/);
+    r = await runNy(db, { ...ACTIVE, fail: "eth_call" }, W(1), "ny27new");
+    assert.equal(r.status, 503, "a balance that cannot be read is never a yes");
+  } finally { await db.close(); }
+});
+
+test("new year: checks and events are stored only while a checked campaign is open; a check from before it does not count", async () => {
+  const closed = await seededNy({ open: false });
+  try {
+    assert.equal(await recordAssetCheck(closed as never, W(1), T[1], "NVDAc", "review_required", CHECKS), false);
+    assert.equal(await campaignEvent(closed as never, "page_view", null, "", "1.2.3.4"), false);
+    assert.equal((await closed.query("SELECT count(*)::int n FROM campaign_asset_checks")).rows[0].n, 0);
+  } finally { await closed.close(); }
+  const db = await seededNy();
+  try {
+    await db.query("INSERT INTO campaign_asset_checks (at, address, contract, symbol, status) VALUES (now() - interval '2 hours', $1, $2, 'NVDAc', 'review_required')", [W(1), T[1]]);
+    const r = await runNy(db, ACTIVE, W(1), "ny27new");
+    assert.equal(r.status, 400, "a check before the campaign opened does not count");
+    assert.equal(await campaignEvent(db as never, "page_view", null, "", "1.2.3.4"), true);
+    assert.equal(await campaignEvent(db as never, "not_a_kind", null, "", "1.2.3.4"), false);
+    assert.equal(await campaignEvent(db as never, "card_made", "0xnope", "", "1.2.3.4"), false);
+    const ev: any = (await db.query("SELECT kind, address, client_hash FROM campaign_events")).rows[0];
+    assert.equal(ev.address, null); assert.notEqual(ev.client_hash, "1.2.3.4", "no IP address is stored");
+  } finally { await db.close(); }
+});
+
+test("new year: the step-1 preflight says which campaign fits; closed and fresh wallets are refused", async () => {
+  const db = await seededNy();
+  try {
+    let p = await newyearPreflight(db as never, fakeRpc(ACTIVE) as never, W(1));
+    assert.deepEqual([p.ok, p.first_timer, p.campaign], [true, true, "ny27new"]);
+    p = await newyearPreflight(db as never, fakeRpc(ACTIVE) as never, W(3));
+    assert.deepEqual([p.ok, p.first_timer, p.campaign], [true, false, "ny27hold"]);
+    p = await newyearPreflight(db as never, fakeRpc({ nonceThen: 0n, nonceNow: 40n }) as never, W(1));
+    assert.deepEqual([p.ok, p.reason], [false, "not_active_before"]);
+    p = await newyearPreflight(db as never, fakeRpc({ ...ACTIVE, fail: "eth_blockNumber" }) as never, W(1));
+    assert.deepEqual([p.ok, p.reason], [false, "unknown"]);
+  } finally { await db.close(); }
+  const closed = await seededNy({ open: false });
+  try {
+    const p = await newyearPreflight(closed as never, fakeRpc(ACTIVE) as never, W(1));
+    assert.deepEqual([p.ok, p.reason], [false, "closed"]);
+  } finally { await closed.close(); }
+});
+
+test("new year card: names only what passed, says market closed as a fact, flags failures, never says verified or free", () => {
+  const ok = cardFacts("review_required", CHECKS.map((c) => `${c.id}:${c.result}`));
+  assert.deepEqual(ok.lines, ["real token ✓", "NAV fresh ✓", "DEX near NAV ✓", "market closed"]);
+  const bad = cardFacts("verification_failed", ["identity:fail", "nav_feed:pass"]);
+  assert.equal(bad.flagged, true); assert.deepEqual(bad.lines, ["keldrin flagged something on this token"]);
+  assert.deepEqual(cardFacts("insufficient_information", ["identity:unknown"]).lines, ["checked with keldrin"]);
+  const svg = newyearCardSvg({ title: "Specialist", address_short: "0x12…34" }, { symbol: "NVDAc", status: "review_required", results: CHECKS.map((c) => `${c.id}:${c.result}`) });
+  assert.match(svg, /FIRST CHECK OF 2027/); assert.match(svg, /NVDAc/);
+  for (const bannedWord of [/\bverified\b/i, /\bfree\b/i, /\bsafe\b/i, /partner/i]) assert.doesNotMatch(svg, bannedWord);
+});
+
+test("new year routes: config from the campaigns table, page events, card only after a check, admin view behind the key, none in the usage log", async () => {
+  const db = await seededNy();
+  const handler = createHandler(db);
+  const srv = createServer((req, res) => void handler(req, res));
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+  const post = (p: string, b: unknown) => fetch(base + p, { method: "POST", body: JSON.stringify(b), headers: { "content-type": "application/json" } });
+  const prevRpc = process.env.CAMPAIGN_RPC_URL, prevAdmin = process.env.KELDRIN_ADMIN_TOKEN;
+  try {
+    const cfg: any = await (await fetch(base + "/v1/newyear/config")).json();
+    assert.equal(cfg.data.open, true);
+    assert.deepEqual(cfg.data.campaigns.map((c: any) => c.for).sort(), ["first_timers", "holders"]);
+    assert.equal((await post("/v1/newyear/event", { kind: "page_view" })).status, 200);
+    assert.equal((await post("/v1/newyear/event", { kind: "wallet_pass", address: W(1) })).status, 400, "the page cannot report a wallet pass itself");
+    assert.equal((await post("/v1/newyear/event", { kind: "check_run", address: W(1) })).status, 400, "…or a check");
+    assert.equal((await fetch(base + "/v1/newyear/event")).status, 405);
+    delete process.env.CAMPAIGN_RPC_URL;
+    assert.equal((await post("/v1/newyear/start", { address: W(1) })).status, 503, "no campaign RPC: not switched on");
+    assert.equal((await post("/v1/newyear/start", { address: "0x12" })).status, 400);
+    assert.equal((await post("/v1/newyear/check", { address: W(1), token: "NOPEc" })).status, 400);
+    assert.equal((await fetch(`${base}/newyear/card/${W(1)}.png`)).status, 404, "no card without a check");
+    await recordAssetCheck(db as never, W(1), T[1], "NVDAc", "review_required", CHECKS);
+    const card = await fetch(`${base}/newyear/card/${W(1)}.png`);
+    assert.equal(card.status, 200); assert.equal(card.headers.get("content-type"), "image/png");
+    process.env.KELDRIN_ADMIN_TOKEN = "a".repeat(32);
+    assert.equal((await fetch(base + "/v1/internal/newyear")).status, 401);
+    const adm: any = await (await fetch(base + "/v1/internal/newyear?format=export", { headers: { authorization: "Bearer " + "a".repeat(32) } })).json();
+    assert.equal(adm.data.summary.page_views, 1);
+    assert.equal(adm.data.summary.checks_run, 1);
+    assert.equal(adm.data.checks[0].symbol, "NVDAc");
+    assert.ok("before" in adm.data.comparison && "window" in adm.data.comparison);
+    await new Promise((r) => setTimeout(r, 300));
+    const logged = (await db.query<{ n: number }>("SELECT count(*)::int n FROM api_requests WHERE route LIKE '%/v1/newyear/%' AND route <> '/v1/newyear/config'")).rows[0].n;
+    assert.equal(logged, 0, "campaign steps are kept out of the public usage log");
+  } finally {
+    if (prevRpc === undefined) delete process.env.CAMPAIGN_RPC_URL; else process.env.CAMPAIGN_RPC_URL = prevRpc;
+    if (prevAdmin === undefined) delete process.env.KELDRIN_ADMIN_TOKEN; else process.env.KELDRIN_ADMIN_TOKEN = prevAdmin;
+    srv.close(); await db.close();
+  }
+});
