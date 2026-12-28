@@ -106,9 +106,12 @@ test("payment window: skill.md and the status check accept the same maximum, and
   const m = read("scripts/status-check.mjs").match(/const MAX_PAYMENT_WINDOW_S = (\d+);/);
   assert.ok(m, "status-check.mjs must define MAX_PAYMENT_WINDOW_S");
   const max = Number(m[1]);
-  assert.ok(max >= 120 && max <= 300, `window ${max} must cover Bankr's 120 s and stay short (<= 300 s)`);
+  assert.equal(max, 120, "payment window is pinned to Bankr's current 120 s (founder decision, 28 Dec 2026)");
   const row = skill.match(/\| `maxTimeoutSeconds` \| `(\d+)` or less/);
   assert.ok(row, "skill.md must state the maxTimeoutSeconds bound");
   assert.equal(Number(row[1]), max, "skill.md and the status check must agree on the payment window");
   assert.ok(!/`maxTimeoutSeconds` \| `60` or less/.test(skill), "the old 60 s rule would make agents refuse Bankr's 120 s terms");
+  const bankrCopy = read("integrations/bankr/skill/keldrin/SKILL.md").match(/\| `maxTimeoutSeconds` \| `(\d+)` or less/);
+  assert.ok(bankrCopy && Number(bankrCopy[1]) === max, "the Bankr skill copy must state the same payment window");
+  assert.match(read("integrations/bankr/skill/keldrin/catalog.json"), new RegExp(`maxTimeoutSeconds <= ${max}\\b`), "the Bankr catalog must state the same payment window");
 });
