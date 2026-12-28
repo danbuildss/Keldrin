@@ -9,7 +9,7 @@
   "functions": {
     "api/index.mjs": {
       "maxDuration": 15,
-      "includeFiles": "assets/stockid/**"
+      "includeFiles": "assets/**"
     }
   },
   "headers": [
