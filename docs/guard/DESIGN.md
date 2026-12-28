@@ -121,3 +121,36 @@ services without approval.
 
 Personal wallet monitoring, P&L, email/Telegram delivery (only if pilots ask), card payments, any token logic,
 real-time streaming.
+
+## 9. Market-hours dry run (Mon 28 Dec 2026, founder-approved)
+`scripts/guard-dryrun.ts`, 22 popular stocks, a pass every 5 min from 14:20 to 16:16 UTC (the NYSE open is 14:30).
+It completed 23 of 24 passes; the job hit its 2-hour limit before the last pass. Read-only and public API only; nothing
+was stored. Every event was hand-checked.
+
+**Results**
+- 22 events, all `liquidity.changed`. The baseline pass had 0, as required.
+- No `nav.*`, `price.gap_*`, `corporate_action.*`, `issuance.changed` or `source.*` events.
+
+**Open dip: 18 events in passes 3 and 4**
+- At 14:31, nine main pools lost about 90% of their ±2% depth, and all nine were back by 14:36:
+  TSLAc, AMDc, HOODc, NFLXc, AVGOc, LLYc, ORCLc, and INTCc and KOc (both flagged thin).
+- Onchain check: `liquidity()` and `slot0` read at the block 1,500 before, the event block and the recovery block.
+  - 7 of 9 pools: active liquidity really fell at the event block (NFLXc and INTCc to about 5%, KOc to 2%, AVGOc to 11%, HOODc to 18%, ORCLc to 29%, TSLAc to 39%) and was back for 5 of them.
+  - AMDc and LLYc: active-tick liquidity alone doesn't settle the case either way, because depth is a tick walk over ±2%.
+- Conclusion: these are true events (liquidity was pulled and replaced around the open), not detector errors. But a dip and recovery inside 5 minutes is noise for most customers.
+
+**Slower increases: 4 events**
+- AAPLc twice (from $31.7k to $41.5k to $54.1k), MSFTc ($13.0k to $17.9k) and METAc ($114k to $153k).
+- Re-read live at 16:20 and still there: AAPLc $53.5k, MSFTc $18.3k, METAc $172k. True and persistent.
+
+**False alarms**
+- None found: no event contradicted its source.
+
+**Held inputs (fail-closed, correct): 25 per pass**
+- `nav` and `gap` for 12 stocks with no NAV feed (`no_nav_feed`, for example AMDc, PLTRc, NFLXc, JPMc).
+- 1 unresolved ticker: QQQc returns 400 from market-context and is held, not guessed.
+
+**Proposed for G1 (needs founder approval before build)**
+1. `liquidity.changed` must persist for 2 consecutive passes (about 10 min) before it fires. In this run that removes the 18 open-dip events and keeps the 4 real increases.
+2. Alternatively, offer a customer setting `liquidity_min_persist_minutes` (default 10), so a customer who wants the raw dip can still get it.
+3. Remove QQQc from the default watchlist (it doesn't resolve).
