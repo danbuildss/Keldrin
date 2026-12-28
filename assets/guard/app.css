@@ -61,7 +61,7 @@ body{overflow-x:hidden}
 .mine .pin{color:var(--blue);margin-left:auto;font-size:12px}
 .mine .more{color:var(--blue);font-family:var(--sans);font-size:12px}
 .sdot{width:8px;height:8px;flex:none;background:var(--line-2)}
-.sdot.ok{background:var(--ok)}.sdot.review{background:var(--review)}.sdot.mute{background:var(--mute)}.sdot.none{background:#fff;border:1px solid var(--line-2)}
+.sdot.fail{background:#fff;border:1px dashed var(--bad)}.sdot.ok{background:var(--ok)}.sdot.review{background:var(--review)}.sdot.mute{background:var(--mute)}.sdot.none{background:#fff;border:1px solid var(--line-2)}
 .profile{position:relative;border-top:1px solid var(--line);padding-top:var(--s2);margin-top:auto}
 .pbtn{display:flex;align-items:center;gap:var(--s3);width:100%;border:1px solid transparent;background:none;padding:var(--s2);cursor:pointer;text-align:left;min-height:48px}
 .pbtn:hover{background:var(--soft);border-color:var(--line)}

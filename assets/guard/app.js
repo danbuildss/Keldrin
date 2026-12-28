@@ -102,7 +102,8 @@ function stockState(r) {
   ];
   return { hasNav, hasPool, review, cov };
 }
-const dotClass = (r) => (S.muted[r.sym] > new Date().toISOString() ? "mute" : stockState(r).review ? "review" : r.mc.nav || stockState(r).hasPool ? "ok" : "none");
+const failedRows = () => D.rows.filter((r) => r.failed);
+const dotClass = (r) => (r.failed ? "fail" : S.muted[r.sym] > new Date().toISOString() ? "mute" : stockState(r).review ? "review" : r.mc.nav || stockState(r).hasPool ? "ok" : "none");
 function buildEvents() {
   const now = new Date().toISOString();
   const watched = new Map(D.rows.map((r) => [r.mc.token.toLowerCase(), r]));
@@ -233,7 +234,7 @@ function renderInbox(main) {
   <div class="chips" aria-label="My stocks">${D.rows.map((r) => `<a class="schip" href="#/stock/${esc(r.sym)}"><span class="sdot ${dotClass(r)}" aria-hidden="true"></span>${esc(r.sym)}</a>`).join("")}<button class="schip add" data-add aria-label="Add stocks">+</button></div>
   <div class="tiles">
     <div class="tile"><div class="k">Unread alerts</div><div class="v blue">${counts.unread}</div><div class="n">${counts.acknowledged} acknowledged · ${counts.resolved} resolved</div></div>
-    <div class="tile"><div class="k">Stocks needing a look <span class="tag live">LIVE</span></div><div class="v ${needs.length ? "review" : ""}">${needs.length}</div><div class="n">${needs.length ? esc(needs.map((r) => r.sym).join(", ")) : "none right now"}</div></div>
+    <div class="tile"><div class="k">Stocks needing a look <span class="tag live">LIVE</span></div><div class="v ${needs.length ? "review" : ""}">${needs.length || !failedRows().length ? needs.length : "—"}</div><div class="n">${needs.length ? esc(needs.map((r) => r.sym).join(", ")) + (failedRows().length ? ` · ${failedRows().length} could not load` : "") : failedRows().length ? `could not load ${failedRows().length} stock${failedRows().length > 1 ? "s" : ""}` : "none right now"}</div></div>
     <a class="tile link" href="#/calendar"><div class="k">Corporate actions · 30 days <span class="tag live">LIVE</span></div><div class="v">${D.eventsFailed ? "—" : mine.length}</div><div class="n">${D.eventsFailed ? "could not load right now" : `on your stocks · ${all30} across all covered`}</div></a>
     <div class="tile"><div class="k">Alert delivery · 24h <span class="tag ex">SAMPLE</span></div><div class="v">99.6%</div><div class="n">webhook + Telegram · 0 failing</div></div>
   </div>
@@ -483,7 +484,7 @@ function digestText() {
   const failedN = D.rows.filter((r) => r.failed).length;
   const liveUnread = D.events.filter((e) => !e.example && stateOf(e) === "unread").length;
   return [`keldrin Guard · ${S.digest} digest · ${new Date().toISOString().slice(0, 10)}`, "",
-    `Watching ${D.rows.length} stocks. ${needs.length ? "Needs a look: " + needs.map((r) => `${r.sym} (${stockState(r).review})`).join(", ") + "." : "Nothing needs a look right now."}`,
+    `Watching ${D.rows.length} stocks. ${needs.length ? "Needs a look: " + needs.map((r) => `${r.sym} (${stockState(r).review})`).join(", ") + "." : D.rows.some((r) => r.failed) ? "Could not check every stock right now." : "Nothing needs a look right now."}`,
     D.eventsFailed ? "Corporate actions could not be loaded right now." : soon.length ? `Coming up (${S.digest === "weekly" ? "30" : "7"} days): ` + soon.map((e) => `${e.ticker} ${e.event_type} ${usd(e.per_share)} on ${e.expected_adjustment_date} (${words(e.status)})`).join("; ") + "." : `No corporate actions on your stocks in the next ${S.digest === "weekly" ? "30" : "7"} days.`,
     `Unread live alerts: ${liveUnread}.${failedN ? ` Market data for ${failedN} stock${failedN > 1 ? "s" : ""} could not be loaded.` : ""}${noNav ? ` ${noNav} of your stocks have no NAV feed, so NAV and gap alerts are off for them.` : ""}`, "", NOTE].join("\n");
 }
@@ -613,7 +614,7 @@ let palItems = [], palCur = 0;
 function openPalette() { const d = $("#pal"); $("#palq").value = ""; palCur = 0; drawPal(); d.showModal(); $("#palq").focus(); }
 function drawPal() {
   const q = $("#palq").value.trim().toLowerCase();
-  palItems = D.rows.filter((r) => r.sym.toLowerCase().includes(q)).map((r) => ({ sym: r.sym, note: stockState(r).review || (r.mc.nav ? "watching" : "no NAV feed") }));
+  palItems = D.rows.filter((r) => r.sym.toLowerCase().includes(q)).map((r) => ({ sym: r.sym, note: r.failed ? "could not load" : stockState(r).review || (r.mc.nav ? "watching" : "no NAV feed") }));
   palCur = Math.min(palCur, Math.max(0, palItems.length - 1));
   $("#pall").innerHTML = palItems.length ? palItems.map((p, i) => `<li><button role="option" aria-selected="${i === palCur}" data-sym="${esc(p.sym)}"><b>${esc(p.sym)}</b><span class="muted">${esc(p.note)}</span></button></li>`).join("") : `<li class="empty">Not on your watchlist. <button class="btn quiet" id="palAdd">Add a stock</button></li>`;
   $$("#pall button[data-sym]").forEach((b) => b.addEventListener("click", () => goStock(b.dataset.sym)));
