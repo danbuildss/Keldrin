@@ -15,6 +15,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const usd = (n, d = 2) => (n == null || n === "" ? "—" : "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const age = (s) => (s == null ? "—" : s < 3600 ? Math.max(1, Math.round(s / 60)) + " min" : s < 172800 ? Math.round(s / 3600) + " h" : Math.round(s / 86400) + " days");
+const safeUrl = (u) => (/^https:\/\//i.test(String(u || "")) ? String(u) : null);
 const words = (s) => String(s ?? "").replace(/_/g, " ");
 const group = (type) => type.split(".")[0];
 const cache = new Map();
@@ -69,7 +70,8 @@ async function loadRows(symbols) {
     const a = D.bySym.get(sym.toLowerCase());
     if (!a) return null;
     const mc = a.capabilities?.market_context ? await get(`/v1/assets/${a.contract_address}/market-context`) : null;
-    return { sym: a.symbol, asset: a, mc: mc && mc.token ? mc : { token: a.contract_address, symbol: a.symbol, feed: null, nav: null, staleness: { state: "unknown" }, dex: { unavailable_reason: a.missing?.dex_price || "no_verified_pools" } } };
+    const failed = !!a.capabilities?.market_context && !(mc && mc.token);
+    return { sym: a.symbol, asset: a, failed, mc: mc && mc.token ? mc : { token: a.contract_address, symbol: a.symbol, feed: null, nav: null, staleness: { state: "unknown" }, dex: { unavailable_reason: a.missing?.dex_price || "no_verified_pools" } } };
   }));
   return out.filter(Boolean);
 }
@@ -79,6 +81,7 @@ async function load() {
   D.bySym = new Map(D.assets.map((a) => [String(a.symbol).toLowerCase(), a]));
   D.rows = await loadRows(S.watch);
   D.failed = D.assets.length === 0;
+  D.eventsFailed = !Array.isArray(upcoming);
   D.upcoming = (Array.isArray(upcoming) ? upcoming : []).sort((a, b) => (a.expected_adjustment_date || "").localeCompare(b.expected_adjustment_date || ""));
   D.events = buildEvents();
   D.loaded = true;
@@ -92,9 +95,9 @@ function stockState(r) {
   const review = stale ? "NAV not updating" : gapOver ? "gap above 2%" : d.thin_market === true ? "thin market" : null;
   const cov = [
     { k: "CA", name: "Corporate actions", on: cap.corporate_actions !== false, why: "not covered yet" },
-    { k: "NAV", name: "NAV freshness", on: hasNav, why: words(miss.market_context || "no Chainlink NAV feed in keldrin") },
-    { k: "GAP", name: "NAV vs DEX gap", on: hasNav && hasPool, why: !hasNav ? "needs a NAV feed" : "needs a verified pool" },
-    { k: "LIQ", name: "Liquidity", on: hasPool || cap.dex_pools_verified === true, why: words(miss.dex_pools_verified || "no verified pool yet") },
+    { k: "NAV", name: "NAV freshness", on: hasNav, why: r.failed ? "could not load right now" : words(miss.market_context || "no Chainlink NAV feed in keldrin") },
+    { k: "GAP", name: "NAV vs DEX gap", on: hasNav && hasPool, why: r.failed ? "could not load right now" : !hasNav ? "needs a NAV feed" : "needs a verified pool" },
+    { k: "LIQ", name: "Liquidity", on: hasPool || cap.dex_pools_verified === true, why: r.failed ? "could not load right now" : words(miss.dex_pools_verified || "no verified pool yet") },
     { k: "ISS", name: "Issuance", on: true },
   ];
   return { hasNav, hasPool, review, cov };
@@ -151,12 +154,12 @@ function renderSide() {
         ${mine.length > 12 ? `<a class="more" href="#/stocks">All ${mine.length} stocks</a>` : ""}
       </div>
       <div class="profile">
-        <button class="pbtn" id="pbtn" aria-haspopup="menu" aria-expanded="false" title="${esc(S.profile.name)}"><span class="avatar" aria-hidden="true">${esc(initials(S.profile.name))}</span><span class="lbl"><b>${esc(S.profile.name)}</b><span>${esc(S.profile.workspace)}</span></span></button>
-        <div class="pmenu" id="pmenu" role="menu" hidden>
-          <a role="menuitem" href="#/profile">${I("user")} Edit profile</a>
-          <a role="menuitem" href="#/accounts">${I("delivery")} Connected accounts</a>
-          <a role="menuitem" href="#/signin">${I("keys")} Sign-in screen (preview)</a>
-          <form method="post" action="/guard/logout"><button role="menuitem" type="submit">${I("close")} Sign out</button></form>
+        <button class="pbtn" id="pbtn" aria-controls="pmenu" aria-expanded="false" title="${esc(S.profile.name)}"><span class="avatar" aria-hidden="true">${esc(initials(S.profile.name))}</span><span class="lbl"><b>${esc(S.profile.name)}</b><span>${esc(S.profile.workspace)}</span></span></button>
+        <div class="pmenu" id="pmenu" hidden>
+          <a href="#/profile">${I("user")} Edit profile</a>
+          <a href="#/accounts">${I("delivery")} Connected accounts</a>
+          <a href="#/signin">${I("keys")} Sign-in screen (preview)</a>
+          <form method="post" action="/guard/logout"><button type="submit">${I("close")} Sign out</button></form>
         </div>
       </div>
     </div>`;
@@ -168,7 +171,19 @@ function renderSide() {
   markNav();
 }
 function toggleSide() { S.side = S.side === "closed" ? "open" : "closed"; save(); renderSide(); $("#collapse").focus(); }
-function setDrawer(open) { const s = $("#side"); s.classList.toggle("open", open); $("#menu")?.setAttribute("aria-expanded", String(open)); $("#scrim").hidden = !open; }
+function setDrawer(open) {
+  const s = $("#side"); const was = s.classList.contains("open");
+  s.classList.toggle("open", open); $("#menu")?.setAttribute("aria-expanded", String(open)); $("#scrim").hidden = !open;
+  if (open && !was) setTimeout(() => $("#drawer a, #drawer button")?.focus(), 50);
+}
+// keep Tab inside the phone drawer while it is open
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab" || !$("#side").classList.contains("open")) return;
+  const f = $$("#drawer a, #drawer button").filter((x) => x.offsetParent !== null);
+  if (!f.length) return;
+  if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+  else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+});
 document.addEventListener("click", (e) => { const m = $("#pmenu"); if (m && !m.hidden && !e.target.closest(".profile")) { m.hidden = true; $("#pbtn")?.setAttribute("aria-expanded", "false"); } });
 $("#scrim").addEventListener("click", () => setDrawer(false));
 function markNav() {
@@ -219,7 +234,7 @@ function renderInbox(main) {
   <div class="tiles">
     <div class="tile"><div class="k">Unread alerts</div><div class="v blue">${counts.unread}</div><div class="n">${counts.acknowledged} acknowledged · ${counts.resolved} resolved</div></div>
     <div class="tile"><div class="k">Stocks needing a look <span class="tag live">LIVE</span></div><div class="v ${needs.length ? "review" : ""}">${needs.length}</div><div class="n">${needs.length ? esc(needs.map((r) => r.sym).join(", ")) : "none right now"}</div></div>
-    <a class="tile link" href="#/calendar"><div class="k">Corporate actions · 30 days <span class="tag live">LIVE</span></div><div class="v">${mine.length}</div><div class="n">on your stocks · ${all30} across all covered</div></a>
+    <a class="tile link" href="#/calendar"><div class="k">Corporate actions · 30 days <span class="tag live">LIVE</span></div><div class="v">${D.eventsFailed ? "—" : mine.length}</div><div class="n">${D.eventsFailed ? "could not load right now" : `on your stocks · ${all30} across all covered`}</div></a>
     <div class="tile"><div class="k">Alert delivery · 24h <span class="tag ex">SAMPLE</span></div><div class="v">99.6%</div><div class="n">webhook + Telegram · 0 failing</div></div>
   </div>
   <div class="inbox">
@@ -234,7 +249,7 @@ function renderInbox(main) {
         <label class="search"><span class="sr">Search alerts</span><input id="q" type="search" value="${esc(UI.q)}" placeholder="Search, or type:nav stock:TSLAc" autocomplete="off"></label>
         <button class="btn" id="ackSel" disabled>Acknowledge</button>
         <button class="btn quiet" id="resSel" disabled>Resolve</button>
-        <button class="btn quiet" id="export" aria-haspopup="menu">${I("download")} Export</button>
+        <button class="btn quiet" id="export" title="Download the alerts in this view as JSON and CSV">${I("download")} Export</button>
       </div>
       <div class="views" role="group" aria-label="Saved views"><span class="lbl">Views</span>
         <button class="chip" data-view="review" aria-pressed="${UI.view === "review"}">Needs review</button>
@@ -289,7 +304,7 @@ function exportAlerts() {
   const items = filtered();
   const rows = items.map((e) => ({ event_id: e.id, example: !!e.example, type: e.type, severity: e.severity, state: stateOf(e), symbol: e.sym, contract: e.contract, detected: e.when, title: e.title, reason: e.reason, before: e.before, after: e.after, evidence: e.evidence }));
   const json = JSON.stringify({ exported_at: new Date().toISOString(), note: NOTE + " Rows with example=true were not produced by Guard.", alerts: rows }, null, 2);
-  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const cell = (v) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   const csv = ["event_id,example,type,severity,state,symbol,contract,title,reason,evidence", ...rows.map((r) => [r.event_id, r.example, r.type, r.severity, r.state, r.symbol, r.contract, r.title, r.reason, r.evidence.map((v) => v.url || v.ref).join(" | ")].map(cell).join(","))].join("\n");
   const dl = (name, text, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   const day = new Date().toISOString().slice(0, 10);
@@ -319,7 +334,7 @@ function renderAlert(main, id) {
       <button class="btn ${st === "resolved" ? "quiet" : "primary"}" id="resolve">${st === "resolved" ? "Reopen" : "Resolve"}</button>
     </div></div>
   <div class="tiles">
-    <div class="tile"><div class="k">Detected</div><div class="v sm">${esc(e.when)}</div><div class="n">by guard-tick, every 5 min</div></div>
+    <div class="tile"><div class="k">Detected</div><div class="v sm">${esc(e.when)}</div><div class="n">${e.example ? "example" : "from keldrin's live calendar"}</div></div>
     <div class="tile"><div class="k">Stock</div><div class="v sm">${esc(e.sym)}</div><div class="n mono wrap">${esc(e.contract || "all watched stocks")}</div></div>
     <div class="tile"><div class="k">State</div><div class="v sm">${st}</div><div class="n">${st === "resolved" ? "closed by you" : "open"}</div></div>
     <div class="tile"><div class="k">Delivery</div><div class="v sm">${e.example ? "Delivered" : "Not sent"}</div><div class="n">${e.example ? "webhook + Telegram" : "Guard is not live yet"}</div></div>
@@ -331,7 +346,7 @@ function renderAlert(main, id) {
       <section class="card"><header><h2>Delivery attempts</h2></header>${attempts}</section>
       <section class="card"><header><h2>Payload</h2><button class="btn quiet" id="copy">Copy JSON</button></header><pre id="json">${esc(JSON.stringify({ event_id: e.id, type: e.type, severity: e.severity, asset: e.contract ? { chain_id: 8453, contract: e.contract, symbol: e.sym } : null, detected_at: e.iso, before: e.before, after: e.after, reason: e.reason, evidence: e.evidence, note: NOTE }, null, 2))}</pre></section>
     </div>
-    <section class="card start"><header><h2>Evidence</h2></header><div class="body">${e.evidence.length ? e.evidence.map((v) => `<div class="evid"><b>${esc(v.source)}</b> ${v.verification ? `<span class="tag live">${esc(v.verification)}</span>` : ""}<div class="mono">${v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.url)}</a>` : esc(v.ref || "")}</div></div>`).join("") : '<p class="muted">No evidence link for this alert.</p>'}
+    <section class="card start"><header><h2>Evidence</h2></header><div class="body">${e.evidence.length ? e.evidence.map((v) => `<div class="evid"><b>${esc(v.source)}</b> ${v.verification ? `<span class="tag ${e.example ? "ex" : "live"}">${esc(v.verification)}${e.example ? " · example" : ""}</span>` : ""}<div class="mono">${safeUrl(v.url) ? `<a href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener">${esc(v.url)}</a>` : esc(v.url || v.ref || "")}</div></div>`).join("") : '<p class="muted">No evidence link for this alert.</p>'}
       <p class="help">Every alert carries its sources. keldrin never sends an alert from unverified data.</p></div></section>
   </div>`;
   $("#resolve").addEventListener("click", () => { if (S.resolved[e.id]) delete S.resolved[e.id]; else S.resolved[e.id] = true; save(); toast(S.resolved[e.id] ? "Alert resolved" : "Alert reopened"); route(); });
@@ -345,13 +360,13 @@ function renderStocks(main) {
   main.innerHTML = `<div class="head"><div><h1>Stocks</h1><p class="sub">Your watchlist. “Alerts available” shows what Guard can watch for each stock, and why when it cannot.</p></div><div class="actions"><button class="btn primary" data-add>${I("plus")} Add stocks</button></div></div>
   <section class="card mt16">${D.rows.length ? `<table class="cards"><thead><tr><th>Stock</th><th class="num">NAV</th><th class="num">NAV age</th><th class="num">DEX price</th><th class="num">Gap</th><th class="num">2% depth</th><th>Alerts available</th><th>State</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
   ${D.rows.map((r) => { const s = stockState(r), mc = r.mc, d = mc.dex || {}; const muted = S.muted[r.sym] > new Date().toISOString(); const pinned = S.pins.includes(r.sym);
-    return `<tr><td data-label="Stock"><a href="#/stock/${esc(r.sym)}">${esc(r.sym)}</a></td><td data-label="NAV" class="num">${s.hasNav ? usd(mc.nav.nav) : "—"}</td><td data-label="NAV age" class="num">${s.hasNav ? age(mc.nav.age_s) : "—"}</td><td data-label="DEX price" class="num">${d.price_usd ? usd(d.price_usd) : "—"}</td><td data-label="Gap" class="num">${d.nav_premium_pct == null ? "—" : (d.nav_premium_pct > 0 ? "+" : "") + Number(d.nav_premium_pct).toFixed(2) + "%" + (d.gap_reflects_market_closure ? " (closed)" : "")}</td><td data-label="2% depth" class="num">${s.hasPool ? usd(d.depth_2pct_usd, 0) : esc(words(d.unavailable_reason || "—"))}</td><td data-label="Alerts"><div class="cov">${s.cov.map((c) => `<span class="${c.on ? "y" : "n"}" title="${esc(c.name)}: ${c.on ? "available" : esc(c.why)}">${c.k}<span class="sr">${c.on ? " available" : " unavailable: " + esc(c.why)}</span></span>`).join("")}</div></td><td data-label="State">${muted ? '<span class="state">muted</span>' : s.review ? sev("review") : !s.hasNav ? '<span class="state">no NAV feed</span>' : '<span class="sev resolved">OK</span>'}</td>
+    return `<tr><td data-label="Stock"><a href="#/stock/${esc(r.sym)}">${esc(r.sym)}</a></td><td data-label="NAV" class="num">${s.hasNav ? usd(mc.nav.nav) : "—"}</td><td data-label="NAV age" class="num">${s.hasNav ? age(mc.nav.age_s) : "—"}</td><td data-label="DEX price" class="num">${d.price_usd ? usd(d.price_usd) : "—"}</td><td data-label="Gap" class="num">${d.nav_premium_pct == null ? "—" : (d.nav_premium_pct > 0 ? "+" : "") + Number(d.nav_premium_pct).toFixed(2) + "%" + (d.gap_reflects_market_closure ? " (closed)" : "")}</td><td data-label="2% depth" class="num">${s.hasPool ? usd(d.depth_2pct_usd, 0) : r.failed ? "could not load" : esc(words(d.unavailable_reason || "—"))}</td><td data-label="Alerts"><div class="cov">${s.cov.map((c) => `<span class="${c.on ? "y" : "n"}" title="${esc(c.name)}: ${c.on ? "available" : esc(c.why)}">${c.k}<span class="sr">${c.on ? " available" : " unavailable: " + esc(c.why)}</span></span>`).join("")}</div></td><td data-label="State">${r.failed ? '<span class="state bad">could not load</span>' : muted ? '<span class="state">muted</span>' : s.review ? sev("review") : !s.hasNav ? '<span class="state">no NAV feed</span>' : '<span class="sev resolved">OK</span>'}</td>
     <td class="acts"><button class="iconbtn" data-pin="${esc(r.sym)}" aria-pressed="${pinned}" aria-label="${pinned ? "Unpin" : "Pin"} ${esc(r.sym)}" title="${pinned ? "Unpin" : "Pin to top"}">${I("star")}</button><button class="iconbtn" data-remove="${esc(r.sym)}" aria-label="Remove ${esc(r.sym)} from watchlist" title="Remove">${I("close")}</button></td></tr>`; }).join("")}
   </tbody></table>` : `<div class="empty"><b>No stocks yet</b>Add the stocks you want Guard to watch. <button class="btn primary" data-add>${I("plus")} Add stocks</button></div>`}</section>
   <p class="foot"><span class="tag live">LIVE</span> values from keldrin now. CA corporate actions · NAV freshness · GAP NAV vs DEX · LIQ liquidity · ISS issuance. Struck through = not available for that stock.</p>`;
   $$("[data-add]", main).forEach((b) => b.addEventListener("click", openAdd));
-  $$("[data-pin]", main).forEach((b) => b.addEventListener("click", () => { const s = b.dataset.pin; S.pins = S.pins.includes(s) ? S.pins.filter((x) => x !== s) : [...S.pins, s]; save(); renderSide(); route(); }));
-  $$("[data-remove]", main).forEach((b) => b.addEventListener("click", async () => { const s = b.dataset.remove; S.watch = S.watch.filter((x) => x.toLowerCase() !== s.toLowerCase()); S.pins = S.pins.filter((x) => x !== s); save(); D.rows = D.rows.filter((r) => r.sym !== s); D.events = buildEvents(); renderSide(); route(); toast(`${s} removed from your watchlist`); }));
+  $$("[data-pin]", main).forEach((b) => b.addEventListener("click", () => { const s = b.dataset.pin; S.pins = S.pins.includes(s) ? S.pins.filter((x) => x !== s) : [...S.pins, s]; save(); renderSide(); route(); $(`#main [data-pin="${CSS.escape(s)}"]`)?.focus(); }));
+  $$("[data-remove]", main).forEach((b) => b.addEventListener("click", async () => { const s = b.dataset.remove; S.watch = S.watch.filter((x) => x.toLowerCase() !== s.toLowerCase()); S.pins = S.pins.filter((x) => x !== s); save(); D.rows = D.rows.filter((r) => r.sym !== s); D.events = buildEvents(); renderSide(); route(); toast(`${s} removed from your watchlist`); $("#main [data-add]")?.focus(); }));
 }
 async function renderStock(main, sym) {
   const r = D.rows.find((x) => x.sym.toLowerCase() === sym.toLowerCase());
@@ -367,17 +382,17 @@ async function renderStock(main, sym) {
   const dc = dotClass(r);
   main.innerHTML = `<div class="crumbs"><a href="#/stocks">Stocks</a> / ${esc(r.sym)}</div>
   <div class="head"><div><h1>${esc(r.sym)} <span class="h1sub">${esc(r.asset?.name || "")}</span></h1>
-    <p class="sub"><span class="pill ${dc}"><span class="sdot ${dc}" aria-hidden="true"></span>${muted ? "Muted until " + esc(S.muted[r.sym].slice(0, 16).replace("T", " ")) + " UTC" : s.review ? "Needs a look: " + esc(s.review) : "Watching"}</span> checked by keldrin just now · every 5 minutes <span class="tag live">LIVE</span></p></div>
+    <p class="sub"><span class="pill ${dc}"><span class="sdot ${dc}" aria-hidden="true"></span>${muted ? "Muted until " + esc(S.muted[r.sym].slice(0, 16).replace("T", " ")) + " UTC" : s.review ? "Needs a look: " + esc(s.review) : "Watching"}</span> keldrin data loaded ${new Date().toISOString().slice(11, 16)} UTC <span class="tag live">LIVE</span></p></div>
     <div class="actions"><button class="btn quiet" id="pinS">${I("star")} ${S.pins.includes(r.sym) ? "Unpin" : "Pin"}</button><button class="btn quiet" id="muteS">${muted ? "Unmute" : "Mute 1 day"}</button><a class="btn primary" href="#/rules">Edit thresholds</a></div></div>
   <div class="tiles">
-    <div class="tile"><div class="k">NAV</div><div class="v">${s.hasNav ? usd(mc.nav.nav) : "—"}</div><div class="n">${s.hasNav ? "last round " + age(mc.nav.age_s) + " ago" : "no NAV feed in keldrin"}</div></div>
+    <div class="tile"><div class="k">NAV</div><div class="v">${s.hasNav ? usd(mc.nav.nav) : "—"}</div><div class="n">${s.hasNav ? "last round " + age(mc.nav.age_s) + " ago" : r.failed ? "could not load right now" : "no NAV feed in keldrin"}</div></div>
     <div class="tile"><div class="k">DEX price · main pool</div><div class="v">${d.price_usd ? usd(d.price_usd) : "—"}</div><div class="n">${d.nav_premium_pct == null ? "no gap measured" : "gap " + (d.nav_premium_pct > 0 ? "+" : "") + Number(d.nav_premium_pct).toFixed(2) + "%" + (d.gap_reflects_market_closure ? ", market closed" : "")}</div></div>
-    <div class="tile"><div class="k">2% depth · main pool</div><div class="v">${s.hasPool ? usd(d.depth_2pct_usd, 0) : "—"}</div><div class="n">${s.hasPool ? (d.thin_market ? "thin market" : "not thin") + " · " + esc(d.venue || "") : esc(words(d.unavailable_reason))}</div></div>
+    <div class="tile"><div class="k">2% depth · main pool</div><div class="v">${s.hasPool ? usd(d.depth_2pct_usd, 0) : "—"}</div><div class="n">${s.hasPool ? (d.thin_market ? "thin market" : "not thin") + " · " + esc(d.venue || "") : r.failed ? "could not load right now" : esc(words(d.unavailable_reason))}</div></div>
     <div class="tile"><div class="k">Alerts on this stock</div><div class="v">${evs.length}</div><div class="n">${evs.filter((e) => !e.example).length} live · ${evs.filter((e) => e.example).length} example</div></div>
   </div>
   <div class="grid2">
     <div class="stack">
-      <section class="card"><header><h2>NAV, last 60 days <span class="tag live">LIVE</span></h2><span class="mono muted xs">daily close round</span></header><div class="body chartbox" id="chart">${s.hasNav ? '<div class="sk"></div><div class="sk"></div><div class="sk"></div>' : '<p class="muted">No Chainlink NAV feed for this stock in keldrin, so there is no NAV history and Guard cannot send NAV or gap alerts for it.</p>'}</div></section>
+      <section class="card"><header><h2>NAV, last 60 days <span class="tag live">LIVE</span></h2><span class="mono muted xs">daily close round</span></header><div class="body chartbox" id="chart">${s.hasNav ? '<div class="sk"></div><div class="sk"></div><div class="sk"></div>' : r.failed ? '<p class="bad">Could not load NAV data right now. Guard would hold, not guess.</p>' : '<p class="muted">No Chainlink NAV feed for this stock in keldrin, so there is no NAV history and Guard cannot send NAV or gap alerts for it.</p>'}</div></section>
       <section class="card"><header><h2>Alert timeline</h2></header>${evs.length ? `<ul class="timeline">${evs.map((e) => `<li><span class="t">${esc(e.when)}</span><span>${sev(e.severity)} <a href="#/alert/${e.id}">${esc(e.title)}</a> ${tagFor(e)}</span></li>`).join("")}</ul>` : '<div class="empty"><b>No alerts yet</b>When something changes for this stock, it appears here.</div>'}</section>
     </div>
     <div class="stack">
@@ -421,12 +436,13 @@ function renderCalendar(main) {
   for (const e of evs) (byMonth[(e.expected_adjustment_date || "").slice(0, 7)] ??= []).push(e);
   const mname = (ym) => new Date(ym + "-01T00:00:00Z").toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   main.innerHTML = `<div class="head"><div><h1>Calendar</h1><p class="sub">Upcoming dividends, splits and multiplier changes on your stocks, next 90 days. <span class="tag live">LIVE</span></p></div><div class="actions"><button class="btn quiet" data-add>${I("plus")} Add stocks</button></div></div>
-  ${evs.length ? Object.entries(byMonth).map(([ym, list]) => `<section class="card mt16"><header><h2>${esc(mname(ym))}</h2><span class="mono muted xs">${list.length} event${list.length > 1 ? "s" : ""}</span></header>
+  ${D.eventsFailed ? `<section class="card mt16"><div class="empty"><b class="bad">Could not load corporate actions right now</b>Guard would hold and retry, not guess. <button class="btn" id="calRetry">Try again</button></div></section>` : evs.length ? Object.entries(byMonth).map(([ym, list]) => `<section class="card mt16"><header><h2>${esc(mname(ym))}</h2><span class="mono muted xs">${list.length} event${list.length > 1 ? "s" : ""}</span></header>
     <table class="cards"><thead><tr><th>Expected</th><th>Stock</th><th>Event</th><th class="num">Per share</th><th>Status</th><th>Evidence</th></tr></thead><tbody>
-    ${list.map((e) => `<tr><td data-label="Expected" class="mono">${esc(e.expected_adjustment_date)}</td><td data-label="Stock"><a href="#/stock/${esc(e.ticker)}">${esc(e.ticker)}</a></td><td data-label="Event">${esc(e.event_type)}</td><td data-label="Per share" class="num">${e.per_share ? usd(e.per_share) : "—"}</td><td data-label="Status"><span class="state ${e.status === "predicted" ? "" : "unack"}" title="${esc(e.status_description || "")}">${esc(words(e.status))}</span></td><td data-label="Evidence">${e.sec_filing_url ? `<a href="${esc(e.sec_filing_url)}" target="_blank" rel="noopener">SEC filing ↗</a>` : '<span class="muted">pattern-based</span>'}</td></tr>`).join("")}
+    ${list.map((e) => `<tr><td data-label="Expected" class="mono">${esc(e.expected_adjustment_date)}</td><td data-label="Stock"><a href="#/stock/${esc(e.ticker)}">${esc(e.ticker)}</a></td><td data-label="Event">${esc(e.event_type)}</td><td data-label="Per share" class="num">${e.per_share ? usd(e.per_share) : "—"}</td><td data-label="Status"><span class="state ${e.status === "predicted" ? "" : "unack"}" title="${esc(e.status_description || "")}">${esc(words(e.status))}</span></td><td data-label="Evidence">${safeUrl(e.sec_filing_url) ? `<a href="${esc(safeUrl(e.sec_filing_url))}" target="_blank" rel="noopener">SEC filing ↗</a>` : '<span class="muted">pattern-based</span>'}</td></tr>`).join("")}
     </tbody></table></section>`).join("") : `<section class="card mt16"><div class="empty"><b>Nothing scheduled on your stocks in the next 90 days</b>${D.upcoming.length} upcoming across all covered stocks.</div></section>`}
   <p class="foot">“predicted” = expected from the company's past pattern, not yet declared. Declared events link to their SEC filing. Dates are when the token is expected to adjust.</p>`;
   $$("[data-add]", main).forEach((b) => b.addEventListener("click", openAdd));
+  $("#calRetry")?.addEventListener("click", () => location.reload());
 }
 
 // ---------- C1: alert delivery (webhook, Telegram, Discord, email)
@@ -439,8 +455,8 @@ function renderDelivery(main) {
   const rows = [["14:05:41", "liquidity.changed", "TSLAc", "Webhook", "200", "212 ms"], ["14:05:42", "liquidity.changed", "TSLAc", "Telegram", "sent", "0.4 s"], ["13:40:22", "nav.stale", "NVDAc", "Webhook", "200", "188 ms"], ["11:20:09", "price.gap_back", "AAPLc", "Webhook", "503", "10.0 s"], ["11:21:10", "price.gap_back", "AAPLc", "Webhook", "200", "240 ms"]];
   main.innerHTML = `<div class="head"><div><h1>Alert delivery</h1><p class="sub">Where Guard sends alerts. Every channel gets the same alert with its evidence. <span class="tag ex">EXAMPLE</span> connections are not live yet.</p></div><div class="actions"><button class="btn primary" id="testE">Send test alert</button></div></div>
   <div class="dest mt16">
-    <section class="card"><header><h2>Webhook</h2><span class="sev resolved">Connected</span></header><div class="body"><div class="mono wrap">${ENDPOINT}</div><p class="help">Signed POST requests. Verify the <span class="mono">keldrin-signature</span> header and reject anything older than 5 minutes. Secret <span class="mono">whsec_••••3f9a</span>.</p><div class="actions mt8"><button class="btn quiet" id="rot">Rotate secret</button><button class="btn quiet" id="addE">Add endpoint</button></div></div></section>
-    ${ch.map(([k, t, d]) => `<section class="card"><header><h2>${t}</h2>${S.dest[k] ? '<span class="sev resolved">Connected</span>' : '<span class="tag ex">EXAMPLE</span>'}</header><div class="body"><p class="help nm">${d}</p><div class="actions mt8"><button class="btn ${S.dest[k] ? "quiet" : "primary"}" data-dest="${k}">${S.dest[k] ? "Disconnect" : "Connect " + t}</button></div></div></section>`).join("")}
+    <section class="card"><header><h2>Webhook</h2><span class="tag ex">SAMPLE</span></header><div class="body"><div class="mono wrap">${ENDPOINT}</div><p class="help">Signed POST requests. Verify the <span class="mono">keldrin-signature</span> header and reject anything older than 5 minutes. Secret <span class="mono">whsec_••••3f9a</span>.</p><div class="actions mt8"><button class="btn quiet" id="rot">Rotate secret</button><button class="btn quiet" id="addE">Add endpoint</button></div></div></section>
+    ${ch.map(([k, t, d]) => `<section class="card"><header><h2>${t}</h2>${S.dest[k] ? '<span class="tag ex">CONNECTED · EXAMPLE</span>' : '<span class="tag ex">EXAMPLE</span>'}</header><div class="body"><p class="help nm">${d}</p><div class="actions mt8"><button class="btn ${S.dest[k] ? "quiet" : "primary"}" data-dest="${k}">${S.dest[k] ? "Disconnect" : "Connect " + t}</button></div></div></section>`).join("")}
   </div>
   <div class="stack mt12">
     <section class="card"><header><h2>Recent deliveries <span class="tag ex">SAMPLE</span></h2></header><table class="cards"><thead><tr><th>Sent (UTC)</th><th>Event</th><th>Stock</th><th>Channel</th><th class="num">Status</th><th class="num">Time</th><th></th></tr></thead><tbody>
@@ -463,11 +479,13 @@ function digestText() {
   const in7 = new Date(Date.now() + (S.digest === "weekly" ? 30 : 7) * 864e5).toISOString().slice(0, 10);
   const soon = D.upcoming.filter((e) => mine.has(String(e.contract_address).toLowerCase()) && e.expected_adjustment_date <= in7);
   const needs = D.rows.filter((r) => stockState(r).review);
-  const noNav = D.rows.filter((r) => !r.mc.nav).length;
+  const noNav = D.rows.filter((r) => !r.mc.nav && !r.failed).length;
+  const failedN = D.rows.filter((r) => r.failed).length;
+  const liveUnread = D.events.filter((e) => !e.example && stateOf(e) === "unread").length;
   return [`keldrin Guard · ${S.digest} digest · ${new Date().toISOString().slice(0, 10)}`, "",
     `Watching ${D.rows.length} stocks. ${needs.length ? "Needs a look: " + needs.map((r) => `${r.sym} (${stockState(r).review})`).join(", ") + "." : "Nothing needs a look right now."}`,
-    soon.length ? `Coming up (${S.digest === "weekly" ? "30" : "7"} days): ` + soon.map((e) => `${e.ticker} ${e.event_type} ${usd(e.per_share)} on ${e.expected_adjustment_date} (${words(e.status)})`).join("; ") + "." : `No corporate actions on your stocks in the next ${S.digest === "weekly" ? "30" : "7"} days.`,
-    `Unread alerts: ${unread()}.${noNav ? ` ${noNav} of your stocks have no NAV feed, so NAV and gap alerts are off for them.` : ""}`, "", NOTE].join("\n");
+    D.eventsFailed ? "Corporate actions could not be loaded right now." : soon.length ? `Coming up (${S.digest === "weekly" ? "30" : "7"} days): ` + soon.map((e) => `${e.ticker} ${e.event_type} ${usd(e.per_share)} on ${e.expected_adjustment_date} (${words(e.status)})`).join("; ") + "." : `No corporate actions on your stocks in the next ${S.digest === "weekly" ? "30" : "7"} days.`,
+    `Unread live alerts: ${liveUnread}.${failedN ? ` Market data for ${failedN} stock${failedN > 1 ? "s" : ""} could not be loaded.` : ""}${noNav ? ` ${noNav} of your stocks have no NAV feed, so NAV and gap alerts are off for them.` : ""}`, "", NOTE].join("\n");
 }
 function renderRules(main) {
   const stocks = ["Any watched stock", ...D.rows.map((r) => r.sym)];
@@ -485,9 +503,9 @@ function renderRules(main) {
     <p class="help" id="rvh">Guard checks every 5 minutes. A rule never fires on data keldrin cannot verify; it waits instead.</p>
     <p class="help bad" id="rerr" role="alert" hidden></p>
     <pre id="rjson" class="mt8"></pre></form></section>
-  <section class="card mt12"><header><h2>Active rules</h2><span class="mono muted xs">${S.rules.length}</span></header><div>${S.rules.length ? S.rules.map((r) => `<div class="rule"><span class="s">${sentence(r)}</span><button class="btn quiet" data-del="${r.id}" aria-label="Delete rule: ${esc(r.metric)} ${esc(r.op)}">Delete</button></div>`).join("") : '<div class="empty"><b>No rules</b>Add one above. Without rules Guard uses safe defaults.</div>'}</div></section>
+  <section class="card mt12"><header><h2>Active rules</h2><span class="mono muted xs">${S.rules.length}</span></header><div>${S.rules.length ? S.rules.map((r) => `<div class="rule"><span class="s">${sentence(r)}</span><button class="btn quiet" data-del="${esc(r.id)}" aria-label="Delete rule: ${esc(r.metric)} ${esc(r.op)}">Delete</button></div>`).join("") : '<div class="empty"><b>No rules</b>Add one above. Without rules Guard uses safe defaults.</div>'}</div></section>
   <section class="card mt12"><header><h2>Digest <span class="tag live">LIVE PREVIEW</span></h2><div class="seg" role="radiogroup" aria-label="Digest frequency">${["off", "daily", "weekly"].map((f) => `<button role="radio" aria-checked="${S.digest === f}" data-dg="${f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join("")}</div></header>
-    <div class="body">${S.digest === "off" ? '<p class="muted">No digest. Alerts still arrive one by one.</p>' : `<p class="help nm">A short summary of your stocks, sent to <b>Telegram</b> and <b>email</b> at 13:00 UTC${S.digest === "weekly" ? " on Mondays" : ""}. Built from live keldrin data, like this:</p><pre class="digest mt8">${esc(digestText())}</pre>`}</div></section>`;
+    <div class="body">${S.digest === "off" ? '<p class="muted">No digest. Alerts still arrive one by one.</p>' : `<p class="help nm">A short summary of your stocks, to be sent to <b>Telegram</b> and <b>email</b> at 13:00 UTC${S.digest === "weekly" ? " on Mondays" : ""} once Guard is live. Built from live keldrin data, like this:</p><pre class="digest mt8">${esc(digestText())}</pre>`}</div></section>`;
   const sync = () => {
     const m = METRICS[$("#rm").value];
     $("#ro").innerHTML = m.ops.map((o) => `<option>${esc(o)}</option>`).join("");
@@ -587,7 +605,7 @@ async function addStocks(syms) {
   toast(`${fresh.length} stock${fresh.length > 1 ? "s" : ""} added: ${fresh.join(", ")}`);
 }
 $("#addq").addEventListener("input", drawAdd);
-$("#addGo").addEventListener("click", async () => { const syms = [...addSel]; $("#addGo").disabled = true; $("#addGo").textContent = "Adding…"; await addStocks(syms); $("#addDlg").close(); route(); });
+$("#addGo").addEventListener("click", async () => { const syms = [...addSel]; $("#addGo").disabled = true; $("#addGo").textContent = "Adding…"; await addStocks(syms); $("#addDlg").close(); route(); $("#main [data-add]")?.focus(); });
 $("#addX").addEventListener("click", () => $("#addDlg").close());
 
 // ---------- command palette
@@ -615,7 +633,7 @@ function updateUnread() { const u = $("#unread"); if (u) u.textContent = unread(
 document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); return; }
   if (e.key === "Escape") { const m = $("#pmenu"); if (m && !m.hidden) { m.hidden = true; $("#pbtn").focus(); return; } if ($("#side").classList.contains("open")) { setDrawer(false); $("#menu").focus(); return; } }
-  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName) || $("#pal").open || $("#addDlg").open;
+  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName) || $("#pal").open || $("#addDlg").open || $("#pmenu")?.hidden === false;
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "?") { location.hash = "#/shortcuts"; return; }
   if (e.key === "[") { toggleSide(); return; }
@@ -627,7 +645,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "/") { e.preventDefault(); $("#q")?.focus(); return; }
   if (!items.length) return;
   if (e.key === "j" || e.key === "k") { UI.cur = Math.max(0, Math.min(items.length - 1, UI.cur + (e.key === "j" ? 1 : -1))); drawList(); $(".row.cur")?.scrollIntoView({ block: "nearest" }); }
-  if (e.key === "Enter") location.hash = "#/alert/" + items[UI.cur].id;
+  if (e.key === "Enter" && !document.activeElement?.closest("button,a,summary,label,[role=tab]")) location.hash = "#/alert/" + items[UI.cur].id;
   if (e.key === "e") { S.ack[items[UI.cur].id] = true; save(); updateUnread(); toast("Acknowledged"); renderInbox($("#main")); }
   if (e.key === "x") { const id = items[UI.cur].id; UI.sel.has(id) ? UI.sel.delete(id) : UI.sel.add(id); drawList(); }
 });
@@ -640,7 +658,7 @@ function route() {
   markNav(); setDrawer(false); updateUnread();
   if (!D.loaded) return skeleton(main);
   if (D.failed && view !== "shortcuts") { main.innerHTML = `<div class="card mt16"><div class="empty"><b>keldrin's data is unreachable right now</b>Guard would send a source.degraded alert and hold every other alert rather than guess. <button class="btn" id="retry">Try again</button></div></div>`; $("#retry").addEventListener("click", () => location.reload()); return; }
-  const views = { inbox: renderInbox, stocks: renderStocks, stock: (m) => renderStock(m, decodeURIComponent(arg || "")), alert: (m) => renderAlert(m, arg), calendar: renderCalendar, delivery: renderDelivery, webhooks: renderDelivery, rules: renderRules, keys: renderKeys, shortcuts: renderShortcuts, profile: renderProfile, accounts: renderAccounts, signin: renderSignin };
+  const views = { inbox: renderInbox, stocks: renderStocks, stock: (m) => { let s = ""; try { s = decodeURIComponent(arg || ""); } catch { s = arg || ""; } renderStock(m, s); }, alert: (m) => renderAlert(m, arg), calendar: renderCalendar, delivery: renderDelivery, webhooks: renderDelivery, rules: renderRules, keys: renderKeys, shortcuts: renderShortcuts, profile: renderProfile, accounts: renderAccounts, signin: renderSignin };
   (views[view] || renderInbox)(main);
   document.title = `${view[0].toUpperCase() + view.slice(1)} · keldrin Guard (preview)`;
 }

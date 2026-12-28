@@ -74,7 +74,8 @@ body{overflow-x:hidden}
 .pmenu a,.pmenu button{display:flex;align-items:center;gap:var(--s2);width:100%;padding:var(--s2) var(--s3);min-height:38px;border:0;background:none;text-decoration:none;cursor:pointer;font-size:13px;text-align:left}
 .pmenu a:hover,.pmenu button:hover,.pmenu a:focus-visible{background:var(--tint)}
 .pmenu form{border-top:1px solid var(--line)}
-/* collapsed rail */
+/* collapsed rail (laptop and up only) */
+@media (min-width:761px){
 .app.collapsed .side .lbl{display:none}
 .app.collapsed .side-top{flex-direction:column}
 .app.collapsed .brand{padding:0}
@@ -83,6 +84,7 @@ body{overflow-x:hidden}
 .app.collapsed .pbtn{justify-content:center;padding:var(--s2) 0}
 .app.collapsed .pmenu{left:0;right:auto}
 .app.collapsed .mine{border-top:0}
+}
 .scrim{position:fixed;inset:0;background:rgba(17,17,17,.35);z-index:15}
 
 /* watchlist chips (shortcuts) */
@@ -120,6 +122,7 @@ h2{font-size:14px;font-weight:600}
 .sev.info{color:var(--info);border-color:#c3c9ff;background:var(--info-bg)}.sev.info::before{content:"●"}
 .sev.resolved{color:var(--ok);border-color:#9fd8b2;background:var(--ok-bg)}.sev.resolved::before{content:"✓"}
 .state{font-family:var(--mono);font-size:12px;padding:1px 7px;border:1px solid var(--line-2);color:var(--ink-2);white-space:nowrap}
+.state.bad{border-color:#f0b4b4;color:var(--bad)}
 .state.unack{border-color:var(--blue);color:var(--blue)}
 
 /* cards, tiles */
@@ -252,12 +255,10 @@ dialog::backdrop{background:rgba(17,17,17,.35)}
   .app,.app.collapsed{grid-template-columns:minmax(0,1fr)}
   .side{position:sticky;top:0;height:auto;padding:var(--s2) var(--s3);border-right:0;border-bottom:1px solid var(--line);overflow:visible}
   .side-top{flex-direction:row!important}
-  .app.collapsed .side .lbl{display:revert}
   .side .collapse{display:none}
   .side .menu{display:inline-flex;width:44px;height:44px}
   .drawer{position:fixed;top:0;left:0;bottom:0;width:min(300px,86vw);background:#fff;border-right:1px solid var(--line);padding:var(--s4) var(--s3);transform:translateX(-102%);transition:transform .18s ease;z-index:25;overflow:auto;visibility:hidden}
   .side.open .drawer{transform:none;visibility:visible}
-  .app.collapsed .nav a,.app.collapsed .jump,.app.collapsed .pbtn{justify-content:flex-start;padding:var(--s2) var(--s3)}
   .nav a,.mine a{min-height:44px}
   .preview>span{font-size:11.5px}
   .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:calc(-1 * var(--s3));padding-right:var(--s3)}
