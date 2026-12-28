@@ -40,7 +40,6 @@ export const RULE_VERSION_V2 = "first_stock_v2";
 export const RULE_CHECKED_NEW = "checked_new_v1";
 export const RULE_CHECKED_HOLDER = "checked_holder_v1";
 export const CHECKED_RULES = new Set([RULE_CHECKED_NEW, RULE_CHECKED_HOLDER]);
-const PREFLIGHT = "preflight";
 export const RULES = new Set([RULE_VERSION, RULE_VERSION_V2, RULE_CHECKED_NEW, RULE_CHECKED_HOLDER]);
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const ADDR = /^0x[0-9a-f]{40}$/;
@@ -191,13 +190,6 @@ export async function evaluate(db: Db, rpc: Rpc, c: Campaign, wallet: string): P
     return null;
   };
 
-  // the /newyear page's first step (never a partner answer: not in RULES): anti-bot rules, then which campaign fits
-  if (c.rule_version === PREFLIGHT) {
-    const act = await activity();
-    if (act) return { result: act, evidence: ev };
-    const f = await firstStock();
-    return { result: "eligible", evidence: { ...ev, first_timer: f === null, held: f } };
-  }
   if (CHECKED_RULES.has(c.rule_version)) {
     const act = await activity();
     if (act) return { result: act, evidence: ev };
@@ -288,25 +280,3 @@ export async function recordReveal(db: Db, address: string): Promise<void> {
   } catch { /* a missed reveal only means the wallet is checked under the first-stock rule */ } finally { clearTimeout(t); }
 }
 
-export type Preflight = { ok: boolean; reason: Result | null; message: string; first_timer: boolean | null; campaign: string | null };
-/** /newyear step 1: may this address take part, and which of the two live campaigns is it for? Fails closed (ok false,
- *  reason "unknown") when a fact cannot be read. Uses the first-timers campaign's anti-bot settings. */
-export async function newyearPreflight(db: Db, rpc: Rpc, wallet: string, opts: { timeoutMs?: number } = {}): Promise<Preflight> {
-  const a = wallet.toLowerCase();
-  const live = (await db.query<Campaign>(`SELECT code, provider, partner_slug, title, rule_version, active_block::text, active_label, min_tx, starts_at::text, ends_at::text, status
-      FROM stockid_campaigns WHERE status = 'live' AND rule_version IN ($1, $2) AND now() >= starts_at AND now() < ends_at ORDER BY rule_version DESC`, [RULE_CHECKED_NEW, RULE_CHECKED_HOLDER])).rows;
-  const first = live.find((c) => c.rule_version === RULE_CHECKED_NEW) ?? live[0];
-  // the stricter anti-bot settings of the two, so the page never lets in a wallet the partner's check would refuse
-  const base = first && { ...first, active_block: live.map((c) => BigInt(c.active_block)).reduce((x, y) => (y < x ? y : x)).toString(), min_tx: Math.max(...live.map((c) => c.min_tx)) };
-  if (!base) return { ok: false, reason: "closed", message: message("closed"), first_timer: null, campaign: null };
-  let t: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const out = await Promise.race([evaluate(db, rpc, { ...base, rule_version: PREFLIGHT }, a), new Promise<never>((_, rej) => (t = setTimeout(() => rej(new Error("timeout")), opts.timeoutMs ?? 6_500)))]);
-    if (out.result !== "eligible") return { ok: false, reason: out.result, message: message(out.result, base), first_timer: null, campaign: null };
-    const ft = out.evidence.first_timer === true;
-    const c = live.find((x) => x.rule_version === (ft ? RULE_CHECKED_NEW : RULE_CHECKED_HOLDER));
-    return { ok: true, reason: null, message: "", first_timer: ft, campaign: c?.code ?? null };
-  } catch {
-    return { ok: false, reason: "unknown", message: "Could not check this wallet right now. Try again in a minute.", first_timer: null, campaign: null };
-  } finally { clearTimeout(t); }
-}

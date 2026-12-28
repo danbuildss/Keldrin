@@ -72696,7 +72696,6 @@ var RULE_VERSION_V2 = "first_stock_v2";
 var RULE_CHECKED_NEW = "checked_new_v1";
 var RULE_CHECKED_HOLDER = "checked_holder_v1";
 var CHECKED_RULES = /* @__PURE__ */ new Set([RULE_CHECKED_NEW, RULE_CHECKED_HOLDER]);
-var PREFLIGHT = "preflight";
 var RULES = /* @__PURE__ */ new Set([RULE_VERSION, RULE_VERSION_V2, RULE_CHECKED_NEW, RULE_CHECKED_HOLDER]);
 var TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 var ADDR5 = /^0x[0-9a-f]{40}$/;
@@ -72839,12 +72838,6 @@ async function evaluate(db2, rpc, c, wallet) {
     }
     return null;
   };
-  if (c.rule_version === PREFLIGHT) {
-    const act2 = await activity();
-    if (act2) return { result: act2, evidence: ev };
-    const f2 = await firstStock();
-    return { result: "eligible", evidence: { ...ev, first_timer: f2 === null, held: f2 } };
-  }
   if (CHECKED_RULES.has(c.rule_version)) {
     const act2 = await activity();
     if (act2) return { result: act2, evidence: ev };
@@ -72933,26 +72926,6 @@ async function recordReveal(db2, address) {
   try {
     await Promise.race([db2.writeOne ? db2.writeOne(CAMPAIGN_REVEAL_SQL, [a]) : db2.query(CAMPAIGN_REVEAL_SQL, [a]), new Promise((r) => t = setTimeout(r, 1500))]);
   } catch {
-  } finally {
-    clearTimeout(t);
-  }
-}
-async function newyearPreflight(db2, rpc, wallet, opts = {}) {
-  const a = wallet.toLowerCase();
-  const live = (await db2.query(`SELECT code, provider, partner_slug, title, rule_version, active_block::text, active_label, min_tx, starts_at::text, ends_at::text, status
-      FROM stockid_campaigns WHERE status = 'live' AND rule_version IN ($1, $2) AND now() >= starts_at AND now() < ends_at ORDER BY rule_version DESC`, [RULE_CHECKED_NEW, RULE_CHECKED_HOLDER])).rows;
-  const first = live.find((c) => c.rule_version === RULE_CHECKED_NEW) ?? live[0];
-  const base = first && { ...first, active_block: live.map((c) => BigInt(c.active_block)).reduce((x, y) => y < x ? y : x).toString(), min_tx: Math.max(...live.map((c) => c.min_tx)) };
-  if (!base) return { ok: false, reason: "closed", message: message("closed"), first_timer: null, campaign: null };
-  let t;
-  try {
-    const out = await Promise.race([evaluate(db2, rpc, { ...base, rule_version: PREFLIGHT }, a), new Promise((_, rej) => t = setTimeout(() => rej(new Error("timeout")), opts.timeoutMs ?? 6500))]);
-    if (out.result !== "eligible") return { ok: false, reason: out.result, message: message(out.result, base), first_timer: null, campaign: null };
-    const ft = out.evidence.first_timer === true;
-    const c = live.find((x) => x.rule_version === (ft ? RULE_CHECKED_NEW : RULE_CHECKED_HOLDER));
-    return { ok: true, reason: null, message: "", first_timer: ft, campaign: c?.code ?? null };
-  } catch {
-    return { ok: false, reason: "unknown", message: "Could not check this wallet right now. Try again in a minute.", first_timer: null, campaign: null };
   } finally {
     clearTimeout(t);
   }
@@ -73704,7 +73677,7 @@ var err4 = (code, message3, hint) => ({ error: { code, message: message3, ...hin
 var OPENAPI = keldrin_v1_default;
 var CAMPAIGN_CHECK_PATH = "/v1/stockid/campaign-check";
 var REVEAL_PATH = "/v1/stockid/reveal";
-var NEWYEAR_POSTS = /* @__PURE__ */ new Set(["/v1/newyear/start", "/v1/newyear/check", "/v1/newyear/event"]);
+var NEWYEAR_POSTS = /* @__PURE__ */ new Set(["/v1/newyear/check", "/v1/newyear/event"]);
 var LLMS_TXT = `# keldrin
 > Know a tokenized stock is real before you act on it. The verified record for tokenized stocks on Base (chain 8453); today it covers those issued by Coinbase (B20): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
 Corporate-action records are derived from chain state and independently re-verified; values are exact integers (WAD = 1e18). NAV and DEX values are read onchain at request time from independently checked feeds and pools.
@@ -74022,14 +73995,6 @@ async function handleRoute(db2, req, res) {
         res.setHeader("retry-after", String(wait));
         return send(res, 429, err4("RATE_LIMITED", "too many tries", `retry after ${wait} s`), void 0, "no-store");
       }
-      if (p === "/v1/newyear/start") {
-        const rpcUrl = process.env.CAMPAIGN_RPC_URL ?? "";
-        if (!rpcUrl) return send(res, 503, err4("NOT_CONFIGURED", "campaign checks are not switched on"), void 0, "no-store");
-        const out2 = await newyearPreflight(db2, rpcAt(rpcUrl), a);
-        if (out2.reason !== "closed") await campaignEvent(db2, out2.ok ? "wallet_pass" : "wallet_reject", a, out2.ok ? out2.first_timer ? "first_timer" : "holder" : String(out2.reason), who);
-        const claim2 = out2.campaign ? campaignLink(out2.campaign) : null;
-        return send(res, 200, { data: { ...out2, claim_url: claim2 } }, void 0, "no-store");
-      }
       const tok = typeof b.token === "string" ? b.token.trim() : "";
       const ckc = tok ? await toContract(tok) : null;
       if (!ckc) return send(res, 400, err4("UNKNOWN_TOKEN", "pick a tokenized stock from the list"), void 0, "no-store");
@@ -74088,20 +74053,21 @@ async function handleRoute(db2, req, res) {
       const reports = async (f, t) => (await db2.query("SELECT count(*)::int n FROM investigations WHERE created_at >= $1 AND created_at < $2", [f, t]).catch(() => ({ rows: [{ n: null }] }))).rows[0]?.n ?? null;
       const ev = exp.events, by = (k) => ev.filter((e2) => e2.kind === k);
       const uniq = (xs) => new Set(xs.filter(Boolean)).size;
+      const won = exp.claims.filter((c) => c.result === "eligible");
       const rejects = {};
-      for (const e2 of by("wallet_reject")) rejects[e2.label || "unknown"] = (rejects[e2.label || "unknown"] ?? 0) + 1;
+      for (const c of exp.claims) if (c.result !== "eligible") rejects[c.result] = (rejects[c.result] ?? 0) + 1;
       const tickers = {};
       for (const c of exp.checks) tickers[c.symbol] = (tickers[c.symbol] ?? 0) + 1;
-      const won = exp.claims.filter((c) => c.result === "eligible");
       const summary = {
         page_views: by("page_view").length,
         unique_visitors: uniq(by("page_view").map((e2) => e2.visitor)),
-        wallets_passed: uniq(by("wallet_pass").map((e2) => e2.address)),
-        wallets_rejected_never_passed: uniq(by("wallet_reject").map((e2) => e2.address).filter((a) => !by("wallet_pass").some((p2) => p2.address === a))),
-        reject_reasons: rejects,
+        verify_wallets: uniq(exp.claims.map((c) => c.wallet)),
+        verify_wallets_refused_never_passed: uniq(exp.claims.filter((c) => c.result !== "eligible" && !won.some((w) => w.wallet === c.wallet)).map((c) => c.wallet)),
+        refusal_reasons: rejects,
         checks_run: exp.checks.length,
         check_wallets: uniq(exp.checks.map((c) => c.address)),
         tickers,
+        visits_from_giftedstock_task: by("page_view").filter((e2) => e2.label === "first" || e2.label === "holders").length,
         cards_made: by("card_made").length,
         share_clicks: by("share_click").length,
         claim_clicks: by("claim_click").length,

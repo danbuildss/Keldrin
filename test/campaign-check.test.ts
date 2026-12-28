@@ -358,7 +358,7 @@ test("Christmas banner: the live khot3 campaign links to its GiftedStock page", 
 });
 
 // ---- "check in for 2027" (founder approved 2026-12-28): checked_new_v1 / checked_holder_v1 + the /newyear steps ----
-import { newyearPreflight, NO_CHECK_HINT, HOLDER_HINT, NEW_HINT, RULE_CHECKED_NEW, RULE_CHECKED_HOLDER } from "../src/api/campaignCheck.ts";
+import { NO_CHECK_HINT, HOLDER_HINT, NEW_HINT, RULE_CHECKED_NEW, RULE_CHECKED_HOLDER } from "../src/api/campaignCheck.ts";
 import { cardFacts, recordAssetCheck, campaignEvent, newyearCardSvg } from "../src/api/newyear.ts";
 
 /** Two live campaigns around the real clock (the database functions use now()), plus the seeded registry and index. */
@@ -428,25 +428,6 @@ test("new year: checks and events are stored only while a checked campaign is op
   } finally { await db.close(); }
 });
 
-test("new year: the step-1 preflight says which campaign fits; closed and fresh wallets are refused", async () => {
-  const db = await seededNy();
-  try {
-    let p = await newyearPreflight(db as never, fakeRpc(ACTIVE) as never, W(1));
-    assert.deepEqual([p.ok, p.first_timer, p.campaign], [true, true, "ny27new"]);
-    p = await newyearPreflight(db as never, fakeRpc(ACTIVE) as never, W(3));
-    assert.deepEqual([p.ok, p.first_timer, p.campaign], [true, false, "ny27hold"]);
-    p = await newyearPreflight(db as never, fakeRpc({ nonceThen: 0n, nonceNow: 40n }) as never, W(1));
-    assert.deepEqual([p.ok, p.reason], [false, "not_active_before"]);
-    p = await newyearPreflight(db as never, fakeRpc({ ...ACTIVE, fail: "eth_blockNumber" }) as never, W(1));
-    assert.deepEqual([p.ok, p.reason], [false, "unknown"]);
-  } finally { await db.close(); }
-  const closed = await seededNy({ open: false });
-  try {
-    const p = await newyearPreflight(closed as never, fakeRpc(ACTIVE) as never, W(1));
-    assert.deepEqual([p.ok, p.reason], [false, "closed"]);
-  } finally { await closed.close(); }
-});
-
 test("new year card: names only what passed, says market closed as a fact, flags failures, never says verified or free", () => {
   const ok = cardFacts("review_required", CHECKS.map((c) => `${c.id}:${c.result}`));
   assert.deepEqual(ok.lines, ["real token ✓", "NAV fresh ✓", "DEX near NAV ✓", "market closed"]);
@@ -474,9 +455,7 @@ test("new year routes: config from the campaigns table, page events, card only a
     assert.equal((await post("/v1/newyear/event", { kind: "wallet_pass", address: W(1) })).status, 400, "the page cannot report a wallet pass itself");
     assert.equal((await post("/v1/newyear/event", { kind: "check_run", address: W(1) })).status, 400, "…or a check");
     assert.equal((await fetch(base + "/v1/newyear/event")).status, 405);
-    delete process.env.CAMPAIGN_RPC_URL;
-    assert.equal((await post("/v1/newyear/start", { address: W(1) })).status, 503, "no campaign RPC: not switched on");
-    assert.equal((await post("/v1/newyear/start", { address: "0x12" })).status, 400);
+    assert.equal((await post("/v1/newyear/check", { address: "0x12", token: "NVDAc" })).status, 400);
     assert.equal((await post("/v1/newyear/check", { address: W(1), token: "NOPEc" })).status, 400);
     assert.equal((await fetch(`${base}/newyear/card/${W(1)}.png`)).status, 404, "no card without a check");
     await recordAssetCheck(db as never, W(1), T[1], "NVDAc", "review_required", CHECKS);

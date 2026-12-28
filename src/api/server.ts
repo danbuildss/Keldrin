@@ -20,7 +20,7 @@ import { liveDex, rpcAt } from "./dex.ts";
 import { handleMcp } from "./mcp.ts";
 import { assetCheck } from "./assetCheck.ts";
 import { campaignLink, campaignPng, cardPng, stockId } from "./stockid.ts";
-import { campaignCheck, newyearPreflight, recordReveal, signedByPartner } from "./campaignCheck.ts";
+import { campaignCheck, recordReveal, signedByPartner } from "./campaignCheck.ts";
 import { stockIdEvent } from "./usage.ts";
 import { campaignEvent, PAGE_KINDS, recordAssetCheck, cardFacts, newyearCardPng } from "./newyear.ts";
 import { agentApp, clientKind, clientName, logRequest, mcpClientName, referrerHost, refTag, routeTemplate, usageAllTime, usageSummary, usageWeekly } from "./usage.ts";
@@ -107,7 +107,7 @@ const OPENAPI = OPENAPI_DOC as unknown as Json;
 const CAMPAIGN_CHECK_PATH = "/v1/stockid/campaign-check";
 const REVEAL_PATH = "/v1/stockid/reveal";
 /** "check in for 2027" (founder approved 2026-12-28): counted in campaign_events, not in the public usage log */
-const NEWYEAR_POSTS = new Set(["/v1/newyear/start", "/v1/newyear/check", "/v1/newyear/event"]);
+const NEWYEAR_POSTS = new Set(["/v1/newyear/check", "/v1/newyear/event"]);
 
 export const LLMS_TXT = `# keldrin
 > Know a tokenized stock is real before you act on it. The verified record for tokenized stocks on Base (chain 8453); today it covers those issued by Coinbase (B20): historical NAV, corporate actions, market context and onchain DEX prices, each with its proof.
@@ -424,14 +424,6 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err("BAD_ADDRESS", "address must be a Base wallet address (0x + 40 hex)"), undefined, "no-store");
       const wait = rateLimited("ny:" + who, Date.now(), 12);
       if (wait !== null) { res.setHeader("retry-after", String(wait)); return send(res, 429, err("RATE_LIMITED", "too many tries", `retry after ${wait} s`), undefined, "no-store"); }
-      if (p === "/v1/newyear/start") {
-        const rpcUrl = process.env.CAMPAIGN_RPC_URL ?? "";
-        if (!rpcUrl) return send(res, 503, err("NOT_CONFIGURED", "campaign checks are not switched on"), undefined, "no-store");
-        const out = await newyearPreflight(db as never, rpcAt(rpcUrl), a);
-        if (out.reason !== "closed") await campaignEvent(db as never, out.ok ? "wallet_pass" : "wallet_reject", a, out.ok ? (out.first_timer ? "first_timer" : "holder") : String(out.reason), who);
-        const claim = out.campaign ? campaignLink(out.campaign) : null;
-        return send(res, 200, { data: { ...out, claim_url: claim } as unknown as Json }, undefined, "no-store");
-      }
       // /v1/newyear/check: keldrin's server runs the real Asset Check, so a stored check cannot be made up by the page
       const tok = typeof b.token === "string" ? b.token.trim() : "";
       const ckc = tok ? await toContract(tok) : null;
@@ -491,15 +483,16 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       const reports = async (f: string, t: string) => (await db.query<{ n: number }>("SELECT count(*)::int n FROM investigations WHERE created_at >= $1 AND created_at < $2", [f, t]).catch(() => ({ rows: [{ n: null as unknown as number }] }))).rows[0]?.n ?? null;
       const ev = exp.events, by = (k: string) => ev.filter((e) => e.kind === k);
       const uniq = (xs: (string | null)[]) => new Set(xs.filter(Boolean)).size;
+      const won = exp.claims.filter((c) => c.result === "eligible");
       const rejects: Record<string, number> = {};
-      for (const e of by("wallet_reject")) rejects[e.label || "unknown"] = (rejects[e.label || "unknown"] ?? 0) + 1;
+      for (const c of exp.claims) if (c.result !== "eligible") rejects[c.result] = (rejects[c.result] ?? 0) + 1;
       const tickers: Record<string, number> = {};
       for (const c of exp.checks) tickers[c.symbol] = (tickers[c.symbol] ?? 0) + 1;
-      const won = exp.claims.filter((c) => c.result === "eligible");
       const summary = {
         page_views: by("page_view").length, unique_visitors: uniq(by("page_view").map((e) => e.visitor)),
-        wallets_passed: uniq(by("wallet_pass").map((e) => e.address)), wallets_rejected_never_passed: uniq(by("wallet_reject").map((e) => e.address).filter((a) => !by("wallet_pass").some((p) => p.address === a))), reject_reasons: rejects,
+        verify_wallets: uniq(exp.claims.map((c) => c.wallet)), verify_wallets_refused_never_passed: uniq(exp.claims.filter((c) => c.result !== "eligible" && !won.some((w) => w.wallet === c.wallet)).map((c) => c.wallet)), refusal_reasons: rejects,
         checks_run: exp.checks.length, check_wallets: uniq(exp.checks.map((c) => c.address)), tickers,
+        visits_from_giftedstock_task: by("page_view").filter((e) => e.label === "first" || e.label === "holders").length,
         cards_made: by("card_made").length, share_clicks: by("share_click").length, claim_clicks: by("claim_click").length,
         wallets_eligible: uniq(won.map((c) => c.wallet)), eligible_first_timers: uniq(won.filter((c) => c.eligible_by === "checked_first_time").map((c) => c.wallet)), eligible_holders: uniq(won.filter((c) => c.eligible_by === "checked_holder").map((c) => c.wallet)),
         claim_refusals: exp.claims.filter((c) => c.result !== "eligible").length,
