@@ -12,7 +12,7 @@
   "setup": [
     "No key needed: the REST API, MCP and CLI are free (300 requests per minute per IP)",
     "One-call snapshot and report: 3 free a day, then $0.05 USDC on Base per call via x402",
-    "Check the payment terms before signing (amount 50000, eip155:8453, payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0) and sign once"
+    "Check the payment terms before signing (amount 50000, eip155:8453, payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0, maxTimeoutSeconds <= 120) and sign once"
   ],
   "install": {
     "type": "bankr",

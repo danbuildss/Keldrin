@@ -10,7 +10,7 @@
       "methods": [
         "GET"
       ],
-      "description": "keldrin snapshot: every Coinbase tokenized stock on Base with a verified Chainlink NAV feed, in one call. For each: latest NAV with round id and age, freshness (fresh / expected_closed / unexpectedly_stale), main DEX price with depth and gap vs NAV, and the next corporate action; plus the US market session. Verified data with provenance, not advice. Only a 2xx is charged. Free per-stock API: https://keldrin.vercel.app/llms.txt",
+      "description": "keldrin snapshot: every Coinbase tokenized stock on Base with a verified Chainlink NAV feed, in one call. For each: latest NAV with round id and age, freshness (fresh / expected_closed / unexpectedly_stale), main DEX price with depth and gap vs NAV, and the next corporate action; plus the US market session. Verified data with provenance, not advice. Only a 2xx is charged. Free per-stock API: https://usekeldrin.co/llms.txt",
       "schema": {
         "output": {
           "type": "object",
