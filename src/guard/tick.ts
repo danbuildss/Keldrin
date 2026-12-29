@@ -106,9 +106,6 @@ export function matches(d: Detected, w: Watch): boolean {
   return true;
 }
 
-/** Baselines older than this are treated as missing (3 off-hours runs). */
-export const STATE_MAX_AGE_MS = 45 * 60_000;
-
 // ---- one pass against the database (writer login) --------------------------------------------------------------
 export async function guardPass(db: PGlite, read: Reader, now = new Date()): Promise<{ stocks: number; events: number; inbox: number; deliveries: number; held: string[] }> {
   const iso = now.toISOString();
@@ -116,12 +113,15 @@ export async function guardPass(db: PGlite, read: Reader, now = new Date()): Pro
     `SELECT w.account_id, w.id AS watchlist_id, w.assets, w.types, w.thresholds FROM guard_watchlists w JOIN guard_accounts a ON a.id = w.account_id
       WHERE w.active AND a.status = 'active'`)).rows.map((w) => ({ ...w, thresholds: typeof w.thresholds === "string" ? JSON.parse(w.thresholds) : w.thresholds }));
   const contracts = [...new Set(watches.flatMap((w) => w.assets.map((a) => a.toLowerCase())))].sort();
-  // a baseline older than STATE_MAX_AGE_MS (the stock was unwatched for a while) is dropped, so re-watching a stock
-  // starts from a fresh baseline instead of replaying weeks of changes (independent review 2026-12-29)
-  const stateRows = (await db.query<{ asset: string; detector: string; value: unknown }>("SELECT asset, detector, value FROM guard_state WHERE observed_at >= $1",
-    [new Date(now.getTime() - STATE_MAX_AGE_MS).toISOString()])).rows;
-  const state: StateMap = new Map(stateRows.map((r) => [`${r.asset}|${r.detector}`, typeof r.value === "string" ? JSON.parse(r.value) : r.value]));
+  // Baselines are kept however long ago the last run was, so a missed run never hides a change (re-review 2026-12-29).
+  // Only a stock that was NOT watched on the previous run starts from a fresh baseline, so re-watching it does not
+  // replay what changed while nobody watched it. The watched list of each run is stored as state 'all|watched'.
+  const stateRows = (await db.query<{ asset: string; detector: string; value: unknown }>("SELECT asset, detector, value FROM guard_state")).rows;
+  const all: StateMap = new Map(stateRows.map((r) => [`${r.asset}|${r.detector}`, typeof r.value === "string" ? JSON.parse(r.value) : r.value]));
+  const before = new Set<string>((all.get("all|watched") as string[] | undefined) ?? []);
+  const state: StateMap = new Map([...all].filter(([k]) => { const a = k.split("|")[0]; return a === "all" || before.has(a); }));
   const { detected, state: next, held } = await detect(read, contracts, state, iso);
+  next.set("all|watched", contracts);
   let events = 0, inbox = 0, deliveries = 0;
   await db.query("BEGIN");
   try {

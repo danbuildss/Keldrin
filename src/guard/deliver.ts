@@ -18,6 +18,8 @@ export const DISABLE_AFTER_MS = 72 * 3600_000;
 export const SEND_DEADLINE_MS = 10_000;
 /** A claimed row is not picked again for this long, so overlapping runs never send it twice. */
 export const CLAIM_MS = 5 * 60_000;
+/** Sends per account per run (re-review 2026-12-29: one account's slow endpoint or replays must not delay the rest). */
+export const PER_ACCOUNT_PER_RUN = 10;
 
 export type SendResult = { ok: boolean; status: number | null; error: string | null; ms: number };
 export type Sender = (url: string, headers: Record<string, string>, body: string) => Promise<SendResult>;
@@ -70,15 +72,18 @@ export const httpsSender: Sender = async (url, headers, body) => {
 export async function deliverDue(db: PGlite, cfg: SigningConfig, send: Sender = httpsSender, now = new Date(), limit = 200, budgetMs = 150_000): Promise<{ sent: number; failed: number; dead: number; disabled: number }> {
   const t0 = Date.now();
   const due = (await db.query<{ id: number; event_id: string; body: unknown; attempts: number; endpoint_id: number; url: string; secret_enc: string }>(
-    `WITH c AS (
-       SELECT d.id FROM guard_deliveries d
+    `WITH ranked AS (
+       SELECT d.id, row_number() OVER (PARTITION BY d.account_id ORDER BY d.next_attempt_at, d.id) AS n FROM guard_deliveries d
          JOIN guard_endpoints e ON e.id = d.endpoint_id JOIN guard_accounts a ON a.id = d.account_id
-        WHERE d.status IN ('pending', 'failed') AND d.next_attempt_at <= $1 AND e.active AND e.deleted_at IS NULL AND a.status = 'active'
-        ORDER BY d.next_attempt_at, d.id LIMIT $2 FOR UPDATE OF d SKIP LOCKED)
+        WHERE d.status IN ('pending', 'failed') AND d.next_attempt_at <= $1 AND e.active AND e.deleted_at IS NULL AND a.status = 'active'),
+     c AS (
+       SELECT d.id FROM guard_deliveries d JOIN ranked r ON r.id = d.id
+        WHERE r.n <= $4 -- at most PER_ACCOUNT_PER_RUN per account, so one account cannot use up the run for everyone
+        ORDER BY r.n, d.next_attempt_at, d.id LIMIT $2 FOR UPDATE OF d SKIP LOCKED)
      UPDATE guard_deliveries d SET next_attempt_at = $3 FROM c, guard_endpoints e
       WHERE d.id = c.id AND e.id = d.endpoint_id
      RETURNING d.id, d.event_id, d.body, d.attempts, e.id AS endpoint_id, e.url, e.secret_enc`,
-    [now.toISOString(), limit, new Date(now.getTime() + CLAIM_MS).toISOString()])).rows.sort((a, b) => a.id - b.id);
+    [now.toISOString(), limit, new Date(now.getTime() + CLAIM_MS).toISOString(), PER_ACCOUNT_PER_RUN])).rows.sort((a, b) => a.id - b.id);
   let sent = 0, failed = 0, dead = 0, disabled = 0;
   for (const d of due) {
     if (Date.now() - t0 > budgetMs) break; // the rest stay claimed for CLAIM_MS, then the next run sends them

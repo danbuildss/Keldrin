@@ -595,9 +595,13 @@ async function guardTickCmd() {
   try {
     const p = await guardPass(db, apiReader(), now);
     const d = await deliverDue(db, cfg);
-    // retention (founder-approved 2026-12-29): once a day, on the 03:00 UTC run (or with --cleanup)
-    if (args.includes("--cleanup") || (now.getUTCHours() === 3 && now.getUTCMinutes() < 5)) {
+    // retention (founder-approved 2026-12-29), or at once with --cleanup
+    // from 03:00 UTC, once a day: the first run after 03:00 whose last cleanup is over 20 hours old (a late run still cleans)
+    const last = (await db.query<{ observed_at: string | Date }>("SELECT observed_at FROM guard_state WHERE asset = 'all' AND detector = 'cleanup'")).rows[0];
+    const lastMs = last ? new Date(last.observed_at).getTime() : 0;
+    if (args.includes("--cleanup") || (now.getUTCHours() >= 3 && now.getTime() - lastMs > 20 * 3600_000)) {
       const c = (await db.query<{ r: unknown }>("SELECT guard_cleanup() AS r")).rows[0]?.r;
+      await db.query("INSERT INTO guard_state (asset, detector, value, observed_at) VALUES ('all', 'cleanup', $1, $2) ON CONFLICT (asset, detector) DO UPDATE SET value = EXCLUDED.value, observed_at = EXCLUDED.observed_at", [JSON.stringify(c), now.toISOString()]);
       console.log(`guard cleanup: ${typeof c === "string" ? c : JSON.stringify(c)}`);
     }
     console.log(`guard: ${p.stocks} stocks, ${p.events} new events, ${p.inbox} inbox rows, ${p.deliveries} queued; sent ${d.sent}, retry ${d.failed}, dead ${d.dead}, endpoints switched off ${d.disabled}${p.held.length ? `; held ${p.held.length} (${p.held.slice(0, 5).join(", ")})` : ""}`);

@@ -176,5 +176,8 @@ test("guard job: re-watching a stock after a long gap starts from a fresh baseli
     assert.equal(p.events, 0, "the old baseline is not used");
     depth = 100_000;
     assert.equal((await guardPass(db, api, t(130))).events, 1, "changes after re-watching are seen");
+    // a run missed for two hours while the stock stays watched: the change in the gap is still alerted
+    depth = 10_000;
+    assert.equal((await guardPass(db, api, t(250))).events, 1, "a missed-run gap never hides a change");
   } finally { await db.close(); }
 });
