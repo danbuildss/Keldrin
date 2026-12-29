@@ -309,3 +309,9 @@ Production at merge: /v1/stats returned x402_payments null (public RPC throttled
 - keldrin-snapshot 402 description links to https://usekeldrin.co/llms.txt (updated by the founder in Bankr chat,
   description only); matches bankr/bankr.x402.json word for word. Limitation: the handler code on Bankr was not
   re-verified by a paid call (no code change, no spend).
+
+## 2026-12-29: Guard engine (#203) and admin login (#204)
+
+- Proof: test/guard-api.test.ts, guard-tick.test.ts, guard-fixes.test.ts, guard-grants.test.ts (grants run under the real role names in PGlite: the API login reads no Guard table; the job updates only its columns; the admin login can call exactly the five guard_admin_* functions; the reader none of them). Full suite 572 run, 565 pass, 0 fail, 7 skipped.
+- Production after merge: /v1/internal/guard 401 without the admin token; /v1/guard/usage 503 (Guard off); /health, /v1/assets 200.
+- Not proven yet: the migrations on real Supabase (roles, RLS, pooler with a custom login); a live slow HTTPS webhook; delivery end to end with a real customer endpoint. All before any live key (G2).
