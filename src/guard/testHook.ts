@@ -1,8 +1,8 @@
 // keldrin's own test webhook receiver (G2 plan, founder-approved 2026-12-29). For the dry run, a test team's webhook
 // points at https://usekeldrin.co/v1/guard/test-hook/<its endpoint id>. The receiver checks Guard's signature with that
 // endpoint's secret (stored encrypted; only endpoints pointed exactly here can be read, see 044) and records what came
-// in (event id, type, signature ok or not) for /admin and /health. It answers 401 on a bad signature, so Guard's own
-// delivery log shows the failure too. Nothing from the body is stored except the event id and type.
+// in (event id and type) for /admin. A bad signature is answered 401 and NOT stored (G2 review 2026-12-29: anyone who
+// learned the address could otherwise push junk rows); Guard's own delivery log then shows the failure.
 import { decryptSecret, verifySignature, type SigningConfig } from "./crypto.ts";
 import { GUARD_SQL } from "./sql.ts";
 
@@ -35,7 +35,9 @@ export async function testHook(db: Db, cfg: SigningConfig | null, endpoint: stri
   else if (!verifySignature(secret, h("keldrin-signature"), ts, body, nowSec)) reason = "signature does not match";
   else if (h("keldrin-event-id") !== (eventId ?? "")) reason = "keldrin-event-id header does not match the body";
   const ok = reason === null;
-  const sql = GUARD_SQL.test_hook_record, args = [endpoint, eventId, type, ok, reason];
-  if (db.writeOne) await db.writeOne(sql, args); else await db.query(sql, args);
+  if (ok) {
+    const sql = GUARD_SQL.test_hook_record, args = [endpoint, eventId, type, true, null];
+    if (db.writeOne) await db.writeOne(sql, args); else await db.query(sql, args);
+  }
   return ok ? { status: 200, body: { data: { received: true, signature_ok: true } } } : { status: 401, body: { error: { code: "BAD_SIGNATURE", message: reason } } };
 }

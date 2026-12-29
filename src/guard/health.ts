@@ -16,6 +16,6 @@ export async function guardHealth(db: PGlite, now = new Date()) {
   return {
     state: !last ? "not_started" : age !== null && age <= GUARD_MAX_MIN ? "ok" : "stale",
     last_run_at: last?.finished_at ?? null, age_min: age, stale_after_min: GUARD_MAX_MIN,
-    test_hook: hook ? { received_6h: Number(hook.received_6h) || 0, bad_signature_6h: Number(hook.bad_signature_6h) || 0 } : null,
+    test_hook: hook ? { received_6h: Number(hook.received_6h) || 0, failing: Number(hook.test_failing) || 0 } : null,
   };
 }

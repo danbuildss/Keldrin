@@ -73684,9 +73684,11 @@ async function testHook(db2, cfg2, endpoint, headers2, body, nowSec = Math.floor
   else if (!verifySignature(secret, h("keldrin-signature"), ts3, body, nowSec)) reason = "signature does not match";
   else if (h("keldrin-event-id") !== (eventId ?? "")) reason = "keldrin-event-id header does not match the body";
   const ok3 = reason === null;
-  const sql = GUARD_SQL.test_hook_record, args = [endpoint, eventId, type, ok3, reason];
-  if (db2.writeOne) await db2.writeOne(sql, args);
-  else await db2.query(sql, args);
+  if (ok3) {
+    const sql = GUARD_SQL.test_hook_record, args = [endpoint, eventId, type, true, null];
+    if (db2.writeOne) await db2.writeOne(sql, args);
+    else await db2.query(sql, args);
+  }
   return ok3 ? { status: 200, body: { data: { received: true, signature_ok: true } } } : { status: 401, body: { error: { code: "BAD_SIGNATURE", message: reason } } };
 }
 
@@ -73704,7 +73706,7 @@ async function guardHealth(db2, now = /* @__PURE__ */ new Date()) {
     last_run_at: last?.finished_at ?? null,
     age_min: age,
     stale_after_min: GUARD_MAX_MIN,
-    test_hook: hook ? { received_6h: Number(hook.received_6h) || 0, bad_signature_6h: Number(hook.bad_signature_6h) || 0 } : null
+    test_hook: hook ? { received_6h: Number(hook.received_6h) || 0, failing: Number(hook.test_failing) || 0 } : null
   };
 }
 

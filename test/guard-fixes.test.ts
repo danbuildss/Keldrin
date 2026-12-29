@@ -232,14 +232,50 @@ test("guard G2: the test team sends signed alerts end to end to keldrin's own re
     const bad = await testHook(db, CFG, s.endpoint, { "keldrin-timestamp": String(ts), "keldrin-signature": sign("whsec_wrong", ts, body), "keldrin-event-id": "gte_forged" }, body);
     assert.equal(bad.status, 401);
     o = (await guardAdmin(db, "GET", null, CFG)).body as any;
-    assert.equal(o.data.test_hook[0].signature_ok, false);
-    assert.equal((await guardHealth(db)).test_hook!.bad_signature_6h, 1);
+    assert.equal(o.data.test_hook.length, 1, "a forged delivery is refused and not stored (review 2026-12-29)");
+    assert.equal((await guardHealth(db)).test_hook!.failing, 0);
+    // a delivery to the test receiver that fails (for example a signature problem) shows in health as failing
+    await db.query("UPDATE guard_deliveries SET status = 'failed' WHERE endpoint_id = (SELECT id FROM guard_endpoints WHERE public_id = $1)", [s.endpoint]);
+    assert.equal((await guardHealth(db)).test_hook!.failing, 1);
     // an endpoint that does not point at the receiver is unknown to it
     assert.equal((await testHook(db, CFG, "ge_aaaaaaaaaaaa", {}, body)).status, 404);
     assert.equal((await testHook(db, null, s.endpoint, {}, body)).status, 503);
     // the job's run row makes /health report Guard as running
     await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ('guard-1','guard',now(),now(),'ok','{}')");
     assert.equal((await guardHealth(db)).state, "ok");
+  } finally {
+    await db.close();
+  }
+});
+
+test("guard G2 review: sends go round-robin across accounts, a slow account stops after two timeouts, replays are limited", async () => {
+  const { db, account, call } = await setup();
+  try {
+    const slowAcc = await account("Slow"), fastAcc = await account("Fast");
+    const mk = async (a: { key: string }, host: string) => (await call(a.key, "POST", "/v1/guard/endpoints", { url: `https://${host}.example.org/hook` })).body as any;
+    const se = (await mk(slowAcc, "slow")).data.id, fe = (await mk(fastAcc, "fast")).data.id;
+    for (let i = 0; i < 6; i++) assert.equal((await call(slowAcc.key, "POST", `/v1/guard/endpoints/${se}/test`)).status, 202);
+    assert.equal((await call(fastAcc.key, "POST", `/v1/guard/endpoints/${fe}/test`)).status, 202);
+    const order: string[] = [];
+    const sender: Sender = async (url) => {
+      order.push(url.includes("slow") ? "slow" : "fast");
+      return url.includes("slow") ? { ok: false, status: null, error: "no answer within 10 s", ms: 10 } : { ok: true, status: 200, error: null, ms: 1 };
+    };
+    const r = await deliverDue(db, CFG, sender, new Date(Date.now() + 1000));
+    assert.equal(order.indexOf("fast") <= 1, true, "the other account is served in the first round: " + order.join(","));
+    assert.equal(order.filter((x) => x === "slow").length, 2, "the slow account stops after two timeouts in a run");
+    assert.equal(r.sent, 1);
+    // replays: at most 20 an hour per account
+    await db.query("UPDATE guard_deliveries SET status = 'dead'");
+    const ids = (await db.query<{ public_id: string }>("SELECT d.public_id FROM guard_deliveries d JOIN guard_accounts a ON a.id = d.account_id WHERE a.name = 'Slow'")).rows.map((x) => x.public_id);
+    let okN = 0, limited = 0;
+    for (let i = 0; i < 25; i++) {
+      await db.query("UPDATE guard_deliveries SET status = 'dead' WHERE public_id = $1", [ids[i % ids.length]]);
+      const st = (await call(slowAcc.key, "POST", `/v1/guard/deliveries/${ids[i % ids.length]}/replay`)).status;
+      if (st === 200) okN++; else if (st === 429) limited++;
+    }
+    assert.equal(okN, 20, "20 replays an hour");
+    assert.equal(limited, 5);
   } finally {
     await db.close();
   }

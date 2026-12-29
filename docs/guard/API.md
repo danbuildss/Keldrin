@@ -33,7 +33,7 @@ Events are facts with provenance from keldrin's verified records. They are not i
 | GET, POST | `/v1/guard/endpoints` | list; add a webhook (`201`, the signing secret is shown once) |
 | PATCH, DELETE | `/v1/guard/endpoints/{ge_id}` | `{"active": false}` pauses; delete wipes the secret |
 | POST | `/v1/guard/endpoints/{ge_id}/test` | queue a `guard.test` event (`202`; at most 20 an hour) |
-| POST | `/v1/guard/deliveries/{gd_id}/replay` | send a failed or dead delivery again |
+| POST | `/v1/guard/deliveries/{gd_id}/replay` | send a failed or dead delivery again (at most 20 replays an hour per account; 429 after) |
 
 Watchlist body:
 
@@ -57,6 +57,8 @@ Watchlist body:
   `<hex>` = HMAC-SHA256(your secret, `"{timestamp}.{raw body}"`). Reject anything older than 5 minutes.
 - Any `2xx` within 10 s is success. Otherwise retries after 1 m, 5 m, 15 m, 1 h, 3 h, 6 h and 12 h, then the delivery
   is `dead` (replayable). An endpoint failing for 72 hours in a row is switched off, with the reason shown.
+  Sends are shared fairly: each run serves every account's oldest delivery first, and an endpoint that times out twice
+  in one run gets no more sends until the next run (nothing is lost; the attempt is not counted).
 - The same event id is sent on every attempt: drop duplicates by `event_id`.
 
 Verify (Node):

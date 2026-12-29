@@ -156,6 +156,11 @@ test("guard: the daily call limit answers 429", async () => {
   } finally { await t.done(); }
 });
 
+test("guard G2 review: more private and special addresses are refused", () => {
+  for (const ip of ["168.63.129.16", "::7f00:1", "::127.0.0.1", "2002:7f00:1::1", "fec0::1", "fef0::1"]) assert.equal(isPrivateAddress(ip), true, ip);
+  for (const ip of ["8.8.8.8", "2606:4700:4700::1111"]) assert.equal(isPrivateAddress(ip), false, ip);
+});
+
 test("guard: signatures, secret encryption and address checks (pure)", async () => {
   const cfg = guardConfig(ENV)!;
   const sig = sign("whsec_x", 1700000000, '{"a":1}');

@@ -33,12 +33,16 @@ Session closure: log date/commit, tasks, files, test results, actual costs, fail
 - Test team for the dry run: /admin "Start test team" (or `{"action":"test_setup","symbols":["NVDAc","TSLAc","AAPLc"]}`)
   makes one team "keldrin test" with one watchlist at the lowest thresholds (gap 2%, liquidity 30%, no hold) and one
   webhook at `https://usekeldrin.co/v1/guard/test-hook/<endpoint id>`, keldrin's own receiver. No key is made; only one
-  open test team at a time. The receiver checks every delivery's signature with that endpoint's secret, answers 401 on a
-  bad one, and keeps event id, type and the result (20 per endpoint, 24 h), shown in /admin. Close the test team when done.
+  open test team at a time. The receiver checks every delivery's signature with that endpoint's secret and keeps only
+  genuine ones (event id and type; 20 per endpoint, 24 h), shown in /admin. A bad signature gets 401 and is not stored, so
+  it shows as a failing delivery. Close the test team when done.
 - Health: each full job run stores a `runs` row of kind `guard`. `GET /v1/internal/guard-health` (keldrin's internal key
   only; not on the public /health, Guard being private) gives the last run and the test receiver's 6-hour counts. While
   the repository variable `GUARD_ENABLED` is `true`, the 6-hourly status check fails if the job has not run for 40 minutes
-  or the test receiver saw a bad signature in 6 hours. Switching Guard off removes the check.
+  or any alert to the test receiver is failing. Switching Guard off removes the check.
+- Fair sending (G2 security review 2026-12-29): round-robin across accounts, at most 10 per account per run, an account
+  whose endpoint times out twice gets no more sends that run, replays at most 20 an hour per account, and the sending
+  budget counts from the start of the run so the run always finishes inside the job's 4-minute limit.
 
 ## Short reuse of heavy reads (T162, founder-approved 2026-12-29)
 - Each server instance keeps the coverage map (stored-record part), adoption totals, public usage counts and the Stock ID genesis snapshot for 2–5 minutes (`src/api/memo.ts`, `MEMO_TTL`). So a new review, launch or holder run can take up to 5 minutes to show on /v1/assets, /v1/pairs and /v1/stockid/stats. DEX usable-price flags and identity are not delayed (identity is read fresh on every call, so a failed identity shows at once). Failures are never kept.

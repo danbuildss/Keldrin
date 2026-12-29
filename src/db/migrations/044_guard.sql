@@ -3,7 +3,7 @@
 -- evidence. Private beta only: nothing here is public until G2 (live keys) and G4 (public).
 --
 -- Isolation: customers never read these tables. The API (reader login) calls the guard_* functions below with the
--- SHA-256 fingerprint of the caller's API key; each function finds the account from that fingerprint itself, so no
+-- fingerprint of the caller's API key (HMAC-SHA256 with a server-side pepper, src/guard/crypto.ts); each function finds the account from that fingerprint itself, so no
 -- account id sent by a caller is ever trusted (049/050 grants: the reader has no SELECT on these tables).
 -- Keys: only the fingerprint and an 8-character prefix are stored; the full key is shown once and never stored.
 -- Webhook secrets: stored encrypted by the application (AES-256-GCM, key outside the database) for signing.
@@ -16,7 +16,9 @@ CREATE TABLE IF NOT EXISTS guard_accounts (
   plan text NOT NULL CHECK (plan IN ('developer', 'pilot', 'team', 'business')),
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'closed')),
   created_at timestamptz NOT NULL DEFAULT now(),
-  closed_at timestamptz                           -- set when closed; every row of the account is removed 30 days later
+  closed_at timestamptz,                          -- set when closed; every row of the account is removed 30 days later
+  replay_window_start timestamptz,                -- replay limit: at most 20 replays per hour-long window (G2 review)
+  replay_count integer NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS guard_api_keys (
@@ -94,8 +96,9 @@ BEGIN
 END $$;
 CREATE TRIGGER guard_events_append_only BEFORE UPDATE OR DELETE ON guard_events FOR EACH ROW EXECUTE FUNCTION guard_events_protect();
 
--- keldrin's own test webhook receiver (G2 plan, founder-approved 2026-12-29): what it received, for the dry run. Only
--- deliveries to an endpoint pointed at keldrin's own receiver address are recorded; at most 20 per endpoint, 24 hours.
+-- keldrin's own test webhook receiver (G2 plan, founder-approved 2026-12-29): the genuine (correctly signed) deliveries it
+-- received, for the dry run. A bad signature is refused (401) and not stored, so nobody can push junk into this list;
+-- Guard's own delivery log shows such a failure. At most 20 per test endpoint, 24 hours.
 CREATE TABLE IF NOT EXISTS guard_test_hook (
   id bigserial PRIMARY KEY,
   endpoint text NOT NULL,
@@ -131,6 +134,7 @@ CREATE TABLE IF NOT EXISTS guard_deliveries (
   last_error text,
   last_latency_ms integer,
   delivered_at timestamptz,
+  replayed_at timestamptz,                        -- last replay by the customer
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (event_id, endpoint_id)
 );
@@ -330,9 +334,21 @@ DECLARE acc bigint; n integer;
 BEGIN
   acc := guard_account_of(p_key_hash);
   IF acc IS NULL THEN RETURN NULL; END IF;
-  UPDATE guard_deliveries SET status = 'pending', next_attempt_at = now(), attempts = 0
+  -- at most 20 replays per hour-long window per account (G2 review 2026-12-29: unlimited replays could crowd other teams'
+  -- alerts). The account row is locked, so parallel replays count correctly.
+  PERFORM 1 FROM guard_accounts WHERE id = acc FOR UPDATE;
+  IF EXISTS (SELECT 1 FROM guard_accounts WHERE id = acc AND replay_window_start > now() - interval '1 hour' AND replay_count >= 20) THEN
+    RETURN jsonb_build_object('error', 'RATE_LIMITED', 'detail', 'at most 20 replays an hour');
+  END IF;
+  UPDATE guard_deliveries SET status = 'pending', next_attempt_at = now(), attempts = 0, replayed_at = now()
    WHERE public_id = p_id AND account_id = acc AND status IN ('failed', 'dead');
   GET DIAGNOSTICS n = ROW_COUNT;
+  IF n = 1 THEN
+    UPDATE guard_accounts SET
+      replay_count = CASE WHEN replay_window_start > now() - interval '1 hour' THEN replay_count + 1 ELSE 1 END,
+      replay_window_start = CASE WHEN replay_window_start > now() - interval '1 hour' THEN replay_window_start ELSE now() END
+     WHERE id = acc;
+  END IF;
   RETURN CASE WHEN n = 1 THEN jsonb_build_object('ok', true) ELSE jsonb_build_object('error', 'NOT_REPLAYABLE') END;
 END $$;
 
@@ -475,6 +491,8 @@ END $$;
 CREATE OR REPLACE FUNCTION guard_test_hook_summary() RETURNS jsonb LANGUAGE sql STABLE AS $$
   SELECT jsonb_build_object(
     'received_6h', (SELECT count(*) FROM guard_test_hook WHERE received_at > now() - interval '6 hours'),
-    'bad_signature_6h', (SELECT count(*) FROM guard_test_hook WHERE received_at > now() - interval '6 hours' AND NOT signature_ok),
-    'last_received_at', (SELECT max(received_at) FROM guard_test_hook))
+    'last_received_at', (SELECT max(received_at) FROM guard_test_hook),
+    -- deliveries to keldrin's own test endpoints that are failing or dead (a signature problem shows here as a 401)
+    'test_failing', (SELECT count(*) FROM guard_deliveries d JOIN guard_endpoints e ON e.id = d.endpoint_id
+                      WHERE d.status IN ('failed', 'dead') AND e.url LIKE 'https://usekeldrin.co/v1/guard/test-hook/ge\_%'))
 $$;
