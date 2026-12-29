@@ -21,8 +21,9 @@ Session closure: log date/commit, tasks, files, test results, actual costs, fail
 - Admin login (independent re-review 2026-12-29): the admin functions run only as `keldrin_guard_admin`
   (supabase/050), which can run nothing else and read no table. The website's API login cannot run them.
   Setup before any live key: give the role a password in Supabase (`ALTER ROLE keldrin_guard_admin WITH LOGIN
-  PASSWORD '…'`, typed by the founder in the SQL editor), build its pooler connection string like the reader's, and
-  set it in Vercel as `GUARD_ADMIN_DATABASE_URL`. Without it `/v1/internal/guard` answers 503.
+  PASSWORD '…'`, typed by the founder in the SQL editor; then delete that query from the editor's history/snippets),
+  build its pooler connection string like the reader's (no `sslmode=` in it, so the CA certificate setting applies),
+  and set it in Vercel as `GUARD_ADMIN_DATABASE_URL`. Without it `/v1/internal/guard` answers 503.
 - Job: `.github/workflows/guard.yml` (no schedule; runs only when `GUARD_ENABLED` is `true`), started every 5 minutes by
   the scheduler. Each run logs stocks, new events, queued, sent, retried, dead and switched-off endpoints.
 - Load: per watched stock, 3 reads of keldrin's public answers per run (CDN-cacheable; not forced fresh).

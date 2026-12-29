@@ -191,6 +191,7 @@ test("guard admin login: the deployed API login never runs admin statements; wit
   const local = await openDb();
   try {
     assert.equal(guardAdminDb(local, {}), local, "local PGlite runs use their own database");
+    assert.equal(guardAdminDb(local, { DATABASE_URL: "postgres://reader" }), null, "never when a deployed database is configured");
     const viaUrl = guardAdminDb(deployed, { GUARD_ADMIN_DATABASE_URL: "postgres://x:y@127.0.0.1:1/db" })!;
     await assert.rejects(viaUrl.query("SELECT guard_usage_get($1) AS r", ["x"]), /only the guard_admin/, "the admin login refuses anything but admin statements, before connecting");
   } finally { await local.close(); }

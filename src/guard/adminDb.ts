@@ -40,7 +40,10 @@ export function guardAdminDb(apiDb: unknown, env: Record<string, string | undefi
     if (!cached || cached.url !== url) cached = { url, db: openGuardAdmin(url) };
     return cached.db;
   }
-  // the deployed API login has a write path (pg.ts writeOne); it must never run admin statements
-  if (apiDb && typeof (apiDb as { writeOne?: unknown }).writeOne === "function") return null;
-  return apiDb as PGlite as Q; // PGlite: local runs and tests
+  // Only a local PGlite database may run admin statements without the admin login. Anything else (the deployed API
+  // login, or any wrapper around it), or any run with DATABASE_URL set, gets null → 503 (review 2026-12-29).
+  // (The deployed server always has DATABASE_URL. No PGlite class check here: importing it would add ~0.7 MB to the
+  // deployed bundle and slow cold starts.)
+  if (env.DATABASE_URL || !apiDb || typeof (apiDb as { writeOne?: unknown }).writeOne === "function") return null;
+  return apiDb as PGlite as unknown as Q;
 }

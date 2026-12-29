@@ -5,6 +5,8 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'keldrin_guard_admin') THEN CREATE ROLE keldrin_guard_admin NOLOGIN; END IF;
 END $$;
 GRANT USAGE ON SCHEMA keldrin TO keldrin_guard_admin;
+-- functions created later in this schema are not callable by everyone by default; each grants what it needs
+ALTER DEFAULT PRIVILEGES IN SCHEMA keldrin REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 ALTER ROLE keldrin_guard_admin SET search_path = keldrin, public;
 ALTER ROLE keldrin_guard_admin SET statement_timeout = '8s';
 ALTER ROLE keldrin_guard_admin SET idle_in_transaction_session_timeout = '10s';

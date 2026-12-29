@@ -73612,7 +73612,7 @@ function guardAdminDb(apiDb, env = process.env) {
     if (!cached || cached.url !== url3) cached = { url: url3, db: openGuardAdmin(url3) };
     return cached.db;
   }
-  if (apiDb && typeof apiDb.writeOne === "function") return null;
+  if (env.DATABASE_URL || !apiDb || typeof apiDb.writeOne === "function") return null;
   return apiDb;
 }
 

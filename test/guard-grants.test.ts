@@ -72,7 +72,20 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   await ok("admin login cannot call customer functions", "SELECT guard_usage_get('x')", [], true);
   await ok("admin login cannot run the cleanup", "SELECT guard_cleanup()", [], true);
   await ok("admin login cannot read keldrin data", "SELECT * FROM assets", [], true);
+  await ok("admin login creates an account", "SELECT guard_admin_account_create('ga_cccccccccccc','C','pilot')");
+  await ok("admin login creates a key", "SELECT guard_admin_key_create('ga_cccccccccccc','kg_live_z','" + "d".repeat(64) + "',null)");
+  await ok("admin login revokes a key", "SELECT guard_admin_key_revoke('ga_cccccccccccc','kg_live_z')");
   await ok("admin login closes an account", "SELECT guard_admin_account_close('ga_aaaaaaaaaaaa')");
+  await db.exec("RESET ROLE");
+  // every callable function in the schema, per role: the admin login gets exactly the five admin functions, and a
+  // function added later without its REVOKE fails this test (review 2026-12-29)
+  const callable = async (role: string) => (await db.query<{ f: string }>(
+    `SELECT p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'keldrin' AND p.prorettype <> 'trigger'::regtype AND has_function_privilege($1, p.oid, 'EXECUTE') ORDER BY 1`, [role])).rows.map((r) => r.f);
+  const admin = await callable("keldrin_guard_admin");
+  if (JSON.stringify(admin) !== JSON.stringify(["guard_admin_account_close", "guard_admin_account_create", "guard_admin_key_create", "guard_admin_key_revoke", "guard_admin_overview"])) bad.push("admin login can call: " + admin.join(", "));
+  const reader = await callable("keldrin_reader");
+  if (reader.some((f) => f.startsWith("guard_admin") || f === "guard_cleanup" || ["guard_account_of", "guard_limits"].includes(f))) bad.push("reader can call: " + reader.join(", "));
   await db.close();
   assert.deepEqual(bad, []);
 });
