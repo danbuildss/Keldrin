@@ -5,6 +5,25 @@ Set up separate repo and environment; run local tests; verify migrations in disp
 
 Session closure: log date/commit, tasks, files, test results, actual costs, failures, decisions requested, next action. Preserve Notes.MD. Do not call unverified tests passed. See memory/journal.md and templates/SESSION.md.
 
+## keldrin Guard (T163, G1 founder-approved 2026-12-29; private beta, off until G2)
+- Off by default: `/v1/guard/*` answers 503 until the server has `GUARD_KEY_PEPPER` (32+ characters) and
+  `GUARD_SECRET_KEY` (32 random bytes, base64). The founder sets both in Vercel and in the `keldrin-research`
+  environment; they never go in the repository, chat or logs. Changing `GUARD_SECRET_KEY` makes every stored webhook
+  secret unreadable (deliveries fail with "signing secret unreadable"), so endpoints must then be re-created.
+- Database: apply `044_guard.sql` then `supabase/050_guard_grants.sql`.
+- Accounts and keys: `POST /v1/internal/guard` with the admin token, `{"action":"create_account","name":…,"plan":"pilot"}`
+  then `{"action":"create_key","account":"ga_…"}`. The key is shown once; send it to the team privately.
+  `{"action":"revoke_key","account":…,"prefix":…}` revokes. `GET` gives an overview without keys or secrets.
+- Closing an account: `{"action":"close_account","account":"ga_…"}`. Keys stop and webhooks are wiped at once;
+  the daily cleanup (03:00 UTC run, or `guard-tick --cleanup`) removes the rest after 30 days, and old alerts,
+  deliveries and counts per the approved retention (docs/guard/API.md).
+- The job holds only `GUARD_SECRET_KEY` (to sign webhooks); the API-key pepper stays on the website server.
+- **G2 blocker** (independent re-review 2026-12-29): the admin functions (including closing an account) run on the
+  website's database login, after the admin token check. Before any live key, admin gets its own database login.
+- Job: `.github/workflows/guard.yml` (no schedule; runs only when `GUARD_ENABLED` is `true`), started every 5 minutes by
+  the scheduler. Each run logs stocks, new events, queued, sent, retried, dead and switched-off endpoints.
+- Load: per watched stock, 3 reads of keldrin's public answers per run (CDN-cacheable; not forced fresh).
+
 ## Short reuse of heavy reads (T162, founder-approved 2026-12-29)
 - Each server instance keeps the coverage map (stored-record part), adoption totals, public usage counts and the Stock ID genesis snapshot for 2–5 minutes (`src/api/memo.ts`, `MEMO_TTL`). So a new review, launch or holder run can take up to 5 minutes to show on /v1/assets, /v1/pairs and /v1/stockid/stats. DEX usable-price flags and identity are not delayed (identity is read fresh on every call, so a failed identity shows at once). Failures are never kept.
 - To turn it off (for example while debugging), set `KELDRIN_MEMO=off` in Vercel and redeploy.

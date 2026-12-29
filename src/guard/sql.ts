@@ -1,0 +1,24 @@
+// Every SQL statement the Guard API runs. src/db/pg.ts allows exactly these through its write path (the API login is
+// read-only by default; guard_auth counts the call and the customer functions save changes).
+export const GUARD_SQL = {
+  auth: "SELECT guard_auth($1) AS r",
+  usage_get: "SELECT guard_usage_get($1) AS r",
+  watchlists_list: "SELECT guard_watchlists_list($1) AS r",
+  watchlist_create: "SELECT guard_watchlist_put($1, NULL, $2, $3, $4, $5, $6, $7) AS r",
+  watchlist_replace: "SELECT guard_watchlist_put($1, $2, NULL, $3, $4, $5, $6, $7) AS r",
+  watchlist_delete: "SELECT guard_watchlist_delete($1, $2) AS r",
+  events_list: "SELECT guard_events_list($1, $2, $3, $4::timestamptz, $5, $6) AS r",
+  event_get: "SELECT guard_event_get($1, $2) AS r",
+  endpoints_list: "SELECT guard_endpoints_list($1) AS r",
+  endpoint_create: "SELECT guard_endpoint_create($1, $2, $3, $4, $5) AS r",
+  endpoint_delete: "SELECT guard_endpoint_delete($1, $2) AS r",
+  endpoint_set_active: "SELECT guard_endpoint_set_active($1, $2, $3) AS r",
+  endpoint_test: "SELECT guard_endpoint_test($1, $2, $3, $4, $5) AS r",
+  delivery_replay: "SELECT guard_delivery_replay($1, $2) AS r",
+  admin_overview: "SELECT guard_admin_overview() AS r",
+  admin_account_create: "SELECT guard_admin_account_create($1, $2, $3) AS r",
+  admin_key_create: "SELECT guard_admin_key_create($1, $2, $3, $4) AS r",
+  admin_key_revoke: "SELECT guard_admin_key_revoke($1, $2) AS r",
+  admin_account_close: "SELECT guard_admin_account_close($1) AS r",
+} as const;
+export const GUARD_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_SQL));
