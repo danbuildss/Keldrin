@@ -1,4 +1,5 @@
 import type { PGlite } from "@electric-sql/pglite";
+import { memo, memoOn, MEMO_TTL } from "./memo.ts";
 import { CHAIN_ID } from "../config.ts";
 import { ADAPTERS } from "../pipeline/platforms/registry.ts";
 import { loadScans, walkScans } from "../pipeline/platforms/core.ts";
@@ -70,7 +71,14 @@ export async function totalsReady(db: PGlite, v: NonNullable<Verified>): Promise
   }
 }
 
-async function aggregate(db: PGlite, v: NonNullable<Verified>, stock?: string, live = false): Promise<Agg[]> {
+// Per-platform totals are a pure function of the stored launches, reviews and swaps up to the verified-through point, so
+// they are reused for 5 minutes per verified point and stock (infrastructure audit 2026-12-29, step 1: these lookups were
+// about 19% of database time). A new verified point is a new key; a newer review shows within 5 minutes.
+async function aggregate(db: PGlite, v: NonNullable<Verified>, stock?: string): Promise<Agg[]> {
+  if (!memoOn()) return aggregateRead(db, v, stock);
+  return memo(db, `adoption:${v.platform}:${v.version}:${v.through_block}:${v.through_time}:${stock ? stock.toLowerCase() : "*"}`, MEMO_TTL.adoption, () => aggregateRead(db, v, stock));
+}
+async function aggregateRead(db: PGlite, v: NonNullable<Verified>, stock?: string, live = false): Promise<Agg[]> {
   const cached = !live && (await totalsReady(db, v));
   const swapsPart = cached
     ? `     -- the robot's per-pool totals for this exact verified point (refresh_pool_totals: the same per-swap rules);
@@ -153,7 +161,7 @@ ${swapsPart}     SELECT a.contract_address AS stock_token, a.symbol, COALESCE((a
     stock ? [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time, stock] : [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time],
   )).rows;
   // the robot refreshed between the check and the query: answer from the live sum instead
-  if (cached && rows.some((r) => r.totals_ok === false)) return aggregate(db, v, stock, true);
+  if (cached && rows.some((r) => r.totals_ok === false)) return aggregateRead(db, v, stock, true);
   return rows.map(({ totals_ok: _t, ...r }) => r);
 }
 

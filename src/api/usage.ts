@@ -1,4 +1,5 @@
 import type { IncomingMessage } from "node:http";
+import { memo, memoOn, MEMO_TTL } from "./memo.ts";
 import type { PGlite } from "@electric-sql/pglite";
 import { REQUEST_LOG_SQL, REQUEST_LOG_V1_SQL, STOCKID_EVENT_SQL } from "../db/pg.ts";
 import { clientHash } from "./trial.ts";
@@ -148,6 +149,12 @@ export async function logRequest(db: LogDb, row: { route: string; method: string
 
 /** Aggregates only (see usage_summary in 018_api_requests.sql). */
 export async function usageSummary(db: LogDb, days: number, detail: boolean): Promise<Record<string, unknown> | null> {
+  // public counts (/v1/stats, /v1/analytics, inbox) reuse the summary for 2 minutes (infrastructure audit 2026-12-29,
+  // step 1); the private detailed view (detail=true) always reads fresh
+  if (!detail && memoOn()) return memo(db, `usage:${days}`, MEMO_TTL.usage, () => usageSummaryRead(db, days, false));
+  return usageSummaryRead(db, days, detail);
+}
+async function usageSummaryRead(db: LogDb, days: number, detail: boolean): Promise<Record<string, unknown> | null> {
   try {
     const r = await db.query<{ u: Record<string, unknown> }>("SELECT usage_summary($1, $2) AS u", [days, detail]);
     const u = r.rows[0]?.u;
