@@ -22,10 +22,10 @@ import { assetCheck } from "./assetCheck.ts";
 import { campaignLink, campaignPng, cardPng, stockId } from "./stockid.ts";
 import { campaignCheck, recordReveal, signedByPartner } from "./campaignCheck.ts";
 import { stockIdEvent } from "./usage.ts";
-import { agentApp, clientKind, clientName, logRequest, mcpClientName, referrerHost, refTag, routeTemplate, usageAllTime, usageSummary, usageWeekly } from "./usage.ts";
+import { agentApp, clientKind, clientName, logRequest, mcpClientName, referrerHost, refTag, routeTemplate, usageAllTime, usageSummary, usageTeams, usageWeekly } from "./usage.ts";
 import { badAddress, isMcpGuess, lookupTicker, mcpWrongPath } from "./helpErrors.ts";
 import { submitContact, submitFeedback } from "./feedback.ts";
-import { overview, stats } from "./stats.ts";
+import { confirmedClientNames, overview, stats } from "./stats.ts";
 import { analytics } from "./analytics.ts";
 import { statusHistory } from "./statusHistory.ts";
 import { assetRisk } from "./risk.ts";
@@ -583,6 +583,13 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       // weekly returning users (migration 039): null until the founder's SQL step has run
       const u = u0 ? { ...u0, all_time: await usageAllTime(db as never), weekly: await usageWeekly(db as never, 8) } : null;
       return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: new Date().toISOString() } } : err("UNAVAILABLE", "usage log unavailable"), undefined, "no-store");
+    }
+    // Usage truth (founder yes 2026-12-29): weekly active teams, funnel and noise; admin key only, never cached
+    if (p === "/v1/internal/usage-truth") {
+      if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
+      const weeks = Math.min(12, Math.max(1, Number(url.searchParams.get("weeks")) || 8));
+      const u = await usageTeams(db as never, weeks, confirmedClientNames());
+      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: new Date().toISOString(), confirmed_names: confirmedClientNames() } } : err("UNAVAILABLE", "usage teams unavailable (SQL step 043 not run yet)"), undefined, "no-store");
     }
     // keldrin Investigations: the founder's queue (all submissions, private ones included) and moderation; admin key only
     if (p === "/v1/internal/investigations") {

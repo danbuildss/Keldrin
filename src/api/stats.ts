@@ -20,6 +20,14 @@ export const CONFIRMED_INTEGRATIONS: { name: string; since: string; evidence: st
   { name: "r0", since: "2026-12-24", evidence: "Confirmed in writing by r0 (app.r0.computer) to keldrin's founder on 2026-12-24, with a demo, and in r0's public announcement on X the same day: when a message names a tokenized stock on Base, r0's private AI chat fetches keldrin's record (identity, onchain price, NAV, market hours) and the model answers from it, saying unknown when something cannot be verified; r0 says its calls are tagged x-keldrin-client: r0" },
   { name: "Bibbvy", since: "2026-12-28", evidence: "Confirmed in writing by Bibbvy (bibbvy.xyz) to keldrin's founder on 2026-12-28, with permission to list it: agents bound to a tokenized stock pull keldrin's market context and Asset Check (NAV with round id, freshness, next corporate action, DEX vs NAV gap, check summary) into a live data panel and their replies. Checked by keldrin the same day: its NVDAc values matched keldrin, and its public homepage shows agent replies quoting the same Chainlink NAV round id (36893488147419106072)" },
 ];
+
+/**
+ * The self-declared client names (x-keldrin-client / ?client=) that count as a confirmed team in usage_teams: each
+ * confirmed integration's own name, lower-cased. A name only counts here once the team confirmed in writing.
+ */
+export function confirmedClientNames(): string[] {
+  return CONFIRMED_INTEGRATIONS.map((c) => c.name.toLowerCase());
+}
 import { DIRECT_PAY_TO, DIRECT_ROUTER, PAYOUT } from "../pipeline/payments.ts";
 import { usageAllTime, usageSummary } from "./usage.ts";
 

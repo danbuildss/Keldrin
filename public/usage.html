@@ -21,12 +21,40 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const out = document.getElementById("out"), key = document.getElementById("key");
 try { key.value = sessionStorage.getItem("keldrin_admin") || ""; } catch {}
 const table = (rows, cols) => rows.length ? `<table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((c) => `<td>${esc(r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table>` : `<p class="note">none yet</p>`;
+const meaning = (route, status) => {
+  const r = String(route || "");
+  if (r.includes("scanner probe")) return "Bots probing for weak spots (WordPress, .env…). Ignore.";
+  if (r.includes("MCP path")) return "An agent guessed the MCP address wrong. Check the MCP address in listings and docs.";
+  if (r.includes("docs placeholder")) return "Someone pasted an example with {contract} left in. The docs example may need a real value.";
+  if (r.includes("/v1/?")) return "A /v1 address that never existed. Mostly guesses.";
+  if (r.startsWith("(not found: /v1/")) return "A guess at " + r.slice(12, -1) + ". If it repeats, it may be a feature people want.";
+  if (r.includes("not found: other")) return "An unknown page outside /v1. Mostly guesses.";
+  if (status === 400) return "A request missing or mistyping a value (e.g. a wrong ticker). Our error message should say how to fix it.";
+  if (status === 404) return "Asked for something keldrin doesn't have (e.g. a token we don't track).";
+  if (status === 429) return "Too many requests too fast (rate limit).";
+  if (status === 405) return "Wrong method (e.g. GET where POST is needed).";
+  if (status >= 500) return "A keldrin error. Worth checking.";
+  return "";
+};
+const teamsHtml = (t) => {
+  if (!t || !Array.isArray(t.weeks)) return `<p class="note">Active teams appear after the SQL step for 043 has run.</p>`;
+  const done = t.weeks.find((w) => !w.in_progress) || {};
+  const v = (x) => (x == null ? "—" : x);
+  return `<h2 style="font-size:22px;margin:4px 0 6px">Active teams (our main number)</h2><p class="note">A team is an app that sent its name and got 3+ real answers on 2+ different days in a week (Monday to Sunday, UTC). "Confirmed" = the team confirmed in writing; other names are claims and are never added in. "—" = that week is not fully in the log yet.</p>
+  <div class="k"><div><b>${v(done.confirmed_active_two_weeks)}</b>confirmed teams active 2 weeks in a row (week of ${esc(done.week_start || "—")})</div><div><b>${v(done.teams_active_confirmed)}</b>confirmed teams active that week</div><div><b>${v(done.teams_active_unconfirmed)}</b>other named apps active that week</div></div>
+  <h3>Active teams last full week</h3>${table((done.teams || []).map((x) => ({ name: x.name, confirmed: x.confirmed ? "yes" : "no (claim)", answers: x.answers, days: x.days, "last week too": x.active_last_week_too == null ? "—" : x.active_last_week_too ? "yes" : "no" })), ["name", "confirmed", "answers", "days", "last week too"])}
+  <h3>Funnel: what happened to new users, by the week they first came</h3>${table(t.weeks.filter((w) => w.funnel).map((w) => ({ week: w.week_start + (w.in_progress ? " (so far)" : ""), new: w.funnel.new, "got a real answer": w.funnel.got_real_answer, "came back another day": w.funnel.came_back_another_day, "came back next week": v(w.funnel.came_back_next_week), "sent a name": w.funnel.sent_a_name })), ["week", "new", "got a real answer", "came back another day", "came back next week", "sent a name"])}
+  <h3>Real answers vs noise, by week</h3><p class="note">Noise is counted here and kept out of the main number.</p>${table(t.weeks.filter((w) => w.noise).map((w) => ({ week: w.week_start + (w.in_progress ? " (so far)" : ""), requests: w.noise.requests, "real answers": w.noise.real_answers, "asked to pay, didn't": w.noise.payment_required, "MCP visit, no tool used": w.noise.mcp_without_tool, crawlers: w.noise.crawlers, "not found": w.noise.not_found, "other errors": w.noise.other_client_errors })), ["week", "requests", "real answers", "asked to pay, didn't", "MCP visit, no tool used", "crawlers", "not found", "other errors"])}
+  <hr style="margin:28px 0;border:0;border-top:1px solid var(--line)">`;
+};
 async function show() {
   try { sessionStorage.setItem("keldrin_admin", key.value); } catch {}
   out.textContent = "Loading…";
   const r = await fetch(`/v1/internal/usage?days=${document.getElementById("days").value}`, { headers: { authorization: "Bearer " + key.value, "x-keldrin-internal": "1" } });
   if (!r.ok) { out.textContent = r.status === 401 ? "Wrong or missing key." : "Unavailable right now (" + r.status + ")."; return; }
   const d = (await r.json()).data;
+  const tr = await fetch("/v1/internal/usage-truth?weeks=8", { headers: { authorization: "Bearer " + key.value, "x-keldrin-internal": "1" } }).catch(() => null);
+  const teams = teamsHtml(tr && tr.ok ? (await tr.json()).data : null);
   const WHO = { ai_agents_mcp: ["AI agents (MCP)", "An AI app (Claude, Cursor, Bankr…) calling keldrin's tools for its user."], apps_and_scripts: ["Apps and scripts", "Code calling the API directly: bots, agents, developers' apps, the npm package."], people_in_browser: ["People in a browser", "Someone opening an API link in their browser (not the website)."], crawlers: ["Crawlers", "Search engines and AI crawlers reading pages. Not real usage."], unknown: ["Unknown", "No way to tell from the request."] };
   const APP = { "not known": "Not known", "web-browser": "Web browser", "keldrin-cli": "keldrin npm package", javascript: "JavaScript code", python: "Python code", curl: "curl (command line)", other: "Other software" };
   const nice = (rows, f) => (rows || []).map(f);
@@ -43,7 +71,7 @@ async function show() {
   const weekly = wk ? `<h2 style="font-size:22px;margin:4px 0 6px">Users who come back</h2><p class="note">The number we watch first after paying teams. A user who comes back week after week is a sign of repeat use, not proof they rely on keldrin. Weeks start Monday (UTC). Crawlers are left out.</p>
   <div class="k"><div><b>${done ? done.returning + star : "—"}</b>came back last full week${done ? " (week of " + esc(done.week_start) + ")" : ""}</div><div><b>${done ? done.regular + star : "—"}</b>regulars (3+ of the last 4 weeks)</div><div><b>${done ? done.active : "—"}</b>active last full week</div></div>
   <p class="note">"Came back" = seen that week and in at least 1 of the 3 weeks before. "Regular" = at least 2 of the 3 weeks before. A user is one internet address: one team can use several, so this is close, not exact. "*" = logging started less than 4 weeks before, so the number is too low.</p>${table(wk.map((x) => ({ week: String(x.week_start) + (x.in_progress ? " (this week, not finished)" : "") + (x.full_history ? "" : " *"), active: x.active, "came back": x.returning, regulars: x.regular, new: x.new ?? "—" })), ["week", "active", "came back", "regulars", "new"])}` : `<p class="note">"Users who come back" appears after the SQL step for weekly numbers has run.</p>`;
-  out.innerHTML = weekly + allTime + `<p class="note">Last ${d.window_days} days · logging since ${esc(String(d.since ?? "—").slice(0, 10))}. A "user" is one internet address: close to one person or one server, but not exact.</p>
+  out.innerHTML = teams + weekly + allTime + `<p class="note">Last ${d.window_days} days · logging since ${esc(String(d.since ?? "—").slice(0, 10))}. A "user" is one internet address: close to one person or one server, but not exact.</p>
   <div class="k"><div><b>${d.external_clients_without_crawlers_approx ?? d.external_clients_approx}</b>users (approx., crawlers left out)</div><div><b>${d.new_external_clients_approx ?? "—"}</b>new in this period${d.new_external_clients_approx == null ? " (needs a period shorter than the logging history)" : ""}</div><div><b>${d.returning_external_clients_approx}</b>came back on 2+ days</div><div><b>${d.requests_external}</b>requests</div><div><b>${d.external_mcp_tool_calls}</b>MCP tool calls</div><div><b>${d.external_errors}</b>server errors (5xx)</div></div>
   <p class="note">Not counted above: ${d.requests_website} requests made by keldrin's own website, and ${d.requests_internal} by keldrin's own checks. Website visitors (people reading pages, and where they came from) are in Vercel → keldrin project → Analytics.</p>
   <h3>Agents or people?</h3><p class="note">Each user is counted once, under their main kind (an AI agent if they ever used MCP). "Requests" in these three tables = all requests by those users.</p>${table(nice(d.who, (x) => ({ who: (WHO[x.audience] || [x.audience])[0], "what it means": (WHO[x.audience] || ["", ""])[1], users: x.users_approx, "requests by them": x.requests })), ["who", "what it means", "users", "requests by them"])}
@@ -51,7 +79,7 @@ async function show() {
   <h3>Which apps do they use?</h3><p class="note">"Announced" = the app gave its name when it connected over MCP (self-declared). Otherwise it is read from the software type the request says it is.</p>${table(nice(d.agent_apps, (x) => ({ app: APP[x.app] || x.app, announced: x.announced_over_mcp ? "yes" : "no", users: x.users_approx, "requests by them": x.requests })), ["app", "announced", "users", "requests by them"])}
   <h3>Users who sent their own name</h3><p class="note">Apps can add ?client=name or the x-keldrin-client header. Anyone can type any name: a claim, not proof. Never publish a name unless that person confirms it.</p>${table(d.named_clients || [], ["name", "requests", "days"])}
   <h3>Most used MCP tools</h3>${table(d.top_tools, ["tool", "calls"])}<h3>Most used routes</h3>${table(d.top_routes, ["route", "requests"])}
-  <h3>Errors by route</h3>${table(d.errors_by_route || [], ["route", "status", "n"])}<h3>Day by day</h3>${table(nice(d.daily_external, (x) => ({ day: x.day, requests: x.requests, users: x.clients_approx })), ["day", "requests", "users"])}`;
+  <h3>Failed requests by route</h3><p class="note">Requests that got an error (payment-required replies are left out). "What it means" is a plain-words guide; scanners can be ignored, the rest may be a fix or a feature request.</p>${table((d.errors_by_route || []).map((x) => ({ ...x, means: meaning(x.route, x.status) })), ["route", "status", "n", "means"])}<h3>Day by day</h3>${table(nice(d.daily_external, (x) => ({ day: x.day, requests: x.requests, users: x.clients_approx })), ["day", "requests", "users"])}`;
 }
 document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); show(); });
 if (key.value) show();

@@ -65723,6 +65723,15 @@ async function usageWeekly(db2, weeks = 8) {
     return null;
   }
 }
+async function usageTeams(db2, weeks, confirmed, funnel = true) {
+  try {
+    const r = await db2.query("SELECT usage_teams($1, $2, $3) AS u", [weeks, confirmed.map((c) => c.toLowerCase()), funnel]);
+    const u = r.rows[0]?.u;
+    return typeof u === "string" ? JSON.parse(u) : u ?? null;
+  } catch {
+    return null;
+  }
+}
 async function stockIdEvent(db2, kind, label, client) {
   try {
     const args = [kind, label && /^[a-z_]{1,40}$/.test(label) ? label : "", clientHash(client)];
@@ -72971,6 +72980,9 @@ var CONFIRMED_INTEGRATIONS = [
   { name: "r0", since: "2026-12-24", evidence: "Confirmed in writing by r0 (app.r0.computer) to keldrin's founder on 2026-12-24, with a demo, and in r0's public announcement on X the same day: when a message names a tokenized stock on Base, r0's private AI chat fetches keldrin's record (identity, onchain price, NAV, market hours) and the model answers from it, saying unknown when something cannot be verified; r0 says its calls are tagged x-keldrin-client: r0" },
   { name: "Bibbvy", since: "2026-12-28", evidence: "Confirmed in writing by Bibbvy (bibbvy.xyz) to keldrin's founder on 2026-12-28, with permission to list it: agents bound to a tokenized stock pull keldrin's market context and Asset Check (NAV with round id, freshness, next corporate action, DEX vs NAV gap, check summary) into a live data panel and their replies. Checked by keldrin the same day: its NVDAc values matched keldrin, and its public homepage shows agent replies quoting the same Chainlink NAV round id (36893488147419106072)" }
 ];
+function confirmedClientNames() {
+  return CONFIRMED_INTEGRATIONS.map((c) => c.name.toLowerCase());
+}
 function internalWallets(env = process.env.KELDRIN_INTERNAL_WALLETS ?? "") {
   return /* @__PURE__ */ new Set([PAYOUT.toLowerCase(), DIRECT_PAY_TO.toLowerCase(), ...env.split(",").map((w) => w.trim().toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w))]);
 }
@@ -73095,7 +73107,7 @@ async function weeklyVerification(db2) {
   return { status: "measured", run_id: rows[0].run_id, checked_at: rows[0].checked_at, all_passed: rows.every((r) => r.ok), checks: rows.map((r) => ({ name: r.name, ok: r.ok, detail: r.detail })), ...base };
 }
 async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
-  const [st, ev, ov, cov, sid, up, wk] = await Promise.all([
+  const [st, ev, ov, cov, sid, up, wk, tm] = await Promise.all([
     section(async () => {
       const s = await stats(db2);
       if (s.status !== 200) throw new Error(`stats HTTP ${s.status}`);
@@ -73121,7 +73133,14 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
       return typeof r === "string" ? JSON.parse(r) : r;
     }),
     section(() => uptime(db2, now.toISOString())),
-    section(() => weeklyVerification(db2))
+    section(() => weeklyVerification(db2)),
+    // usage truth (founder yes 2026-12-29): only the count of confirmed teams active 2 finished weeks in a row; no names
+    section(async () => {
+      const t = await usageTeams(db2, 2, confirmedClientNames(), false);
+      const w = t?.weeks?.find((x) => !x.in_progress);
+      if (!t || !w || typeof w.confirmed_active_two_weeks !== "number") throw new Error("not measured yet");
+      return { value: w.confirmed_active_two_weeks, week_start: w.week_start, rule: "Teams that confirmed in writing and got 3+ real data answers on 2+ different days in each of the last two finished UTC weeks (Monday to Sunday).", source: "keldrin's private request log (usage_teams)", note: "A count only; no names. Self-declared names that are not confirmed are never added in." };
+    })
   ]);
   const d = st.v;
   const u = d?.usage ?? null;
@@ -73181,7 +73200,7 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
         freshness: fresh,
         uptime: up.v ?? { value: null, status: "not_yet_measured", reason: up.reason },
         weekly_verification: wk.v ?? { value: null, status: "not_yet_measured", reason: wk.reason },
-        usage: u ? { window_days: u.window_days, all_time: u.all_time ?? null, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, ...notFound2(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." } : { value: null, unavailable_reason: "usage log unavailable right now" },
+        usage: u ? { window_days: u.window_days, all_time: u.all_time ?? null, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, teams_active_two_weeks_confirmed: tm.v ?? { value: null, unavailable_reason: tm.reason ?? "not measured yet" }, ...notFound2(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." } : { value: null, unavailable_reason: "usage log unavailable right now" },
         payments: pay ? { x402_payments: pay.payments, internal_test_payments: pay.internal_test_payments, external_payments: pay.external_payments, external_paying_wallets: pay.external_paying_wallets, counted_at: pay.counted_at, source: "/v1/stats#x402_payments", note: "Payments from keldrin's own wallets are internal tests, not revenue." } : { value: null, unavailable_reason: String(d?.x402_payments_unavailable_reason ?? "payment records unavailable right now") },
         integrations: d ? { confirmed_external_integrations: d.confirmed_external_integrations.length, source: "/v1/stats#confirmed_external_integrations", note: "Counted only when the other team confirms in writing." } : { value: null, unavailable_reason: "counts unavailable right now" },
         stockid: sid.v ? { cards_generated: sid.v.cards_generated ?? null, share_clicks: sid.v.share_clicks ?? null, downloads: sid.v.downloads ?? null, page_views: sid.v.page_views ?? null, since: sid.v.since ?? null, source: "/v1/stockid/stats", note: "Includes team testing. Share clicks are button clicks, not confirmed posts." } : { value: null, unavailable_reason: `Stock ID counters unavailable right now${sid.reason ? ` (${sid.reason})` : ""}` },
@@ -74039,6 +74058,12 @@ async function handleRoute(db2, req, res) {
       const u0 = await usageSummary(db2, days, true);
       const u = u0 ? { ...u0, all_time: await usageAllTime(db2), weekly: await usageWeekly(db2, 8) } : null;
       return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } : err4("UNAVAILABLE", "usage log unavailable"), void 0, "no-store");
+    }
+    if (p === "/v1/internal/usage-truth") {
+      if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      const weeks = Math.min(12, Math.max(1, Number(url3.searchParams.get("weeks")) || 8));
+      const u = await usageTeams(db2, weeks, confirmedClientNames());
+      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), confirmed_names: confirmedClientNames() } } : err4("UNAVAILABLE", "usage teams unavailable (SQL step 043 not run yet)"), void 0, "no-store");
     }
     if (p === "/v1/internal/investigations") {
       if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
