@@ -19968,8 +19968,8 @@ var init_schemas = __esm({
     setSize = (input2) => input2 instanceof Set ? input2.size : -1;
     $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
       $ZodType.init(inst, def);
-      const memo2 = globalConfig.memoizer;
-      memo2?.attach(inst);
+      const memo3 = globalConfig.memoizer;
+      memo3?.attach(inst);
       inst._zod.parse = (payload, ctx) => {
         const input2 = payload.value;
         if (!Array.isArray(input2)) {
@@ -19981,7 +19981,7 @@ var init_schemas = __esm({
           });
           return payload;
         }
-        payload.value = memo2 ? memo2.alloc(inst, payload, Array(input2.length), ctx) : Array(input2.length);
+        payload.value = memo3 ? memo3.alloc(inst, payload, Array(input2.length), ctx) : Array(input2.length);
         const proms = [];
         const abortEarly = ctx?.abortEarly;
         for (let i = 0; i < input2.length; i++) {
@@ -20041,8 +20041,8 @@ var init_schemas = __esm({
       const isObject4 = isObject;
       const catchall = def.catchall;
       let value;
-      const memo2 = globalConfig.memoizer;
-      memo2?.attach(inst);
+      const memo3 = globalConfig.memoizer;
+      memo3?.attach(inst);
       inst._zod.parse = (payload, ctx) => {
         value ?? (value = _normalized.value);
         const input2 = payload.value;
@@ -20055,7 +20055,7 @@ var init_schemas = __esm({
           });
           return payload;
         }
-        payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
+        payload.value = memo3 ? memo3.alloc(inst, payload, {}, ctx) : {};
         const proms = [];
         const shape2 = value.shape;
         const abortEarly = ctx?.abortEarly;
@@ -20088,11 +20088,11 @@ var init_schemas = __esm({
       $ZodObject.init(inst, def);
       const superParse = inst._zod.parse;
       const _normalized = cached(() => normalizeDef(def));
-      const memo2 = globalConfig.memoizer;
+      const memo3 = globalConfig.memoizer;
       const generateFastpass = (shape2) => {
         const normalized = _normalized.value;
         const syms = normalized.symbolKeys;
-        const doc = new Doc(["payload", "ctx"], { shape: shape2, inst, memo: memo2, syms });
+        const doc = new Doc(["payload", "ctx"], { shape: shape2, inst, memo: memo3, syms });
         const parseStr = (k) => `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
         const prefixStr = (id, k) => `
           let ${id}_ab = false;
@@ -20112,7 +20112,7 @@ var init_schemas = __esm({
         for (const key of normalized.allKeys) {
           ids[key] = `key_${counter++}`;
         }
-        doc.write(memo2 ? `const newResult = memo.alloc(inst, payload, {}, ctx);` : `const newResult = {};`);
+        doc.write(memo3 ? `const newResult = memo.alloc(inst, payload, {}, ctx);` : `const newResult = {};`);
         for (const key of normalized.allKeys) {
           if (key === "__proto__")
             continue;
@@ -20368,8 +20368,8 @@ var init_schemas = __esm({
     $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
       $ZodType.init(inst, def);
       const items = def.items;
-      const memo2 = globalConfig.memoizer;
-      memo2?.attach(inst);
+      const memo3 = globalConfig.memoizer;
+      memo3?.attach(inst);
       inst._zod.parse = (payload, ctx) => {
         const input2 = payload.value;
         if (!Array.isArray(input2)) {
@@ -20381,7 +20381,7 @@ var init_schemas = __esm({
           });
           return payload;
         }
-        payload.value = memo2 ? memo2.alloc(inst, payload, [], ctx) : [];
+        payload.value = memo3 ? memo3.alloc(inst, payload, [], ctx) : [];
         const proms = [];
         const optinStart = getTupleOptStart(items, "optin");
         const optoutStart = getTupleOptStart(items, "optout");
@@ -20450,8 +20450,8 @@ var init_schemas = __esm({
     });
     $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
       $ZodType.init(inst, def);
-      const memo2 = globalConfig.memoizer;
-      memo2?.attach(inst);
+      const memo3 = globalConfig.memoizer;
+      memo3?.attach(inst);
       inst._zod.parse = (payload, ctx) => {
         const input2 = payload.value;
         if (!isPlainObject(input2)) {
@@ -20466,7 +20466,7 @@ var init_schemas = __esm({
         const proms = [];
         const values = def.keyType._zod.values;
         if (values && !def.partial) {
-          payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
+          payload.value = memo3 ? memo3.alloc(inst, payload, {}, ctx) : {};
           const recordKeys = /* @__PURE__ */ new Set();
           for (const key of values) {
             if (typeof key === "string" || typeof key === "number" || typeof key === "symbol") {
@@ -20530,7 +20530,7 @@ var init_schemas = __esm({
             });
           }
         } else {
-          payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
+          payload.value = memo3 ? memo3.alloc(inst, payload, {}, ctx) : {};
           let unrecognized;
           for (const key of Reflect.ownKeys(input2)) {
             if (key === "__proto__")
@@ -20605,8 +20605,8 @@ var init_schemas = __esm({
     });
     $ZodMap = /* @__PURE__ */ $constructor("$ZodMap", (inst, def) => {
       $ZodType.init(inst, def);
-      const memo2 = globalConfig.memoizer;
-      memo2?.attach(inst);
+      const memo3 = globalConfig.memoizer;
+      memo3?.attach(inst);
       inst._zod.parse = (payload, ctx) => {
         const input2 = payload.value;
         if (!(input2 instanceof Map)) {
@@ -20619,7 +20619,7 @@ var init_schemas = __esm({
           return payload;
         }
         const proms = [];
-        payload.value = memo2 ? memo2.alloc(inst, payload, /* @__PURE__ */ new Map(), ctx) : /* @__PURE__ */ new Map();
+        payload.value = memo3 ? memo3.alloc(inst, payload, /* @__PURE__ */ new Map(), ctx) : /* @__PURE__ */ new Map();
         const abortEarly = ctx?.abortEarly;
         let seen = payload.issues.length;
         for (const [key, value] of input2) {
@@ -20646,8 +20646,8 @@ var init_schemas = __esm({
     });
     $ZodSet = /* @__PURE__ */ $constructor("$ZodSet", (inst, def) => {
       $ZodType.init(inst, def);
-      const memo2 = globalConfig.memoizer;
-      memo2?.attach(inst);
+      const memo3 = globalConfig.memoizer;
+      memo3?.attach(inst);
       inst._zod.parse = (payload, ctx) => {
         const input2 = payload.value;
         if (!(input2 instanceof Set)) {
@@ -20660,7 +20660,7 @@ var init_schemas = __esm({
           return payload;
         }
         const proms = [];
-        payload.value = memo2 ? memo2.alloc(inst, payload, /* @__PURE__ */ new Set(), ctx) : /* @__PURE__ */ new Set();
+        payload.value = memo3 ? memo3.alloc(inst, payload, /* @__PURE__ */ new Set(), ctx) : /* @__PURE__ */ new Set();
         const abortEarly = ctx?.abortEarly;
         let seen = payload.issues.length;
         for (const item2 of input2) {
@@ -21288,13 +21288,13 @@ function bucketFor(state, inst) {
   return bucket;
 }
 function memoizer() {
-  return memo;
+  return memo2;
 }
 function isBackEdge(ctx, value) {
   const backEdges = ctx[STATE]?.backEdges;
   return backEdges !== void 0 && isRef(value) && backEdges.has(value);
 }
-var $ZodCyclicError, STATE, NO_ISSUES, recursive, NONE, ASSUMED, PROVEN, handoff, open, memo;
+var $ZodCyclicError, STATE, NO_ISSUES, recursive, NONE, ASSUMED, PROVEN, handoff, open, memo2;
 var init_memoizer = __esm({
   "node_modules/zod/v4/core/memoizer.js"() {
     init_util();
@@ -21311,7 +21311,7 @@ var init_memoizer = __esm({
     ASSUMED = 1;
     PROVEN = 2;
     open = [];
-    memo = {
+    memo2 = {
       alloc(_inst, payload, empty) {
         const bucket = handoff;
         if (!bucket)
@@ -65587,6 +65587,37 @@ async function statusHistory(db2, now = /* @__PURE__ */ new Date()) {
   };
 }
 
+// src/api/memo.ts
+var stores = /* @__PURE__ */ new WeakMap();
+async function memo(db2, key, ttlMs, fn, now = Date.now()) {
+  let m = stores.get(db2);
+  if (!m) stores.set(db2, m = /* @__PURE__ */ new Map());
+  const hit = m.get(key);
+  if (!hit && m.size >= 2e3) {
+    for (const [k, x] of m) if (now - x.at >= ttlMs) m.delete(k);
+    for (const k of m.keys()) {
+      if (m.size < 2e3) break;
+      m.delete(k);
+    }
+  }
+  if (hit && now - hit.at < ttlMs) return hit.p;
+  const p = fn();
+  const e2 = { at: now, p };
+  m.set(key, e2);
+  try {
+    const v = await p;
+    if (v === null || v === void 0) {
+      if (m.get(key) === e2) m.delete(key);
+    }
+    return v;
+  } catch (x) {
+    if (m.get(key) === e2) m.delete(key);
+    throw x;
+  }
+}
+var MEMO_TTL = { coverage: 5 * 6e4, adoption: 5 * 6e4, usage: 2 * 6e4, holders: 5 * 6e4 };
+var memoOn = () => process.env.KELDRIN_MEMO !== "off";
+
 // src/api/usage.ts
 var ADDR3 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
@@ -65697,6 +65728,10 @@ async function logRequest(db2, row, ms = 250) {
   }
 }
 async function usageSummary(db2, days, detail) {
+  if (!detail && memoOn()) return memo(db2, `usage:${days}`, MEMO_TTL.usage, () => usageSummaryRead(db2, days, false));
+  return usageSummaryRead(db2, days, detail);
+}
+async function usageSummaryRead(db2, days, detail) {
   try {
     const r = await db2.query("SELECT usage_summary($1, $2) AS u", [days, detail]);
     const u = r.rows[0]?.u;
@@ -71969,7 +72004,11 @@ async function totalsReady(db2, v) {
     return false;
   }
 }
-async function aggregate(db2, v, stock, live = false) {
+async function aggregate(db2, v, stock) {
+  if (!memoOn()) return aggregateRead(db2, v, stock);
+  return memo(db2, `adoption:${v.platform}:${v.version}:${v.through_block}:${v.through_time}:${stock ? stock.toLowerCase() : "*"}`, MEMO_TTL.adoption, () => aggregateRead(db2, v, stock));
+}
+async function aggregateRead(db2, v, stock, live = false) {
   const cached2 = !live && await totalsReady(db2, v);
   const swapsPart = cached2 ? `     -- the robot's per-pool totals for this exact verified point (refresh_pool_totals: the same per-swap rules);
      -- the run is matched in this same statement (one snapshot), and a mismatch is retried on the live sum below
@@ -72049,7 +72088,7 @@ ${swapsPart}     SELECT a.contract_address AS stock_token, a.symbol, COALESCE((a
       ORDER BY 9 DESC, 5 DESC, 2`,
     stock ? [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time, stock] : [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time]
   )).rows;
-  if (cached2 && rows.some((r) => r.totals_ok === false)) return aggregate(db2, v, stock, true);
+  if (cached2 && rows.some((r) => r.totals_ok === false)) return aggregateRead(db2, v, stock, true);
   return rows.map(({ totals_ok: _t, ...r }) => r);
 }
 var amount = (raw, decimals) => formatNav(raw, decimals);
@@ -72124,8 +72163,11 @@ async function pairsOverview(db2, q) {
   const vs = await allVerified(db2, platform);
   const rows = [];
   const per = await mapLimit2(vs, 2, (v) => v ? aggregate(db2, v) : Promise.resolve([]));
+  const verifiedNow = new Set((await db2.query("SELECT lower(contract_address) AS k FROM assets WHERE chain_id = $1 AND identity_state = 'verified'", [CHAIN_ID])).rows.map((r) => r.k));
   vs.forEach((v, i) => {
-    if (v) for (const r of per[i]) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) });
+    if (v) {
+      for (const r of per[i]) if (verifiedNow.has(r.stock_token.toLowerCase())) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) });
+    }
   });
   const by7d = q.get("sort") === "7d";
   const sw = (r, k) => r.swaps[k];
@@ -72298,7 +72340,7 @@ async function coverageFor(db2, contract) {
     return null;
   }
 }
-async function coverageRows(db2) {
+async function coverageBase(db2) {
   const rows = (await db2.query(COVERAGE_SQL, [CHAIN_ID])).rows;
   let adopted = null;
   try {
@@ -72306,6 +72348,27 @@ async function coverageRows(db2) {
   } catch {
     adopted = null;
   }
+  return { rows, adopted };
+}
+async function coverageRows(db2) {
+  let base = null;
+  if (memoOn()) {
+    const box = { partial: null };
+    base = await memo(db2, "coverage", MEMO_TTL.coverage, async () => {
+      const b = await coverageBase(db2);
+      if (b.adopted === null) {
+        box.partial = b;
+        return null;
+      }
+      return b;
+    });
+    base ??= box.partial;
+    if (base) {
+      const fresh = new Map((await db2.query("SELECT lower(contract_address) AS k, identity_state = 'verified' AS id_ok FROM assets")).rows.map((r) => [r.k, r.id_ok]));
+      base = { rows: base.rows.filter((r) => fresh.has(r.k)).map((r) => fresh.get(r.k) === r.id_ok ? r : { ...r, id_ok: fresh.get(r.k) }), adopted: base.adopted };
+    }
+  }
+  const { rows, adopted } = base ?? await coverageBase(db2);
   const scan = await latestDexScan(db2);
   return new Map(rows.map((r) => [r.k, coverageOf({ ...r, adoption_ok: adopted === null ? null : adopted.has(r.k), ...usableOf(scan, r.k) })]));
 }
@@ -73956,7 +74019,7 @@ async function handleRoute(db2, req, res) {
       const st = await db2.query("SELECT stockid_stats() AS s").then((r) => r.rows[0]?.s).catch(() => null);
       const se = await db2.query("SELECT stockid_series() AS s").then((r) => r.rows[0]?.s).catch(() => null);
       const idx = (await db2.query(`SELECT to_block::text, to_char(to_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') to_time, transfers, addresses, wallets_ever, wallets_now, contracts FROM holder_index_runs ORDER BY to_block DESC LIMIT 1`).catch(() => ({ rows: [] }))).rows[0] ?? null;
-      const snap = (await db2.query(`SELECT count(*) FILTER (WHERE NOT is_contract)::int wallets_ever,
+      const snapRead = async () => (await db2.query(`SELECT count(*) FILTER (WHERE NOT is_contract)::int wallets_ever,
           count(*) FILTER (WHERE NOT is_contract AND first_time < '2026-08-12'::date + 7)::int pioneers,
           count(*) FILTER (WHERE NOT is_contract AND stocks_now >= 5)::int diversified,
           count(*) FILTER (WHERE NOT is_contract AND stocks_now BETWEEN 2 AND 4)::int holders,
@@ -73964,6 +74027,7 @@ async function handleRoute(db2, req, res) {
           count(*) FILTER (WHERE NOT is_contract AND stocks_now = 0)::int former,
           (SELECT count(DISTINCT lower(l.creator))::int FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk', 'sento') AND l.creator <> '' AND EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started) AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') builders
         FROM holder_index`).catch(() => ({ rows: [] }))).rows[0] ?? null;
+      const snap = memoOn() ? await memo(db2, "holders:genesis", MEMO_TTL.holders, snapRead) : await snapRead();
       const lc = (await db2.query(`SELECT code, title, to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') ends_at FROM stockid_campaigns
           WHERE status = 'live' AND now() >= starts_at AND now() < ends_at ORDER BY starts_at DESC LIMIT 1`).catch(() => ({ rows: [] }))).rows[0];
       const lcUrl = lc ? campaignLink(lc.code) : null;

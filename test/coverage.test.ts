@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb, upsertAsset } from "../src/db/db.ts";
 import { coverageMap, coverageOf } from "../src/api/coverage.ts";
+import { memoForget } from "../src/api/memo.ts";
 
 test("coverage: levels follow identity, a CONFIRMED NAV review and CONFIRMED pools", () => {
   assert.equal(coverageOf({ id_ok: true, nav_ok: true, dex_ok: true }).coverage_level, "full");
@@ -36,7 +37,15 @@ test("coverage: the SQL runs on the real schema; a token with no reviews is iden
     const m = await coverageMap(db);
     assert.equal(m.get("0xb20000000000000000000078ee7ce2fe4908108c")?.coverage_level, "identity");
     await db.query("INSERT INTO dex_reviews (review_id, chain_id, token_address, verdict, pools_checked, detail, checked_at) VALUES ('r1',8453,'0xb20000000000000000000078ee7ce2fE4908108C','CONFIRMED',1,$1,now())", [JSON.stringify({ covered: ["uniswap_v3:0xp"] })]);
+    // the stored-record part is reused for 5 minutes (infrastructure audit step 1); once dropped, the new review shows
+    assert.equal((await coverageMap(db)).get("0xb20000000000000000000078ee7ce2fe4908108c")?.coverage_level, "identity", "reused within 5 minutes");
+    memoForget(db);
     assert.equal((await coverageMap(db)).get("0xb20000000000000000000078ee7ce2fe4908108c")?.coverage_level, "market");
+    // identity fails closed at once, even while the rest is reused (independent review, 29 Dec)
+    await db.query("UPDATE assets SET identity_state = 'mismatch'");
+    const failed = (await coverageMap(db)).get("0xb20000000000000000000078ee7ce2fe4908108c");
+    assert.equal(failed?.coverage_level, "unverified", "no delay on a failed identity");
+    assert.equal(failed?.capabilities.identity, false);
   } finally {
     await db.close();
   }
@@ -64,6 +73,7 @@ test("coverage: coverageFor one token equals its coverageMap entry (adoption asi
     await same(T); await same(O);
     await db.query("INSERT INTO dex_reviews (review_id, chain_id, token_address, verdict, pools_checked, detail, checked_at) VALUES ('r1',8453,$1,'CONFIRMED',1,$2,now())", [T, JSON.stringify({ covered: ["uniswap_v3:0xp"] })]);
     await db.query("INSERT INTO nav_feeds (chain_id, token_address, feed_address, symbol, description, decimals, source) VALUES (8453,$1,'0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2','NVDAc','x',8,'test')", [T]);
+    memoForget(db); // coverageMap reuses its read for 5 minutes; coverageFor reads fresh
     await same(T); await same(O);
     assert.equal((await coverageFor(db, T))?.coverage_level, "market");
     assert.equal((await coverageFor(db, T))?.missing.nav_history, "nav_feed_pending_verification");

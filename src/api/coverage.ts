@@ -1,6 +1,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { CHAIN_ID } from "../config.ts";
 import { verifiedThroughMap } from "./adoption.ts";
+import { memo, memoOn, MEMO_TTL } from "./memo.ts";
 
 // Coverage level per token (ROADMAP Phase 1.3, POSITIONING §15: tracked tokens vs full coverage). Derived only from
 // records keldrin already holds; never a promise of data that is not there.
@@ -126,7 +127,11 @@ export async function coverageFor(db: PGlite, contract: string): Promise<Coverag
     return null;
   }
 }
-async function coverageRows(db: PGlite): Promise<Map<string, Coverage>> {
+// The stored-record part of coverage (identity, reviews, launches) changes only when a robot run stores something, so it
+// is reused for 5 minutes (infrastructure audit 2026-12-29, step 1: it was about 45% of database time). The DEX-scan
+// part is applied fresh on every call below (its own 60 s cache), so usable-price flags are exactly as fresh as before.
+type CoverageBase = { rows: (CoverageRow & { k: string })[]; adopted: Set<string> | null };
+async function coverageBase(db: PGlite): Promise<CoverageBase> {
   const rows = (await db.query<CoverageRow & { k: string }>(COVERAGE_SQL, [CHAIN_ID])).rows;
   let adopted: Set<string> | null = null;
   try {
@@ -134,6 +139,23 @@ async function coverageRows(db: PGlite): Promise<Map<string, Coverage>> {
   } catch {
     adopted = null; // the rest of coverage still answers
   }
+  return { rows, adopted };
+}
+async function coverageRows(db: PGlite): Promise<Map<string, Coverage>> {
+  let base: CoverageBase | null = null;
+  if (memoOn()) {
+    // a read whose adoption part failed is used for this answer but not kept, so the next call retries it
+    const box: { partial: CoverageBase | null } = { partial: null };
+    base = await memo(db, "coverage", MEMO_TTL.coverage, async () => { const b = await coverageBase(db); if (b.adopted === null) { box.partial = b; return null; } return b; });
+    base ??= box.partial;
+    // identity fails closed without delay: the current identity state is read fresh on every call (a light read) and
+    // overrides the kept one, so a token whose identity check just failed is never served as verified from the reuse
+    if (base) {
+      const fresh = new Map((await db.query<{ k: string; id_ok: boolean }>("SELECT lower(contract_address) AS k, identity_state = 'verified' AS id_ok FROM assets")).rows.map((r) => [r.k, r.id_ok]));
+      base = { rows: base.rows.filter((r) => fresh.has(r.k)).map((r) => (fresh.get(r.k) === r.id_ok ? r : { ...r, id_ok: fresh.get(r.k)! })), adopted: base.adopted };
+    }
+  }
+  const { rows, adopted } = base ?? (await coverageBase(db));
   const scan = await latestDexScan(db);
   return new Map(rows.map((r) => [r.k, coverageOf({ ...r, adoption_ok: adopted === null ? null : adopted.has(r.k), ...usableOf(scan, r.k) })]));
 }

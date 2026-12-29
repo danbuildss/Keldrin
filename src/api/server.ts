@@ -32,6 +32,7 @@ import { assetRisk } from "./risk.ts";
 import { assetEarnings } from "./earnings.ts";
 import { assetAdoption, pairs, pairsOverview } from "./adoption.ts";
 import { coverageMap, DEX_SCAN_MAX_AGE_MS, latestDexScan, MISSING_REASONS, UNKNOWN_COVERAGE } from "./coverage.ts";
+import { memo, memoForget, memoOn, MEMO_TTL } from "./memo.ts";
 import { stockCardData, stockCardPng } from "./stockCard.ts";
 import { renderEdition, editionCardPng, hookTitles } from "./research.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
@@ -241,7 +242,7 @@ let hotStores = new WeakMap<object, Map<string, HotEntry>>();
 const hotStore = (db: object) => { let m = hotStores.get(db); if (!m) hotStores.set(db, (m = new Map())); return m; };
 export const hotKey = (url: string | undefined) => { const u = new URL(url ?? "/", "http://localhost"); return (u.pathname.replace(/\/+$/, "") || "/") + u.search; };
 /** Test hook: forget every stored answer. */
-export const hotReset = () => { hotStores = new WeakMap(); };
+export const hotReset = () => { hotStores = new WeakMap(); memoForget(); };
 /** On only in the deployed server (src/api/vercel.ts) and the tests that ask for it; local runs and other tests read fresh. */
 let hotOn = false;
 export const setHotEnabled = (on: boolean) => { hotOn = on; };
@@ -476,7 +477,8 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       const se = await db.query<{ s: Json | string }>("SELECT stockid_series() AS s").then((r) => r.rows[0]?.s).catch(() => null);
       const idx = (await db.query<Json>("SELECT to_block::text, to_char(to_time AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') to_time, transfers, addresses, wallets_ever, wallets_now, contracts FROM holder_index_runs ORDER BY to_block DESC LIMIT 1").catch(() => ({ rows: [] }))).rows[0] ?? null;
       // the Genesis snapshot: how all indexed wallets split across the identity rules (index block, not live)
-      const snap = (await db.query<Json>(`SELECT count(*) FILTER (WHERE NOT is_contract)::int wallets_ever,
+      // the snapshot only changes when the holder robot runs: reused 5 minutes (infrastructure audit 2026-12-29, step 1)
+      const snapRead = async () => (await db.query<Json>(`SELECT count(*) FILTER (WHERE NOT is_contract)::int wallets_ever,
           count(*) FILTER (WHERE NOT is_contract AND first_time < '2026-08-12'::date + 7)::int pioneers,
           count(*) FILTER (WHERE NOT is_contract AND stocks_now >= 5)::int diversified,
           count(*) FILTER (WHERE NOT is_contract AND stocks_now BETWEEN 2 AND 4)::int holders,
@@ -484,6 +486,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
           count(*) FILTER (WHERE NOT is_contract AND stocks_now = 0)::int former,
           (SELECT count(DISTINCT lower(l.creator))::int FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk', 'sento') AND l.creator <> '' AND EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started) AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') builders
         FROM holder_index`).catch(() => ({ rows: [] }))).rows[0] ?? null;
+      const snap = memoOn() ? await memo(db as object, "holders:genesis", MEMO_TTL.holders, snapRead) : await snapRead();
       // a live partner campaign with a known link: the page shows a banner pointing to the partner's claim page
       const lc = (await db.query<{ code: string; title: string; ends_at: string }>(`SELECT code, title, to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') ends_at FROM stockid_campaigns
           WHERE status = 'live' AND now() >= starts_at AND now() < ends_at ORDER BY starts_at DESC LIMIT 1`).catch(() => ({ rows: [] }))).rows[0];
