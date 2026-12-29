@@ -236,7 +236,9 @@ export async function pairsOverview(db: PGlite, q: URLSearchParams): Promise<Out
   const rows: Json[] = [];
   // two platforms at a time (the reader pool has 3 connections), rows kept in adapter order
   const per = await mapLimit(vs, 2, (v) => (v ? aggregate(db, v) : Promise.resolve([] as Agg[])));
-  vs.forEach((v, i) => { if (v) for (const r of per[i]) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) }); });
+  // the totals may be reused for 5 minutes; identity is read fresh, so a stock whose identity just failed drops out at once
+  const verifiedNow = new Set((await db.query<{ k: string }>("SELECT lower(contract_address) AS k FROM assets WHERE chain_id = $1 AND identity_state = 'verified'", [CHAIN_ID])).rows.map((r) => r.k));
+  vs.forEach((v, i) => { if (v) for (const r of per[i]) if (verifiedNow.has(r.stock_token.toLowerCase())) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) }); });
   // one row per stock and platform; sort=7d ranks by the last 7 days' builder activity (swaps, then launches)
   const by7d = q.get("sort") === "7d";
   const sw = (r: Json, k: string) => (r.swaps as Json)[k] as number;

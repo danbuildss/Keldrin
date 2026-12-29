@@ -41,6 +41,11 @@ test("coverage: the SQL runs on the real schema; a token with no reviews is iden
     assert.equal((await coverageMap(db)).get("0xb20000000000000000000078ee7ce2fe4908108c")?.coverage_level, "identity", "reused within 5 minutes");
     memoForget(db);
     assert.equal((await coverageMap(db)).get("0xb20000000000000000000078ee7ce2fe4908108c")?.coverage_level, "market");
+    // identity fails closed at once, even while the rest is reused (independent review, 29 Dec)
+    await db.query("UPDATE assets SET identity_state = 'mismatch'");
+    const failed = (await coverageMap(db)).get("0xb20000000000000000000078ee7ce2fe4908108c");
+    assert.equal(failed?.coverage_level, "unverified", "no delay on a failed identity");
+    assert.equal(failed?.capabilities.identity, false);
   } finally {
     await db.close();
   }

@@ -12,7 +12,10 @@ export async function memo<T>(db: object, key: string, ttlMs: number, fn: () => 
   let m = stores.get(db);
   if (!m) stores.set(db, (m = new Map()));
   const hit = m.get(key);
-  if (!hit && m.size >= 2000) for (const [k, e] of m) if (now - e.at >= 10 * 60_000) m.delete(k); // old verified points
+  if (!hit && m.size >= 2000) {
+    for (const [k, x] of m) if (now - x.at >= ttlMs) m.delete(k); // expired, e.g. old verified points
+    for (const k of m.keys()) { if (m.size < 2000) break; m.delete(k); } // hard cap: oldest first
+  }
   if (hit && now - hit.at < ttlMs) return hit.p as Promise<T>;
   const p = fn();
   const e: Entry = { at: now, p };

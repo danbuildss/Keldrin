@@ -145,9 +145,15 @@ async function coverageRows(db: PGlite): Promise<Map<string, Coverage>> {
   let base: CoverageBase | null = null;
   if (memoOn()) {
     // a read whose adoption part failed is used for this answer but not kept, so the next call retries it
-    let partial: CoverageBase | null = null;
-    base = await memo(db, "coverage", MEMO_TTL.coverage, async () => { const b = await coverageBase(db); if (b.adopted === null) { partial = b; return null; } return b; });
-    base ??= partial;
+    const box: { partial: CoverageBase | null } = { partial: null };
+    base = await memo(db, "coverage", MEMO_TTL.coverage, async () => { const b = await coverageBase(db); if (b.adopted === null) { box.partial = b; return null; } return b; });
+    base ??= box.partial;
+    // identity fails closed without delay: the current identity state is read fresh on every call (a light read) and
+    // overrides the kept one, so a token whose identity check just failed is never served as verified from the reuse
+    if (base) {
+      const fresh = new Map((await db.query<{ k: string; id_ok: boolean }>("SELECT lower(contract_address) AS k, identity_state = 'verified' AS id_ok FROM assets")).rows.map((r) => [r.k, r.id_ok]));
+      base = { rows: base.rows.filter((r) => fresh.has(r.k)).map((r) => (fresh.get(r.k) === r.id_ok ? r : { ...r, id_ok: fresh.get(r.k)! })), adopted: base.adopted };
+    }
   }
   const { rows, adopted } = base ?? (await coverageBase(db));
   const scan = await latestDexScan(db);

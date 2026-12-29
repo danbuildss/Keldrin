@@ -65594,7 +65594,11 @@ async function memo(db2, key, ttlMs, fn, now = Date.now()) {
   if (!m) stores.set(db2, m = /* @__PURE__ */ new Map());
   const hit = m.get(key);
   if (!hit && m.size >= 2e3) {
-    for (const [k, e3] of m) if (now - e3.at >= 10 * 6e4) m.delete(k);
+    for (const [k, x] of m) if (now - x.at >= ttlMs) m.delete(k);
+    for (const k of m.keys()) {
+      if (m.size < 2e3) break;
+      m.delete(k);
+    }
   }
   if (hit && now - hit.at < ttlMs) return hit.p;
   const p = fn();
@@ -72159,8 +72163,11 @@ async function pairsOverview(db2, q) {
   const vs = await allVerified(db2, platform);
   const rows = [];
   const per = await mapLimit2(vs, 2, (v) => v ? aggregate(db2, v) : Promise.resolve([]));
+  const verifiedNow = new Set((await db2.query("SELECT lower(contract_address) AS k FROM assets WHERE chain_id = $1 AND identity_state = 'verified'", [CHAIN_ID])).rows.map((r) => r.k));
   vs.forEach((v, i) => {
-    if (v) for (const r of per[i]) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) });
+    if (v) {
+      for (const r of per[i]) if (verifiedNow.has(r.stock_token.toLowerCase())) rows.push({ token: r.stock_token, symbol: r.symbol, has_verified_nav: r.coverage_nav, ...shape(r, v, null) });
+    }
   });
   const by7d = q.get("sort") === "7d";
   const sw = (r, k) => r.swaps[k];
@@ -72346,16 +72353,20 @@ async function coverageBase(db2) {
 async function coverageRows(db2) {
   let base = null;
   if (memoOn()) {
-    let partial2 = null;
+    const box = { partial: null };
     base = await memo(db2, "coverage", MEMO_TTL.coverage, async () => {
       const b = await coverageBase(db2);
       if (b.adopted === null) {
-        partial2 = b;
+        box.partial = b;
         return null;
       }
       return b;
     });
-    base ??= partial2;
+    base ??= box.partial;
+    if (base) {
+      const fresh = new Map((await db2.query("SELECT lower(contract_address) AS k, identity_state = 'verified' AS id_ok FROM assets")).rows.map((r) => [r.k, r.id_ok]));
+      base = { rows: base.rows.filter((r) => fresh.has(r.k)).map((r) => fresh.get(r.k) === r.id_ok ? r : { ...r, id_ok: fresh.get(r.k) }), adopted: base.adopted };
+    }
   }
   const { rows, adopted } = base ?? await coverageBase(db2);
   const scan = await latestDexScan(db2);
