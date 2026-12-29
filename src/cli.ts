@@ -594,7 +594,9 @@ async function guardTickCmd() {
   const db = await openDb(DB_DIR);
   try {
     const p = await guardPass(db, apiReader(), now);
-    const d = await deliverDue(db, cfg);
+    // the sending budget counts from the start of the run, so detection plus sending stay inside the job's 5-minute limit
+    // and the run row below is always written (G2 review 2026-12-29)
+    const d = await deliverDue(db, cfg, undefined, new Date(), 200, Math.max(10_000, 130_000 - (Date.now() - now.getTime())));
     // retention (founder-approved 2026-12-29), or at once with --cleanup
     // from 03:00 UTC, once a day: the first run after 03:00 whose last cleanup is over 20 hours old (a late run still cleans)
     const last = (await db.query<{ observed_at: string | Date }>("SELECT observed_at FROM guard_state WHERE asset = 'all' AND detector = 'cleanup'")).rows[0];
@@ -604,6 +606,9 @@ async function guardTickCmd() {
       await db.query("INSERT INTO guard_state (asset, detector, value, observed_at) VALUES ('all', 'cleanup', $1, $2) ON CONFLICT (asset, detector) DO UPDATE SET value = EXCLUDED.value, observed_at = EXCLUDED.observed_at", [JSON.stringify(c), now.toISOString()]);
       console.log(`guard cleanup: ${typeof c === "string" ? c : JSON.stringify(c)}`);
     }
+    // one row per run (no account data), so /health and the status check can see the job is alive (G2 plan 2026-12-29)
+    await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ($1,'guard',$2,now(),'ok',$3)",
+      [`guard-${now.getTime()}`, now.toISOString(), JSON.stringify({ stocks: p.stocks })]);
     console.log(`guard: ${p.stocks} stocks, ${p.events} new events, ${p.inbox} inbox rows, ${p.deliveries} queued; sent ${d.sent}, retry ${d.failed}, dead ${d.dead}, endpoints switched off ${d.disabled}${p.held.length ? `; held ${p.held.length} (${p.held.slice(0, 5).join(", ")})` : ""}`);
   } finally {
     await db.close();

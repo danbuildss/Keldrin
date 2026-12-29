@@ -35,6 +35,9 @@ import { coverageMap, DEX_SCAN_MAX_AGE_MS, latestDexScan, MISSING_REASONS, UNKNO
 import { memo, memoForget, memoOn, MEMO_TTL } from "./memo.ts";
 import { guardAdmin, guardApi } from "../guard/api.ts";
 import { guardAdminDb } from "../guard/adminDb.ts";
+import { testHook } from "../guard/testHook.ts";
+import { guardHealth } from "../guard/health.ts";
+import { signingConfig } from "../guard/crypto.ts";
 import { stockCardData, stockCardPng } from "./stockCard.ts";
 import { renderEdition, editionCardPng, hookTitles } from "./research.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
@@ -368,11 +371,24 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     // keldrin Guard (G1 approved 2026-12-29): key-only customer API and the founder's admin route. Never cached; its own
     // per-IP budget, and a per-key daily limit inside the database. Answers 503 until the founder sets the two Guard secrets.
-    if (p === "/v1/guard" || p.startsWith("/v1/guard/") || p === "/v1/internal/guard") {
+    if (p === "/v1/guard" || p.startsWith("/v1/guard/") || p === "/v1/internal/guard" || p === "/v1/internal/guard-health") {
       const wait = rateLimited("guard:" + (fwd || req.socket?.remoteAddress || "unknown"));
       if (wait !== null) { res.setHeader("retry-after", String(wait)); return send(res, 429, err("RATE_LIMITED", "too many Guard requests", `retry after ${wait} s`), undefined, "no-store"); }
       const body = req.method === "GET" || req.method === "HEAD" ? null : await readRawBody(req, 64 * 1024);
       if (req.method !== "GET" && req.method !== "HEAD" && body === null) return send(res, 413, err("TOO_LARGE", "request body over 64 KB"), undefined, "no-store");
+      // Guard health for keldrin's own status check only (G2 plan 2026-12-29): needs the real internal key, never "1"
+      if (p === "/v1/internal/guard-health") {
+        const k = process.env.KELDRIN_INTERNAL_KEY ?? "";
+        if (k.length < 24 || !internalOk(req.headers["x-keldrin-internal"], k)) return send(res, 401, err("UNAUTHORIZED", "keldrin's internal key required"), undefined, "no-store");
+        return send(res, 200, ok(await guardHealth(db as never)) as Json, undefined, "no-store");
+      }
+      // keldrin's own test webhook receiver (G2 plan 2026-12-29): records only signed Guard deliveries to its own test endpoints
+      const th = /^\/v1\/guard\/test-hook\/(ge_[0-9a-z]{12,32})$/.exec(p);
+      if (th) {
+        if (req.method !== "POST") return send(res, 405, err("METHOD_NOT_ALLOWED", "POST only"), undefined, "no-store");
+        const out = await testHook(db as never, signingConfig(), th[1], req.headers, body ?? "");
+        return send(res, out.status, out.body as Json, undefined, "no-store");
+      }
       if (p === "/v1/internal/guard") {
         if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "admin token required"), undefined, "no-store");
         const adb = guardAdminDb(db);

@@ -231,9 +231,9 @@ var require_postgres_date = __commonJS({
       if (type === "Z") {
         return 0;
       }
-      var sign2 = type === "-" ? -1 : 1;
+      var sign3 = type === "-" ? -1 : 1;
       var offset = parseInt(zone[2], 10) * 3600 + parseInt(zone[3] || 0, 10) * 60 + parseInt(zone[4] || 0, 10);
-      return offset * sign2 * 1e3;
+      return offset * sign3 * 1e3;
     }
     function bcYearToNegativeYear(year) {
       return -(year - 1);
@@ -598,11 +598,11 @@ var require_pg_int8 = __commonJS({
     function readInt8(buffer) {
       var high = buffer.readInt32BE(0);
       var low = buffer.readUInt32BE(4);
-      var sign2 = "";
+      var sign3 = "";
       if (high < 0) {
         high = ~high + (low === 0);
         low = ~low + 1 >>> 0;
-        sign2 = "-";
+        sign3 = "-";
       }
       var result = "";
       var carry;
@@ -618,7 +618,7 @@ var require_pg_int8 = __commonJS({
         low = t / BASE2 >>> 0;
         digits = "" + (t - BASE2 * low);
         if (low === 0 && high === 0) {
-          return sign2 + digits + result;
+          return sign3 + digits + result;
         }
         pad2 = "";
         l = 6 - digits.length;
@@ -634,7 +634,7 @@ var require_pg_int8 = __commonJS({
         low = t / BASE2 >>> 0;
         digits = "" + (t - BASE2 * low);
         if (low === 0 && high === 0) {
-          return sign2 + digits + result;
+          return sign3 + digits + result;
         }
         pad2 = "";
         l = 6 - digits.length;
@@ -650,7 +650,7 @@ var require_pg_int8 = __commonJS({
         low = t / BASE2 >>> 0;
         digits = "" + (t - BASE2 * low);
         if (low === 0 && high === 0) {
-          return sign2 + digits + result;
+          return sign3 + digits + result;
         }
         pad2 = "";
         l = 6 - digits.length;
@@ -663,7 +663,7 @@ var require_pg_int8 = __commonJS({
         carry = high % BASE2;
         t = 4294967296 * carry + low;
         digits = "" + t % BASE2;
-        return sign2 + digits + result;
+        return sign3 + digits + result;
       }
     }
     module.exports = readInt8;
@@ -712,7 +712,7 @@ var require_binaryParsers = __commonJS({
     };
     var parseFloatFromBits = function(data, precisionBits, exponentBits) {
       var bias = Math.pow(2, exponentBits - 1) - 1;
-      var sign2 = parseBits(data, 1);
+      var sign3 = parseBits(data, 1);
       var exponent = parseBits(data, exponentBits, 1);
       if (exponent === 0) {
         return 0;
@@ -733,11 +733,11 @@ var require_binaryParsers = __commonJS({
       var mantissa = parseBits(data, precisionBits, exponentBits + 1, false, parsePrecisionBits);
       if (exponent == Math.pow(2, exponentBits + 1) - 1) {
         if (mantissa === 0) {
-          return sign2 === 0 ? Infinity : -Infinity;
+          return sign3 === 0 ? Infinity : -Infinity;
         }
         return NaN;
       }
-      return (sign2 === 0 ? 1 : -1) * Math.pow(2, exponent - bias) * mantissa;
+      return (sign3 === 0 ? 1 : -1) * Math.pow(2, exponent - bias) * mantissa;
     };
     var parseInt16 = function(value) {
       if (parseBits(value, 1) == 1) {
@@ -758,8 +758,8 @@ var require_binaryParsers = __commonJS({
       return parseFloatFromBits(value, 52, 11);
     };
     var parseNumeric = function(value) {
-      var sign2 = parseBits(value, 16, 32);
-      if (sign2 == 49152) {
+      var sign3 = parseBits(value, 16, 32);
+      if (sign3 == 49152) {
         return NaN;
       }
       var weight = Math.pow(1e4, parseBits(value, 16, 16));
@@ -771,12 +771,12 @@ var require_binaryParsers = __commonJS({
         weight /= 1e4;
       }
       var scale = Math.pow(10, parseBits(value, 16, 48));
-      return (sign2 === 0 ? 1 : -1) * Math.round(result * scale) / scale;
+      return (sign3 === 0 ? 1 : -1) * Math.round(result * scale) / scale;
     };
     var parseDate = function(isUTC, value) {
-      var sign2 = parseBits(value, 1);
+      var sign3 = parseBits(value, 1);
       var rawValue = parseBits(value, 63, 1);
-      var result = new Date((sign2 === 0 ? 1 : -1) * rawValue / 1e3 + 9466848e5);
+      var result = new Date((sign3 === 0 ? 1 : -1) * rawValue / 1e3 + 9466848e5);
       if (!isUTC) {
         result.setTime(result.getTime() + result.getTimezoneOffset() * 6e4);
       }
@@ -8908,13 +8908,13 @@ var init_resvg_wasm = __esm({
         try {
           const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
           wasm.renderedimage_asPng(retptr, this.__wbg_ptr);
-          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r02 = getInt32Memory0()[retptr / 4 + 0];
           var r1 = getInt32Memory0()[retptr / 4 + 1];
           var r2 = getInt32Memory0()[retptr / 4 + 2];
           if (r2) {
             throw takeObject(r1);
           }
-          return takeObject(r0);
+          return takeObject(r02);
         } finally {
           wasm.__wbindgen_add_to_stack_pointer(16);
         }
@@ -8953,13 +8953,13 @@ var init_resvg_wasm = __esm({
           var ptr0 = isLikeNone(options) ? 0 : passStringToWasm0(options, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
           var len0 = WASM_VECTOR_LEN;
           wasm.resvg_new(retptr, addHeapObject(svg), ptr0, len0, isLikeNone(custom_font_buffers) ? 0 : addHeapObject(custom_font_buffers));
-          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r02 = getInt32Memory0()[retptr / 4 + 0];
           var r1 = getInt32Memory0()[retptr / 4 + 1];
           var r2 = getInt32Memory0()[retptr / 4 + 2];
           if (r2) {
             throw takeObject(r1);
           }
-          this.__wbg_ptr = r0 >>> 0;
+          this.__wbg_ptr = r02 >>> 0;
           return this;
         } finally {
           wasm.__wbindgen_add_to_stack_pointer(16);
@@ -8989,13 +8989,13 @@ var init_resvg_wasm = __esm({
         try {
           const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
           wasm.resvg_render(retptr, this.__wbg_ptr);
-          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r02 = getInt32Memory0()[retptr / 4 + 0];
           var r1 = getInt32Memory0()[retptr / 4 + 1];
           var r2 = getInt32Memory0()[retptr / 4 + 2];
           if (r2) {
             throw takeObject(r1);
           }
-          return RenderedImage.__wrap(r0);
+          return RenderedImage.__wrap(r02);
         } finally {
           wasm.__wbindgen_add_to_stack_pointer(16);
         }
@@ -9010,11 +9010,11 @@ var init_resvg_wasm = __esm({
         try {
           const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
           wasm.resvg_toString(retptr, this.__wbg_ptr);
-          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r02 = getInt32Memory0()[retptr / 4 + 0];
           var r1 = getInt32Memory0()[retptr / 4 + 1];
-          deferred1_0 = r0;
+          deferred1_0 = r02;
           deferred1_1 = r1;
-          return getStringFromWasm0(r0, r1);
+          return getStringFromWasm0(r02, r1);
         } finally {
           wasm.__wbindgen_add_to_stack_pointer(16);
           wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
@@ -9056,13 +9056,13 @@ var init_resvg_wasm = __esm({
         try {
           const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
           wasm.resvg_imagesToResolve(retptr, this.__wbg_ptr);
-          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r02 = getInt32Memory0()[retptr / 4 + 0];
           var r1 = getInt32Memory0()[retptr / 4 + 1];
           var r2 = getInt32Memory0()[retptr / 4 + 2];
           if (r2) {
             throw takeObject(r1);
           }
-          return takeObject(r0);
+          return takeObject(r02);
         } finally {
           wasm.__wbindgen_add_to_stack_pointer(16);
         }
@@ -9077,10 +9077,10 @@ var init_resvg_wasm = __esm({
           const ptr0 = passStringToWasm0(href, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
           const len0 = WASM_VECTOR_LEN;
           wasm.resvg_resolveImage(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(buffer));
-          var r0 = getInt32Memory0()[retptr / 4 + 0];
+          var r02 = getInt32Memory0()[retptr / 4 + 0];
           var r1 = getInt32Memory0()[retptr / 4 + 1];
           if (r1) {
-            throw takeObject(r0);
+            throw takeObject(r02);
           }
         } finally {
           wasm.__wbindgen_add_to_stack_pointer(16);
@@ -52673,7 +52673,7 @@ var require_sign = __commonJS({
   "node_modules/math-intrinsics/sign.js"(exports, module) {
     "use strict";
     var $isNaN = require_isNaN();
-    module.exports = function sign2(number4) {
+    module.exports = function sign3(number4) {
       if ($isNaN(number4) || number4 === 0) {
         return number4;
       }
@@ -53037,7 +53037,7 @@ var require_get_intrinsic = __commonJS({
     var min = require_min();
     var pow = require_pow();
     var round2 = require_round();
-    var sign2 = require_sign();
+    var sign3 = require_sign();
     var $Function = Function;
     var getEvalledConstructor = function(expressionSyntax) {
       try {
@@ -53151,7 +53151,7 @@ var require_get_intrinsic = __commonJS({
       "%Math.min%": min,
       "%Math.pow%": pow,
       "%Math.round%": round2,
-      "%Math.sign%": sign2,
+      "%Math.sign%": sign3,
       "%Reflect.getPrototypeOf%": $ReflectGPO
     };
     if (getProto) {
@@ -63259,7 +63259,11 @@ var GUARD_SQL = {
   endpoint_delete: "SELECT guard_endpoint_delete($1, $2) AS r",
   endpoint_set_active: "SELECT guard_endpoint_set_active($1, $2, $3) AS r",
   endpoint_test: "SELECT guard_endpoint_test($1, $2, $3, $4, $5) AS r",
-  delivery_replay: "SELECT guard_delivery_replay($1, $2) AS r"
+  delivery_replay: "SELECT guard_delivery_replay($1, $2) AS r",
+  // keldrin's own test receiver (G2 plan, 2026-12-29)
+  test_hook_secret: "SELECT guard_test_hook_secret($1) AS r",
+  test_hook_record: "SELECT guard_test_hook_record($1, $2, $3, $4, $5) AS r",
+  test_hook_summary: "SELECT guard_test_hook_summary() AS r"
 };
 var GUARD_SQL_SET = new Set(Object.values(GUARD_SQL));
 var GUARD_ADMIN_SQL = {
@@ -63267,7 +63271,8 @@ var GUARD_ADMIN_SQL = {
   admin_account_create: "SELECT guard_admin_account_create($1, $2, $3) AS r",
   admin_key_create: "SELECT guard_admin_key_create($1, $2, $3, $4) AS r",
   admin_key_revoke: "SELECT guard_admin_key_revoke($1, $2) AS r",
-  admin_account_close: "SELECT guard_admin_account_close($1) AS r"
+  admin_account_close: "SELECT guard_admin_account_close($1) AS r",
+  admin_test_setup: "SELECT guard_admin_test_setup($1, $2, $3, $4, $5, $6) AS r"
 };
 var GUARD_ADMIN_SQL_SET = new Set(Object.values(GUARD_ADMIN_SQL));
 
@@ -64445,9 +64450,9 @@ function finishDex(prep, raw, block, walk2 = /* @__PURE__ */ new Map()) {
     let stockBal = null;
     if (p.venue === "aerodrome_v2") {
       if (p.stable) return { ...q, status: "unsupported", note: "stable-curve pool: price is not x*y" };
-      const r0 = firstWord(a);
+      const r02 = firstWord(a);
       const r1 = BigInt("0x" + a.slice(66, 130));
-      const [rs, rq] = stockIsToken0 ? [r0, r1] : [r1, r0];
+      const [rs, rq] = stockIsToken0 ? [r02, r1] : [r1, r02];
       if (rs === 0n || rq === 0n) return { ...q, status: "too_thin" };
       const v = rq * 10n ** 18n * 10n ** BigInt(dec) / (rs * 10n ** BigInt(decQuote));
       q.price_quote = fmt18(v);
@@ -65654,11 +65659,11 @@ var KNOWN_RE = [
   /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
   /^\/stockid\/\{contract\}(\.png)?$/,
   /^\/research\/(latest|index|\{date\})\.(json|md|png)$/,
-  /^\/v1\/guard(\/(usage|watchlists|events|endpoints)(\/\{id\}(\/test)?)?|\/deliveries\/\{id\}\/replay)?$/,
-  /^\/v1\/internal\/guard$/
+  /^\/v1\/guard(\/(usage|watchlists|events|endpoints)(\/\{id\}(\/test)?)?|\/deliveries\/\{id\}\/replay|\/test-hook\/\{id\})?$/,
+  /^\/v1\/internal\/guard(-health)?$/
 ];
 function routeTemplate(path, status) {
-  const t = path.replace(ADDR3, "{contract}").replace(/^(\/v1\/guard\/(?:watchlists|events|endpoints|deliveries)\/)(?:g[wed]|gev|gd)_[0-9a-z]+/, "$1{id}").replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg) => seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`).replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}").replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png) => `/stocks/{symbol}${png ?? ""}`).replace(/^\/research\/preview\/[^/]+$/, "/research/preview/{token}").replace(/^\/research\/\d{4}-\d{2}-\d{2}/, "/research/{date}");
+  const t = path.replace(ADDR3, "{contract}").replace(/^(\/v1\/guard\/(?:watchlists|events|endpoints|deliveries|test-hook)\/)(?:g[wed]|gev|gd)_[0-9a-z]+/, "$1{id}").replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg) => seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`).replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}").replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png) => `/stocks/{symbol}${png ?? ""}`).replace(/^\/research\/preview\/[^/]+$/, "/research/preview/{token}").replace(/^\/research\/\d{4}-\d{2}-\d{2}/, "/research/{date}");
   if (KNOWN.has(t) || KNOWN_RE.some((r) => r.test(t))) return t;
   return status >= 400 ? notFoundKind(path) : "(other)";
 }
@@ -73325,6 +73330,12 @@ var newId = (prefix) => {
   }
   return `${prefix}_${s}`;
 };
+function signingConfig(env = process.env) {
+  const k = env.GUARD_SECRET_KEY;
+  if (!k) return null;
+  const key = Buffer.from(k, "base64");
+  return key.length === 32 ? { secretKey: key } : null;
+}
 function guardConfig(env = process.env) {
   const p = env.GUARD_KEY_PEPPER, k = env.GUARD_SECRET_KEY;
   if (!p || p.length < 32 || !k) return null;
@@ -73353,6 +73364,27 @@ function encryptSecret(cfg2, plain) {
   const c = createCipheriv("aes-256-gcm", cfg2.secretKey, iv);
   const body = Buffer.concat([c.update(plain, "utf8"), c.final()]);
   return `v1.${iv.toString("base64")}.${c.getAuthTag().toString("base64")}.${body.toString("base64")}`;
+}
+function decryptSecret(cfg2, enc) {
+  const [v, iv, tag2, body] = enc.split(".");
+  if (v !== "v1" || !iv || !tag2 || !body) return null;
+  try {
+    const ivb = Buffer.from(iv, "base64"), tagb = Buffer.from(tag2, "base64");
+    if (ivb.length !== 12 || tagb.length !== 16) return null;
+    const d = createDecipheriv("aes-256-gcm", cfg2.secretKey, ivb, { authTagLength: 16 });
+    d.setAuthTag(tagb);
+    return Buffer.concat([d.update(Buffer.from(body, "base64")), d.final()]).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+function sign2(secret, timestamp, body) {
+  return "v1=" + createHmac3("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
+}
+function verifySignature(secret, header, timestamp, body, nowSec = Math.floor(Date.now() / 1e3)) {
+  if (!Number.isInteger(timestamp) || Math.abs(nowSec - timestamp) > 300) return false;
+  const want = Buffer.from(sign2(secret, timestamp, body)), got = Buffer.from(header);
+  return want.length === got.length && timingSafeEqual3(want, got);
 }
 
 // src/guard/ssrf.ts
@@ -73580,7 +73612,15 @@ async function guardAdmin(db2, method, body, cfg2 = guardConfig()) {
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err4(400, "BAD_PARAM", "account: ga_\u2026");
     return sqlOut(await one(db2, GUARD_ADMIN_SQL.admin_account_close, [o.account]), "no such open account");
   }
-  return err4(400, "BAD_PARAM", "action: create_account, create_key, revoke_key or close_account");
+  if (o.action === "test_setup") {
+    const symbols = o.symbols;
+    if (!Array.isArray(symbols) || !symbols.length || symbols.length > 5 || !symbols.every((x) => typeof x === "string" && /^[A-Za-z0-9.]{1,15}$/.test(x))) return err4(400, "BAD_PARAM", "symbols: 1 to 5 stock symbols, like NVDAc");
+    const secret = newWebhookSecret();
+    const r = await one(db2, GUARD_ADMIN_SQL.admin_test_setup, [newId("ga"), newId("gw"), newId("ge"), encryptSecret(cfg2, secret), secret.slice(0, 10), [...new Set(symbols)]]);
+    if (r?.error === "TEST_TEAM_EXISTS") return err4(409, "TEST_TEAM_EXISTS", String(r.detail));
+    return sqlOut(r, "not found");
+  }
+  return err4(400, "BAD_PARAM", "action: create_account, create_key, revoke_key, close_account or test_setup");
 }
 
 // src/guard/adminDb.ts
@@ -73614,6 +73654,60 @@ function guardAdminDb(apiDb, env = process.env) {
   }
   if (env.DATABASE_URL || !apiDb || typeof apiDb.writeOne === "function") return null;
   return apiDb;
+}
+
+// src/guard/testHook.ts
+var r0 = (rows) => rows[0]?.r ?? null;
+async function testHook(db2, cfg2, endpoint, headers2, body, nowSec = Math.floor(Date.now() / 1e3)) {
+  if (!cfg2) return { status: 503, body: { error: { code: "NOT_CONFIGURED", message: "Guard is not switched on" } } };
+  const enc = r0((await db2.query(GUARD_SQL.test_hook_secret, [endpoint])).rows);
+  if (typeof enc !== "string") return { status: 404, body: { error: { code: "NOT_FOUND", message: "no test endpoint with this id" } } };
+  const h = (k) => {
+    const v = headers2[k];
+    return typeof v === "string" ? v : "";
+  };
+  let eventId = null, type = null;
+  try {
+    const o = JSON.parse(body);
+    if (o && typeof o === "object") {
+      if (typeof o.event_id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(o.event_id)) eventId = o.event_id;
+      if (typeof o.type === "string" && /^[a-z0-9_.]{1,40}$/.test(o.type)) type = o.type;
+    }
+  } catch {
+  }
+  const secret = decryptSecret(cfg2, enc);
+  const ts3 = Number(h("keldrin-timestamp"));
+  let reason = null;
+  if (secret === null) reason = "secret unreadable on the website (GUARD_SECRET_KEY differs from the job's?)";
+  else if (!/^\d{9,11}$/.test(h("keldrin-timestamp"))) reason = "missing or bad keldrin-timestamp";
+  else if (Math.abs(nowSec - ts3) > 300) reason = "timestamp more than 5 minutes off";
+  else if (!verifySignature(secret, h("keldrin-signature"), ts3, body, nowSec)) reason = "signature does not match";
+  else if (h("keldrin-event-id") !== (eventId ?? "")) reason = "keldrin-event-id header does not match the body";
+  const ok3 = reason === null;
+  if (ok3) {
+    const sql = GUARD_SQL.test_hook_record, args = [endpoint, eventId, type, true, null];
+    if (db2.writeOne) await db2.writeOne(sql, args);
+    else await db2.query(sql, args);
+  }
+  return ok3 ? { status: 200, body: { data: { received: true, signature_ok: true } } } : { status: 401, body: { error: { code: "BAD_SIGNATURE", message: reason } } };
+}
+
+// src/guard/health.ts
+var GUARD_MAX_MIN = 40;
+async function guardHealth(db2, now = /* @__PURE__ */ new Date()) {
+  const last = (await db2.query(
+    `SELECT to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS finished_at FROM runs WHERE kind = 'guard' ORDER BY started_at DESC LIMIT 1`
+  )).rows[0];
+  const raw = (await db2.query(GUARD_SQL.test_hook_summary).catch(() => ({ rows: [] }))).rows[0]?.r;
+  const hook = typeof raw === "string" ? JSON.parse(raw) : raw;
+  const age = last?.finished_at ? Math.round((now.getTime() - Date.parse(last.finished_at)) / 6e4) : null;
+  return {
+    state: !last ? "not_started" : age !== null && age <= GUARD_MAX_MIN ? "ok" : "stale",
+    last_run_at: last?.finished_at ?? null,
+    age_min: age,
+    stale_after_min: GUARD_MAX_MIN,
+    test_hook: hook ? { received_6h: Number(hook.received_6h) || 0, failing: Number(hook.test_failing) || 0 } : null
+  };
 }
 
 // src/api/stockCard.ts
@@ -74241,7 +74335,7 @@ async function handleRoute(db2, req, res) {
       const out = await campaignCheck(db2, rpcAt(rpcUrl), raw);
       return send(res, out.status, out.body, void 0, "no-store");
     }
-    if (p === "/v1/guard" || p.startsWith("/v1/guard/") || p === "/v1/internal/guard") {
+    if (p === "/v1/guard" || p.startsWith("/v1/guard/") || p === "/v1/internal/guard" || p === "/v1/internal/guard-health") {
       const wait = rateLimited("guard:" + (fwd || req.socket?.remoteAddress || "unknown"));
       if (wait !== null) {
         res.setHeader("retry-after", String(wait));
@@ -74249,6 +74343,17 @@ async function handleRoute(db2, req, res) {
       }
       const body = req.method === "GET" || req.method === "HEAD" ? null : await readRawBody(req, 64 * 1024);
       if (req.method !== "GET" && req.method !== "HEAD" && body === null) return send(res, 413, err5("TOO_LARGE", "request body over 64 KB"), void 0, "no-store");
+      if (p === "/v1/internal/guard-health") {
+        const k = process.env.KELDRIN_INTERNAL_KEY ?? "";
+        if (k.length < 24 || !internalOk(req.headers["x-keldrin-internal"], k)) return send(res, 401, err5("UNAUTHORIZED", "keldrin's internal key required"), void 0, "no-store");
+        return send(res, 200, ok2(await guardHealth(db2)), void 0, "no-store");
+      }
+      const th = /^\/v1\/guard\/test-hook\/(ge_[0-9a-z]{12,32})$/.exec(p);
+      if (th) {
+        if (req.method !== "POST") return send(res, 405, err5("METHOD_NOT_ALLOWED", "POST only"), void 0, "no-store");
+        const out2 = await testHook(db2, signingConfig(), th[1], req.headers, body ?? "");
+        return send(res, out2.status, out2.body, void 0, "no-store");
+      }
       if (p === "/v1/internal/guard") {
         if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "admin token required"), void 0, "no-store");
         const adb = guardAdminDb(db2);

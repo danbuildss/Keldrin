@@ -20,6 +20,8 @@ export const SEND_DEADLINE_MS = 10_000;
 export const CLAIM_MS = 5 * 60_000;
 /** Sends per account per run (re-review 2026-12-29: one account's slow endpoint or replays must not delay the rest). */
 export const PER_ACCOUNT_PER_RUN = 10;
+/** Timed-out sends after which an account gets no more sends in this run (G2 review 2026-12-29). */
+export const SLOW_PER_ACCOUNT = 2;
 
 export type SendResult = { ok: boolean; status: number | null; error: string | null; ms: number };
 export type Sender = (url: string, headers: Record<string, string>, body: string) => Promise<SendResult>;
@@ -30,7 +32,13 @@ export const httpsSender: Sender = async (url, headers, body) => {
   const problem = webhookUrlProblem(url);
   if (problem) return { ok: false, status: null, error: problem, ms: 0 };
   const u = new URL(url);
-  const pub = await resolvesPublic(u.hostname);
+  // the name lookup counts against the same 10 s limit (G2 review nit 2026-12-29: a slow DNS answer could hold the job)
+  let dnsTimer: ReturnType<typeof setTimeout> | undefined;
+  const pub = await Promise.race([
+    resolvesPublic(u.hostname),
+    new Promise<{ ok: false; reason: string }>((r) => { dnsTimer = setTimeout(() => r({ ok: false, reason: "the host did not resolve within 10 s" }), SEND_DEADLINE_MS); }),
+  ]);
+  clearTimeout(dnsTimer);
   if (!pub.ok) return { ok: false, status: null, error: pub.reason, ms: Date.now() - t0 };
   return new Promise<SendResult>((resolve) => {
     let done = false;
@@ -60,7 +68,7 @@ export const httpsSender: Sender = async (url, headers, body) => {
       res.on("error", () => finish({ ok: false, status: res.statusCode ?? null, error: "the answer was cut off" }));
     });
     req.on("timeout", () => { req.destroy(); finish({ ok: false, status: null, error: "no answer within 10 s" }); });
-    deadline = setTimeout(() => { req.destroy(); finish({ ok: false, status: null, error: "not finished within 10 s" }); }, SEND_DEADLINE_MS);
+    deadline = setTimeout(() => { req.destroy(); finish({ ok: false, status: null, error: "not finished within 10 s" }); }, Math.max(0, SEND_DEADLINE_MS - (Date.now() - t0)));
     req.on("error", (e) => finish({ ok: false, status: null, error: (e as Error).message.slice(0, 200) }));
     req.end(body);
   });
@@ -71,28 +79,37 @@ export const httpsSender: Sender = async (url, headers, body) => {
  *  and a run that is killed mid-send cannot block the queue. Stops starting new sends after `budgetMs`. */
 export async function deliverDue(db: PGlite, cfg: SigningConfig, send: Sender = httpsSender, now = new Date(), limit = 200, budgetMs = 150_000): Promise<{ sent: number; failed: number; dead: number; disabled: number }> {
   const t0 = Date.now();
-  const due = (await db.query<{ id: number; event_id: string; body: unknown; attempts: number; endpoint_id: number; url: string; secret_enc: string }>(
+  const due = (await db.query<{ id: number; account_id: number; n: number | string; event_id: string; body: unknown; attempts: number; endpoint_id: number; url: string; secret_enc: string }>(
     `WITH ranked AS (
        SELECT d.id, row_number() OVER (PARTITION BY d.account_id ORDER BY d.next_attempt_at, d.id) AS n FROM guard_deliveries d
          JOIN guard_endpoints e ON e.id = d.endpoint_id JOIN guard_accounts a ON a.id = d.account_id
         WHERE d.status IN ('pending', 'failed') AND d.next_attempt_at <= $1 AND e.active AND e.deleted_at IS NULL AND a.status = 'active'),
      c AS (
-       SELECT d.id FROM guard_deliveries d JOIN ranked r ON r.id = d.id
+       SELECT d.id, r.n FROM guard_deliveries d JOIN ranked r ON r.id = d.id
         WHERE r.n <= $4 -- at most PER_ACCOUNT_PER_RUN per account, so one account cannot use up the run for everyone
         ORDER BY r.n, d.next_attempt_at, d.id LIMIT $2 FOR UPDATE OF d SKIP LOCKED)
      UPDATE guard_deliveries d SET next_attempt_at = $3 FROM c, guard_endpoints e
       WHERE d.id = c.id AND e.id = d.endpoint_id
-     RETURNING d.id, d.event_id, d.body, d.attempts, e.id AS endpoint_id, e.url, e.secret_enc`,
-    [now.toISOString(), limit, new Date(now.getTime() + CLAIM_MS).toISOString(), PER_ACCOUNT_PER_RUN])).rows.sort((a, b) => a.id - b.id);
+     RETURNING d.id, d.account_id, c.n, d.event_id, d.body, d.attempts, e.id AS endpoint_id, e.url, e.secret_enc`,
+    [now.toISOString(), limit, new Date(now.getTime() + CLAIM_MS).toISOString(), PER_ACCOUNT_PER_RUN]))
+    // round-robin: every account's first delivery, then every account's second, … (G2 review 2026-12-29: sending in id
+    // order let one account's old deliveries use most of the run)
+    .rows.sort((a, b) => Number(a.n) - Number(b.n) || a.id - b.id);
+  const slow = new Map<number, number>(); // per account: sends that hit the 10 s limit in this run
   let sent = 0, failed = 0, dead = 0, disabled = 0;
   for (const d of due) {
     if (Date.now() - t0 > budgetMs) break; // the rest stay claimed for CLAIM_MS, then the next run sends them
+    // an account whose endpoint timed out twice in this run gets no more sends this run (its rows wait CLAIM_MS, with no
+    // attempt counted), so one slow endpoint cannot hold the run for everyone else
+    if ((slow.get(d.account_id) ?? 0) >= SLOW_PER_ACCOUNT) continue;
     const secret = decryptSecret(cfg, d.secret_enc);
     const body = typeof d.body === "string" ? d.body : JSON.stringify(d.body);
     const ts = Math.floor(Date.now() / 1000); // per send, so a late send in a long run is still inside the 5-minute window
     const r: SendResult = secret === null
       ? { ok: false, status: null, error: "signing secret unreadable (key changed?)", ms: 0 }
       : await send(d.url, { "content-type": "application/json", "user-agent": "keldrin-guard/1", "keldrin-event-id": d.event_id, "keldrin-timestamp": String(ts), "keldrin-signature": sign(secret, ts, body) }, body);
+    // slow = timed out, or answered with an error only after 8 s (re-review 2026-12-29: a 5xx at 9.9 s dodged the cap)
+    if (!r.ok && ((r.status === null && /within 10 s/.test(r.error ?? "")) || r.ms >= 8_000)) slow.set(d.account_id, (slow.get(d.account_id) ?? 0) + 1);
     const attempts = d.attempts + 1;
     const at = new Date(now.getTime() + (Date.now() - t0));
     if (r.ok) {

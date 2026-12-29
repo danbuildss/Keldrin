@@ -32,7 +32,7 @@ async function setup(env: Record<string, string> = ENV) {
     const k = await call("POST", "/v1/internal/guard", ADMIN, { action: "create_key", account: a.json.data.account, label: "test" });
     return { id: a.json.data.account as string, key: k.json.data.key as string, prefix: k.json.data.prefix as string };
   };
-  return { db, call, done, account };
+  return { db, call, done, account, base };
 }
 
 test("guard: answers 503 until both secrets are set, and 401 without a valid key; never cached", async () => {
@@ -156,6 +156,11 @@ test("guard: the daily call limit answers 429", async () => {
   } finally { await t.done(); }
 });
 
+test("guard G2 review: more private and special addresses are refused", () => {
+  for (const ip of ["168.63.129.16", "::7f00:1", "::127.0.0.1", "2002:7f00:1::1", "fec0::1", "fef0::1"]) assert.equal(isPrivateAddress(ip), true, ip);
+  for (const ip of ["8.8.8.8", "2606:4700:4700::1111"]) assert.equal(isPrivateAddress(ip), false, ip);
+});
+
 test("guard: signatures, secret encryption and address checks (pure)", async () => {
   const cfg = guardConfig(ENV)!;
   const sig = sign("whsec_x", 1700000000, '{"a":1}');
@@ -177,4 +182,29 @@ test("guard: signatures, secret encryption and address checks (pure)", async () 
   assert.equal((await resolvesPublic("h", fake(["8.8.8.8", "10.0.0.1"]))).ok, false, "a mixed answer is refused");
   assert.equal((await resolvesPublic("h", fake([]))).ok, false);
   assert.ok("error" in parseWatchlist({ name: "x", assets: [NV], thresholds: { buy_below: 1 } }), "unknown thresholds refused");
+});
+
+test("guard G2: the health address needs keldrin's real internal key; the test receiver takes POST only and refuses unknown endpoints", async () => {
+  const t = await setup();
+  const prevKey = process.env.KELDRIN_INTERNAL_KEY;
+  try {
+    const get = (h: Record<string, string>) => fetch(t.base + "/v1/internal/guard-health", { headers: h });
+    delete process.env.KELDRIN_INTERNAL_KEY;
+    assert.equal((await get({ "x-keldrin-internal": "1" })).status, 401, "never open on the plain marker");
+    process.env.KELDRIN_INTERNAL_KEY = "k".repeat(30);
+    assert.equal((await get({ "x-keldrin-internal": "1" })).status, 401);
+    assert.equal((await get({ "x-keldrin-internal": "k".repeat(29) + "j" })).status, 401);
+    const ok = await get({ "x-keldrin-internal": "k".repeat(30) });
+    assert.equal(ok.status, 200);
+    const h = (await ok.json() as any).data;
+    assert.equal(h.state, "not_started");
+    assert.equal(ok.headers.get("cache-control"), "no-store");
+    assert.equal((await fetch(t.base + "/v1/guard/test-hook/ge_aaaaaaaaaaaa")).status, 405);
+    assert.equal((await fetch(t.base + "/v1/guard/test-hook/ge_aaaaaaaaaaaa", { method: "POST", body: "{}" })).status, 404);
+    // /health stays free of Guard (private beta)
+    assert.ok(!JSON.stringify(await (await fetch(t.base + "/health")).json()).includes("guard"));
+  } finally {
+    if (prevKey === undefined) delete process.env.KELDRIN_INTERNAL_KEY; else process.env.KELDRIN_INTERNAL_KEY = prevKey;
+    await t.done();
+  }
 });

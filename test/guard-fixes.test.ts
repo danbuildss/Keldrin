@@ -196,3 +196,93 @@ test("guard admin login: the deployed API login never runs admin statements; wit
     await assert.rejects(viaUrl.query("SELECT guard_usage_get($1) AS r", ["x"]), /only the guard_admin/, "the admin login refuses anything but admin statements, before connecting");
   } finally { await local.close(); }
 });
+
+test("guard G2: the test team sends signed alerts end to end to keldrin's own receiver; bad signatures are refused and shown", async () => {
+  const { db, admin, call } = await setup();
+  const { testHook } = await import("../src/guard/testHook.ts");
+  const { sign } = await import("../src/guard/crypto.ts");
+  const { guardHealth } = await import("../src/guard/health.ts");
+  try {
+    assert.equal((await guardHealth(db)).state, "not_started");
+    const s = (await admin({ action: "test_setup", symbols: ["NVDAc", "TSLAc"] })).data;
+    assert.ok(/^ge_/.test(s.endpoint), JSON.stringify(s));
+    assert.equal((await guardAdmin(db, "POST", json({ action: "test_setup", symbols: ["NVDAc"] }), CFG)).status, 409, "only one open test team");
+    assert.equal((await guardAdmin(db, "POST", json({ action: "test_setup", symbols: ["<script>"] }), CFG)).status, 400);
+    const ep = (await db.query<{ url: string }>("SELECT url FROM guard_endpoints WHERE public_id = $1", [s.endpoint])).rows[0];
+    assert.equal(ep.url, "https://usekeldrin.co/v1/guard/test-hook/" + s.endpoint);
+    const w = (await db.query<{ assets: string[]; thresholds: any }>("SELECT assets, thresholds FROM guard_watchlists w JOIN guard_accounts a ON a.id = w.account_id WHERE a.public_id = $1", [s.account])).rows[0];
+    assert.deepEqual(w.assets, [NV, TS].sort());
+    assert.equal(w.thresholds.liquidity_persist_minutes, 0);
+    // end to end: a key for the test team, a test alert queued, the job delivers it to the receiver (called in-process)
+    const k = (await admin({ action: "create_key", account: s.account })).data.key as string;
+    assert.equal((await call(k, "POST", `/v1/guard/endpoints/${s.endpoint}/test`)).status, 202);
+    const toReceiver: Sender = async (url, headers, body) => {
+      const id = url.split("/").pop()!;
+      const r = await testHook(db, CFG, id, headers, body);
+      return { ok: r.status === 200, status: r.status, error: r.status === 200 ? null : String((r.body as any).error?.message), ms: 1 };
+    };
+    const d = await deliverDue(db, CFG, toReceiver, new Date(Date.now() + 1000));
+    assert.equal(d.sent, 1, JSON.stringify(d));
+    let o = (await guardAdmin(db, "GET", null, CFG)).body as any;
+    assert.equal(o.data.test_hook.length, 1);
+    assert.equal(o.data.test_hook[0].signature_ok, true);
+    assert.equal(o.data.test_hook[0].type, "guard.test");
+    // a forged delivery: refused with 401 and recorded as bad; health counts it
+    const body = json({ event_id: "gte_forged", type: "guard.test" }), ts = Math.floor(Date.now() / 1000);
+    const bad = await testHook(db, CFG, s.endpoint, { "keldrin-timestamp": String(ts), "keldrin-signature": sign("whsec_wrong", ts, body), "keldrin-event-id": "gte_forged" }, body);
+    assert.equal(bad.status, 401);
+    o = (await guardAdmin(db, "GET", null, CFG)).body as any;
+    assert.equal(o.data.test_hook.length, 1, "a forged delivery is refused and not stored (review 2026-12-29)");
+    assert.equal((await guardHealth(db)).test_hook!.failing, 0);
+    // a delivery to the test receiver that fails (for example a signature problem) shows in health as failing
+    await db.query("UPDATE guard_deliveries SET status = 'failed' WHERE endpoint_id = (SELECT id FROM guard_endpoints WHERE public_id = $1)", [s.endpoint]);
+    assert.equal((await guardHealth(db)).test_hook!.failing, 1);
+    // a customer endpoint pointed at the receiver never counts (re-review 2026-12-29)
+    const other = await (async () => { const a = (await admin({ action: "create_account", name: "Other" })).data.account; return (await admin({ action: "create_key", account: a })).data.key as string; })();
+    const oe = (await call(other, "POST", "/v1/guard/endpoints", { url: "https://usekeldrin.co/v1/guard/test-hook/ge_zzzzzzzzzzzz" })).body as any;
+    assert.equal((await call(other, "POST", `/v1/guard/endpoints/${oe.data.id}/test`)).status, 202);
+    await db.query("UPDATE guard_deliveries SET status = 'dead' WHERE endpoint_id = (SELECT id FROM guard_endpoints WHERE public_id = $1)", [oe.data.id]);
+    assert.equal((await guardHealth(db)).test_hook!.failing, 1, "still only the test team's own failing delivery");
+    // an endpoint that does not point at the receiver is unknown to it
+    assert.equal((await testHook(db, CFG, "ge_aaaaaaaaaaaa", {}, body)).status, 404);
+    assert.equal((await testHook(db, null, s.endpoint, {}, body)).status, 503);
+    // the job's run row makes /health report Guard as running
+    await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ('guard-1','guard',now(),now(),'ok','{}')");
+    assert.equal((await guardHealth(db)).state, "ok");
+  } finally {
+    await db.close();
+  }
+});
+
+test("guard G2 review: sends go round-robin across accounts, a slow account stops after two timeouts, replays are limited", async () => {
+  const { db, account, call } = await setup();
+  try {
+    const slowAcc = await account("Slow"), fastAcc = await account("Fast");
+    const mk = async (a: { key: string }, host: string) => (await call(a.key, "POST", "/v1/guard/endpoints", { url: `https://${host}.example.org/hook` })).body as any;
+    const se = (await mk(slowAcc, "slow")).data.id, fe = (await mk(fastAcc, "fast")).data.id;
+    for (let i = 0; i < 6; i++) assert.equal((await call(slowAcc.key, "POST", `/v1/guard/endpoints/${se}/test`)).status, 202);
+    assert.equal((await call(fastAcc.key, "POST", `/v1/guard/endpoints/${fe}/test`)).status, 202);
+    const order: string[] = [];
+    const sender: Sender = async (url) => {
+      order.push(url.includes("slow") ? "slow" : "fast");
+      return url.includes("slow") ? { ok: false, status: null, error: "no answer within 10 s", ms: 10 } : { ok: true, status: 200, error: null, ms: 1 };
+    };
+    const r = await deliverDue(db, CFG, sender, new Date(Date.now() + 1000));
+    assert.equal(order.indexOf("fast") <= 1, true, "the other account is served in the first round: " + order.join(","));
+    assert.equal(order.filter((x) => x === "slow").length, 2, "the slow account stops after two timeouts in a run");
+    assert.equal(r.sent, 1);
+    // replays: at most 20 an hour per account
+    await db.query("UPDATE guard_deliveries SET status = 'dead'");
+    const ids = (await db.query<{ public_id: string }>("SELECT d.public_id FROM guard_deliveries d JOIN guard_accounts a ON a.id = d.account_id WHERE a.name = 'Slow'")).rows.map((x) => x.public_id);
+    let okN = 0, limited = 0;
+    for (let i = 0; i < 25; i++) {
+      await db.query("UPDATE guard_deliveries SET status = 'dead' WHERE public_id = $1", [ids[i % ids.length]]);
+      const st = (await call(slowAcc.key, "POST", `/v1/guard/deliveries/${ids[i % ids.length]}/replay`)).status;
+      if (st === 200) okN++; else if (st === 429) limited++;
+    }
+    assert.equal(okN, 20, "20 replays an hour");
+    assert.equal(limited, 5);
+  } finally {
+    await db.close();
+  }
+});

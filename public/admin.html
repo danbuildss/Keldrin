@@ -132,6 +132,7 @@ function render(d) {
   <h2>Your to-do (kept by Claude)</h2><div id="todo" class="viewer"><p class="note">Loading…</p></div>
   <h2>Content Desk</h2><div id="desk"><p class="note">Reading live data…</p></div>
   <h2>Waiting for you (${Number(d.waiting_count) || 0})</h2>${waitingHtml}
+  <h2>Guard (private beta)</h2><p class="note">Teams, keys and the test team. Nothing here contacts a team: you send a key yourself, privately. A key is shown once.</p><div id="guard"><p class="note">Loading…</p></div>
   <h2>Investigations</h2><p class="note">Community reports. Private until you move them out of Submitted. A report is a question: resolve it only with keldrin's own evidence; a correction still goes through a pull request.</p><div id="inv"><p class="note">Loading…</p></div>
   <h2>New on Base (48 h)</h2>${issHtml}
   <h2>Sources disagree (48 h)</h2>${disHtml}
@@ -143,6 +144,7 @@ function render(d) {
   loadNotes();
   loadDesk();
   loadInv();
+  loadGuard();
 }
 async function show() {
   try { sessionStorage.setItem("keldrin_admin", key.value); } catch {}
@@ -297,6 +299,54 @@ document.addEventListener("click", async (e) => {
   catch { q("out").textContent = "Could not reach keldrin. Not saved."; e.target.disabled = false; return; }
   if (!r.ok) { q("out").textContent = j.error?.message || "Not saved (" + r.status + ")."; e.target.disabled = false; return; }
   loadInv();
+});
+// ---------------------------------------------------------------- Guard (G2 plan, founder-approved 2026-12-29)
+async function guardCall(body) {
+  try {
+    const r = await fetch("/v1/internal/guard", body ? { method: "POST", headers: { authorization: "Bearer " + key.value, "x-keldrin-internal": "1", "content-type": "application/json" }, cache: "no-store", body: JSON.stringify(body) }
+      : { headers: { authorization: "Bearer " + key.value, "x-keldrin-internal": "1" }, cache: "no-store" });
+    const j = await r.json().catch(() => ({}));
+    return r.ok ? { data: j.data } : { error: j.error?.message || "unavailable (" + r.status + ")" };
+  } catch { return { error: "Could not reach keldrin." }; }
+}
+let guardShown = ""; // a key or message to show once above the list, then forgotten
+async function loadGuard() {
+  const box = document.getElementById("guard"); if (!box) return;
+  const d = await guardCall(null);
+  if (d.error) { box.innerHTML = `<p class="note">Guard is not set up yet: ${esc(d.error)}</p>`; return; }
+  const g = d.data || {}, teams = Array.isArray(g.accounts) ? g.accounts : [], hook = Array.isArray(g.test_hook) ? g.test_hook : [];
+  const testOpen = teams.some((t) => t.name === "keldrin test" && t.status !== "closed");
+  const keyRow = (t, k) => `<div>${esc(k.prefix)}… ${k.label ? esc(k.label) + " · " : ""}${k.revoked ? '<span class="bad">cancelled</span>' : `last used ${esc(k.last_used_at ? day(k.last_used_at) : "never")} <button type="button" class="copy" data-g-revoke="${esc(t.account)}" data-g-prefix="${esc(k.prefix)}">Cancel key</button>`}</div>`;
+  box.innerHTML = `${guardShown}
+    <div class="k"><div><b>${n(g.events_24h)}</b>alerts in 24 h</div><div><b class="${Number(g.deliveries_failing) ? "bad" : ""}">${n(g.deliveries_failing)}</b>deliveries failing</div><div><b>${n(teams.filter((t) => t.status === "active").length)}</b>open teams</div></div>
+    <div class="card"><b>New team</b><div class="acts"><input id="g-name" maxlength="80" placeholder="Team name" style="max-width:260px">
+      <select id="g-plan"><option value="pilot">pilot</option><option value="developer">developer</option><option value="team">team</option><option value="business">business</option></select>
+      <button type="button" class="go" id="g-create">Create team</button></div></div>
+    <div class="card"><b>Test team</b> <span class="note">for the 24-hour test run: watches these stocks at the lowest thresholds and sends alerts to keldrin's own test receiver. No key is made.</span>
+      ${testOpen ? '<p class="note">The test team is open (close it in the list below when the test is over).</p>' : `<div class="acts"><input id="g-symbols" value="NVDAc, TSLAc, AAPLc" style="max-width:260px"> <button type="button" class="go" id="g-test">Start test team</button></div>`}
+      <div class="scroll"><table><tr><th>Received</th><th>Alert</th><th>Signature</th></tr>${hook.length ? hook.map((h) => `<tr><td>${esc(day(h.received_at))}</td><td>${esc(h.type || "?")} <code>${esc(h.event_id || "")}</code></td><td>${h.signature_ok ? '<span class="ok">✓ genuine</span>' : `<span class="bad">✗ ${esc(h.reason || "bad")}</span>`}</td></tr>`).join("") : '<tr><td colspan="3" class="note">Nothing received yet.</td></tr>'}</table></div></div>
+    <div class="scroll"><table><tr><th>Team</th><th>Plan</th><th>Status</th><th>Stocks</th><th>Webhooks</th><th>Keys</th><th></th></tr>
+    ${teams.length ? teams.map((t) => `<tr><td><b>${esc(t.name)}</b><br><code>${esc(t.account)}</code></td><td>${esc(t.plan)}</td><td>${t.status === "active" ? '<span class="ok">open</span>' : esc(t.status)}</td><td>${n(t.stocks)}</td><td>${n(t.endpoints)}</td>
+      <td>${(t.keys || []).map((k) => keyRow(t, k)).join("") || '<span class="note">none</span>'}</td>
+      <td class="acts">${t.status === "closed" ? "" : `<button type="button" data-g-key="${esc(t.account)}">New key</button> <button type="button" data-g-close="${esc(t.account)}" data-g-closename="${esc(t.name)}">Close team</button>`}</td></tr>`).join("") : '<tr><td colspan="7" class="note">No teams yet.</td></tr>'}</table></div>`;
+  guardShown = "";
+}
+document.addEventListener("click", async (e) => {
+  const t = e.target, ds = t.dataset || {};
+  let body = null;
+  if (t.id === "g-create") { const name = document.getElementById("g-name").value.trim(); if (!name) return alert("Type the team's name first."); body = { action: "create_account", name, plan: document.getElementById("g-plan").value }; }
+  else if (t.id === "g-test") body = { action: "test_setup", symbols: document.getElementById("g-symbols").value.split(",").map((x) => x.trim()).filter(Boolean) };
+  else if (ds.gKey) { const label = prompt("A note for this key (for example the person it is for). Optional.") ?? ""; body = { action: "create_key", account: ds.gKey, label: label.trim() || undefined }; }
+  else if (ds.gRevoke) { if (!confirm(`Cancel key ${ds.gPrefix}…? Anything using it stops working at once.`)) return; body = { action: "revoke_key", account: ds.gRevoke, prefix: ds.gPrefix }; }
+  else if (ds.gClose) { if (prompt(`Close the team "${ds.gClosename}"? Its keys stop and its webhooks are wiped at once; everything else is deleted after 30 days. Type the team name to confirm.`) !== ds.gClosename) return; body = { action: "close_account", account: ds.gClose }; }
+  else return;
+  t.disabled = true;
+  const r = await guardCall(body);
+  if (r.error) guardShown = `<p class="bad">Not done: ${esc(r.error)}</p>`;
+  else if (body.action === "create_key" && r.data?.key) guardShown = `<div class="card hot"><b>New key for ${esc(body.account)}: shown once.</b> Copy it now and send it to the team privately (never in a public place, and never in a chat with Claude). keldrin keeps only its fingerprint.
+      <div style="margin-top:8px"><code style="font-size:14px;user-select:all">${esc(r.data.key)}</code></div><button type="button" class="copy" data-copy="${esc(r.data.key)}">Copy key</button></div>`;
+  else guardShown = `<p class="ok">Done.</p>`;
+  loadGuard();
 });
 document.addEventListener("input", (e) => { if (e.target.dataset?.grokFor) grokText[e.target.dataset.grokFor] = e.target.value; });
 document.addEventListener("change", (e) => {

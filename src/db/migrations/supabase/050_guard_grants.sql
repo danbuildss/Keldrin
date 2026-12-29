@@ -17,8 +17,8 @@ ALTER ROLE keldrin_guard_admin SET idle_in_transaction_session_timeout = '10s';
 --  * the Guard job (keldrin_writer) reads watchlists/endpoints and writes state, events, inbox, deliveries and usage.
 --    It can update only the columns it needs; nobody can update or delete an event (append-only trigger in 044).
 --  * keldrin_verifier and the Supabase client roles get nothing.
-REVOKE ALL ON keldrin.guard_accounts, keldrin.guard_api_keys, keldrin.guard_watchlists, keldrin.guard_endpoints, keldrin.guard_state, keldrin.guard_events, keldrin.guard_inbox, keldrin.guard_deliveries, keldrin.guard_usage FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
-REVOKE ALL ON SEQUENCE keldrin.guard_accounts_id_seq, keldrin.guard_api_keys_id_seq, keldrin.guard_deliveries_id_seq, keldrin.guard_endpoints_id_seq, keldrin.guard_events_id_seq, keldrin.guard_watchlists_id_seq FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+REVOKE ALL ON keldrin.guard_accounts, keldrin.guard_api_keys, keldrin.guard_watchlists, keldrin.guard_endpoints, keldrin.guard_state, keldrin.guard_events, keldrin.guard_inbox, keldrin.guard_deliveries, keldrin.guard_usage, keldrin.guard_test_hook FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+REVOKE ALL ON SEQUENCE keldrin.guard_accounts_id_seq, keldrin.guard_api_keys_id_seq, keldrin.guard_deliveries_id_seq, keldrin.guard_endpoints_id_seq, keldrin.guard_events_id_seq, keldrin.guard_watchlists_id_seq, keldrin.guard_test_hook_id_seq FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
 ALTER TABLE keldrin.guard_accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE keldrin.guard_api_keys ENABLE ROW LEVEL SECURITY;
 ALTER TABLE keldrin.guard_watchlists ENABLE ROW LEVEL SECURITY;
@@ -114,3 +114,19 @@ GRANT EXECUTE ON FUNCTION keldrin.guard_admin_overview() TO keldrin_guard_admin;
 ALTER FUNCTION keldrin.guard_admin_account_close(text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
 REVOKE ALL ON FUNCTION keldrin.guard_admin_account_close(text) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
 GRANT EXECUTE ON FUNCTION keldrin.guard_admin_account_close(text) TO keldrin_guard_admin;
+
+-- keldrin's own test receiver (G2 plan, 2026-12-29): the API login may read the encrypted secret of a test endpoint only,
+-- record what the receiver got, and read counts for /health. The table itself stays closed to every login.
+ALTER TABLE keldrin.guard_test_hook ENABLE ROW LEVEL SECURITY;
+ALTER FUNCTION keldrin.guard_test_hook_secret(text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+REVOKE ALL ON FUNCTION keldrin.guard_test_hook_secret(text) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+GRANT EXECUTE ON FUNCTION keldrin.guard_test_hook_secret(text) TO keldrin_reader;
+ALTER FUNCTION keldrin.guard_test_hook_record(text, text, text, boolean, text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+REVOKE ALL ON FUNCTION keldrin.guard_test_hook_record(text, text, text, boolean, text) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+GRANT EXECUTE ON FUNCTION keldrin.guard_test_hook_record(text, text, text, boolean, text) TO keldrin_reader;
+ALTER FUNCTION keldrin.guard_test_hook_summary() SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+REVOKE ALL ON FUNCTION keldrin.guard_test_hook_summary() FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+GRANT EXECUTE ON FUNCTION keldrin.guard_test_hook_summary() TO keldrin_reader;
+ALTER FUNCTION keldrin.guard_admin_test_setup(text, text, text, text, text, text[]) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+REVOKE ALL ON FUNCTION keldrin.guard_admin_test_setup(text, text, text, text, text, text[]) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+GRANT EXECUTE ON FUNCTION keldrin.guard_admin_test_setup(text, text, text, text, text, text[]) TO keldrin_guard_admin;
