@@ -10,6 +10,7 @@
 -- Crawler requests (app = 'crawler'), keldrin's own checks and its website are left out of teams and the funnel.
 -- A week that is not fully in the log (the request log keeps 90 days) is null, never 0; the two-week count also needs
 -- the week before to be fully in the log. p_funnel = false skips the funnel (the public number needs only the teams).
+DROP FUNCTION IF EXISTS usage_teams(integer, text[]); -- an earlier 2-argument draft, never used by the app
 CREATE OR REPLACE FUNCTION usage_teams(p_weeks integer, p_confirmed text[], p_funnel boolean) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   WITH n AS (SELECT least(greatest(coalesce(p_weeks, 8), 1), 12) AS k, date_trunc('week', now() AT TIME ZONE 'UTC') AS cur,
