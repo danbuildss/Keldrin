@@ -86,10 +86,26 @@ DROP TRIGGER IF EXISTS guard_events_append_only ON guard_events;
 -- events never change; they are removed only by guard_cleanup() (retention, founder-approved 2026-12-29)
 CREATE OR REPLACE FUNCTION guard_events_protect() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF TG_OP = 'DELETE' AND current_setting('keldrin.guard_cleanup', true) = 'on' THEN RETURN OLD; END IF;
+  -- only guard_cleanup() deletes: it sets this flag inside its own transaction and runs as the table's owner. A login
+  -- that set the flag itself would still need to be the owner (G2 review nit, 2026-12-29).
+  IF TG_OP = 'DELETE' AND current_setting('keldrin.guard_cleanup', true) = 'on'
+     AND current_user = (SELECT pg_get_userbyid(c.relowner) FROM pg_class c WHERE c.oid = TG_RELID) THEN RETURN OLD; END IF;
   RAISE EXCEPTION 'table % is append-only', TG_TABLE_NAME;
 END $$;
 CREATE TRIGGER guard_events_append_only BEFORE UPDATE OR DELETE ON guard_events FOR EACH ROW EXECUTE FUNCTION guard_events_protect();
+
+-- keldrin's own test webhook receiver (G2 plan, founder-approved 2026-12-29): what it received, for the dry run. Only
+-- deliveries to an endpoint pointed at keldrin's own receiver address are recorded; at most 20 per endpoint, 24 hours.
+CREATE TABLE IF NOT EXISTS guard_test_hook (
+  id bigserial PRIMARY KEY,
+  endpoint text NOT NULL,
+  received_at timestamptz NOT NULL DEFAULT now(),
+  event_id text,
+  type text,
+  signature_ok boolean NOT NULL,
+  reason text
+);
+CREATE INDEX IF NOT EXISTS guard_test_hook_endpoint ON guard_test_hook (endpoint, id DESC);
 
 -- which account saw which event (its inbox); written at fan-out by the Guard job
 CREATE TABLE IF NOT EXISTS guard_inbox (
@@ -358,8 +374,34 @@ CREATE OR REPLACE FUNCTION guard_admin_overview() RETURNS jsonb LANGUAGE sql STA
         'stocks', (SELECT count(DISTINCT x) FROM guard_watchlists w, unnest(w.assets) x WHERE w.account_id = a.id),
         'endpoints', (SELECT count(*) FROM guard_endpoints e WHERE e.account_id = a.id AND e.active)) ORDER BY a.id), '[]') FROM guard_accounts a),
     'events_24h', (SELECT count(*) FROM guard_events WHERE detected_at > now() - interval '24 hours'),
-    'deliveries_failing', (SELECT count(*) FROM guard_deliveries WHERE status IN ('failed', 'dead')))
+    'deliveries_failing', (SELECT count(*) FROM guard_deliveries WHERE status IN ('failed', 'dead')),
+    'test_hook', (SELECT coalesce(jsonb_agg(jsonb_build_object('received_at', t.received_at, 'endpoint', t.endpoint, 'event_id', t.event_id,
+        'type', t.type, 'signature_ok', t.signature_ok, 'reason', t.reason) ORDER BY t.id DESC), '[]')
+       FROM (SELECT * FROM guard_test_hook ORDER BY id DESC LIMIT 20) t))
 $$;
+
+-- The dry-run test team (G2 plan, founder-approved 2026-12-29), made from /admin in one step with no API key: one
+-- watchlist on the given stocks (verified identity, one contract per symbol) at the lowest thresholds, and one webhook
+-- pointed at keldrin's own test receiver. Only one open test team at a time; close it like any account.
+CREATE OR REPLACE FUNCTION guard_admin_test_setup(p_account text, p_watchlist text, p_endpoint text, p_secret_enc text, p_secret_prefix text, p_symbols text[]) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE acc bigint; contracts text[]; missing text[];
+BEGIN
+  IF EXISTS (SELECT 1 FROM guard_accounts WHERE name = 'keldrin test' AND status <> 'closed') THEN
+    RETURN jsonb_build_object('error', 'TEST_TEAM_EXISTS', 'detail', 'close the open "keldrin test" team first');
+  END IF;
+  IF coalesce(array_length(p_symbols, 1), 0) NOT BETWEEN 1 AND 5 THEN RETURN jsonb_build_object('error', 'BAD_PARAM', 'detail', '1 to 5 stocks'); END IF;
+  missing := ARRAY(SELECT x FROM unnest(p_symbols) x WHERE (SELECT count(*) FROM assets s WHERE s.chain_id = 8453 AND s.symbol = x AND s.identity_state = 'verified') <> 1);
+  IF array_length(missing, 1) > 0 THEN RETURN jsonb_build_object('error', 'UNKNOWN_ASSET', 'detail', to_jsonb(missing)); END IF;
+  contracts := ARRAY(SELECT DISTINCT lower(s.contract_address) FROM assets s WHERE s.chain_id = 8453 AND s.identity_state = 'verified' AND s.symbol = ANY (p_symbols) ORDER BY 1);
+  INSERT INTO guard_accounts (public_id, name, plan) VALUES (p_account, 'keldrin test', 'pilot') RETURNING id INTO acc;
+  INSERT INTO guard_watchlists (public_id, account_id, name, assets, types, thresholds)
+  VALUES (p_watchlist, acc, 'dry run', contracts, ARRAY['corporate_action.upcoming', 'corporate_action.applied', 'nav.stale', 'nav.recovered', 'price.gap_over', 'price.gap_back',
+                'liquidity.changed', 'issuance.changed', 'source.degraded', 'source.restored'],
+          '{"gap_pct": 2, "liquidity_change_pct": 30, "liquidity_persist_minutes": 0}'::jsonb);
+  INSERT INTO guard_endpoints (public_id, account_id, url, secret_enc, secret_prefix)
+  VALUES (p_endpoint, acc, 'https://usekeldrin.co/v1/guard/test-hook/' || p_endpoint, p_secret_enc, p_secret_prefix);
+  RETURN jsonb_build_object('ok', jsonb_build_object('account', p_account, 'stocks', to_jsonb(p_symbols), 'endpoint', p_endpoint));
+END $$;
 
 -- Close an account (founder admin, on the team's request): keys stop working at once, webhook addresses and secrets
 -- are wiped at once, alerts stop; guard_cleanup() removes every remaining row of the account 30 days later.
@@ -408,3 +450,31 @@ BEGIN
   PERFORM set_config('keldrin.guard_cleanup', 'off', true);
   RETURN jsonb_build_object('inbox', n_inbox, 'deliveries', n_deliv, 'daily_counts', n_usage, 'endpoints', n_ep, 'accounts', n_acc, 'events', n_ev);
 END $$;
+
+
+-- keldrin's own test receiver (G2 plan, founder-approved 2026-12-29). The receiver address is fixed: an endpoint counts
+-- only if its URL is exactly one of these, so the API login can read the encrypted secret of a test endpoint and
+-- nothing else (the website decrypts it with GUARD_SECRET_KEY to check the signature).
+CREATE OR REPLACE FUNCTION guard_test_hook_secret(p_endpoint text) RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT e.secret_enc FROM guard_endpoints e JOIN guard_accounts a ON a.id = e.account_id
+   WHERE e.public_id = p_endpoint AND e.active AND e.deleted_at IS NULL AND a.status = 'active'
+     AND e.url IN ('https://usekeldrin.co/v1/guard/test-hook/' || p_endpoint, 'https://keldrin.vercel.app/v1/guard/test-hook/' || p_endpoint)
+$$;
+
+CREATE OR REPLACE FUNCTION guard_test_hook_record(p_endpoint text, p_event_id text, p_type text, p_ok boolean, p_reason text) RETURNS jsonb LANGUAGE plpgsql AS $$
+BEGIN
+  IF guard_test_hook_secret(p_endpoint) IS NULL THEN RETURN jsonb_build_object('error', 'NOT_FOUND'); END IF;
+  INSERT INTO guard_test_hook (endpoint, event_id, type, signature_ok, reason)
+  VALUES (p_endpoint, left(p_event_id, 80), left(p_type, 40), p_ok, left(p_reason, 200));
+  DELETE FROM guard_test_hook WHERE received_at < now() - interval '24 hours'
+     OR id IN (SELECT id FROM guard_test_hook WHERE endpoint = p_endpoint ORDER BY id DESC OFFSET 20);
+  RETURN jsonb_build_object('ok', jsonb_build_object('recorded', true));
+END $$;
+
+-- for the 6-hourly status check (through /health): counts only, no account data
+CREATE OR REPLACE FUNCTION guard_test_hook_summary() RETURNS jsonb LANGUAGE sql STABLE AS $$
+  SELECT jsonb_build_object(
+    'received_6h', (SELECT count(*) FROM guard_test_hook WHERE received_at > now() - interval '6 hours'),
+    'bad_signature_6h', (SELECT count(*) FROM guard_test_hook WHERE received_at > now() - interval '6 hours' AND NOT signature_ok),
+    'last_received_at', (SELECT max(received_at) FROM guard_test_hook))
+$$;

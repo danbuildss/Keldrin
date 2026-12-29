@@ -604,6 +604,9 @@ async function guardTickCmd() {
       await db.query("INSERT INTO guard_state (asset, detector, value, observed_at) VALUES ('all', 'cleanup', $1, $2) ON CONFLICT (asset, detector) DO UPDATE SET value = EXCLUDED.value, observed_at = EXCLUDED.observed_at", [JSON.stringify(c), now.toISOString()]);
       console.log(`guard cleanup: ${typeof c === "string" ? c : JSON.stringify(c)}`);
     }
+    // one row per run (no account data), so /health and the status check can see the job is alive (G2 plan 2026-12-29)
+    await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ($1,'guard',$2,now(),'ok',$3)",
+      [`guard-${now.getTime()}`, now.toISOString(), JSON.stringify({ stocks: p.stocks })]);
     console.log(`guard: ${p.stocks} stocks, ${p.events} new events, ${p.inbox} inbox rows, ${p.deliveries} queued; sent ${d.sent}, retry ${d.failed}, dead ${d.dead}, endpoints switched off ${d.disabled}${p.held.length ? `; held ${p.held.length} (${p.held.slice(0, 5).join(", ")})` : ""}`);
   } finally {
     await db.close();

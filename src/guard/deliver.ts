@@ -30,7 +30,13 @@ export const httpsSender: Sender = async (url, headers, body) => {
   const problem = webhookUrlProblem(url);
   if (problem) return { ok: false, status: null, error: problem, ms: 0 };
   const u = new URL(url);
-  const pub = await resolvesPublic(u.hostname);
+  // the name lookup counts against the same 10 s limit (G2 review nit 2026-12-29: a slow DNS answer could hold the job)
+  let dnsTimer: ReturnType<typeof setTimeout> | undefined;
+  const pub = await Promise.race([
+    resolvesPublic(u.hostname),
+    new Promise<{ ok: false; reason: string }>((r) => { dnsTimer = setTimeout(() => r({ ok: false, reason: "the host did not resolve within 10 s" }), SEND_DEADLINE_MS); }),
+  ]);
+  clearTimeout(dnsTimer);
   if (!pub.ok) return { ok: false, status: null, error: pub.reason, ms: Date.now() - t0 };
   return new Promise<SendResult>((resolve) => {
     let done = false;
@@ -60,7 +66,7 @@ export const httpsSender: Sender = async (url, headers, body) => {
       res.on("error", () => finish({ ok: false, status: res.statusCode ?? null, error: "the answer was cut off" }));
     });
     req.on("timeout", () => { req.destroy(); finish({ ok: false, status: null, error: "no answer within 10 s" }); });
-    deadline = setTimeout(() => { req.destroy(); finish({ ok: false, status: null, error: "not finished within 10 s" }); }, SEND_DEADLINE_MS);
+    deadline = setTimeout(() => { req.destroy(); finish({ ok: false, status: null, error: "not finished within 10 s" }); }, Math.max(0, SEND_DEADLINE_MS - (Date.now() - t0)));
     req.on("error", (e) => finish({ ok: false, status: null, error: (e as Error).message.slice(0, 200) }));
     req.end(body);
   });

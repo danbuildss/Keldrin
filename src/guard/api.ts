@@ -196,5 +196,14 @@ export async function guardAdmin(db: PGlite, method: string, body: string | null
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err(400, "BAD_PARAM", "account: ga_…");
     return sqlOut(await one(db, GUARD_ADMIN_SQL.admin_account_close, [o.account]), "no such open account");
   }
-  return err(400, "BAD_PARAM", "action: create_account, create_key, revoke_key or close_account");
+  if (o.action === "test_setup") {
+    // the dry-run test team (G2 plan 2026-12-29): webhook to keldrin's own receiver, so no key or secret leaves the server
+    const symbols = o.symbols;
+    if (!Array.isArray(symbols) || !symbols.length || symbols.length > 5 || !symbols.every((x) => typeof x === "string" && /^[A-Za-z0-9.]{1,15}$/.test(x))) return err(400, "BAD_PARAM", "symbols: 1 to 5 stock symbols, like NVDAc");
+    const secret = newWebhookSecret();
+    const r = await one(db, GUARD_ADMIN_SQL.admin_test_setup, [newId("ga"), newId("gw"), newId("ge"), encryptSecret(cfg, secret), secret.slice(0, 10), [...new Set(symbols as string[])]]);
+    if (r?.error === "TEST_TEAM_EXISTS") return err(409, "TEST_TEAM_EXISTS", String(r.detail));
+    return sqlOut(r, "not found");
+  }
+  return err(400, "BAD_PARAM", "action: create_account, create_key, revoke_key, close_account or test_setup");
 }

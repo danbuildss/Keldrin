@@ -196,3 +196,51 @@ test("guard admin login: the deployed API login never runs admin statements; wit
     await assert.rejects(viaUrl.query("SELECT guard_usage_get($1) AS r", ["x"]), /only the guard_admin/, "the admin login refuses anything but admin statements, before connecting");
   } finally { await local.close(); }
 });
+
+test("guard G2: the test team sends signed alerts end to end to keldrin's own receiver; bad signatures are refused and shown", async () => {
+  const { db, admin, call } = await setup();
+  const { testHook } = await import("../src/guard/testHook.ts");
+  const { sign } = await import("../src/guard/crypto.ts");
+  const { guardHealth } = await import("../src/guard/health.ts");
+  try {
+    assert.equal((await guardHealth(db)).state, "not_started");
+    const s = (await admin({ action: "test_setup", symbols: ["NVDAc", "TSLAc"] })).data;
+    assert.ok(/^ge_/.test(s.endpoint), JSON.stringify(s));
+    assert.equal((await guardAdmin(db, "POST", json({ action: "test_setup", symbols: ["NVDAc"] }), CFG)).status, 409, "only one open test team");
+    assert.equal((await guardAdmin(db, "POST", json({ action: "test_setup", symbols: ["<script>"] }), CFG)).status, 400);
+    const ep = (await db.query<{ url: string }>("SELECT url FROM guard_endpoints WHERE public_id = $1", [s.endpoint])).rows[0];
+    assert.equal(ep.url, "https://usekeldrin.co/v1/guard/test-hook/" + s.endpoint);
+    const w = (await db.query<{ assets: string[]; thresholds: any }>("SELECT assets, thresholds FROM guard_watchlists w JOIN guard_accounts a ON a.id = w.account_id WHERE a.public_id = $1", [s.account])).rows[0];
+    assert.deepEqual(w.assets, [NV, TS].sort());
+    assert.equal(w.thresholds.liquidity_persist_minutes, 0);
+    // end to end: a key for the test team, a test alert queued, the job delivers it to the receiver (called in-process)
+    const k = (await admin({ action: "create_key", account: s.account })).data.key as string;
+    assert.equal((await call(k, "POST", `/v1/guard/endpoints/${s.endpoint}/test`)).status, 202);
+    const toReceiver: Sender = async (url, headers, body) => {
+      const id = url.split("/").pop()!;
+      const r = await testHook(db, CFG, id, headers, body);
+      return { ok: r.status === 200, status: r.status, error: r.status === 200 ? null : String((r.body as any).error?.message), ms: 1 };
+    };
+    const d = await deliverDue(db, CFG, toReceiver, new Date(Date.now() + 1000));
+    assert.equal(d.sent, 1, JSON.stringify(d));
+    let o = (await guardAdmin(db, "GET", null, CFG)).body as any;
+    assert.equal(o.data.test_hook.length, 1);
+    assert.equal(o.data.test_hook[0].signature_ok, true);
+    assert.equal(o.data.test_hook[0].type, "guard.test");
+    // a forged delivery: refused with 401 and recorded as bad; health counts it
+    const body = json({ event_id: "gte_forged", type: "guard.test" }), ts = Math.floor(Date.now() / 1000);
+    const bad = await testHook(db, CFG, s.endpoint, { "keldrin-timestamp": String(ts), "keldrin-signature": sign("whsec_wrong", ts, body), "keldrin-event-id": "gte_forged" }, body);
+    assert.equal(bad.status, 401);
+    o = (await guardAdmin(db, "GET", null, CFG)).body as any;
+    assert.equal(o.data.test_hook[0].signature_ok, false);
+    assert.equal((await guardHealth(db)).test_hook!.bad_signature_6h, 1);
+    // an endpoint that does not point at the receiver is unknown to it
+    assert.equal((await testHook(db, CFG, "ge_aaaaaaaaaaaa", {}, body)).status, 404);
+    assert.equal((await testHook(db, null, s.endpoint, {}, body)).status, 503);
+    // the job's run row makes /health report Guard as running
+    await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ('guard-1','guard',now(),now(),'ok','{}')");
+    assert.equal((await guardHealth(db)).state, "ok");
+  } finally {
+    await db.close();
+  }
+});

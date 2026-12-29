@@ -15,6 +15,10 @@ export const GUARD_SQL = {
   endpoint_set_active: "SELECT guard_endpoint_set_active($1, $2, $3) AS r",
   endpoint_test: "SELECT guard_endpoint_test($1, $2, $3, $4, $5) AS r",
   delivery_replay: "SELECT guard_delivery_replay($1, $2) AS r",
+  // keldrin's own test receiver (G2 plan, 2026-12-29)
+  test_hook_secret: "SELECT guard_test_hook_secret($1) AS r",
+  test_hook_record: "SELECT guard_test_hook_record($1, $2, $3, $4, $5) AS r",
+  test_hook_summary: "SELECT guard_test_hook_summary() AS r",
 } as const;
 export const GUARD_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_SQL));
 
@@ -26,5 +30,6 @@ export const GUARD_ADMIN_SQL = {
   admin_key_create: "SELECT guard_admin_key_create($1, $2, $3, $4) AS r",
   admin_key_revoke: "SELECT guard_admin_key_revoke($1, $2) AS r",
   admin_account_close: "SELECT guard_admin_account_close($1) AS r",
+  admin_test_setup: "SELECT guard_admin_test_setup($1, $2, $3, $4, $5, $6) AS r",
 } as const;
 export const GUARD_ADMIN_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_ADMIN_SQL));
