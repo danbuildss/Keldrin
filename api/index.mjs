@@ -11,12 +11,12 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
   if (typeof require !== "undefined") return require.apply(this, arguments);
   throw Error('Dynamic require of "' + x + '" is not supported');
 });
-var __esm = (fn, res, err5) => function __init() {
-  if (err5) throw err5[0];
+var __esm = (fn, res, err6) => function __init() {
+  if (err6) throw err6[0];
   try {
     return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
   } catch (e2) {
-    throw err5 = [e2], e2;
+    throw err6 = [e2], e2;
   }
 };
 var __commonJS = (cb, mod) => function __require2() {
@@ -1218,7 +1218,7 @@ var require_utils2 = __commonJS({
     var nodeCrypto2 = __require("crypto");
     module.exports = {
       postgresMd5PasswordHash,
-      randomBytes,
+      randomBytes: randomBytes2,
       deriveKey,
       sha256,
       hashByName,
@@ -1228,7 +1228,7 @@ var require_utils2 = __commonJS({
     var webCrypto = nodeCrypto2.webcrypto || globalThis.crypto;
     var subtleCrypto = webCrypto.subtle;
     var textEncoder2 = new TextEncoder();
-    function randomBytes(length) {
+    function randomBytes2(length) {
       return webCrypto.getRandomValues(Buffer.alloc(length));
     }
     async function md5(string4) {
@@ -1618,9 +1618,9 @@ var require_pg_connection_string = __commonJS({
           result = new URL(str.replace("@/", "@___DUMMY___/"), "postgres://base");
           dummyHost = true;
         }
-      } catch (err5) {
-        err5.input && (err5.input = "*****REDACTED*****");
-        throw err5;
+      } catch (err6) {
+        err6.input && (err6.input = "*****REDACTED*****");
+        throw err6;
       }
       for (const entry of result.searchParams.entries()) {
         config2[entry[0]] = entry[1];
@@ -1924,8 +1924,8 @@ var require_connection_parameters = __commonJS({
         if (this.client_encoding) {
           params.push("client_encoding=" + quoteParamValue(this.client_encoding));
         }
-        dns.lookup(this.host, function(err5, address) {
-          if (err5) return cb(err5, null);
+        dns.lookup(this.host, function(err6, address) {
+          if (err6) return cb(err6, null);
           params.push("hostaddr=" + quoteParamValue(address));
           return cb(null, params.join(" "));
         });
@@ -2096,8 +2096,8 @@ var require_query = __commonJS({
         }
         try {
           row = this._result.parseRow(msg.fields);
-        } catch (err5) {
-          this._canceledDueToError = err5;
+        } catch (err6) {
+          this._canceledDueToError = err6;
           return;
         }
         this.emit("row", row, this._result);
@@ -2121,15 +2121,15 @@ var require_query = __commonJS({
           connection.sync();
         }
       }
-      handleError(err5, connection) {
+      handleError(err6, connection) {
         if (this._canceledDueToError) {
-          err5 = this._canceledDueToError;
+          err6 = this._canceledDueToError;
           this._canceledDueToError = false;
         }
         if (this.callback) {
-          return this.callback(err5);
+          return this.callback(err6);
         }
-        this.emit("error", err5);
+        this.emit("error", err6);
       }
       handleReadyForQuery(con) {
         if (this._canceledDueToError) {
@@ -2138,9 +2138,9 @@ var require_query = __commonJS({
         if (this.callback) {
           try {
             this.callback(null, this._results);
-          } catch (err5) {
+          } catch (err6) {
             process.nextTick(() => {
-              throw err5;
+              throw err6;
             });
           }
         }
@@ -2206,10 +2206,10 @@ var require_query = __commonJS({
             binary: this.binary,
             valueMapper: utils.prepareValue
           });
-        } catch (err5) {
+        } catch (err6) {
           connection.close({ type: "S", name: this.name });
           connection.sync();
-          this.handleError(err5, connection);
+          this.handleError(err6, connection);
           return;
         }
         connection.describe({
@@ -2605,9 +2605,9 @@ var require_serializer = __commonJS({
       writer.addInt16(len);
       try {
         writeValues(values, config2.valueMapper, formatsOffset);
-      } catch (err5) {
+      } catch (err6) {
         writer.clear();
-        throw err5;
+        throw err6;
       }
       writer.addInt16(1);
       writer.addInt16(
@@ -3288,8 +3288,8 @@ var require_connection = __commonJS({
         }
         try {
           self2.stream = stream4.getSecureStream(options);
-        } catch (err5) {
-          return self2.emit("error", err5);
+        } catch (err6) {
+          return self2.emit("error", err6);
         }
         self2.attachListeners(self2.stream);
         self2.stream.on("error", reportStreamError);
@@ -3478,9 +3478,9 @@ var require_split2 = __commonJS({
       stream4.maxLength = options.maxLength;
       stream4.skipOverflow = options.skipOverflow || false;
       stream4.overflow = false;
-      stream4._destroy = function(err5, cb) {
+      stream4._destroy = function(err6, cb) {
         this._writableState.errorEmitted = false;
-        cb(err5);
+        cb(err6);
       };
       return stream4;
     }
@@ -3576,9 +3576,9 @@ var require_helper = __commonJS({
         stream4.destroy();
         cb(pass);
       };
-      var onErr = function(err5) {
+      var onErr = function(err6) {
         stream4.destroy();
-        warn("WARNING: error on reading file: %s", err5);
+        warn("WARNING: error on reading file: %s", err6);
         cb(void 0);
       };
       stream4.on("error", onErr);
@@ -3668,8 +3668,8 @@ var require_lib = __commonJS({
     var helper = require_helper();
     module.exports = function(connInfo, cb) {
       var file2 = helper.getFileName();
-      fs.stat(file2, function(err5, stat) {
-        if (err5 || !helper.usePgPass(stat, file2)) {
+      fs.stat(file2, function(err6, stat) {
+        if (err6 || !helper.usePgPass(stat, file2)) {
           return cb(void 0);
         }
         var st = fs.createReadStream(file2);
@@ -3793,10 +3793,10 @@ var require_client = __commonJS({
       _getActiveQuery() {
         return this._activeQuery;
       }
-      _errorAllQueries(err5) {
+      _errorAllQueries(err6) {
         const enqueueError = (query) => {
           process.nextTick(() => {
-            query.handleError(err5, this.connection);
+            query.handleError(err6, this.connection);
           });
         };
         const activeQuery = this._getActiveQuery();
@@ -3814,9 +3814,9 @@ var require_client = __commonJS({
         const con = this.connection;
         this._connectionCallback = callback;
         if (this._connecting || this._connected) {
-          const err5 = new Error("Client has already been connected. You cannot reuse a client.");
+          const err6 = new Error("Client has already been connected. You cannot reuse a client.");
           process.nextTick(() => {
-            callback(err5);
+            callback(err6);
           });
           return;
         }
@@ -3919,8 +3919,8 @@ var require_client = __commonJS({
               this.connectionParameters.password = this.password = null;
             }
             cb();
-          }).catch((err5) => {
-            con.emit("error", err5);
+          }).catch((err6) => {
+            con.emit("error", err6);
           });
         } else if (this.password !== null) {
           cb();
@@ -3963,8 +3963,8 @@ var require_client = __commonJS({
               this.scramMaxIterations
             );
             this.connection.sendSASLInitialResponseMessage(this.saslSession.mechanism, this.saslSession.response);
-          } catch (err5) {
-            this.connection.emit("error", err5);
+          } catch (err6) {
+            this.connection.emit("error", err6);
           }
         });
       }
@@ -3977,16 +3977,16 @@ var require_client = __commonJS({
             this.enableChannelBinding && this.connection.stream
           );
           this.connection.sendSCRAMClientFinalMessage(this.saslSession.response);
-        } catch (err5) {
-          this.connection.emit("error", err5);
+        } catch (err6) {
+          this.connection.emit("error", err6);
         }
       }
       _handleAuthSASLFinal(msg) {
         try {
           sasl.finalizeSession(this.saslSession, msg.data);
           this.saslSession = null;
-        } catch (err5) {
-          this.connection.emit("error", err5);
+        } catch (err6) {
+          this.connection.emit("error", err6);
         }
       }
       _handleBackendKeyData(msg) {
@@ -4015,27 +4015,27 @@ var require_client = __commonJS({
       }
       // if we receive an error event or error message
       // during the connection process we handle it here
-      _handleErrorWhileConnecting(err5) {
+      _handleErrorWhileConnecting(err6) {
         if (this._connectionError) {
           return;
         }
         this._connectionError = true;
         clearTimeout(this.connectionTimeoutHandle);
         if (this._connectionCallback) {
-          return this._connectionCallback(err5);
+          return this._connectionCallback(err6);
         }
-        this.emit("error", err5);
+        this.emit("error", err6);
       }
       // if we're connected and we receive an error event from the connection
       // this means the socket is dead - do a hard abort of all queries and emit
       // the socket error on the client as well
-      _handleErrorEvent(err5) {
+      _handleErrorEvent(err6) {
         if (this._connecting) {
-          return this._handleErrorWhileConnecting(err5);
+          return this._handleErrorWhileConnecting(err6);
         }
         this._queryable = false;
-        this._errorAllQueries(err5);
-        this.emit("error", err5);
+        this._errorAllQueries(err6);
+        this.emit("error", err6);
       }
       // handle error messages from the postgres backend
       _handleErrorMessage(msg) {
@@ -4262,10 +4262,10 @@ var require_client = __commonJS({
           query = new Query2(config2, values, callback);
           if (!query.callback) {
             result = new this._Promise((resolve, reject) => {
-              query.callback = (err5, res) => err5 ? reject(err5) : resolve(res);
-            }).catch((err5) => {
-              Error.captureStackTrace(err5);
-              throw err5;
+              query.callback = (err6, res) => err6 ? reject(err6) : resolve(res);
+            }).catch((err6) => {
+              Error.captureStackTrace(err6);
+              throw err6;
             });
           } else if (typeof query.callback !== "function") {
             throw new TypeError("callback is not a function");
@@ -4292,9 +4292,9 @@ var require_client = __commonJS({
             }
             this._pulseQueryQueue();
           }, readTimeout);
-          query.callback = (err5, res) => {
+          query.callback = (err6, res) => {
             clearTimeout(readTimeoutTimer);
-            queryCallback(err5, res);
+            queryCallback(err6, res);
           };
         }
         if (this.binary && !query.binary) {
@@ -4409,27 +4409,27 @@ var require_pg_pool = __commonJS({
       }
       let rej;
       let res;
-      const cb = function(err5, client) {
-        err5 ? rej(err5) : res(client);
+      const cb = function(err6, client) {
+        err6 ? rej(err6) : res(client);
       };
       const result = new Promise2(function(resolve, reject) {
         res = resolve;
         rej = reject;
-      }).catch((err5) => {
-        Error.captureStackTrace(err5);
-        throw err5;
+      }).catch((err6) => {
+        Error.captureStackTrace(err6);
+        throw err6;
       });
       return { callback: cb, result };
     }
     function makeIdleListener(pool, client) {
-      return function idleListener(err5) {
-        err5.client = client;
+      return function idleListener(err6) {
+        err6.client = client;
         client.removeListener("error", idleListener);
         client.on("error", () => {
-          pool.log("additional client error after disconnection due to error", err5);
+          pool.log("additional client error after disconnection due to error", err6);
         });
         pool._remove(client);
-        pool.emit("error", err5, client);
+        pool.emit("error", err6, client);
       };
     }
     var Pool2 = class extends EventEmitter2 {
@@ -4538,8 +4538,8 @@ var require_pg_pool = __commonJS({
       }
       connect(cb) {
         if (this.ending) {
-          const err5 = new Error("Cannot use a pool after calling end on the pool");
-          return cb ? cb(err5) : this.Promise.reject(err5);
+          const err6 = new Error("Cannot use a pool after calling end on the pool");
+          return cb ? cb(err6) : this.Promise.reject(err6);
         }
         const response = promisify(this.Promise, cb);
         const result = response.result;
@@ -4551,9 +4551,9 @@ var require_pg_pool = __commonJS({
             this._pendingQueue.push(new PendingItem(response.callback));
             return result;
           }
-          const queueCallback = (err5, res, done) => {
+          const queueCallback = (err6, res, done) => {
             clearTimeout(tid);
-            response.callback(err5, res, done);
+            response.callback(err6, res, done);
           };
           const pendingItem = new PendingItem(queueCallback);
           const tid = setTimeout(() => {
@@ -4591,20 +4591,20 @@ var require_pg_pool = __commonJS({
           }, this.options.connectionTimeoutMillis);
         }
         this.log("connecting new client");
-        client.connect((err5) => {
+        client.connect((err6) => {
           if (tid) {
             clearTimeout(tid);
           }
           client.on("error", idleListener);
-          if (err5) {
-            this.log("client failed to connect", err5);
+          if (err6) {
+            this.log("client failed to connect", err6);
             this._clients = this._clients.filter((c) => c !== client);
             if (timeoutHit) {
-              err5 = new Error("Connection terminated due to connection timeout", { cause: err5 });
+              err6 = new Error("Connection terminated due to connection timeout", { cause: err6 });
             }
             this._pulseQueue();
             if (!pendingItem.timedOut) {
-              pendingItem.callback(err5, void 0, NOOP);
+              pendingItem.callback(err6, void 0, NOOP);
             }
           } else {
             this.log("new client connected");
@@ -4638,7 +4638,7 @@ var require_pg_pool = __commonJS({
             if (idleIndex !== -1) {
               this._acquireClient(
                 client,
-                new PendingItem((err5, client2, clientRelease) => clientRelease()),
+                new PendingItem((err6, client2, clientRelease) => clientRelease()),
                 idleListener,
                 false
               );
@@ -4659,10 +4659,10 @@ var require_pg_pool = __commonJS({
         client.removeListener("error", idleListener);
         if (!pendingItem.timedOut) {
           if (isNew && this.options.verify) {
-            this.options.verify(client, (err5) => {
-              if (err5) {
-                client.release(err5);
-                return pendingItem.callback(err5, void 0, NOOP);
+            this.options.verify(client, (err6) => {
+              if (err6) {
+                client.release(err6);
+                return pendingItem.callback(err6, void 0, NOOP);
               }
               pendingItem.callback(void 0, client, client.release);
             });
@@ -4680,21 +4680,21 @@ var require_pg_pool = __commonJS({
       // returns a function that wraps _release and throws if called more than once
       _releaseOnce(client, idleListener) {
         let released = false;
-        return (err5) => {
+        return (err6) => {
           if (released) {
             throwOnDoubleRelease();
           }
           released = true;
-          this._release(client, idleListener, err5);
+          this._release(client, idleListener, err6);
         };
       }
       // release a client back to the poll, include an error
       // to remove it from the pool
-      _release(client, idleListener, err5) {
+      _release(client, idleListener, err6) {
         client.on("error", idleListener);
         client._poolUseCount = (client._poolUseCount || 0) + 1;
-        this.emit("release", err5, client);
-        if (err5 || this.ending || !client._queryable || client._ending || client._poolUseCount >= this.options.maxUses) {
+        this.emit("release", err6, client);
+        if (err6 || this.ending || !client._queryable || client._ending || client._poolUseCount >= this.options.maxUses) {
           if (client._poolUseCount >= this.options.maxUses) {
             this.log("remove expended client");
           }
@@ -4738,38 +4738,38 @@ var require_pg_pool = __commonJS({
         }
         const response = promisify(this.Promise, cb);
         cb = response.callback;
-        this.connect((err5, client) => {
-          if (err5) {
-            return cb(err5);
+        this.connect((err6, client) => {
+          if (err6) {
+            return cb(err6);
           }
           let clientReleased = false;
-          const onError = (err6) => {
+          const onError = (err7) => {
             if (clientReleased) {
               return;
             }
             clientReleased = true;
-            client.release(err6);
-            cb(err6);
+            client.release(err7);
+            cb(err7);
           };
           client.once("error", onError);
           this.log("dispatching query");
           try {
-            client.query(text, values, (err6, res) => {
+            client.query(text, values, (err7, res) => {
               this.log("query dispatched");
               client.removeListener("error", onError);
               if (clientReleased) {
                 return;
               }
               clientReleased = true;
-              client.release(err6);
-              if (err6) {
-                return cb(err6);
+              client.release(err7);
+              if (err7) {
+                return cb(err7);
               }
               return cb(void 0, res);
             });
-          } catch (err6) {
-            client.release(err6);
-            return cb(err6);
+          } catch (err7) {
+            client.release(err7);
+            return cb(err7);
           }
         });
         return response.result;
@@ -4777,8 +4777,8 @@ var require_pg_pool = __commonJS({
       end(cb) {
         this.log("ending");
         if (this.ending) {
-          const err5 = new Error("Called end on pool more than once");
-          return cb ? cb(err5) : this.Promise.reject(err5);
+          const err6 = new Error("Called end on pool more than once");
+          return cb ? cb(err6) : this.Promise.reject(err6);
         }
         this.ending = true;
         const promised = promisify(this.Promise, cb);
@@ -4845,18 +4845,18 @@ var require_query2 = __commonJS({
       sourceLine: "line",
       sourceFunction: "routine"
     };
-    NativeQuery.prototype.handleError = function(err5) {
+    NativeQuery.prototype.handleError = function(err6) {
       const fields = this.native && this.native.pq.resultErrorFields();
       if (fields) {
         for (const key in fields) {
           const normalizedFieldName = errorFieldMap[key] || key;
-          err5[normalizedFieldName] = fields[key];
+          err6[normalizedFieldName] = fields[key];
         }
       }
       if (this.callback) {
-        this.callback(err5);
+        this.callback(err6);
       } else {
-        this.emit("error", err5);
+        this.emit("error", err6);
       }
       this.state = "error";
     };
@@ -4881,13 +4881,13 @@ var require_query2 = __commonJS({
       const self2 = this;
       this.native = client.native;
       client.native.arrayMode = this._arrayMode;
-      let after = function(err5, rows, results) {
+      let after = function(err6, rows, results) {
         client.native.arrayMode = false;
         setImmediate(function() {
           self2.emit("_done");
         });
-        if (err5) {
-          return self2.handleError(err5);
+        if (err6) {
+          return self2.handleError(err6);
         }
         if (self2._emitRowEvents) {
           if (results.length > 1) {
@@ -4920,20 +4920,20 @@ var require_query2 = __commonJS({
         const values = (this.values || []).map(utils.prepareValue);
         if (client.namedQueries[this.name] !== void 0) {
           if (this.text && client.namedQueries[this.name] !== this.text) {
-            const err5 = new Error(`Prepared statements must be unique - '${this.name}' was used for a different statement`);
-            return after(err5);
+            const err6 = new Error(`Prepared statements must be unique - '${this.name}' was used for a different statement`);
+            return after(err6);
           }
           return client.native.execute(this.name, values, after);
         }
-        return client.native.prepare(this.name, this.text, values.length, function(err5) {
-          if (err5) return after(err5);
+        return client.native.prepare(this.name, this.text, values.length, function(err6) {
+          if (err6) return after(err6);
           client.namedQueries[self2.name] = self2.text;
           return self2.native.execute(self2.name, values, after);
         });
       } else if (this.values) {
         if (!Array.isArray(this.values)) {
-          const err5 = new Error("Query values must be an array");
-          return after(err5);
+          const err6 = new Error("Query values must be an array");
+          return after(err6);
         }
         const vals = this.values.map(utils.prepareValue);
         client.native.query(this.text, vals, after);
@@ -4997,11 +4997,11 @@ var require_client2 = __commonJS({
     };
     Client2.Query = NativeQuery;
     util4.inherits(Client2, EventEmitter2);
-    Client2.prototype._errorAllQueries = function(err5) {
+    Client2.prototype._errorAllQueries = function(err6) {
       const enqueueError = (query) => {
         process.nextTick(() => {
           query.native = this.native;
-          query.handleError(err5);
+          query.handleError(err6);
         });
       };
       if (this._hasActiveQuery()) {
@@ -5018,19 +5018,19 @@ var require_client2 = __commonJS({
         return;
       }
       this._connecting = true;
-      this.connectionParameters.getLibpqConnectionString(function(err5, conString) {
+      this.connectionParameters.getLibpqConnectionString(function(err6, conString) {
         if (self2.connectionParameters.nativeConnectionString) conString = self2.connectionParameters.nativeConnectionString;
-        if (err5) return cb(err5);
-        self2.native.connect(conString, function(err6) {
-          if (err6) {
+        if (err6) return cb(err6);
+        self2.native.connect(conString, function(err7) {
+          if (err7) {
             self2.native.end();
-            return cb(err6);
+            return cb(err7);
           }
           self2._connected = true;
-          self2.native.on("error", function(err7) {
+          self2.native.on("error", function(err8) {
             self2._queryable = false;
-            self2._errorAllQueries(err7);
-            self2.emit("error", err7);
+            self2._errorAllQueries(err8);
+            self2.emit("error", err8);
           });
           self2.native.on("notification", function(msg) {
             self2.emit("notification", {
@@ -5081,11 +5081,11 @@ var require_client2 = __commonJS({
           result = new this._Promise((resolve, reject) => {
             resolveOut = resolve;
             rejectOut = reject;
-          }).catch((err5) => {
-            Error.captureStackTrace(err5);
-            throw err5;
+          }).catch((err6) => {
+            Error.captureStackTrace(err6);
+            throw err6;
           });
-          query.callback = (err5, res) => err5 ? rejectOut(err5) : resolveOut(res);
+          query.callback = (err6, res) => err6 ? rejectOut(err6) : resolveOut(res);
         }
       }
       if (readTimeout) {
@@ -5105,9 +5105,9 @@ var require_client2 = __commonJS({
           }
           this._pulseQueryQueue();
         }, readTimeout);
-        query.callback = (err5, res) => {
+        query.callback = (err6, res) => {
           clearTimeout(readTimeoutTimer);
-          queryCallback(err5, res);
+          queryCallback(err6, res);
         };
       }
       if (!this._queryable) {
@@ -5143,7 +5143,7 @@ var require_client2 = __commonJS({
       let result;
       if (!cb) {
         result = new this._Promise(function(resolve, reject) {
-          cb = (err5) => err5 ? reject(err5) : resolve();
+          cb = (err6) => err6 ? reject(err6) : resolve();
         });
       }
       const doEnd = function() {
@@ -5219,18 +5219,18 @@ var require_client2 = __commonJS({
         }
         queries.push(pipelineEntry);
       }
-      this.native.pipeline(queries, function(err5, results) {
+      this.native.pipeline(queries, function(err6, results) {
         self2._pipelineInFlight = false;
-        if (err5) {
+        if (err6) {
           self2._connected = false;
           self2._queryable = false;
           for (let i = 0; i < nativeQueries.length; i++) {
             const q = nativeQueries[i];
             q.native = self2.native;
-            q.handleError(err5);
+            q.handleError(err6);
           }
-          self2._errorAllQueries(err5);
-          self2.emit("error", err5);
+          self2._errorAllQueries(err6);
+          self2.emit("error", err6);
           self2.emit("end");
           return;
         }
@@ -5344,9 +5344,9 @@ var require_lib2 = __commonJS({
         let native = null;
         try {
           native = new PG(require_native());
-        } catch (err5) {
-          if (err5.code !== "MODULE_NOT_FOUND") {
-            throw err5;
+        } catch (err6) {
+          if (err6.code !== "MODULE_NOT_FOUND") {
+            throw err6;
           }
         }
         Object.defineProperty(module.exports, "native", {
@@ -6225,12 +6225,12 @@ var init_version2 = __esm({
 });
 
 // node_modules/viem/_esm/errors/base.js
-function walk(err5, fn) {
-  if (fn?.(err5))
-    return err5;
-  if (err5 && typeof err5 === "object" && "cause" in err5 && err5.cause !== void 0)
-    return walk(err5.cause, fn);
-  return fn ? null : err5;
+function walk(err6, fn) {
+  if (fn?.(err6))
+    return err6;
+  if (err6 && typeof err6 === "object" && "cause" in err6 && err6.cause !== void 0)
+    return walk(err6.cause, fn);
+  return fn ? null : err6;
 }
 var errorConfig, BaseError2;
 var init_base = __esm({
@@ -10391,21 +10391,21 @@ var require_errors = __commonJS({
     function extendErrors({ gen: gen2, keyword, schemaValue, data, errsCount, it }) {
       if (errsCount === void 0)
         throw new Error("ajv implementation error");
-      const err5 = gen2.name("err");
+      const err6 = gen2.name("err");
       gen2.forRange("i", errsCount, names_1.default.errors, (i) => {
-        gen2.const(err5, (0, codegen_1._)`${names_1.default.vErrors}[${i}]`);
-        gen2.if((0, codegen_1._)`${err5}.instancePath === undefined`, () => gen2.assign((0, codegen_1._)`${err5}.instancePath`, (0, codegen_1.strConcat)(names_1.default.instancePath, it.errorPath)));
-        gen2.assign((0, codegen_1._)`${err5}.schemaPath`, (0, codegen_1.str)`${it.errSchemaPath}/${keyword}`);
+        gen2.const(err6, (0, codegen_1._)`${names_1.default.vErrors}[${i}]`);
+        gen2.if((0, codegen_1._)`${err6}.instancePath === undefined`, () => gen2.assign((0, codegen_1._)`${err6}.instancePath`, (0, codegen_1.strConcat)(names_1.default.instancePath, it.errorPath)));
+        gen2.assign((0, codegen_1._)`${err6}.schemaPath`, (0, codegen_1.str)`${it.errSchemaPath}/${keyword}`);
         if (it.opts.verbose) {
-          gen2.assign((0, codegen_1._)`${err5}.schema`, schemaValue);
-          gen2.assign((0, codegen_1._)`${err5}.data`, data);
+          gen2.assign((0, codegen_1._)`${err6}.schema`, schemaValue);
+          gen2.assign((0, codegen_1._)`${err6}.data`, data);
         }
       });
     }
     exports.extendErrors = extendErrors;
     function addError(gen2, errObj) {
-      const err5 = gen2.const("err", errObj);
-      gen2.if((0, codegen_1._)`${names_1.default.vErrors} === null`, () => gen2.assign(names_1.default.vErrors, (0, codegen_1._)`[${err5}]`), (0, codegen_1._)`${names_1.default.vErrors}.push(${err5})`);
+      const err6 = gen2.const("err", errObj);
+      gen2.if((0, codegen_1._)`${names_1.default.vErrors} === null`, () => gen2.assign(names_1.default.vErrors, (0, codegen_1._)`[${err6}]`), (0, codegen_1._)`${names_1.default.vErrors}.push(${err6})`);
       gen2.code((0, codegen_1._)`${names_1.default.errors}++`);
     }
     function returnErrors(it, errs) {
@@ -12460,8 +12460,8 @@ var require_utils3 = __commonJS({
     var HOST_DELIMS = { "@": "%40", "/": "%2F", "?": "%3F", "#": "%23", ":": "%3A" };
     var HOST_DELIM_RE = /[@/?#:]/g;
     var HOST_DELIM_NO_COLON_RE = /[@/?#]/g;
-    function reescapeHostDelimiters(host, isIP) {
-      const re = isIP ? HOST_DELIM_NO_COLON_RE : HOST_DELIM_RE;
+    function reescapeHostDelimiters(host, isIP2) {
+      const re = isIP2 ? HOST_DELIM_NO_COLON_RE : HOST_DELIM_RE;
       re.lastIndex = 0;
       return host.replace(re, (ch) => HOST_DELIMS[ch]);
     }
@@ -13158,12 +13158,12 @@ var require_fast_uri = __commonJS({
       const host = matches[4];
       return hasMalformedPercentEncoding(matches[3]) || host !== void 0 && !isIPLiteral(host) && hasMalformedPercentEncoding(host) || hasMalformedPercentEncoding(matches[6]) || hasMalformedPercentEncoding(matches[7]) || hasMalformedPercentEncoding(matches[8]);
     }
-    function canonicalizeHost(parsed, options, schemeHandler, isIP) {
-      if (hasForbiddenDomainHost(parsed, options, schemeHandler, isIP)) {
+    function canonicalizeHost(parsed, options, schemeHandler, isIP2) {
+      if (hasForbiddenDomainHost(parsed, options, schemeHandler, isIP2)) {
         parsed.error = parsed.error || MALFORMED_HOST_ERROR;
         return true;
       }
-      if (!options.unicodeSupport && (!schemeHandler || !schemeHandler.unicodeSupport) && parsed.host && !isIPLiteral(parsed.host) && (options.domainHost || schemeHandler && schemeHandler.domainHost) && isIP === false && nonSimpleDomain(parsed.host)) {
+      if (!options.unicodeSupport && (!schemeHandler || !schemeHandler.unicodeSupport) && parsed.host && !isIPLiteral(parsed.host) && (options.domainHost || schemeHandler && schemeHandler.domainHost) && isIP2 === false && nonSimpleDomain(parsed.host)) {
         let url3;
         try {
           url3 = new URL("http://" + parsed.host);
@@ -13179,9 +13179,9 @@ var require_fast_uri = __commonJS({
       }
       return false;
     }
-    function hasForbiddenDomainHost(parsed, options, schemeHandler, isIP) {
+    function hasForbiddenDomainHost(parsed, options, schemeHandler, isIP2) {
       return Boolean(
-        parsed.host && isIP === false && !isIPLiteral(parsed.host) && (options.domainHost || schemeHandler && schemeHandler.domainHost) && FORBIDDEN_DOMAIN_HOST_CHARACTER.test(parsed.host)
+        parsed.host && isIP2 === false && !isIPLiteral(parsed.host) && (options.domainHost || schemeHandler && schemeHandler.domainHost) && FORBIDDEN_DOMAIN_HOST_CHARACTER.test(parsed.host)
       );
     }
     function isHostOnlyURL(url3) {
@@ -13204,7 +13204,7 @@ var require_fast_uri = __commonJS({
       let malformedHost = false;
       let malformedIPLiteral = false;
       let malformedScheme = false;
-      let isIP = false;
+      let isIP2 = false;
       if (options.reference === "suffix") {
         if (options.scheme) {
           uri = options.scheme + ":" + uri;
@@ -13266,15 +13266,15 @@ var require_fast_uri = __commonJS({
             const bracketedIPLiteral = isIPLiteral(parsed.host);
             const hasIPLiteralBracket = parsed.host.indexOf("[") !== -1 || parsed.host.indexOf("]") !== -1;
             const ipv6result = normalizeIPv6(parsed.host);
-            isIP = ipv6result.isIPV6 || ipv6result.isIPVFuture === true;
+            isIP2 = ipv6result.isIPV6 || ipv6result.isIPVFuture === true;
             malformedIPLiteral = hasIPLiteralBracket && (!bracketedIPLiteral || ipv6result.error === true);
-            parsed.host = isIP ? ipv6result.host : ipv6result.host.toLowerCase();
+            parsed.host = isIP2 ? ipv6result.host : ipv6result.host.toLowerCase();
             if (malformedIPLiteral) {
               parsed.error = parsed.error || MALFORMED_HOST_ERROR;
               malformedAuthorityOrPort = true;
             }
           } else {
-            isIP = true;
+            isIP2 = true;
           }
         }
         if (parsed.scheme === void 0 && parsed.userinfo === void 0 && parsed.host === void 0 && parsed.port === void 0 && parsed.query === void 0 && !parsed.path) {
@@ -13291,14 +13291,14 @@ var require_fast_uri = __commonJS({
         }
         const schemeHandler = getSchemeHandler(options.scheme || parsed.scheme);
         if (!malformedIPLiteral) {
-          malformedHost = canonicalizeHost(parsed, options, schemeHandler, isIP);
+          malformedHost = canonicalizeHost(parsed, options, schemeHandler, isIP2);
         }
         if (uri.indexOf("%") !== -1 && parsed.host !== void 0 && !malformedIPLiteral) {
-          let host = isIP ? parsed.host : normalizePercentEncoding(parsed.host, true);
-          if (!isIP) {
+          let host = isIP2 ? parsed.host : normalizePercentEncoding(parsed.host, true);
+          if (!isIP2) {
             host = normalizePercentEncoding(host.toLowerCase());
           }
-          parsed.host = isIP || options.scheme !== "null" ? reescapeHostDelimiters(host, isIP) : host;
+          parsed.host = isIP2 || options.scheme !== "null" ? reescapeHostDelimiters(host, isIP2) : host;
         }
         if (!schemeHandler || schemeHandler && !schemeHandler.skipNormalize) {
           if (parsed.path) {
@@ -17312,10 +17312,10 @@ function defineLazyInternal(inst, key, compute) {
           Object.defineProperty(this, key, { configurable: true, writable: true, value });
         broke = broke || outer;
         return value;
-      } catch (err5) {
+      } catch (err6) {
         delete this[key];
         broke = broke || outer;
-        throw err5;
+        throw err6;
       }
     },
     set(value) {
@@ -21650,7 +21650,7 @@ var init_az = __esm({
 });
 
 // node_modules/zod/v4/locales/be.js
-function getBelarusianPlural(count, one, few, many) {
+function getBelarusianPlural(count, one2, few, many) {
   const absCount = Math.abs(count);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
@@ -21658,7 +21658,7 @@ function getBelarusianPlural(count, one, few, many) {
     return many;
   }
   if (lastDigit === 1) {
-    return one;
+    return one2;
   }
   if (lastDigit >= 2 && lastDigit <= 4) {
     return few;
@@ -24424,8 +24424,8 @@ var init_hu = __esm({
 });
 
 // node_modules/zod/v4/locales/hy.js
-function getArmenianPlural(count, one, many) {
-  return Math.abs(count) === 1 ? one : many;
+function getArmenianPlural(count, one2, many) {
+  return Math.abs(count) === 1 ? one2 : many;
 }
 function withDefiniteArticle(word8) {
   if (!word8)
@@ -27300,7 +27300,7 @@ var init_ro = __esm({
 });
 
 // node_modules/zod/v4/locales/ru.js
-function getRussianPlural(count, one, few, many) {
+function getRussianPlural(count, one2, few, many) {
   const absCount = Math.abs(count);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
@@ -27308,7 +27308,7 @@ function getRussianPlural(count, one, few, many) {
     return many;
   }
   if (lastDigit === 1) {
-    return one;
+    return one2;
   }
   if (lastDigit >= 2 && lastDigit <= 4) {
     return few;
@@ -29492,9 +29492,9 @@ function compile3(schema, options) {
     const clone2 = withParser(schema, parser);
     clone2._zod.bag.validator = compileValidator(schema, parser);
     return clone2;
-  } catch (err5) {
+  } catch (err6) {
     if (options?.strict)
-      throw err5;
+      throw err6;
     return schema;
   }
 }
@@ -29584,8 +29584,8 @@ ${code}
   try {
     const factory2 = new F(...constantNames, factoryCode);
     fn = factory2(...constantValues);
-  } catch (err5) {
-    throw new ZodCompileUnsupportedError(`this schema (generated code failed to evaluate: ${err5.message})`);
+  } catch (err6) {
+    throw new ZodCompileUnsupportedError(`this schema (generated code failed to evaluate: ${err6.message})`);
   }
   if (options?.debug) {
     fn.code = fullCode;
@@ -29623,9 +29623,9 @@ function compileChild(doc, ctx, schema, accessor, needsValue = true) {
   const varCounter = ctx.varCounter;
   try {
     return generateCheck(doc, ctx, schema, accessor, needsValue);
-  } catch (err5) {
-    if (!(err5 instanceof ZodCompileUnsupportedError) || !err5.islandable)
-      throw err5;
+  } catch (err6) {
+    if (!(err6 instanceof ZodCompileUnsupportedError) || !err6.islandable)
+      throw err6;
     doc.content.length = contentLen;
     if (ctx.constants.size > constantCount) {
       const trailing = Array.from(ctx.constants.keys()).slice(constantCount);
@@ -41204,9 +41204,9 @@ function validateDiscoveryExtension(extension) {
     if (valid) {
       return { valid: true };
     }
-    const errors = validate2.errors?.map((err5) => {
-      const path = err5.instancePath || "(root)";
-      return `${path}: ${err5.message}`;
+    const errors = validate2.errors?.map((err6) => {
+      const path = err6.instancePath || "(root)";
+      return `${path}: ${err6.message}`;
     }) || ["Unknown validation error"];
     return { valid: false, errors };
   } catch (error62) {
@@ -43317,7 +43317,7 @@ function redactConfig(config2, redactKeys) {
 function stringifySafely(value) {
   try {
     return String(value);
-  } catch (err5) {
+  } catch (err6) {
     return "";
   }
 }
@@ -43325,7 +43325,7 @@ function aggregateErrorMessage(error62) {
   const message3 = error62.errors.map((entry) => {
     try {
       return entry && entry.message ? stringifySafely(entry.message) : stringifySafely(entry);
-    } catch (err5) {
+    } catch (err6) {
       return "";
     }
   }).filter(Boolean).join("; ");
@@ -43651,8 +43651,8 @@ var require_combined_stream = __commonJS({
     };
     CombinedStream.prototype._handleErrors = function(stream4) {
       var self2 = this;
-      stream4.on("error", function(err5) {
-        self2._emitError(err5);
+      stream4.on("error", function(err6) {
+        self2._emitError(err6);
       });
     };
     CombinedStream.prototype.write = function(data) {
@@ -43708,9 +43708,9 @@ var require_combined_stream = __commonJS({
         this.dataSize += this._currentStream.dataSize;
       }
     };
-    CombinedStream.prototype._emitError = function(err5) {
+    CombinedStream.prototype._emitError = function(err6) {
       this._reset();
-      this.emit("error", err5);
+      this.emit("error", err6);
     };
   }
 });
@@ -52362,12 +52362,12 @@ var require_async = __commonJS({
       defer(function() {
         isAsync = true;
       });
-      return function async_callback(err5, result) {
+      return function async_callback(err6, result) {
         if (isAsync) {
-          callback(err5, result);
+          callback(err6, result);
         } else {
           defer(function nextTick_callback() {
-            callback(err5, result);
+            callback(err6, result);
           });
         }
       };
@@ -53488,9 +53488,9 @@ var require_form_data = __commonJS({
         if (value.end != void 0 && value.end != Infinity && value.start != void 0) {
           callback(null, value.end + 1 - (value.start ? value.start : 0));
         } else {
-          fs.stat(value.path, function(err5, stat) {
-            if (err5) {
-              callback(err5);
+          fs.stat(value.path, function(err6, stat) {
+            if (err6) {
+              callback(err6);
               return;
             }
             var fileSize = stat.size - (value.start ? value.start : 0);
@@ -53657,9 +53657,9 @@ var require_form_data = __commonJS({
         process.nextTick(cb.bind(this, null, knownLength));
         return;
       }
-      asynckit.parallel(this._valuesToMeasure, this._lengthRetriever, function(err5, values) {
-        if (err5) {
-          cb(err5);
+      asynckit.parallel(this._valuesToMeasure, this._lengthRetriever, function(err6, values) {
+        if (err6) {
+          cb(err6);
           return;
         }
         values.forEach(function(length) {
@@ -53692,9 +53692,9 @@ var require_form_data = __commonJS({
       } else {
         request = http3.request(options);
       }
-      this.getLength(function(err5, length) {
-        if (err5 && err5 !== "Unknown stream") {
-          this._error(err5);
+      this.getLength(function(err6, length) {
+        if (err6 && err6 !== "Unknown stream") {
+          this._error(err6);
           return;
         }
         if (length) {
@@ -53715,11 +53715,11 @@ var require_form_data = __commonJS({
       }.bind(this));
       return request;
     };
-    FormData3.prototype._error = function(err5) {
+    FormData3.prototype._error = function(err6) {
       if (!this.error) {
-        this.error = err5;
+        this.error = err6;
         this.pause();
-        this.emit("error", err5);
+        this.emit("error", err6);
       }
     };
     FormData3.prototype.toString = function() {
@@ -54702,7 +54702,7 @@ var init_buildFullPath = __esm({
 function parseUrl(urlString) {
   try {
     return new URL(urlString);
-  } catch (err5) {
+  } catch (err6) {
     return null;
   }
 }
@@ -55435,9 +55435,9 @@ var require_promisify = __commonJS({
     function promisify(fn) {
       return function(req, opts) {
         return new Promise((resolve, reject) => {
-          fn.call(this, req, opts, (err5, rtn) => {
-            if (err5) {
-              reject(err5);
+          fn.call(this, req, opts, (err6, rtn) => {
+            if (err6) {
+              reject(err6);
             } else {
               resolve(rtn);
             }
@@ -55548,27 +55548,27 @@ var require_src2 = __commonJS({
           let timedOut = false;
           let timeoutId = null;
           const timeoutMs = opts.timeout || this.timeout;
-          const onerror = (err5) => {
+          const onerror = (err6) => {
             if (req._hadError)
               return;
-            req.emit("error", err5);
+            req.emit("error", err6);
             req._hadError = true;
           };
           const ontimeout = () => {
             timeoutId = null;
             timedOut = true;
-            const err5 = new Error(`A "socket" was not created for HTTP request before ${timeoutMs}ms`);
-            err5.code = "ETIMEOUT";
-            onerror(err5);
+            const err6 = new Error(`A "socket" was not created for HTTP request before ${timeoutMs}ms`);
+            err6.code = "ETIMEOUT";
+            onerror(err6);
           };
-          const callbackError = (err5) => {
+          const callbackError = (err6) => {
             if (timedOut)
               return;
             if (timeoutId !== null) {
               clearTimeout(timeoutId);
               timeoutId = null;
             }
-            onerror(err5);
+            onerror(err6);
           };
           const onsocket = (socket) => {
             if (timedOut)
@@ -55589,8 +55589,8 @@ var require_src2 = __commonJS({
               req.onSocket(socket);
               return;
             }
-            const err5 = new Error(`no Duplex stream was returned to agent-base for \`${req.method} ${req.path}\``);
-            onerror(err5);
+            const err6 = new Error(`no Duplex stream was returned to agent-base for \`${req.method} ${req.path}\``);
+            onerror(err6);
           };
           if (typeof this.callback !== "function") {
             onerror(new Error("`callback` is not defined"));
@@ -55613,8 +55613,8 @@ var require_src2 = __commonJS({
           try {
             debug("Resolving socket for %o request: %o", opts.protocol, `${req.method} ${req.path}`);
             Promise.resolve(this.promisifiedCallback(req, opts)).then(onsocket, callbackError);
-          } catch (err5) {
-            Promise.reject(err5).catch(callbackError);
+          } catch (err6) {
+            Promise.reject(err6).catch(callbackError);
           }
         }
         freeSocket(socket, opts) {
@@ -55659,16 +55659,16 @@ var require_parse_proxy_response = __commonJS({
           socket.removeListener("close", onclose);
           socket.removeListener("readable", read);
         }
-        function onclose(err5) {
-          debug("onclose had error %o", err5);
+        function onclose(err6) {
+          debug("onclose had error %o", err6);
         }
         function onend() {
           debug("onend");
         }
-        function onerror(err5) {
+        function onerror(err6) {
           cleanup();
-          debug("onerror %o", err5);
-          reject(err5);
+          debug("onerror %o", err6);
+          reject(err6);
         }
         function ondata(b) {
           buffers.push(b);
@@ -56618,9 +56618,9 @@ var init_AxiosTransformStream = __esm({
             } : _callback
           );
         };
-        transformChunk(chunk, function transformNextChunk(err5, _chunk) {
-          if (err5) {
-            return callback(err5);
+        transformChunk(chunk, function transformNextChunk(err6, _chunk) {
+          if (err6) {
+            return callback(err6);
           }
           if (_chunk) {
             transformChunk(_chunk, transformNextChunk);
@@ -56878,8 +56878,8 @@ var init_callbackify = __esm({
         fn.apply(this, args).then((value) => {
           try {
             reducer ? cb(null, ...reducer(value)) : cb(null, value);
-          } catch (err5) {
-            cb(err5);
+          } catch (err6) {
+            cb(err6);
           }
         }, cb);
       } : fn;
@@ -57506,10 +57506,10 @@ import {
 import zlib from "zlib";
 import stream3 from "stream";
 import { EventEmitter } from "events";
-function handleSocketError(err5) {
+function handleSocketError(err6) {
   const current = this[kAxiosCurrentReq];
   if (current && !current.destroyed) {
-    current.destroy(err5);
+    current.destroy(err6);
   }
 }
 function isNodeNativeEnvProxySupported(nodeVersion = process.versions && process.versions.node) {
@@ -57923,9 +57923,9 @@ var init_http2 = __esm({
       }
       const callbackLookup = callbackify_default(lookup, (value) => utils_default.isArray(value) ? value : [value]);
       normalized = (hostname3, opt, cb) => {
-        callbackLookup(hostname3, opt, (err5, arg0, arg1) => {
-          if (err5) {
-            return cb(err5);
+        callbackLookup(hostname3, opt, (err6, arg0, arg1) => {
+          if (err6) {
+            return cb(err6);
           }
           let addresses;
           try {
@@ -57933,7 +57933,7 @@ var init_http2 = __esm({
           } catch (error62) {
             return cb(error62);
           }
-          opt.all ? cb(err5, addresses) : cb(err5, addresses[0].address, addresses[0].family);
+          opt.all ? cb(err6, addresses) : cb(err6, addresses[0].address, addresses[0].family);
         });
       };
       normalizedLookupCache.set(lookup, normalized);
@@ -57994,7 +57994,7 @@ var init_http2 = __esm({
         let connectPhaseTimer;
         try {
           httpVersion = +httpVersion;
-        } catch (err5) {
+        } catch (err6) {
           throw new AxiosError_default(
             "Invalid protocol version: value is not a number",
             AxiosError_default.ERR_BAD_OPTION_VALUE,
@@ -58026,7 +58026,7 @@ var init_http2 = __esm({
               "abort",
               !reason || reason.type ? new CanceledError_default(null, config2, req) : reason
             );
-          } catch (err5) {
+          } catch (err6) {
           }
         }
         function clearConnectPhaseTimer() {
@@ -58114,8 +58114,8 @@ var init_http2 = __esm({
             convertedData = fromDataURI(own3("url"), responseType === "blob", {
               Blob: config2.env && config2.env.Blob
             });
-          } catch (err5) {
-            throw AxiosError_default.from(err5, AxiosError_default.ERR_BAD_REQUEST, config2);
+          } catch (err6) {
+            throw AxiosError_default.from(err6, AxiosError_default.ERR_BAD_REQUEST, config2);
           }
           if (maxContentLength > -1 && (responseType === "blob" ? convertedData.size : convertedData.length) > maxContentLength) {
             return reject(
@@ -58231,9 +58231,9 @@ var init_http2 = __esm({
             own3("params"),
             own3("paramsSerializer")
           ).replace(/^\?/, "");
-        } catch (err5) {
+        } catch (err6) {
           return reject(
-            AxiosError_default.from(err5, AxiosError_default.ERR_BAD_REQUEST, config2, null, null, {
+            AxiosError_default.from(err6, AxiosError_default.ERR_BAD_REQUEST, config2, null, null, {
               url: own3("url"),
               exists: true
             })
@@ -58550,19 +58550,19 @@ var init_http2 = __esm({
               if (rejected) {
                 return;
               }
-              const err5 = new AxiosError_default(
+              const err6 = new AxiosError_default(
                 "stream has been aborted",
                 AxiosError_default.ERR_BAD_RESPONSE,
                 config2,
                 lastRequest,
                 response
               );
-              responseStream.destroy(err5);
-              reject(err5);
+              responseStream.destroy(err6);
+              reject(err6);
             });
-            responseStream.on("error", function handleStreamError(err5) {
+            responseStream.on("error", function handleStreamError(err6) {
               if (rejected) return;
-              reject(AxiosError_default.from(err5, null, config2, lastRequest, response));
+              reject(AxiosError_default.from(err6, null, config2, lastRequest, response));
             });
             responseStream.on("end", function handleStreamEnd() {
               try {
@@ -58574,28 +58574,28 @@ var init_http2 = __esm({
                   }
                 }
                 response.data = responseData;
-              } catch (err5) {
-                return reject(AxiosError_default.from(err5, null, config2, response.request, response));
+              } catch (err6) {
+                return reject(AxiosError_default.from(err6, null, config2, response.request, response));
               }
               settle2(resolve, reject, response);
             });
           }
-          abortEmitter.once("abort", (err5) => {
+          abortEmitter.once("abort", (err6) => {
             if (!responseStream.destroyed) {
-              responseStream.emit("error", err5);
+              responseStream.emit("error", err6);
               responseStream.destroy();
             }
           });
         });
-        abortEmitter.once("abort", (err5) => {
+        abortEmitter.once("abort", (err6) => {
           if (req.close) {
             req.close();
           } else {
-            req.destroy(err5);
+            req.destroy(err6);
           }
         });
-        req.on("error", function handleRequestError(err5) {
-          reject(AxiosError_default.from(err5, null, config2, req));
+        req.on("error", function handleRequestError(err6) {
+          reject(AxiosError_default.from(err6, null, config2, req));
         });
         const boundSockets = /* @__PURE__ */ new Set();
         req.on("socket", function handleRequestSocket(socket) {
@@ -58648,9 +58648,9 @@ var init_http2 = __esm({
           data.on("end", () => {
             ended = true;
           });
-          data.once("error", (err5) => {
+          data.once("error", (err6) => {
             errored = true;
-            req.destroy(err5);
+            req.destroy(err6);
           });
           data.on("close", () => {
             if (!ended && !errored) {
@@ -58683,8 +58683,8 @@ var init_http2 = __esm({
               ],
               utils_default.noop
             );
-            uploadStream.on("error", (err5) => {
-              if (!req.destroyed) req.destroy(err5);
+            uploadStream.on("error", (err6) => {
+              if (!req.destroyed) req.destroy(err6);
             });
           }
           uploadStream.pipe(req);
@@ -59146,16 +59146,16 @@ var init_xhr = __esm({
           clearTimeout(timeoutId);
           try {
             flushUpload && flushUpload();
-          } catch (err5) {
+          } catch (err6) {
             setTimeout(() => {
-              throw err5;
+              throw err6;
             });
           }
           try {
             flushDownload && flushDownload();
-          } catch (err5) {
+          } catch (err6) {
             setTimeout(() => {
-              throw err5;
+              throw err6;
             });
           }
           if (request) {
@@ -59187,9 +59187,9 @@ var init_xhr = __esm({
             } else {
               flushDownload && flushDownload();
             }
-          } catch (err5) {
+          } catch (err6) {
             setTimeout(() => {
-              throw err5;
+              throw err6;
             });
           }
           if (!request) {
@@ -59212,8 +59212,8 @@ var init_xhr = __esm({
               resolve(value);
               done();
             },
-            function _reject(err5) {
-              reject(err5);
+            function _reject(err6) {
+              reject(err6);
               done();
             },
             response
@@ -59243,9 +59243,9 @@ var init_xhr = __esm({
         };
         request.onerror = function handleError2(event) {
           const msg = event && event.message ? event.message : "Network Error";
-          const err5 = new AxiosError_default(msg, AxiosError_default.ERR_NETWORK, config2, request);
-          err5.event = event || null;
-          reject(err5);
+          const err6 = new AxiosError_default(msg, AxiosError_default.ERR_NETWORK, config2, request);
+          err6.event = event || null;
+          reject(err6);
           done();
           request = null;
         };
@@ -59391,9 +59391,9 @@ var init_composeSignals = __esm({
         if (!aborted2) {
           aborted2 = true;
           unsubscribe();
-          const err5 = reason instanceof Error ? reason : this.reason;
+          const err6 = reason instanceof Error ? reason : this.reason;
           controller.abort(
-            err5 instanceof AxiosError_default ? err5 : new CanceledError_default(err5 instanceof Error ? err5.message : err5)
+            err6 instanceof AxiosError_default ? err6 : new CanceledError_default(err6 instanceof Error ? err6.message : err6)
           );
         }
       };
@@ -59498,11 +59498,11 @@ var init_trackStream = __esm({
                 onProgress(loadedBytes);
               }
               controller.enqueue(new Uint8Array(value));
-            } catch (err5) {
+            } catch (err6) {
               iterator2.return().catch(() => {
               });
-              _onFinish(err5);
-              throw err5;
+              _onFinish(err6);
+              throw err6;
             }
           },
           cancel(reason) {
@@ -60097,16 +60097,16 @@ var init_fetch = __esm({
               request
             });
           });
-        } catch (err5) {
+        } catch (err6) {
           unsubscribe && unsubscribe();
           if (composedSignal && composedSignal.aborted && composedSignal.reason instanceof AxiosError_default) {
             const canceledError = composedSignal.reason;
             canceledError.config = config2;
             request && (canceledError.request = request);
-            if (err5 !== canceledError) {
+            if (err6 !== canceledError) {
               Object.defineProperty(canceledError, "cause", {
                 __proto__: null,
-                value: err5,
+                value: err6,
                 writable: true,
                 enumerable: false,
                 configurable: true
@@ -60121,28 +60121,28 @@ var init_fetch = __esm({
           if (pendingResponseError) {
             throw pendingResponseError;
           }
-          if (err5 instanceof AxiosError_default) {
-            request && !err5.request && (err5.request = request);
-            throw err5;
+          if (err6 instanceof AxiosError_default) {
+            request && !err6.request && (err6.request = request);
+            throw err6;
           }
-          if (err5 && err5.name === "TypeError" && /Load failed|fetch/i.test(err5.message)) {
+          if (err6 && err6.name === "TypeError" && /Load failed|fetch/i.test(err6.message)) {
             const networkError = new AxiosError_default(
               "Network Error",
               AxiosError_default.ERR_NETWORK,
               config2,
               request,
-              err5 && err5.response
+              err6 && err6.response
             );
             Object.defineProperty(networkError, "cause", {
               __proto__: null,
-              value: err5.cause || err5,
+              value: err6.cause || err6,
               writable: true,
               enumerable: false,
               configurable: true
             });
             throw networkError;
           }
-          throw AxiosError_default.from(err5, err5 && err5.code, config2, request, err5 && err5.response);
+          throw AxiosError_default.from(err6, err6 && err6.code, config2, request, err6 && err6.response);
         }
       };
     };
@@ -60503,8 +60503,8 @@ var init_Axios = __esm({
       async request(configOrUrl, config2) {
         try {
           return await this._request(configOrUrl, config2);
-        } catch (err5) {
-          if (err5 instanceof Error) {
+        } catch (err6) {
+          if (err6 instanceof Error) {
             try {
               let dummy = {};
               Error.captureStackTrace ? Error.captureStackTrace(dummy) : dummy = new Error();
@@ -60514,24 +60514,24 @@ var init_Axios = __esm({
                 const firstNewlineIndex = dummyStack.indexOf("\n");
                 stack = firstNewlineIndex === -1 ? "" : dummyStack.slice(firstNewlineIndex + 1);
               }
-              if (!err5.stack) {
-                err5.stack = stack;
+              if (!err6.stack) {
+                err6.stack = stack;
               } else if (stack) {
                 const firstNewlineIndex = stack.indexOf("\n");
                 const secondNewlineIndex = firstNewlineIndex === -1 ? -1 : stack.indexOf("\n", firstNewlineIndex + 1);
                 const duplicateCheckSuffix = secondNewlineIndex === -1 ? stack : stack.slice(secondNewlineIndex + 1);
-                const currentStack = String(err5.stack);
-                const causeIndex = getCauseStackIndex(err5, currentStack);
+                const currentStack = String(err6.stack);
+                const causeIndex = getCauseStackIndex(err6, currentStack);
                 const stackHead = causeIndex === -1 ? currentStack : currentStack.slice(0, causeIndex);
                 const causeSection = causeIndex === -1 ? "" : currentStack.slice(causeIndex);
                 if (!stackHead.endsWith(duplicateCheckSuffix)) {
-                  err5.stack = stackHead + "\n" + stack + causeSection;
+                  err6.stack = stackHead + "\n" + stack + causeSection;
                 }
               }
             } catch (e2) {
             }
           }
-          throw err5;
+          throw err6;
         }
       }
       _request(configOrUrl, config2) {
@@ -60797,8 +60797,8 @@ var init_CancelToken = __esm({
       }
       toAbortSignal() {
         const controller = new AbortController();
-        const abort = (err5) => {
-          controller.abort(err5);
+        const abort = (err6) => {
+          controller.abort(err6);
         };
         this.subscribe(abort);
         controller.signal.unsubscribe = () => this.unsubscribe(abort);
@@ -63083,7 +63083,7 @@ var init_server2 = __esm({
 });
 
 // src/api/server.ts
-import { timingSafeEqual as timingSafeEqual3 } from "node:crypto";
+import { timingSafeEqual as timingSafeEqual4 } from "node:crypto";
 
 // src/api/guardPreview.ts
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -64232,12 +64232,12 @@ function selectMain(out) {
   const refPrices = (capped.length ? capped : eligible).map((x) => Number(x.price_usd)).sort((a, b) => a - b);
   const median = refPrices.length ? refPrices[Math.floor(refPrices.length / 2)] : null;
   for (const x of eligible) if (median !== null && Math.abs(Number(x.price_usd) / median - 1) * 100 > BAND_PCT) x.status = "outlier";
-  const ok2 = out.filter((x) => x.status === "ok");
-  const corroborated = (x) => ok2.some((y) => corroborates(y, x));
-  const candidates = ok2.filter((x) => x.balance_checked || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
+  const ok3 = out.filter((x) => x.status === "ok");
+  const corroborated = (x) => ok3.some((y) => corroborates(y, x));
+  const candidates = ok3.filter((x) => x.balance_checked || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
   const m = candidates[0];
-  if (!m) return { main: null, reason: ok2.length ? "uncorroborated_uncapped_pools_only" : "no_pool_with_usable_depth" };
-  return { main: { ...m, corroborated: corroborated(m), single_pool: ok2.length === 1 } };
+  if (!m) return { main: null, reason: ok3.length ? "uncorroborated_uncapped_pools_only" : "no_pool_with_usable_depth" };
+  return { main: { ...m, corroborated: corroborated(m), single_pool: ok3.length === 1 } };
 }
 function sumMainEligible(out) {
   const okAll = out.filter((x) => x.status === "ok");
@@ -65626,10 +65626,12 @@ var KNOWN_RE = [
   /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
   /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
   /^\/stockid\/\{contract\}(\.png)?$/,
-  /^\/research\/(latest|index|\{date\})\.(json|md|png)$/
+  /^\/research\/(latest|index|\{date\})\.(json|md|png)$/,
+  /^\/v1\/guard(\/(usage|watchlists|events|endpoints)(\/\{id\}(\/test)?)?|\/deliveries\/\{id\}\/replay)?$/,
+  /^\/v1\/internal\/guard$/
 ];
 function routeTemplate(path, status) {
-  const t = path.replace(ADDR3, "{contract}").replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg) => seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`).replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}").replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png) => `/stocks/{symbol}${png ?? ""}`).replace(/^\/research\/preview\/[^/]+$/, "/research/preview/{token}").replace(/^\/research\/\d{4}-\d{2}-\d{2}/, "/research/{date}");
+  const t = path.replace(ADDR3, "{contract}").replace(/^(\/v1\/guard\/(?:watchlists|events|endpoints|deliveries)\/)(?:g[wed]|gev|gd)_[0-9a-z]+/, "$1{id}").replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg) => seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`).replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}").replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png) => `/stocks/{symbol}${png ?? ""}`).replace(/^\/research\/preview\/[^/]+$/, "/research/preview/{token}").replace(/^\/research\/\d{4}-\d{2}-\d{2}/, "/research/{date}");
   if (KNOWN.has(t) || KNOWN_RE.some((r) => r.test(t))) return t;
   return status >= 400 ? notFoundKind(path) : "(other)";
 }
@@ -71394,8 +71396,8 @@ async function assetEarnings(db2, contract) {
      WHERE e.chain_id = $1 AND lower(e.contract_address) = lower($2) ORDER BY e.accepted_at DESC`,
     [CHAIN_ID, contract]
   )).rows;
-  const ok2 = rows.filter((r) => r.verdict === "CONFIRMED");
-  const data = ok2.map((r) => ({
+  const ok3 = rows.filter((r) => r.verdict === "CONFIRMED");
+  const data = ok3.map((r) => ({
     event_type: "earnings_release",
     form: r.form,
     is_amendment: r.form === "8-K/A",
@@ -72753,9 +72755,9 @@ async function handleMcp(db2, raw, client = "mcp") {
         if (!isRequest2) return { status: 202, body: null };
         return error62(-32601, `Method not found: ${String(msg.method).slice(0, 80)}`);
     }
-  } catch (err5) {
-    const code = err5.rpc ?? -32603;
-    return isRequest2 ? error62(code, code === -32603 ? "Internal error" : err5.message) : { status: 202, body: null };
+  } catch (err6) {
+    const code = err6.rpc ?? -32603;
+    return isRequest2 ? error62(code, code === -32603 ? "Internal error" : err6.message) : { status: 202, body: null };
   }
 }
 
@@ -73050,16 +73052,16 @@ function internalWallets(env = process.env.KELDRIN_INTERNAL_WALLETS ?? "") {
   return /* @__PURE__ */ new Set([PAYOUT.toLowerCase(), DIRECT_PAY_TO.toLowerCase(), ...env.split(",").map((w) => w.trim().toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w))]);
 }
 async function stats(db2) {
-  const one = async (sql, params = []) => (await db2.query(sql, params)).rows[0];
+  const one2 = async (sql, params = []) => (await db2.query(sql, params)).rows[0];
   const [assets2, feeds, rounds, records, calendar, pools, runs] = await Promise.all([
-    one("SELECT count(*)::int AS n, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric > 0)::int AS issued, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric = 0)::int AS not_issued FROM assets"),
-    one("SELECT count(*)::int AS n, count(*) FILTER (WHERE v.verdict = 'CONFIRMED')::int AS confirmed FROM nav_feeds f LEFT JOIN LATERAL (SELECT verdict FROM nav_reviews r WHERE r.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) v ON true WHERE f.chain_id = $1", [CHAIN_ID]),
-    one(`SELECT count(*)::int AS n, to_char(min(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first, to_char(max(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last FROM nav_rounds`),
-    one("SELECT count(*)::int AS n, count(DISTINCT lower(payload->'asset'->>'contract_address'))::int AS tokens, count(*) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied, count(DISTINCT lower(payload->'asset'->>'contract_address')) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied_tokens FROM confirmed_records"),
-    one("SELECT count(DISTINCT entry_id)::int AS n FROM calendar_entries"),
+    one2("SELECT count(*)::int AS n, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric > 0)::int AS issued, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric = 0)::int AS not_issued FROM assets"),
+    one2("SELECT count(*)::int AS n, count(*) FILTER (WHERE v.verdict = 'CONFIRMED')::int AS confirmed FROM nav_feeds f LEFT JOIN LATERAL (SELECT verdict FROM nav_reviews r WHERE r.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) v ON true WHERE f.chain_id = $1", [CHAIN_ID]),
+    one2(`SELECT count(*)::int AS n, to_char(min(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first, to_char(max(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last FROM nav_rounds`),
+    one2("SELECT count(*)::int AS n, count(DISTINCT lower(payload->'asset'->>'contract_address'))::int AS tokens, count(*) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied, count(DISTINCT lower(payload->'asset'->>'contract_address')) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied_tokens FROM confirmed_records"),
+    one2("SELECT count(DISTINCT entry_id)::int AS n FROM calendar_entries"),
     // served pools only: those in each token's latest CONFIRMED review (the same rule as /v1/assets/{c}/dex)
-    one("SELECT count(*) FILTER (WHERE v.verdict = 'CONFIRMED' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v.detail->'covered') c WHERE lower(c) = lower(p.venue || ':' || p.pool_ref)))::int AS n, count(DISTINCT lower(p.token_address)) FILTER (WHERE v.verdict = 'CONFIRMED' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v.detail->'covered') c WHERE lower(c) = lower(p.venue || ':' || p.pool_ref)))::int AS tokens, count(*)::int AS discovered FROM dex_pools p LEFT JOIN LATERAL (SELECT verdict, detail FROM dex_reviews r WHERE r.chain_id = p.chain_id AND lower(r.token_address) = lower(p.token_address) ORDER BY checked_at DESC LIMIT 1) v ON true WHERE p.chain_id = $1", [CHAIN_ID]),
-    one(`SELECT count(*)::int AS n, count(*) FILTER (WHERE outcome = 'ok')::int AS ok, to_char(max(finished_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_at, (SELECT outcome FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1) AS last_outcome FROM runs WHERE kind = 'discover'`)
+    one2("SELECT count(*) FILTER (WHERE v.verdict = 'CONFIRMED' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v.detail->'covered') c WHERE lower(c) = lower(p.venue || ':' || p.pool_ref)))::int AS n, count(DISTINCT lower(p.token_address)) FILTER (WHERE v.verdict = 'CONFIRMED' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v.detail->'covered') c WHERE lower(c) = lower(p.venue || ':' || p.pool_ref)))::int AS tokens, count(*)::int AS discovered FROM dex_pools p LEFT JOIN LATERAL (SELECT verdict, detail FROM dex_reviews r WHERE r.chain_id = p.chain_id AND lower(r.token_address) = lower(p.token_address) ORDER BY checked_at DESC LIMIT 1) v ON true WHERE p.chain_id = $1", [CHAIN_ID]),
+    one2(`SELECT count(*)::int AS n, count(*) FILTER (WHERE outcome = 'ok')::int AS ok, to_char(max(finished_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_at, (SELECT outcome FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1) AS last_outcome FROM runs WHERE kind = 'discover'`)
   ]);
   let payments = null;
   let payments_unavailable_reason;
@@ -73279,8 +73281,277 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
   };
 }
 
-// src/api/stockCard.ts
+// src/guard/crypto.ts
+import { createCipheriv, createDecipheriv, createHmac as createHmac3, randomBytes, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
+var B62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+function randomBase62(n2) {
+  let out = "";
+  while (out.length < n2) for (const b of randomBytes(n2 * 2)) {
+    if (b < 248 && out.length < n2) out += B62[b % 62];
+  }
+  return out;
+}
+var newId = (prefix) => {
+  let s = "";
+  while (s.length < 20) for (const b of randomBytes(40)) {
+    if (b < 252 && s.length < 20) s += "0123456789abcdefghijklmnopqrstuvwxyz"[b % 36];
+  }
+  return `${prefix}_${s}`;
+};
+function guardConfig(env = process.env) {
+  const p = env.GUARD_KEY_PEPPER, k = env.GUARD_SECRET_KEY;
+  if (!p || p.length < 32 || !k) return null;
+  const key = Buffer.from(k, "base64");
+  if (key.length !== 32) return null;
+  return { pepper: Buffer.from(p, "utf8"), secretKey: key };
+}
+var KEY_RE = /^kg_(live|test)_[0-9A-Za-z]{32}$/;
+function newApiKey(test2 = false) {
+  const key = `kg_${test2 ? "test" : "live"}_${randomBase62(32)}`;
+  return { key, prefix: key.slice(0, test2 ? 16 : 16) };
+}
+function keyHash(cfg2, key) {
+  return createHmac3("sha256", cfg2.pepper).update(key).digest("hex");
+}
+function bearerKey(h) {
+  const v = Array.isArray(h) ? h[0] : h;
+  const m = typeof v === "string" ? v.match(/^Bearer\s+(\S+)$/) : null;
+  return m && KEY_RE.test(m[1]) ? m[1] : null;
+}
+function newWebhookSecret() {
+  return `whsec_${randomBase62(32)}`;
+}
+function encryptSecret(cfg2, plain) {
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", cfg2.secretKey, iv);
+  const body = Buffer.concat([c.update(plain, "utf8"), c.final()]);
+  return `v1.${iv.toString("base64")}.${c.getAuthTag().toString("base64")}.${body.toString("base64")}`;
+}
+
+// src/guard/ssrf.ts
+import { isIP } from "node:net";
+function webhookUrlProblem(raw) {
+  if (typeof raw !== "string" || raw.length > 500) return "the URL must be at most 500 characters";
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return "not a valid URL";
+  }
+  if (u.protocol !== "https:") return "the URL must start with https://";
+  if (u.port && u.port !== "443") return "only the default https port (443) is allowed";
+  if (u.username || u.password) return "the URL must not contain a user name or password";
+  const host = u.hostname.replace(/^\[|\]$/g, "");
+  if (isIP(host)) return "use a host name, not an IP address";
+  if (!host.includes(".") || /\.(local|localhost|internal|lan|home|corp|invalid|test|example)$/i.test(host) || /^localhost$/i.test(host)) return "the host must be a public domain name";
+  return null;
+}
+
+// src/guard/detectors.ts
+var EVENT_NOTE = "Facts with provenance from keldrin's verified records. Not investment advice or a trading signal.";
+
+// src/guard/api.ts
+var err4 = (status, code, message3, hint) => ({ status, body: { error: { code, message: message3, ...hint ? { hint } : {} } } });
+var ok = (data, extra = {}) => ({ status: 200, body: { data, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), note: EVENT_NOTE, ...extra } } });
+var GUARD_TYPES = [
+  "corporate_action.upcoming",
+  "corporate_action.applied",
+  "nav.stale",
+  "nav.recovered",
+  "price.gap_over",
+  "price.gap_back",
+  "liquidity.changed",
+  "issuance.changed",
+  "source.degraded",
+  "source.restored"
+];
+var DEFAULT_THRESHOLDS = { gap_pct: 2, liquidity_change_pct: 30, liquidity_persist_minutes: 10 };
+var PERSIST_ALLOWED = [0, 10];
 var ADDR6 = /^0x[0-9a-fA-F]{40}$/;
+var PUB = (p) => new RegExp(`^${p}_[0-9a-z]{12,32}$`);
+function parseWatchlist(b) {
+  if (!b || typeof b !== "object" || Array.isArray(b)) return { error: "the body must be a JSON object" };
+  const o = b;
+  const name = typeof o.name === "string" ? o.name.trim() : "";
+  if (!name || name.length > 80) return { error: "name: 1 to 80 characters" };
+  if (!Array.isArray(o.assets) || o.assets.length > 1e3 || !o.assets.every((a) => typeof a === "string" && ADDR6.test(a))) return { error: "assets: a list of contract addresses (0x\u2026)" };
+  const types2 = o.types === void 0 ? [...GUARD_TYPES] : o.types;
+  if (!Array.isArray(types2) || !types2.length || !types2.every((t2) => GUARD_TYPES.includes(t2))) return { error: `types: a non-empty list from ${GUARD_TYPES.join(", ")}` };
+  const t = o.thresholds ?? {};
+  if (typeof t !== "object" || Array.isArray(t)) return { error: "thresholds must be an object" };
+  const extra = Object.keys(t).filter((k) => !(k in DEFAULT_THRESHOLDS));
+  if (extra.length) return { error: `unknown threshold ${extra[0]}; allowed: ${Object.keys(DEFAULT_THRESHOLDS).join(", ")}` };
+  const th = { ...DEFAULT_THRESHOLDS, ...t };
+  if (typeof th.gap_pct !== "number" || th.gap_pct < 2 || th.gap_pct > 50) return { error: "thresholds.gap_pct: a number from 2 (the detection threshold) to 50" };
+  if (typeof th.liquidity_change_pct !== "number" || th.liquidity_change_pct < 30 || th.liquidity_change_pct > 95) return { error: "thresholds.liquidity_change_pct: a number from 30 (the detection threshold) to 95" };
+  if (!PERSIST_ALLOWED.includes(th.liquidity_persist_minutes)) return { error: "thresholds.liquidity_persist_minutes: 0 (every change at first sight) or 10 (the change must hold for two checks)" };
+  if (o.active !== void 0 && typeof o.active !== "boolean") return { error: "active must be true or false" };
+  return { ok: { name, assets: [...new Set(o.assets.map((a) => a.toLowerCase()))], types: types2, thresholds: th, active: o.active !== false } };
+}
+var sqlOut = (r, notFound3 = "no such item on this account") => {
+  if (!r) return err4(401, "UNAUTHORIZED", "unknown or revoked key");
+  if (r.error === "NOT_FOUND") return err4(404, "NOT_FOUND", notFound3);
+  if (r.error === "PLAN_LIMIT") return err4(403, "PLAN_LIMIT", String(r.detail ?? "plan limit reached"), "GET /v1/guard/usage shows this plan's limits");
+  if (r.error === "UNKNOWN_ASSET") return err4(400, "UNKNOWN_ASSET", `not tracked by keldrin: ${r.detail.join(", ")}`, "GET /v1/assets lists tracked tokens");
+  if (r.error === "RATE_LIMITED") return err4(429, "RATE_LIMITED", String(r.detail ?? "too many requests"));
+  if (r.error === "NOT_REPLAYABLE") return err4(409, "NOT_REPLAYABLE", "only a failed or dead delivery on this account can be replayed");
+  if (r.error) return err4(400, String(r.error), String(r.detail ?? ""));
+  return ok(r.ok ?? r);
+};
+var one = async (db2, sql, args) => {
+  const r = (await db2.query(sql, args)).rows[0]?.r ?? null;
+  return typeof r === "string" ? JSON.parse(r) : r;
+};
+async function guardApi(db2, method, path, q, auth, body, cfg2 = guardConfig()) {
+  if (!cfg2) return err4(503, "NOT_CONFIGURED", "Guard is not switched on");
+  const key = bearerKey(auth);
+  if (!key) return err4(401, "UNAUTHORIZED", "send Authorization: Bearer kg_live_\u2026 (or kg_test_\u2026)");
+  const h = keyHash(cfg2, key);
+  const who = await one(db2, "SELECT guard_auth($1) AS r", [h]);
+  if (!who) return err4(401, "UNAUTHORIZED", "unknown or revoked key");
+  if (who.limited) return err4(429, "DAILY_LIMIT", `this plan allows ${who.limits.api_calls_per_day} calls a day`, "the count resets at 00:00 UTC");
+  let json2 = null;
+  if (body !== null && body.length) {
+    try {
+      json2 = JSON.parse(body);
+    } catch {
+      return err4(400, "BAD_JSON", "the body is not valid JSON");
+    }
+  }
+  const seg = path.replace(/\/+$/, "").split("/").slice(3);
+  if (seg.length === 0 || seg[0] === "usage" && seg.length === 1) {
+    if (method !== "GET") return err4(405, "METHOD_NOT_ALLOWED", "GET only");
+    return sqlOut(await one(db2, "SELECT guard_usage_get($1) AS r", [h]));
+  }
+  if (seg[0] === "watchlists") {
+    if (seg.length === 1) {
+      if (method === "GET") return sqlOut(await one(db2, "SELECT guard_watchlists_list($1) AS r", [h]));
+      if (method === "POST") {
+        const w = parseWatchlist(json2);
+        if ("error" in w) return err4(400, "BAD_WATCHLIST", w.error);
+        const r = sqlOut(await one(db2, "SELECT guard_watchlist_put($1, NULL, $2, $3, $4, $5, $6, $7) AS r", [h, newId("gw"), w.ok.name, w.ok.assets, w.ok.types, JSON.stringify(w.ok.thresholds), w.ok.active]));
+        return r.status === 200 ? { ...r, status: 201 } : r;
+      }
+      return err4(405, "METHOD_NOT_ALLOWED", "GET or POST");
+    }
+    if (seg.length === 2 && PUB("gw").test(seg[1])) {
+      if (method === "GET") {
+        const all3 = await one(db2, "SELECT guard_watchlists_list($1) AS r", [h]);
+        if (!all3) return sqlOut(null);
+        const w = all3.find((x) => x.id === seg[1]);
+        return w ? ok(w) : err4(404, "NOT_FOUND", "no such watchlist on this account");
+      }
+      if (method === "PUT") {
+        const w = parseWatchlist(json2);
+        if ("error" in w) return err4(400, "BAD_WATCHLIST", w.error);
+        return sqlOut(await one(db2, "SELECT guard_watchlist_put($1, $2, NULL, $3, $4, $5, $6, $7) AS r", [h, seg[1], w.ok.name, w.ok.assets, w.ok.types, JSON.stringify(w.ok.thresholds), w.ok.active]), "no such watchlist on this account");
+      }
+      if (method === "DELETE") return sqlOut(await one(db2, "SELECT guard_watchlist_delete($1, $2) AS r", [h, seg[1]]), "no such watchlist on this account");
+      return err4(405, "METHOD_NOT_ALLOWED", "GET, PUT or DELETE");
+    }
+  }
+  if (seg[0] === "events") {
+    if (method !== "GET") return err4(405, "METHOD_NOT_ALLOWED", "GET only");
+    if (seg.length === 1) {
+      const type = q.get("type"), asset2 = q.get("asset"), since = q.get("since"), before = q.get("before"), limit = q.get("limit");
+      if (type !== null && !GUARD_TYPES.includes(type)) return err4(400, "BAD_PARAM", "unknown type", GUARD_TYPES.join(", "));
+      if (asset2 !== null && !ADDR6.test(asset2)) return err4(400, "BAD_PARAM", "asset must be a contract address");
+      if (since !== null && Number.isNaN(Date.parse(since))) return err4(400, "BAD_PARAM", "since must be an ISO date-time");
+      if (before !== null && !/^gev_[0-9a-f]{24,64}$/.test(before)) return err4(400, "BAD_PARAM", "before must be an event id from a previous page");
+      if (limit !== null && !/^\d{1,3}$/.test(limit)) return err4(400, "BAD_PARAM", "limit must be 1 to 200");
+      const r = await one(db2, "SELECT guard_events_list($1, $2, $3, $4::timestamptz, $5, $6) AS r", [h, type, asset2, since, before, limit === null ? 50 : Number(limit)]);
+      if (!r) return sqlOut(null);
+      return ok(r.events, { next: r.next ?? null });
+    }
+    if (seg.length === 2 && /^gev_[0-9a-f]{24,64}$/.test(seg[1])) {
+      const r = await one(db2, "SELECT guard_event_get($1, $2) AS r", [h, seg[1]]);
+      if (r && r.ok) return ok({ ...r.ok, deliveries: r.deliveries });
+      return sqlOut(r, "no such event on this account");
+    }
+  }
+  if (seg[0] === "endpoints") {
+    if (seg.length === 1) {
+      if (method === "GET") return sqlOut(await one(db2, "SELECT guard_endpoints_list($1) AS r", [h]));
+      if (method === "POST") {
+        const url3 = json2?.url;
+        const problem = typeof url3 === "string" ? webhookUrlProblem(url3) : 'send {"url": "https://\u2026"}';
+        if (problem) return err4(400, "BAD_URL", problem);
+        const secret = newWebhookSecret();
+        const r = sqlOut(await one(db2, "SELECT guard_endpoint_create($1, $2, $3, $4, $5) AS r", [h, newId("ge"), url3, encryptSecret(cfg2, secret), secret.slice(0, 10)]));
+        if (r.status !== 200) return r;
+        return { status: 201, body: { ...r.body, data: { ...r.body.data ?? {}, secret }, meta: { ...r.body.meta ?? {}, secret_shown_once: true } } };
+      }
+      return err4(405, "METHOD_NOT_ALLOWED", "GET or POST");
+    }
+    if (PUB("ge").test(seg[1] ?? "")) {
+      if (seg.length === 2 && method === "DELETE") return sqlOut(await one(db2, "SELECT guard_endpoint_delete($1, $2) AS r", [h, seg[1]]), "no such endpoint on this account");
+      if (seg.length === 2 && method === "PATCH") {
+        const active = json2?.active;
+        if (typeof active !== "boolean") return err4(400, "BAD_ENDPOINT", 'send {"active": true} or {"active": false}');
+        return sqlOut(await one(db2, "SELECT guard_endpoint_set_active($1, $2, $3) AS r", [h, seg[1], active]), "no such endpoint on this account");
+      }
+      if (seg.length === 3 && seg[2] === "test" && method === "POST") {
+        const id = newId("gte"), now = (/* @__PURE__ */ new Date()).toISOString();
+        const ev = {
+          event_id: id,
+          type: "guard.test",
+          severity: "info",
+          asset: null,
+          detected_at: now,
+          observed_at: now,
+          before: null,
+          after: null,
+          reason: "A test event sent from the API. Your endpoint received and verified it if you see it.",
+          evidence: [],
+          dedupe_key: id,
+          note: EVENT_NOTE
+        };
+        const r = sqlOut(await one(db2, "SELECT guard_endpoint_test($1, $2, $3, $4, $5) AS r", [h, seg[1], newId("gd"), id, JSON.stringify(ev)]), "no such endpoint on this account");
+        return r.status === 200 ? { ...r, status: 202 } : r;
+      }
+      return err4(405, "METHOD_NOT_ALLOWED", "PATCH or DELETE /endpoints/{id}; POST /endpoints/{id}/test");
+    }
+  }
+  if (seg[0] === "deliveries" && seg.length === 3 && PUB("gd").test(seg[1]) && seg[2] === "replay") {
+    if (method !== "POST") return err4(405, "METHOD_NOT_ALLOWED", "POST only");
+    return sqlOut(await one(db2, "SELECT guard_delivery_replay($1, $2) AS r", [h, seg[1]]));
+  }
+  return err4(404, "NOT_FOUND", "unknown Guard route", "see the Guard API reference you were given with your key");
+}
+async function guardAdmin(db2, method, body, cfg2 = guardConfig()) {
+  if (!cfg2) return err4(503, "NOT_CONFIGURED", "Guard is not switched on (GUARD_KEY_PEPPER and GUARD_SECRET_KEY)");
+  if (method === "GET") return ok(await one(db2, "SELECT guard_admin_overview() AS r", []));
+  if (method !== "POST") return err4(405, "METHOD_NOT_ALLOWED", "GET or POST");
+  let o;
+  try {
+    o = JSON.parse(body ?? "");
+  } catch {
+    return err4(400, "BAD_JSON", "the body is not valid JSON");
+  }
+  if (o.action === "create_account") {
+    const name = typeof o.name === "string" ? o.name.trim() : "";
+    const plan = String(o.plan ?? "pilot");
+    if (!name || name.length > 80) return err4(400, "BAD_PARAM", "name: 1 to 80 characters");
+    if (!["developer", "pilot", "team", "business"].includes(plan)) return err4(400, "BAD_PARAM", "plan: developer, pilot, team or business");
+    return ok(await one(db2, "SELECT guard_admin_account_create($1, $2, $3) AS r", [newId("ga"), name, plan]));
+  }
+  if (o.action === "create_key") {
+    if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err4(400, "BAD_PARAM", "account: ga_\u2026");
+    const label = typeof o.label === "string" ? o.label.slice(0, 60) : null;
+    const k = newApiKey(o.test === true);
+    const r = sqlOut(await one(db2, "SELECT guard_admin_key_create($1, $2, $3, $4) AS r", [o.account, k.prefix, keyHash(cfg2, k.key), label]), "no such account");
+    if (r.status !== 200) return r;
+    return { status: 201, body: { ...r.body, data: { ...r.body.data ?? {}, key: k.key }, meta: { ...r.body.meta ?? {}, key_shown_once: true } } };
+  }
+  if (o.action === "revoke_key") {
+    if (typeof o.account !== "string" || typeof o.prefix !== "string") return err4(400, "BAD_PARAM", "account and prefix");
+    return ok(await one(db2, "SELECT guard_admin_key_revoke($1, $2) AS r", [o.account, o.prefix]));
+  }
+  return err4(400, "BAD_PARAM", "action: create_account, create_key or revoke_key");
+}
+
+// src/api/stockCard.ts
+var ADDR7 = /^0x[0-9a-fA-F]{40}$/;
 var MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 var day2 = (iso5) => {
   const d = new Date(iso5);
@@ -73289,9 +73560,9 @@ var day2 = (iso5) => {
 var esc3 = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 var COVERAGE_COLOURS = { full: "#0000FF", market: "#6B5CF5", identity: "#6E6E7E", unverified: "#B04A4A", unknown: "#6E6E7E" };
 async function resolveAsset(db2, token) {
-  const q = ADDR6.test(token) ? "SELECT contract_address, symbol, name FROM assets WHERE lower(contract_address) = lower($1)" : "SELECT contract_address, symbol, name FROM assets WHERE symbol = $1";
+  const q = ADDR7.test(token) ? "SELECT contract_address, symbol, name FROM assets WHERE lower(contract_address) = lower($1)" : "SELECT contract_address, symbol, name FROM assets WHERE symbol = $1";
   let rows = (await db2.query(q, [token])).rows;
-  if (rows.length === 0 && !ADDR6.test(token)) rows = (await db2.query("SELECT contract_address, symbol, name FROM assets WHERE lower(symbol) = lower($1)", [token])).rows;
+  if (rows.length === 0 && !ADDR7.test(token)) rows = (await db2.query("SELECT contract_address, symbol, name FROM assets WHERE lower(symbol) = lower($1)", [token])).rows;
   return rows.length === 1 ? rows[0] : null;
 }
 async function stockCardData(db2, token, now = /* @__PURE__ */ new Date(), check3 = assetCheck) {
@@ -73598,12 +73869,12 @@ function adapter2(req, path, url3) {
 }
 
 // src/api/server.ts
-var ADDR7 = /^0x[0-9a-fA-F]{40}$/;
+var ADDR8 = /^0x[0-9a-fA-F]{40}$/;
 var escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function adminOk(req) {
   const want = process.env.KELDRIN_ADMIN_TOKEN ?? "";
   const got = String(req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "");
-  return want.length >= 24 && got.length === want.length && timingSafeEqual3(Buffer.from(got), Buffer.from(want));
+  return want.length >= 24 && got.length === want.length && timingSafeEqual4(Buffer.from(got), Buffer.from(want));
 }
 function send(res, status, body, type = "application/json", cacheOverride) {
   if (typeof body === "object" && body !== null && typeof body.meta === "object" && body.meta !== null && !Array.isArray(body.meta)) body = { ...body, meta: { ...body.meta, api_version: API_VERSION } };
@@ -73624,7 +73895,7 @@ function internalOk(v, key = process.env.KELDRIN_INTERNAL_KEY ?? "") {
   if (typeof v !== "string") return false;
   if (key.length < 24) return v === "1";
   const a = Buffer.from(v), b = Buffer.from(key);
-  return a.length === b.length && timingSafeEqual3(a, b);
+  return a.length === b.length && timingSafeEqual4(a, b);
 }
 var HEAVY_LIMIT = Number(process.env.RATE_LIMIT_HEAVY_PER_MIN ?? 30);
 var isHeavyPath = (p) => /^\/stocks\/[^/]+$/.test(p) || /^\/stockid\/0x[0-9a-fA-F]{40}(\.png)?$/.test(p) || /^\/research\/[^/]+\.png$/.test(p);
@@ -73643,9 +73914,9 @@ function rateLimited(client, now = Date.now(), limit = RATE.limit) {
   h.n++;
   return h.n > limit ? Math.ceil((h.reset - now) / 1e3) : null;
 }
-var ok = (data, extra = {}) => ({ data, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, served: "independently_confirmed_records_only", ...extra } });
+var ok2 = (data, extra = {}) => ({ data, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, served: "independently_confirmed_records_only", ...extra } });
 var withMeta = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...body.meta ?? {} } });
-var err4 = (code, message3, hint) => ({ error: { code, message: message3, ...hint ? { hint } : {} } });
+var err5 = (code, message3, hint) => ({ error: { code, message: message3, ...hint ? { hint } : {} } });
 var OPENAPI = keldrin_v1_default;
 var CAMPAIGN_CHECK_PATH = "/v1/stockid/campaign-check";
 var REVEAL_PATH = "/v1/stockid/reveal";
@@ -73854,7 +74125,7 @@ async function handleRoute(db2, req, res) {
     const p = url3.pathname.replace(/\/+$/, "") || "/";
     if (GUARD_PREVIEW_PATHS.has(p)) return handleGuardPreview(req, res, p, url3.searchParams, readBody, String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || req.socket?.remoteAddress || "unknown");
     const toContract = async (v, decoded = false) => {
-      if (ADDR7.test(v)) return v;
+      if (ADDR8.test(v)) return v;
       const t = await lookupTicker(db2, v, decoded);
       if (!t || t === "ambiguous") return null;
       res.setHeader("x-keldrin-resolved-symbol", t.symbol);
@@ -73873,9 +74144,9 @@ async function handleRoute(db2, req, res) {
         const t = await toContract(s, true);
         if (!t) {
           const amb = await lookupTicker(db2, s, true) === "ambiguous";
-          return { error: amb ? [409, err4("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "query by contract address")] : [404, err4("UNKNOWN_SYMBOL", "no identity-verified token has that ticker", "GET /v1/assets lists every tracked token (symbol such as NVDAc, or NVDA)")] };
+          return { error: amb ? [409, err5("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "query by contract address")] : [404, err5("UNKNOWN_SYMBOL", "no identity-verified token has that ticker", "GET /v1/assets lists every tracked token (symbol such as NVDAc, or NVDA)")] };
         }
-        if (out && out.toLowerCase() !== t.toLowerCase()) return { error: [400, err4("CONFLICTING_TOKEN", "contract and symbol name different tokens", "send one of them")] };
+        if (out && out.toLowerCase() !== t.toLowerCase()) return { error: [400, err5("CONFLICTING_TOKEN", "contract and symbol name different tokens", "send one of them")] };
         out = t;
       }
       return { contract: out };
@@ -73889,25 +74160,41 @@ async function handleRoute(db2, req, res) {
     const isInvModerate = p === "/v1/internal/investigations" && req.method === "POST";
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     if (p === CAMPAIGN_CHECK_PATH) {
-      if (req.method !== "POST") return send(res, 405, err4("METHOD_NOT_ALLOWED", "partner campaign check", "POST, signed by the partner"), void 0, "no-store");
+      if (req.method !== "POST") return send(res, 405, err5("METHOD_NOT_ALLOWED", "partner campaign check", "POST, signed by the partner"), void 0, "no-store");
       const key = process.env.STOCKID_CAMPAIGN_KEY ?? "";
       const rpcUrl = process.env.CAMPAIGN_RPC_URL ?? "";
-      if (key.length < 24 || !rpcUrl) return send(res, 503, err4("NOT_CONFIGURED", "campaign checks are not switched on"), void 0, "no-store");
+      if (key.length < 24 || !rpcUrl) return send(res, 503, err5("NOT_CONFIGURED", "campaign checks are not switched on"), void 0, "no-store");
       const raw = await readRawBody(req, 16 * 1024);
-      if (raw === null) return send(res, 413, err4("TOO_LARGE", "request body over 16 KB"), void 0, "no-store");
-      if (!signedByPartner(req.headers, raw, key)) return send(res, 401, err4("UNSIGNED", "missing or invalid partner signature"), void 0, "no-store");
+      if (raw === null) return send(res, 413, err5("TOO_LARGE", "request body over 16 KB"), void 0, "no-store");
+      if (!signedByPartner(req.headers, raw, key)) return send(res, 401, err5("UNSIGNED", "missing or invalid partner signature"), void 0, "no-store");
       const wait = rateLimited("campaign:" + (fwd || req.socket?.remoteAddress || "unknown"));
       if (wait !== null) {
         res.setHeader("retry-after", String(wait));
-        return send(res, 429, err4("RATE_LIMITED", "too many campaign checks", `retry after ${wait} s`), void 0, "no-store");
+        return send(res, 429, err5("RATE_LIMITED", "too many campaign checks", `retry after ${wait} s`), void 0, "no-store");
       }
       const out = await campaignCheck(db2, rpcAt(rpcUrl), raw);
+      return send(res, out.status, out.body, void 0, "no-store");
+    }
+    if (p === "/v1/guard" || p.startsWith("/v1/guard/") || p === "/v1/internal/guard") {
+      const wait = rateLimited("guard:" + (fwd || req.socket?.remoteAddress || "unknown"));
+      if (wait !== null) {
+        res.setHeader("retry-after", String(wait));
+        return send(res, 429, err5("RATE_LIMITED", "too many Guard requests", `retry after ${wait} s`), void 0, "no-store");
+      }
+      const body = req.method === "GET" || req.method === "HEAD" ? null : await readRawBody(req, 64 * 1024);
+      if (req.method !== "GET" && req.method !== "HEAD" && body === null) return send(res, 413, err5("TOO_LARGE", "request body over 64 KB"), void 0, "no-store");
+      if (p === "/v1/internal/guard") {
+        if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "admin token required"), void 0, "no-store");
+        const out2 = await guardAdmin(db2, req.method ?? "GET", body);
+        return send(res, out2.status, out2.body, void 0, "no-store");
+      }
+      const out = await guardApi(db2, req.method ?? "GET", p, url3.searchParams, req.headers["authorization"], body);
       return send(res, out.status, out.body, void 0, "no-store");
     }
     const retry = paidInner.has(req) ? null : rateLimited(fwd || req.socket?.remoteAddress || "unknown");
     if (retry !== null) {
       res.setHeader("retry-after", String(retry));
-      return send(res, 429, err4("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
+      return send(res, 429, err5("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
     }
     if (isHeavyPath(p) && (req.method === "GET" || req.method === "HEAD")) {
       if (url3.search) {
@@ -73917,21 +74204,21 @@ async function handleRoute(db2, req, res) {
       const wait = rateLimited("heavy:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), HEAVY_LIMIT);
       if (wait !== null) {
         res.setHeader("retry-after", String(wait));
-        return send(res, 429, err4("RATE_LIMITED", `more than ${HEAVY_LIMIT} image or share-page requests per minute`, `retry after ${wait} s`));
+        return send(res, 429, err5("RATE_LIMITED", `more than ${HEAVY_LIMIT} image or share-page requests per minute`, `retry after ${wait} s`));
       }
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), void 0, "no-store");
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isDeskMark && !isInvSubmit && !isInvModerate) return send(res, 405, err4("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isDeskMark && !isInvSubmit && !isInvModerate) return send(res, 405, err5("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db2, req, res, p, url3);
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
       const raw = await readBody(req, max);
-      if (raw === null) return send(res, 413, err4("TOO_LARGE", `request body over ${max / 1024} KB`), void 0, "no-store");
+      if (raw === null) return send(res, 413, err5("TOO_LARGE", `request body over ${max / 1024} KB`), void 0, "no-store");
       let body;
       try {
         body = JSON.parse(raw);
       } catch {
-        return send(res, 400, err4("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+        return send(res, 400, err5("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
       }
       const who = fwd || req.socket?.remoteAddress || "unknown";
       const out = p === "/v1/contact" ? await submitContact(db2, body, who) : await submitFeedback(db2, body, who);
@@ -73939,12 +74226,12 @@ async function handleRoute(db2, req, res) {
     }
     if (isInvSubmit) {
       const raw = await readBody(req, 8 * 1024);
-      if (raw === null) return send(res, 413, err4("TOO_LARGE", "request body over 8 KB"), void 0, "no-store");
+      if (raw === null) return send(res, 413, err5("TOO_LARGE", "request body over 8 KB"), void 0, "no-store");
       let body;
       try {
         body = JSON.parse(raw);
       } catch {
-        return send(res, 400, err4("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+        return send(res, 400, err5("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
       }
       const out = await submitInvestigation(db2, body, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, out.status, out.body, void 0, "no-store");
@@ -73965,32 +74252,32 @@ async function handleRoute(db2, req, res) {
       if (out.body === null) return send(res, 202, "", "text/plain", "no-store");
       return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");
     }
-    if (p === "/mcp") return send(res, 405, err4("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/v1/comparisons", "/v1/reason-codes", "/v1/investigations", "/v1/investigations/{id}", "POST /v1/investigations", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/mcp") return send(res, 405, err5("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
+    if (p === "/" || p === "/v1") return send(res, 200, ok2({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/v1/comparisons", "/v1/reason-codes", "/v1/investigations", "/v1/investigations/{id}", "POST /v1/investigations", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const cp = await contractParam();
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
       const contract = cp.contract;
       const status = url3.searchParams.get("status");
-      if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err4("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
+      if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err5("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
       let since = null;
       if (p === "/v1/changes") {
         const s = url3.searchParams.get("since");
         since = s ? Date.parse(s) : NaN;
-        if (!s || Number.isNaN(since)) return send(res, 400, err4("BAD_SINCE", "since must be an ISO 8601 timestamp", "use meta.as_of from your previous call"));
+        if (!s || Number.isNaN(since)) return send(res, 400, err5("BAD_SINCE", "since must be an ISO 8601 timestamp", "use meta.as_of from your previous call"));
       }
       const wd = url3.searchParams.get("within_days");
       const within = wd === null ? null : Number(wd);
-      if (within !== null && !(Number.isInteger(within) && within >= 0 && within <= 365)) return send(res, 400, err4("BAD_WITHIN_DAYS", "within_days must be an integer 0..365"));
+      if (within !== null && !(Number.isInteger(within) && within >= 0 && within <= 365)) return send(res, 400, err5("BAD_WITHIN_DAYS", "within_days must be an integer 0..365"));
       const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
       const until = within === null ? null : new Date(Date.now() + within * 864e5).toISOString().slice(0, 10);
       const events = (await listEvents(db2, { contract, status })).filter((e2) => since === null || Date.parse(e2.updated_at) > since).filter((e2) => until === null || !e2.adjusted_at && (e2.status === "late" || e2.expected_adjustment_date !== null && e2.expected_adjustment_date <= until));
-      return send(res, 200, ok(events, { count: events.length, ...since !== null ? { since: new Date(since).toISOString() } : {}, ...until !== null ? { within_days: within, window: { from: today, to: until }, note: "Not yet applied onchain: expected by the end of the window, including any whose expected date has passed (overdue)." } : {} }));
+      return send(res, 200, ok2(events, { count: events.length, ...since !== null ? { since: new Date(since).toISOString() } : {}, ...until !== null ? { within_days: within, window: { from: today, to: until }, note: "Not yet applied onchain: expected by the end of the window, including any whose expected date has passed (overdue)." } : {} }));
     }
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
     if (p === "/.well-known/x402") return send(res, 200, X402_WELL_KNOWN);
-    if (p === REVEAL_PATH && !isReveal) return send(res, 405, err4("METHOD_NOT_ALLOWED", "Stock ID reveal report", "POST { address }"), void 0, "no-store");
+    if (p === REVEAL_PATH && !isReveal) return send(res, 405, err5("METHOD_NOT_ALLOWED", "Stock ID reveal report", "POST { address }"), void 0, "no-store");
     if (isReveal) {
       const raw = await readBody(req, 512);
       let b = {};
@@ -73999,7 +74286,7 @@ async function handleRoute(db2, req, res) {
       } catch {
       }
       const a = typeof b.address === "string" ? b.address.toLowerCase() : "";
-      if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err4("BAD_ADDRESS", "address must be a Base address"), void 0, "no-store");
+      if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err5("BAD_ADDRESS", "address must be a Base address"), void 0, "no-store");
       if (rateLimited("reveal:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), 10) === null) await recordReveal(db2, a);
       return send(res, 200, { data: { ok: true } }, void 0, "no-store");
     }
@@ -74011,7 +74298,7 @@ async function handleRoute(db2, req, res) {
       } catch {
       }
       const kind = typeof b.kind === "string" && ["downloaded", "share_clicked", "page_view", "failed"].includes(b.kind) ? b.kind : null;
-      if (!kind) return send(res, 400, err4("BAD_EVENT", "kind must be downloaded, share_clicked, page_view or failed"), void 0, "no-store");
+      if (!kind) return send(res, 400, err5("BAD_EVENT", "kind must be downloaded, share_clicked, page_view or failed"), void 0, "no-store");
       await stockIdEvent(db2, kind, typeof b.label === "string" ? b.label : null, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, 200, { data: { ok: true } }, void 0, "no-store");
     }
@@ -74044,7 +74331,7 @@ async function handleRoute(db2, req, res) {
     if (sk) {
       const card = await stockCardData(db2, decodeURIComponent(sk[1]));
       if (!card) {
-        if (sk[2]) return send(res, 404, err4("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), void 0, "no-store");
+        if (sk[2]) return send(res, 404, err5("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), void 0, "no-store");
         return send(res, 404, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stock not found \xB7 keldrin</title></head><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:0 20px"><h1>No tracked stock "${escHtml(sk[1].slice(0, 42))}"</h1><p>keldrin tracks the tokenized stocks in Coinbase's registry on Base. <a href="/explorer">Search the Explorer</a>.</p></body></html>`, "text/html; charset=utf-8", "no-store");
       }
       if (sk[2]) {
@@ -74081,20 +74368,20 @@ async function handleRoute(db2, req, res) {
 <body style="background:#000;color:#fff;font-family:system-ui;text-align:center;padding:40px"><p><a style="color:#fff" href="/stockid?address=${a}">See this Stock ID</a></p></body></html>`;
       return send(res, 200, html, "text/html; charset=utf-8", "public, max-age=60, s-maxage=600");
     }
-    const PUB = `SELECT w.report_id, w.payload, w.payload_sha256, w.markdown, p.title, p.founder_note, to_char(w.period_start AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS period_start, to_char(w.period_end AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS period_end, to_char(p.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS published_at FROM weekly_reports w JOIN report_publications p ON p.report_id = w.report_id`;
+    const PUB2 = `SELECT w.report_id, w.payload, w.payload_sha256, w.markdown, p.title, p.founder_note, to_char(w.period_start AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS period_start, to_char(w.period_end AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS period_end, to_char(p.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS published_at FROM weekly_reports w JOIN report_publications p ON p.report_id = w.report_id`;
     const parsed = (r) => typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload;
     const rp = p.match(/^\/research\/(latest|index|\d{4}-\d{2}-\d{2})\.(json|md|png)$/);
     if (rp) {
       if (rp[1] === "index") {
-        if (rp[2] !== "json") return send(res, 404, err4("NOT_FOUND", "the index is JSON only", "GET /research/index.json"));
-        const list = (await db2.query(PUB + " ORDER BY w.report_id DESC")).rows;
+        if (rp[2] !== "json") return send(res, 404, err5("NOT_FOUND", "the index is JSON only", "GET /research/index.json"));
+        const list = (await db2.query(PUB2 + " ORDER BY w.report_id DESC")).rows;
         return send(res, 200, { data: list.map((r) => {
           const pl = parsed(r);
           return { report_id: r.report_id, title: r.title || hookTitles(pl)[0], period_start: r.period_start, period_end: r.period_end, published_at: r.published_at, payload_sha256: r.payload_sha256, headline: pl.headline ?? null, page: `/research/${r.report_id}`, json: `/research/${r.report_id}.json`, markdown: `/research/${r.report_id}.md`, card: `/research/${r.report_id}.png` };
         }), meta: { title: "State of Tokenized Equities on Base", count: list.length, note: "Published editions only: each is approved by the founder before it goes out." } }, void 0, "public, max-age=120, s-maxage=300");
       }
-      const row = (await db2.query(PUB + (rp[1] === "latest" ? " ORDER BY w.report_id DESC LIMIT 1" : " WHERE w.report_id = $1"), rp[1] === "latest" ? [] : [rp[1]])).rows[0];
-      if (!row) return send(res, 404, err4("NOT_FOUND", rp[1] === "latest" ? "no published edition yet" : `no published edition ${rp[1]}`, "GET /research/index.json lists published editions"));
+      const row = (await db2.query(PUB2 + (rp[1] === "latest" ? " ORDER BY w.report_id DESC LIMIT 1" : " WHERE w.report_id = $1"), rp[1] === "latest" ? [] : [rp[1]])).rows[0];
+      if (!row) return send(res, 404, err5("NOT_FOUND", rp[1] === "latest" ? "no published edition yet" : `no published edition ${rp[1]}`, "GET /research/index.json lists published editions"));
       if (rp[2] === "md") return send(res, 200, row.markdown, "text/markdown; charset=utf-8", "public, max-age=300, s-maxage=600");
       const payload = parsed(row);
       if (rp[2] === "png") {
@@ -74106,7 +74393,7 @@ async function handleRoute(db2, req, res) {
     }
     const rh = p.match(/^\/research\/(\d{4}-\d{2}-\d{2})$/);
     if (rh) {
-      const row = (await db2.query(PUB + " WHERE w.report_id = $1", [rh[1]])).rows[0];
+      const row = (await db2.query(PUB2 + " WHERE w.report_id = $1", [rh[1]])).rows[0];
       if (!row) return send(res, 404, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Edition not found \xB7 keldrin Research</title></head><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:0 20px"><h1>No published edition ${escHtml(rh[1])}</h1><p><a href="/research">See all editions</a>.</p></body></html>`, "text/html; charset=utf-8", "no-store");
       return send(res, 200, renderEdition(parsed(row), { edition: row.report_id, sha: row.payload_sha256, title: row.title, note: row.founder_note, draft: false }), "text/html; charset=utf-8", "public, max-age=120, s-maxage=600");
     }
@@ -74117,28 +74404,28 @@ async function handleRoute(db2, req, res) {
       return send(res, 200, renderEdition(parsed(row), { edition: row.report_id, sha: row.payload_sha256, title: row.title, note: row.founder_note, draft: !row.published }), "text/html; charset=utf-8", "private, no-store");
     }
     if (p === "/v1/internal/usage") {
-      if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const days = Math.min(90, Math.max(1, Number(url3.searchParams.get("days")) || 7));
       const u0 = await usageSummary(db2, days, true);
       const u = u0 ? { ...u0, all_time: await usageAllTime(db2), weekly: await usageWeekly(db2, 8) } : null;
-      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } : err4("UNAVAILABLE", "usage log unavailable"), void 0, "no-store");
+      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } : err5("UNAVAILABLE", "usage log unavailable"), void 0, "no-store");
     }
     if (p === "/v1/internal/usage-truth") {
-      if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const weeks = Math.min(12, Math.max(1, Number(url3.searchParams.get("weeks")) || 8));
       const u = await usageTeams(db2, weeks, confirmedClientNames());
-      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), confirmed_names: confirmedClientNames() } } : err4("UNAVAILABLE", "usage teams unavailable (SQL step 043 not run yet)"), void 0, "no-store");
+      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), confirmed_names: confirmedClientNames() } } : err5("UNAVAILABLE", "usage teams unavailable (SQL step 043 not run yet)"), void 0, "no-store");
     }
     if (p === "/v1/internal/investigations") {
-      if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       if (isInvModerate) {
         const raw = await readBody(req, 4 * 1024);
-        if (raw === null) return send(res, 413, err4("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
+        if (raw === null) return send(res, 413, err5("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
         let body;
         try {
           body = JSON.parse(raw);
         } catch {
-          return send(res, 400, err4("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+          return send(res, 400, err5("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
         }
         const out2 = await moderateInvestigation(db2, body);
         return send(res, out2.status, out2.body, void 0, "no-store");
@@ -74159,12 +74446,12 @@ async function handleRoute(db2, req, res) {
       return res.end();
     }
     if (p === "/v1/internal/inbox") {
-      if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const out = await inbox(db2);
       return send(res, out.status, out.body, void 0, "no-store");
     }
     if (p === "/v1/internal/content-desk") {
-      if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const deskOverview = async () => {
         if (lastOverview && Date.now() - lastOverview.at < 10 * 6e4) return { status: 200, body: lastOverview.body, at: lastOverview.at };
         const o = await overview(db2);
@@ -74174,12 +74461,12 @@ async function handleRoute(db2, req, res) {
       };
       if (isDeskMark) {
         const raw = await readBody(req, 4 * 1024);
-        if (raw === null) return send(res, 413, err4("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
+        if (raw === null) return send(res, 413, err5("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
         let body;
         try {
           body = JSON.parse(raw);
         } catch {
-          return send(res, 400, err4("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+          return send(res, 400, err5("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
         }
         const out2 = await markItem(db2, { overview: deskOverview }, body);
         return send(res, out2.status, out2.body, void 0, "no-store");
@@ -74188,7 +74475,7 @@ async function handleRoute(db2, req, res) {
       return send(res, out.status, out.body, void 0, "no-store");
     }
     if (p === "/v1/internal/notes" || p === "/v1/internal/notes/file") {
-      if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const out = p === "/v1/internal/notes" ? await listNotes() : await readNote(url3.searchParams.get("path") ?? "");
       return send(res, out.status, out.body, void 0, "no-store");
     }
@@ -74245,7 +74532,7 @@ async function handleRoute(db2, req, res) {
         await db2.query("SELECT 1");
       } catch (e2) {
         console.error("keldrin health: database unavailable:", e2.stack ?? e2);
-        return send(res, 503, { ...err4("DB_UNAVAILABLE", "database unavailable", "see reason"), reason: dbFailureReason(e2) });
+        return send(res, 503, { ...err5("DB_UNAVAILABLE", "database unavailable", "see reason"), reason: dbFailureReason(e2) });
       }
       const [a, r, c, run] = await Promise.all([
         db2.query("SELECT count(*)::int n, count(*) FILTER (WHERE identity_state='verified')::int verified FROM assets"),
@@ -74257,7 +74544,7 @@ async function handleRoute(db2, req, res) {
         )
       ]);
       const fr = await freshness(db2);
-      return send(res, 200, ok({
+      return send(res, 200, ok2({
         status: fr.status,
         degraded_reasons: fr.degraded_reasons,
         chain_id: CHAIN_ID,
@@ -74275,19 +74562,19 @@ async function handleRoute(db2, req, res) {
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
       const contract = cp.contract;
       const state = url3.searchParams.get("state");
-      if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err4("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
+      if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err5("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
       const snap = (await db2.query("SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY 2 DESC LIMIT 1")).rows[0];
-      if (!snap) return send(res, 200, ok([], { count: 0, snapshot_as_of: null }));
+      if (!snap) return send(res, 200, ok2([], { count: 0, snapshot_as_of: null }));
       const rows = (await db2.query(
         `SELECT payload, review FROM calendar_entries WHERE snapshot_id=$1 AND review_verdict='CONFIRMED'
          AND ($2::text IS NULL OR lower(contract_address)=lower($2)) AND ($3::text IS NULL OR state=$3) ORDER BY payable_date NULLS LAST, entry_id`,
         [snap.snapshot_id, contract, state]
       )).rows;
-      return send(res, 200, ok(rows.map((r) => ({ ...r.payload, review: r.review })), { count: rows.length, snapshot_as_of: snap.as_of }));
+      return send(res, 200, ok2(rows.map((r) => ({ ...r.payload, review: r.review })), { count: rows.length, snapshot_as_of: snap.as_of }));
     }
     if (p === "/v1/assets") {
       const type = url3.searchParams.get("type");
-      if (type !== null && !/^[a-z_]{1,32}$/.test(type)) return send(res, 400, err4("BAD_PARAM", "type must be a Coinbase instrument type", "for example type=etf, type=common_stock, type=adr or type=unknown"));
+      if (type !== null && !/^[a-z_]{1,32}$/.test(type)) return send(res, 400, err5("BAD_PARAM", "type must be a Coinbase instrument type", "for example type=etf, type=common_stock, type=adr or type=unknown"));
       const all3 = await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity->>'total_supply_raw' AS total_supply_raw, COALESCE(identity->>'instrument_type', 'unknown') AS instrument_type FROM assets ORDER BY symbol");
       const types2 = {};
       for (const r of all3.rows) types2[r.instrument_type] = (types2[r.instrument_type] ?? 0) + 1;
@@ -74306,7 +74593,7 @@ async function handleRoute(db2, req, res) {
       for (const d of data) supply[d.supply_state] = (supply[d.supply_state] ?? 0) + 1;
       const scan = await latestDexScan(db2);
       const usableCount = scan && cov ? data.filter((d) => d.capabilities.dex_price_usable === true).length : null;
-      return send(res, 200, ok(url3.searchParams.get("summary") === "1" ? [] : data, { count: data.length, ...type !== null ? { type } : {}, instrument_types: types2, instrument_type_note: "Coinbase's own label for what each token represents: common_stock, etf (exchange-traded fund) or adr (a foreign company's US depositary receipt); unknown = not read yet (it is stored with the next nightly registry run). instrument_types counts every tracked token, before any type filter.", supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }, coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where a verified pool is usable); market = verified DEX pools without a verified NAV: the pools are real, but a DEX price is served only when one has at least $100 of 2% depth at a fee of 1% or less (capabilities.dex_price_usable, from the latest 15-minute check; capabilities.dex_price is the same value); identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read", dex_price_usable: usableCount, dex_scan: scan ? { checked_at: scan.checked_at, block: scan.block, max_age_hours: DEX_SCAN_MAX_AGE_MS / 36e5 } : { unavailable_reason: "no DEX price check in the last 2 hours; dex_price_usable is null (unknown) per token" } }));
+      return send(res, 200, ok2(url3.searchParams.get("summary") === "1" ? [] : data, { count: data.length, ...type !== null ? { type } : {}, instrument_types: types2, instrument_type_note: "Coinbase's own label for what each token represents: common_stock, etf (exchange-traded fund) or adr (a foreign company's US depositary receipt); unknown = not read yet (it is stored with the next nightly registry run). instrument_types counts every tracked token, before any type filter.", supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }, coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where a verified pool is usable); market = verified DEX pools without a verified NAV: the pools are real, but a DEX price is served only when one has at least $100 of 2% depth at a fee of 1% or less (capabilities.dex_price_usable, from the latest 15-minute check; capabilities.dex_price is the same value); identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read", dex_price_usable: usableCount, dex_scan: scan ? { checked_at: scan.checked_at, block: scan.block, max_age_hours: DEX_SCAN_MAX_AGE_MS / 36e5 } : { unavailable_reason: "no DEX price check in the last 2 hours; dex_price_usable is null (unknown) per token" } }));
     }
     const meta3 = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...body.meta ?? {} } });
     if (p === "/v1/reason-codes") return send(res, 200, reasonCodes());
@@ -74342,7 +74629,7 @@ async function handleRoute(db2, req, res) {
     if (cm) {
       const cmc = await toContract(cm[1]);
       if (!cmc) return send(res, 400, await badAddress(db2, cm[1], p));
-      if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err4("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
+      if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err5("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
       const out = cm[2] === "market-context" ? await marketContext(db2, cmc) : await assetCorporateActions(db2, cmc);
       return send(res, out.status, out.status === 200 ? meta3(out.body) : out.body, void 0, cm[2] === "market-context" ? "no-store" : void 0);
     }
@@ -74363,7 +74650,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/v1/pairs" || p === "/v1/pairs/overview" || p === "/v1/adoption/leaderboard") {
       const qs = new URLSearchParams(url3.searchParams);
       if (p === "/v1/adoption/leaderboard" && !qs.get("sort")) qs.set("sort", "7d");
-      if (qs.get("sort") && !(p === "/v1/pairs" ? ["launch", "swaps"] : ["7d", "all"]).includes(qs.get("sort"))) return send(res, 400, err4("BAD_SORT", "sort must be 7d or all (overview), launch or swaps (pairs)"));
+      if (qs.get("sort") && !(p === "/v1/pairs" ? ["launch", "swaps"] : ["7d", "all"]).includes(qs.get("sort"))) return send(res, 400, err5("BAD_SORT", "sort must be 7d or all (overview), launch or swaps (pairs)"));
       const out = p === "/v1/pairs" ? await pairs(db2, qs) : await pairsOverview(db2, qs);
       return send(res, out.status, out.status === 200 ? meta3(out.body) : out.body);
     }
@@ -74371,7 +74658,7 @@ async function handleRoute(db2, req, res) {
     if (rm) {
       const rmc = await toContract(rm[1]);
       if (!rmc) return send(res, 400, await badAddress(db2, rm[1], p));
-      if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err4("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
+      if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err5("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
       const out = await assetRisk(db2, rmc);
       return send(res, out.status, out.status === 200 ? meta3(out.body) : out.body);
     }
@@ -74379,7 +74666,7 @@ async function handleRoute(db2, req, res) {
     if (nm) {
       const nmc = await toContract(nm[1]);
       if (!nmc) return send(res, 400, await badAddress(db2, nm[1], p));
-      if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err4("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
+      if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err5("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
       const out = await navHistory(db2, nmc, url3.searchParams);
       const body = out.status === 200 ? { ...out.body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...out.body.meta } } : out.body;
       return send(res, out.status, body);
@@ -74389,15 +74676,15 @@ async function handleRoute(db2, req, res) {
       const amc = await toContract(am[1]);
       if (!amc) return send(res, 400, await badAddress(db2, am[1], p));
       const row = (await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [amc])).rows[0];
-      if (!row) return send(res, 404, err4("UNKNOWN_ASSET", `no tracked asset ${amc}`, "GET /v1/assets lists tracked tokens"));
-      return send(res, 200, ok(row));
+      if (!row) return send(res, 404, err5("UNKNOWN_ASSET", `no tracked asset ${amc}`, "GET /v1/assets lists tracked tokens"));
+      return send(res, 200, ok2(row));
     }
     if (p === "/v1/actions") {
       const cp = await contractParam();
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
       const contract = cp.contract;
       const limit = Number(url3.searchParams.get("limit") ?? 50);
-      if (!Number.isInteger(limit) || limit < 1 || limit > 200) return send(res, 400, err4("BAD_LIMIT", "limit must be an integer 1-200"));
+      if (!Number.isInteger(limit) || limit < 1 || limit > 200) return send(res, 400, err5("BAD_LIMIT", "limit must be an integer 1-200"));
       const rawCursor = url3.searchParams.get("cursor");
       let cur = null;
       if (rawCursor) {
@@ -74406,7 +74693,7 @@ async function handleRoute(db2, req, res) {
           if (!Array.isArray(c) || c.length !== 2 || !(c[0] === null || /^\d+$/.test(c[0])) || typeof c[1] !== "string") throw new Error("shape");
           cur = c;
         } catch {
-          return send(res, 400, err4("BAD_CURSOR", "cursor is opaque; pass meta.next_cursor back unchanged"));
+          return send(res, 400, err5("BAD_CURSOR", "cursor is opaque; pass meta.next_cursor back unchanged"));
         }
       }
       const rows = (await db2.query(
@@ -74421,7 +74708,7 @@ async function handleRoute(db2, req, res) {
       const page = rows.slice(0, limit);
       const last = page.at(-1);
       const next = rows.length > limit && last ? Buffer.from(JSON.stringify([last.effective_block, last.record_id])).toString("base64url") : null;
-      return send(res, 200, ok(page.map((r) => ({ ...r.payload, verification: { ...r.payload.verification, state: "confirmed", review_id: r.review_id } })), { count: page.length, next_cursor: next }));
+      return send(res, 200, ok2(page.map((r) => ({ ...r.payload, verification: { ...r.payload.verification, state: "confirmed", review_id: r.review_id } })), { count: page.length, next_cursor: next }));
     }
     const xm = p.match(/^\/v1\/actions\/(.+)$/);
     if (xm) {
@@ -74429,10 +74716,10 @@ async function handleRoute(db2, req, res) {
       try {
         id = decodeURIComponent(xm[1]);
       } catch {
-        return send(res, 400, err4("BAD_RECORD_ID", "record id is not valid percent-encoding"));
+        return send(res, 400, err5("BAD_RECORD_ID", "record id is not valid percent-encoding"));
       }
       const rec = (await db2.query("SELECT payload, review_id, reviewed_at, revision FROM confirmed_records WHERE record_id=$1", [id])).rows[0];
-      if (!rec) return send(res, 404, err4("UNKNOWN_RECORD", `no confirmed record ${id}`, "unreviewed, unsure and rejected records are never served"));
+      if (!rec) return send(res, 404, err5("UNKNOWN_RECORD", `no confirmed record ${id}`, "unreviewed, unsure and rejected records are never served"));
       const review = (await db2.query("SELECT review_id, verdict, reviewer, claims, checked_at, payload_sha256 FROM reviews WHERE review_id=$1", [rec.review_id])).rows[0];
       const revisions = (await db2.query("SELECT revision, payload_sha256, created_at FROM records WHERE record_id=$1 ORDER BY revision", [id])).rows;
       const recon = (await db2.query(
@@ -74440,13 +74727,13 @@ async function handleRoute(db2, req, res) {
          WHERE x.record_id = $1 AND x.review_verdict = 'CONFIRMED' AND x.record_payload_sha256 = r.payload_sha256 ORDER BY x.created_at DESC LIMIT 1`,
         [id, rec.revision]
       )).rows[0];
-      return send(res, 200, ok({ company_context: recon ? { ...recon.payload, review: recon.review, reconciled_at: recon.created_at } : null, record: { ...rec.payload, verification: { ...rec.payload.verification, state: "confirmed", review_id: rec.review_id, reviewed_at: rec.reviewed_at } }, review, revisions }));
+      return send(res, 200, ok2({ company_context: recon ? { ...recon.payload, review: recon.review, reconciled_at: recon.created_at } : null, record: { ...rec.payload, verification: { ...rec.payload.verification, state: "confirmed", review_id: rec.review_id, reviewed_at: rec.reviewed_at } }, review, revisions }));
     }
-    if (/%7B|\{/i.test(p)) return send(res, 404, err4("NOT_FOUND", "the path contains a {placeholder} from the docs", "replace {contract} with a token's contract address; GET /v1/assets lists them"));
-    return send(res, 404, err4("NOT_FOUND", `no route ${p}`, "see /llms.txt"));
+    if (/%7B|\{/i.test(p)) return send(res, 404, err5("NOT_FOUND", "the path contains a {placeholder} from the docs", "replace {contract} with a token's contract address; GET /v1/assets lists them"));
+    return send(res, 404, err5("NOT_FOUND", `no route ${p}`, "see /llms.txt"));
   } catch (e2) {
     console.error("keldrin api error:", e2.stack ?? e2);
-    return send(res, 500, err4("INTERNAL", "internal error", "retry later; if it persists the service is degraded (see /health)"));
+    return send(res, 500, err5("INTERNAL", "internal error", "retry later; if it persists the service is degraded (see /health)"));
   }
 }
 var paidInner = /* @__PURE__ */ new WeakSet();
@@ -74488,17 +74775,17 @@ async function paidAnswer(db2, req, p, url3, path) {
   return cap;
 }
 function writeOut(res, status, headers2, body) {
-  const one = {};
-  for (const [k, v] of Object.entries(headers2)) one[k.toLowerCase()] = v;
-  res.writeHead(status, { ...one, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-api-version" });
+  const one2 = {};
+  for (const [k, v] of Object.entries(headers2)) one2[k.toLowerCase()] = v;
+  res.writeHead(status, { ...one2, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-api-version" });
   res.end(body);
 }
 async function handlePaid(db2, req, res, p, url3) {
   const fp = freePath(p, url3);
-  const badToken = () => send(res, 400, err4("BAD_REQUEST", "error" in fp ? fp.error : "bad request", "GET /v1/assets lists every tracked token; nothing was charged"), void 0, "no-store");
+  const badToken = () => send(res, 400, err5("BAD_REQUEST", "error" in fp ? fp.error : "bad request", "GET /v1/assets lists every tracked token; nothing was charged"), void 0, "no-store");
   if ("error" in fp && req.headers["payment-signature"]) return badToken();
-  if (!x402Configured()) return send(res, 503, err4("X402_NOT_CONFIGURED", "keldrin's direct x402 routes are not switched on yet; nothing was charged", `the same answer is free at ${("error" in fp ? X402_ROUTES[p].free : fp.path).split("?")[0]} (snapshot and report: 3 free a day), or pay through the Bankr links in /llms.txt`), void 0, "no-store");
-  const unavailable = () => send(res, 503, err4("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), void 0, "no-store");
+  if (!x402Configured()) return send(res, 503, err5("X402_NOT_CONFIGURED", "keldrin's direct x402 routes are not switched on yet; nothing was charged", `the same answer is free at ${("error" in fp ? X402_ROUTES[p].free : fp.path).split("?")[0]} (snapshot and report: 3 free a day), or pay through the Bankr links in /llms.txt`), void 0, "no-store");
+  const unavailable = () => send(res, 503, err5("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), void 0, "no-store");
   let http3;
   try {
     http3 = await x402Server();
@@ -74513,7 +74800,7 @@ async function handlePaid(db2, req, res, p, url3) {
   } catch {
     return unavailable();
   }
-  if (result.type === "no-payment-required") return send(res, 500, err4("X402_ROUTE_MISSING", "paid route is not configured"), void 0, "no-store");
+  if (result.type === "no-payment-required") return send(res, 500, err5("X402_ROUTE_MISSING", "paid route is not configured"), void 0, "no-store");
   if (result.type === "payment-error") {
     const r = result.response;
     const hdrs = Object.fromEntries(Object.entries(r.headers).map(([k, v]) => [k, String(v)]));
@@ -74535,7 +74822,7 @@ async function handlePaid(db2, req, res, p, url3) {
   try {
     answer = await paidAnswer(db2, req, p, url3, fp.path);
   } catch {
-    answer = { status: 500, headers: { "content-type": "application/json" }, body: JSON.stringify(err4("INTERNAL", "unexpected error; nothing was charged")) };
+    answer = { status: 500, headers: { "content-type": "application/json" }, body: JSON.stringify(err5("INTERNAL", "unexpected error; nothing was charged")) };
   }
   if (answer.status !== 200) {
     const cancel = await result.cancellationDispatcher.cancel({ reason: "handler_failed", responseStatus: answer.status }).catch(() => null);
@@ -74557,7 +74844,7 @@ async function handlePaid(db2, req, res, p, url3) {
     }
     return writeOut(res, 200, { ...answer.headers, ...Object.fromEntries(Object.entries(settled.headers).map(([k, v]) => [k, String(v)])), "cache-control": "private, no-store" }, answer.body);
   } catch {
-    return send(res, 402, err4("SETTLEMENT_FAILED", "the payment could not be confirmed as settled, so no answer is given; check the payment transaction before paying again"), void 0, "no-store");
+    return send(res, 402, err5("SETTLEMENT_FAILED", "the payment could not be confirmed as settled, so no answer is given; check the payment transaction before paying again"), void 0, "no-store");
   }
 }
 

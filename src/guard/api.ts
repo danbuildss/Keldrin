@@ -36,8 +36,8 @@ export function parseWatchlist(b: unknown): { ok: { name: string; assets: string
   const extra = Object.keys(t).filter((k) => !(k in DEFAULT_THRESHOLDS));
   if (extra.length) return { error: `unknown threshold ${extra[0]}; allowed: ${Object.keys(DEFAULT_THRESHOLDS).join(", ")}` };
   const th = { ...DEFAULT_THRESHOLDS, ...t } as Record<string, unknown>;
-  if (typeof th.gap_pct !== "number" || th.gap_pct < 0.5 || th.gap_pct > 50) return { error: "thresholds.gap_pct: a number from 0.5 to 50" };
-  if (typeof th.liquidity_change_pct !== "number" || th.liquidity_change_pct < 5 || th.liquidity_change_pct > 95) return { error: "thresholds.liquidity_change_pct: a number from 5 to 95" };
+  if (typeof th.gap_pct !== "number" || th.gap_pct < 2 || th.gap_pct > 50) return { error: "thresholds.gap_pct: a number from 2 (the detection threshold) to 50" };
+  if (typeof th.liquidity_change_pct !== "number" || th.liquidity_change_pct < 30 || th.liquidity_change_pct > 95) return { error: "thresholds.liquidity_change_pct: a number from 30 (the detection threshold) to 95" };
   if (!PERSIST_ALLOWED.includes(th.liquidity_persist_minutes as number)) return { error: "thresholds.liquidity_persist_minutes: 0 (every change at first sight) or 10 (the change must hold for two checks)" };
   if (o.active !== undefined && typeof o.active !== "boolean") return { error: "active must be true or false" };
   return { ok: { name, assets: [...new Set((o.assets as string[]).map((a) => a.toLowerCase()))], types: types as string[], thresholds: th, active: o.active !== false } };

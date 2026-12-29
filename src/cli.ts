@@ -580,6 +580,27 @@ async function verifyFile() {
 
 /** The 15-minute issuance watch (freshness plan, founder-approved 2026-12-18). Exits 0 when a source was unavailable
  *  (stored as the run's outcome; /health turns degraded after an hour without an ok run), 1 on a database error. */
+// keldrin Guard job (G1 approved 2026-12-29; private beta, not scheduled until G2): detect once per watched stock from
+// keldrin's own public answers, store events, fan out to each account's inbox and webhooks, then send due deliveries.
+// Runs every 5 minutes; skips the off-hours runs that are not on a quarter hour (G1 D4) unless --force.
+async function guardTickCmd() {
+  const { guardDue, guardPass, apiReader } = await import("./guard/tick.ts");
+  const { deliverDue } = await import("./guard/deliver.ts");
+  const { guardConfig } = await import("./guard/crypto.ts");
+  const cfg = guardConfig();
+  if (!cfg) throw new Error("GUARD_KEY_PEPPER and GUARD_SECRET_KEY must be set for the Guard job");
+  const now = new Date();
+  if (!args.includes("--force") && !guardDue(now)) { console.log(`guard: not due at ${now.toISOString()} (off hours, every 15 minutes)`); return; }
+  const db = await openDb(DB_DIR);
+  try {
+    const p = await guardPass(db, apiReader(), now);
+    const d = await deliverDue(db, cfg);
+    console.log(`guard: ${p.stocks} stocks, ${p.events} new events, ${p.inbox} inbox rows, ${p.deliveries} queued; sent ${d.sent}, retry ${d.failed}, dead ${d.dead}, endpoints switched off ${d.disabled}${p.held.length ? `; held ${p.held.length} (${p.held.slice(0, 5).join(", ")})` : ""}`);
+  } finally {
+    await db.close();
+  }
+}
+
 async function issuanceWatchCmd() {
   const db = await openDb(DB_DIR);
   // one Coinbase list and one head block per pass, shared by the watch and the comparison (comparison plan 2026-12-18)
@@ -641,6 +662,7 @@ const commands: Record<string, () => Promise<void>> = {
   "weekly-report": weeklyReportCmd,
   "holders-index": holdersIndexCmd,
   "issuance-watch": issuanceWatchCmd,
+  "guard-tick": guardTickCmd,
   serve: async () => {
     const db = await openDb(DB_DIR);
     const port = Number(flag("port") ?? 8787);
