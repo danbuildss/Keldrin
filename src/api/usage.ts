@@ -183,9 +183,9 @@ export async function usageWeekly(db: LogDb, weeks = 8): Promise<Record<string, 
  * Usage truth A (043_usage_teams.sql): weekly active teams (self-declared names, confirmed ones kept apart), a weekly
  * funnel of new addresses and the noise counted separately. Null until the founder's SQL step has run. Never throws.
  */
-export async function usageTeams(db: LogDb, weeks: number, confirmed: string[]): Promise<Record<string, unknown> | null> {
+export async function usageTeams(db: LogDb, weeks: number, confirmed: string[], funnel = true): Promise<Record<string, unknown> | null> {
   try {
-    const r = await db.query<{ u: Record<string, unknown> }>("SELECT usage_teams($1, $2) AS u", [weeks, confirmed.map((c) => c.toLowerCase())]);
+    const r = await db.query<{ u: Record<string, unknown> }>("SELECT usage_teams($1, $2, $3) AS u", [weeks, confirmed.map((c) => c.toLowerCase()), funnel]);
     const u = r.rows[0]?.u;
     return typeof u === "string" ? JSON.parse(u) : (u ?? null);
   } catch {

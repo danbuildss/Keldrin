@@ -102,9 +102,9 @@ export async function analytics(db: PGlite, getOverview: () => Promise<Out>, now
     section(() => weeklyVerification(db)),
     // usage truth (founder yes 2026-12-29): only the count of confirmed teams active 2 finished weeks in a row; no names
     section(async () => {
-      const t = await usageTeams(db as never, 2, confirmedClientNames());
+      const t = await usageTeams(db as never, 2, confirmedClientNames(), false); // headline only: skips the funnel
       const w = (t?.weeks as J[] | undefined)?.find((x) => !x.in_progress);
-      if (!t || !w) throw new Error("not measured yet");
+      if (!t || !w || typeof w.confirmed_active_two_weeks !== "number") throw new Error("not measured yet");
       return { value: w.confirmed_active_two_weeks as number, week_start: w.week_start, rule: "Teams that confirmed in writing and got 3+ real data answers on 2+ different days in each of the last two finished UTC weeks (Monday to Sunday).", source: "keldrin's private request log (usage_teams)", note: "A count only; no names. Self-declared names that are not confirmed are never added in." };
     }),
   ]);

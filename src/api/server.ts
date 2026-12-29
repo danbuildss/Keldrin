@@ -587,7 +587,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     // Usage truth (founder yes 2026-12-29): weekly active teams, funnel and noise; admin key only, never cached
     if (p === "/v1/internal/usage-truth") {
       if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
-      const weeks = Math.min(26, Math.max(1, Number(url.searchParams.get("weeks")) || 8));
+      const weeks = Math.min(12, Math.max(1, Number(url.searchParams.get("weeks")) || 8));
       const u = await usageTeams(db as never, weeks, confirmedClientNames());
       return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: new Date().toISOString(), confirmed_names: confirmedClientNames() } } : err("UNAVAILABLE", "usage teams unavailable (SQL step 043 not run yet)"), undefined, "no-store");
     }

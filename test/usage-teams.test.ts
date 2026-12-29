@@ -37,6 +37,10 @@ test("usage teams: confirmed and unconfirmed teams apart, 2-week rule, funnel an
     for (const d of [1, 2, 3]) await add(day(1, d), { hash: "f", app: "crawler", name: "crawlerteam" });
     await add(day(1, 2), { hash: "9", status: 404, route: "(not found)" });
     await add(day(1, 2), { hash: "9", status: 400 });
+    // review 29 Dec: an address whose only 200s are crawler requests, then one non-crawler 402, got no real answer
+    await add(day(1, 0), { hash: "7", app: "crawler" });
+    await add(day(1, 1), { hash: "7", app: "crawler" });
+    await add(day(1, 2), { hash: "7", status: 402, route: "/x402/check" });
     // keldrin's own check: never counted
     for (const d of [0, 1, 2]) await add(day(1, d), { hash: "8", name: "NAVigator", internal: true });
 
@@ -53,16 +57,27 @@ test("usage teams: confirmed and unconfirmed teams apart, 2-week rule, funnel an
     assert.equal(w1.teams.find((t: any) => t.name === "chipworks").active_last_week_too, false);
     assert.deepEqual([w2.teams_active_confirmed, w2.teams_active_unconfirmed], [1, 1], "week -2: ChipWorks had 3 answers on one day only");
     // noise in week -1
-    assert.equal(w1.noise.payment_required, 3);
+    assert.equal(w1.noise.payment_required, 4);
     assert.equal(w1.noise.mcp_without_tool, 1);
-    assert.equal(w1.noise.crawlers, 4);
+    assert.equal(w1.noise.crawlers, 6);
     assert.equal(w1.noise.not_found, 1);
     assert.equal(w1.noise.other_client_errors, 1);
     // funnel: a, b, c new in week -2 (all got answers; a and b came back another day and next week)
     assert.deepEqual(w2.funnel, { new: 3, got_real_answer: 3, came_back_another_day: 2, came_back_next_week: 3, sent_a_name: 3 });
     // week -1: new are d (402s only), e (MCP tool), g (errors); crawler f and internal h left out
-    assert.deepEqual(w1.funnel, { new: 3, got_real_answer: 1, came_back_another_day: 1, came_back_next_week: 0, sent_a_name: 1 });
+    assert.deepEqual(w1.funnel, { new: 4, got_real_answer: 1, came_back_another_day: 1, came_back_next_week: 0, sent_a_name: 1 }, "address 7: crawler requests count neither as answers nor as days");
     assert.equal(w3.funnel, null, "logging began inside week -3, so new cannot be told from old");
+    // review 29 Dec: a week not fully in the log is null, never 0; the two-week count also needs the week before
+    assert.equal(w3.fully_logged, false);
+    assert.deepEqual([w3.teams_active_confirmed, w3.teams, w3.noise, w3.confirmed_active_two_weeks], [null, null, null, null]);
+    assert.equal(w2.confirmed_active_two_weeks, null, "week -3 is not fully logged, so week -2 cannot have a two-week count");
+    assert.equal(w2.teams.find((t: any) => t.name === "navigator").active_last_week_too, null);
+    // headline only: same team counts, no funnel
+    const h = (await usageTeams(db as never, 4, confirmedClientNames(), false)) as any;
+    assert.equal(h.weeks[1].confirmed_active_two_weeks, 1);
+    assert.equal(h.weeks[1].funnel, null);
+    // at most 12 weeks
+    assert.equal(((await usageTeams(db as never, 26, confirmedClientNames(), false)) as any).weeks.length, 12);
     assert.equal(u.weeks[0].funnel.came_back_next_week, null, "the current week has no next week yet");
   } finally {
     await db.close();
@@ -86,7 +101,7 @@ test("usage teams: private route needs the admin key; /v1/analytics shows only t
     const a = (await (await fetch(`${base}/v1/analytics`)).json()) as any;
     const t = a.data.usage.teams_active_two_weeks_confirmed;
     assert.ok(t, "the public number is present");
-    assert.equal(typeof t.value, "number");
+    assert.deepEqual([t.value, t.unavailable_reason], [null, "not measured yet"], "an empty log is not measured yet, never 0");
     assert.ok(!("teams" in t) && !JSON.stringify(t).includes("navigator"), "no names in public");
   } finally {
     srv.close();

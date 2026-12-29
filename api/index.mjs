@@ -65723,9 +65723,9 @@ async function usageWeekly(db2, weeks = 8) {
     return null;
   }
 }
-async function usageTeams(db2, weeks, confirmed) {
+async function usageTeams(db2, weeks, confirmed, funnel = true) {
   try {
-    const r = await db2.query("SELECT usage_teams($1, $2) AS u", [weeks, confirmed.map((c) => c.toLowerCase())]);
+    const r = await db2.query("SELECT usage_teams($1, $2, $3) AS u", [weeks, confirmed.map((c) => c.toLowerCase()), funnel]);
     const u = r.rows[0]?.u;
     return typeof u === "string" ? JSON.parse(u) : u ?? null;
   } catch {
@@ -73136,9 +73136,9 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
     section(() => weeklyVerification(db2)),
     // usage truth (founder yes 2026-12-29): only the count of confirmed teams active 2 finished weeks in a row; no names
     section(async () => {
-      const t = await usageTeams(db2, 2, confirmedClientNames());
+      const t = await usageTeams(db2, 2, confirmedClientNames(), false);
       const w = t?.weeks?.find((x) => !x.in_progress);
-      if (!t || !w) throw new Error("not measured yet");
+      if (!t || !w || typeof w.confirmed_active_two_weeks !== "number") throw new Error("not measured yet");
       return { value: w.confirmed_active_two_weeks, week_start: w.week_start, rule: "Teams that confirmed in writing and got 3+ real data answers on 2+ different days in each of the last two finished UTC weeks (Monday to Sunday).", source: "keldrin's private request log (usage_teams)", note: "A count only; no names. Self-declared names that are not confirmed are never added in." };
     })
   ]);
@@ -74061,7 +74061,7 @@ async function handleRoute(db2, req, res) {
     }
     if (p === "/v1/internal/usage-truth") {
       if (!adminOk(req)) return send(res, 401, err4("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
-      const weeks = Math.min(26, Math.max(1, Number(url3.searchParams.get("weeks")) || 8));
+      const weeks = Math.min(12, Math.max(1, Number(url3.searchParams.get("weeks")) || 8));
       const u = await usageTeams(db2, weeks, confirmedClientNames());
       return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), confirmed_names: confirmedClientNames() } } : err4("UNAVAILABLE", "usage teams unavailable (SQL step 043 not run yet)"), void 0, "no-store");
     }
