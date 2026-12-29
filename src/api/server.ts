@@ -33,6 +33,7 @@ import { assetEarnings } from "./earnings.ts";
 import { assetAdoption, pairs, pairsOverview } from "./adoption.ts";
 import { coverageMap, DEX_SCAN_MAX_AGE_MS, latestDexScan, MISSING_REASONS, UNKNOWN_COVERAGE } from "./coverage.ts";
 import { memo, memoForget, memoOn, MEMO_TTL } from "./memo.ts";
+import { guardAdmin, guardApi } from "../guard/api.ts";
 import { stockCardData, stockCardPng } from "./stockCard.ts";
 import { renderEdition, editionCardPng, hookTitles } from "./research.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
@@ -362,6 +363,21 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       const wait = rateLimited("campaign:" + (fwd || req.socket?.remoteAddress || "unknown"));
       if (wait !== null) { res.setHeader("retry-after", String(wait)); return send(res, 429, err("RATE_LIMITED", "too many campaign checks", `retry after ${wait} s`), undefined, "no-store"); }
       const out = await campaignCheck(db as never, rpcAt(rpcUrl), raw);
+      return send(res, out.status, out.body as Json, undefined, "no-store");
+    }
+    // keldrin Guard (G1 approved 2026-12-29): key-only customer API and the founder's admin route. Never cached; its own
+    // per-IP budget, and a per-key daily limit inside the database. Answers 503 until the founder sets the two Guard secrets.
+    if (p === "/v1/guard" || p.startsWith("/v1/guard/") || p === "/v1/internal/guard") {
+      const wait = rateLimited("guard:" + (fwd || req.socket?.remoteAddress || "unknown"));
+      if (wait !== null) { res.setHeader("retry-after", String(wait)); return send(res, 429, err("RATE_LIMITED", "too many Guard requests", `retry after ${wait} s`), undefined, "no-store"); }
+      const body = req.method === "GET" || req.method === "HEAD" ? null : await readRawBody(req, 64 * 1024);
+      if (req.method !== "GET" && req.method !== "HEAD" && body === null) return send(res, 413, err("TOO_LARGE", "request body over 64 KB"), undefined, "no-store");
+      if (p === "/v1/internal/guard") {
+        if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "admin token required"), undefined, "no-store");
+        const out = await guardAdmin(db as never, req.method ?? "GET", body);
+        return send(res, out.status, out.body as Json, undefined, "no-store");
+      }
+      const out = await guardApi(db as never, req.method ?? "GET", p, url.searchParams, req.headers["authorization"], body);
       return send(res, out.status, out.body as Json, undefined, "no-store");
     }
     const retry = paidInner.has(req) ? null : rateLimited(fwd || req.socket?.remoteAddress || "unknown"); // a paid call's inner read was already counted
