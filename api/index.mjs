@@ -7290,9 +7290,9 @@ var init_toSignature = __esm({
 // node_modules/viem/_esm/utils/hash/toSignatureHash.js
 function toSignatureHash(fn) {
   const definition = typeof fn === "string" ? fn : formatAbiItem(fn);
-  const cached2 = signatureHashCache.get(definition);
-  if (cached2)
-    return cached2;
+  const cached3 = signatureHashCache.get(definition);
+  if (cached3)
+    return cached3;
   const hash3 = hashSignature(toSignature(definition));
   signatureHashCache.set(definition, hash3);
   return hash3;
@@ -7340,9 +7340,9 @@ var init_address = __esm({
 function checksumAddress(address_, chainId) {
   const lower = address_.toLowerCase();
   const cacheKey = `${lower}.${chainId}`;
-  const cached2 = checksumAddressCache.get(cacheKey);
-  if (cached2)
-    return cached2;
+  const cached3 = checksumAddressCache.get(cacheKey);
+  if (cached3)
+    return cached3;
   const hexAddress = chainId ? `${chainId}${lower}` : lower.substring(2);
   const hash3 = keccak256(stringToBytes(hexAddress), "bytes");
   const address = (chainId ? hexAddress.substring(`${chainId}0x`.length) : hexAddress).split("");
@@ -16620,7 +16620,7 @@ __export(util_exports, {
   attachSchema: () => attachSchema,
   base64ToUint8Array: () => base64ToUint8Array,
   base64urlToUint8Array: () => base64urlToUint8Array,
-  cached: () => cached,
+  cached: () => cached2,
   captureStackTrace: () => captureStackTrace,
   cleanEnum: () => cleanEnum,
   cleanRegex: () => cleanRegex,
@@ -16711,7 +16711,7 @@ function jsonStringifyReplacer(_, value) {
     return value.toString();
   return value;
 }
-function cached(getter) {
+function cached2(getter) {
   return new Cached(getter);
 }
 function nullish(input2) {
@@ -17367,7 +17367,7 @@ var init_util = __esm({
     EVALUATING = /* @__PURE__ */ Symbol("evaluating");
     captureStackTrace = "captureStackTrace" in Error ? Error.captureStackTrace : (..._args) => {
     };
-    allowsEval = /* @__PURE__ */ cached(() => {
+    allowsEval = /* @__PURE__ */ cached2(() => {
       if (globalConfig.jitless) {
         return false;
       }
@@ -20020,7 +20020,7 @@ var init_schemas = __esm({
         get.raw = sh;
         Object.defineProperty(def, "shape", { get });
       }
-      const _normalized = cached(() => normalizeDef(def));
+      const _normalized = cached2(() => normalizeDef(def));
       defineLazyInternal(inst, "propValues", (zod) => {
         const shape2 = zod.def.shape;
         const propValues = {};
@@ -20087,7 +20087,7 @@ var init_schemas = __esm({
     $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) => {
       $ZodObject.init(inst, def);
       const superParse = inst._zod.parse;
-      const _normalized = cached(() => normalizeDef(def));
+      const _normalized = cached2(() => normalizeDef(def));
       const memo3 = globalConfig.memoizer;
       const generateFastpass = (shape2) => {
         const normalized = _normalized.value;
@@ -20317,7 +20317,7 @@ var init_schemas = __esm({
           throw new Error(`Invalid discriminated union option at index "${i}"`);
         }
       });
-      const disc = cached(() => discriminatorMap(def));
+      const disc = cached2(() => discriminatorMap(def));
       inst._zod.parse = (payload, ctx) => {
         const input2 = payload.value;
         if (!isObject(input2)) {
@@ -21140,9 +21140,9 @@ function cloneIssues(issues) {
   return issues.map((iss) => iss.path ? { ...iss, path: iss.path.slice() } : { ...iss });
 }
 function isRecursive(inst, stack, resolve) {
-  const cached2 = recursive.get(inst);
-  if (cached2 !== void 0)
-    return cached2 ? PROVEN : NONE;
+  const cached3 = recursive.get(inst);
+  if (cached3 !== void 0)
+    return cached3 ? PROVEN : NONE;
   if (stack.has(inst))
     return PROVEN;
   stack.add(inst);
@@ -36480,15 +36480,15 @@ function visit(schema, fnOrHandlers) {
   };
   const cache4 = /* @__PURE__ */ new Map();
   function run(s) {
-    const cached2 = cache4.get(s);
-    if (cached2 === RESOLVING) {
+    const cached3 = cache4.get(s);
+    if (cached3 === RESOLVING) {
       return new $ZodLazy({
         type: "lazy",
         getter: () => cache4.get(s)
       });
     }
-    if (cached2 !== void 0)
-      return cached2;
+    if (cached3 !== void 0)
+      return cached3;
     cache4.set(s, RESOLVING);
     const inner = mapInner(s);
     const mapped = fn(inner, inner !== s);
@@ -61245,14 +61245,14 @@ async function prepareKey(entry, key, usage) {
   }
   cache3 ||= /* @__PURE__ */ new WeakMap();
   const cacheKey = key;
-  let cached2 = cache3.get(cacheKey);
-  if (cached2?.[alg])
-    return cached2[alg];
-  if (cached2 || cache3.set(cacheKey, cached2 = {}), keyObject && typeof keyObject.toCryptoKey == "function") {
+  let cached3 = cache3.get(cacheKey);
+  if (cached3?.[alg])
+    return cached3[alg];
+  if (cached3 || cache3.set(cacheKey, cached3 = {}), keyObject && typeof keyObject.toCryptoKey == "function") {
     const isPublic = keyObject.type === "public", crv = nist[keyObject.asymmetricKeyDetails?.namedCurve], params = entry.resolve?.({ crv, asymmetricKeyType: keyObject.asymmetricKeyType }) ?? entry.subtle;
-    return cached2[alg] = keyObject.toCryptoKey(params, isPublic, entry.usages[isPublic ? 0 : 1]);
+    return cached3[alg] = keyObject.toCryptoKey(params, isPublic, entry.usages[isPublic ? 0 : 1]);
   }
-  return normalized ??= keyObject.export({ format: "jwk" }), normalized.alg = alg, cached2[alg] = await jwkToKey(entry, normalized);
+  return normalized ??= keyObject.export({ format: "jwk" }), normalized.alg = alg, cached3[alg] = await jwkToKey(entry, normalized);
 }
 function message2(msg, actual, ...types2) {
   if (types2.length > 2) {
@@ -63259,14 +63259,17 @@ var GUARD_SQL = {
   endpoint_delete: "SELECT guard_endpoint_delete($1, $2) AS r",
   endpoint_set_active: "SELECT guard_endpoint_set_active($1, $2, $3) AS r",
   endpoint_test: "SELECT guard_endpoint_test($1, $2, $3, $4, $5) AS r",
-  delivery_replay: "SELECT guard_delivery_replay($1, $2) AS r",
+  delivery_replay: "SELECT guard_delivery_replay($1, $2) AS r"
+};
+var GUARD_SQL_SET = new Set(Object.values(GUARD_SQL));
+var GUARD_ADMIN_SQL = {
   admin_overview: "SELECT guard_admin_overview() AS r",
   admin_account_create: "SELECT guard_admin_account_create($1, $2, $3) AS r",
   admin_key_create: "SELECT guard_admin_key_create($1, $2, $3, $4) AS r",
   admin_key_revoke: "SELECT guard_admin_key_revoke($1, $2) AS r",
   admin_account_close: "SELECT guard_admin_account_close($1) AS r"
 };
-var GUARD_SQL_SET = new Set(Object.values(GUARD_SQL));
+var GUARD_ADMIN_SQL_SET = new Set(Object.values(GUARD_ADMIN_SQL));
 
 // src/db/pg.ts
 var isProduction = (env = process.env) => env.VERCEL_ENV === "production" || env.NODE_ENV === "production";
@@ -72035,8 +72038,8 @@ async function aggregate(db2, v, stock) {
   return memo(db2, `adoption:${v.platform}:${v.version}:${v.through_block}:${v.through_time}:${stock ? stock.toLowerCase() : "*"}`, MEMO_TTL.adoption, () => aggregateRead(db2, v, stock));
 }
 async function aggregateRead(db2, v, stock, live = false) {
-  const cached2 = !live && await totalsReady(db2, v);
-  const swapsPart = cached2 ? `     -- the robot's per-pool totals for this exact verified point (refresh_pool_totals: the same per-swap rules);
+  const cached3 = !live && await totalsReady(db2, v);
+  const swapsPart = cached3 ? `     -- the robot's per-pool totals for this exact verified point (refresh_pool_totals: the same per-swap rules);
      -- the run is matched in this same statement (one snapshot), and a mismatch is retried on the live sum below
      run AS MATERIALIZED (SELECT 1 FROM platform_totals_runs WHERE chain_id=$1 AND platform=$2 AND version=$3 AND through_block=$4::bigint AND through_time=$5::timestamptz),
      ss AS MATERIALIZED (SELECT lower(o.stock_token) AS k, count(*)::int AS pools_traded, sum(t.swaps)::int AS swaps_all,
@@ -72104,7 +72107,7 @@ ${swapsPart}     SELECT a.contract_address AS stock_token, a.symbol, COALESCE((a
             ss.last_trade_block::text AS last_trade_block,
             to_char(ss.last_trade_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_trade_time,
             COALESCE(ls.launches_7d, 0) AS launches_7d,
-            ${cached2 ? "EXISTS (SELECT 1 FROM run)" : "true"} AS totals_ok
+            ${cached3 ? "EXISTS (SELECT 1 FROM run)" : "true"} AS totals_ok
        FROM assets a
        LEFT JOIN ls ON ls.k = lower(a.contract_address)
        LEFT JOIN rs ON rs.k = lower(a.contract_address)
@@ -72114,7 +72117,7 @@ ${swapsPart}     SELECT a.contract_address AS stock_token, a.symbol, COALESCE((a
       ORDER BY 9 DESC, 5 DESC, 2`,
     stock ? [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time, stock] : [CHAIN_ID, v.platform, v.version, v.through_block, v.through_time]
   )).rows;
-  if (cached2 && rows.some((r) => r.totals_ok === false)) return aggregateRead(db2, v, stock, true);
+  if (cached3 && rows.some((r) => r.totals_ok === false)) return aggregateRead(db2, v, stock, true);
   return rows.map(({ totals_ok: _t, ...r }) => r);
 }
 var amount = (raw, decimals) => formatNav(raw, decimals);
@@ -72232,12 +72235,12 @@ async function pairs(db2, q) {
          WHERE l.chain_id=$1 AND l.platform=$2 AND l.version=$3 AND l.launch_block <= $4 ${stock ? "AND lower(l.stock_token)=lower($5)" : ""}
            AND EXISTS (SELECT 1 FROM assets av WHERE av.chain_id=l.chain_id AND lower(av.contract_address)=lower(l.stock_token) AND av.identity_state='verified'))`;
     const n2 = (await db2.query(`${base} SELECT count(*)::int AS n FROM ok`, args)).rows[0].n;
-    let cached2 = await totalsReady(db2, v);
+    let cached3 = await totalsReady(db2, v);
     const tArg = args.length + 1;
     const query = async () => (await db2.query(
       `${base},
-      run AS MATERIALIZED (${cached2 ? `SELECT 1 FROM platform_totals_runs WHERE chain_id=$1 AND platform=$2 AND version=$3 AND through_block=$4::bigint AND through_time=$${tArg}::timestamptz` : "SELECT 1"}),
-      ps AS MATERIALIZED (${cached2 ? `SELECT t.pool_ref, t.swaps, t.vol, t.tax, t.last_trade_block FROM platform_pool_totals t JOIN ok ON ok.pool_ref = t.pool_ref JOIN run ON true
+      run AS MATERIALIZED (${cached3 ? `SELECT 1 FROM platform_totals_runs WHERE chain_id=$1 AND platform=$2 AND version=$3 AND through_block=$4::bigint AND through_time=$${tArg}::timestamptz` : "SELECT 1"}),
+      ps AS MATERIALIZED (${cached3 ? `SELECT t.pool_ref, t.swaps, t.vol, t.tax, t.last_trade_block FROM platform_pool_totals t JOIN ok ON ok.pool_ref = t.pool_ref JOIN run ON true
             WHERE t.chain_id=$1 AND t.platform=$2 AND t.version=$3` : `SELECT s.pool_ref, count(*)::int AS swaps,
                sum(CASE WHEN s.stock_delta_raw < 0 THEN -s.stock_delta_raw ELSE s.stock_delta_raw - COALESCE(s.tax_raw,0) END) AS vol,
                sum(COALESCE(s.tax_raw,0)) AS tax, max(s.block_number) AS last_trade_block
@@ -72248,11 +72251,11 @@ async function pairs(db2, q) {
               COALESCE(ps.swaps, 0) AS swaps, COALESCE(ps.vol, 0)::text AS vol, COALESCE(ps.tax, 0)::text AS tax, ps.last_trade_block::text AS last_trade_block, EXISTS (SELECT 1 FROM run) AS totals_ok
          FROM ok l JOIN assets a ON lower(a.contract_address)=lower(l.stock_token) LEFT JOIN ps ON ps.pool_ref = l.pool_ref
         ORDER BY ${sort} LIMIT ${vs.length > 1 ? limit + offset : limit} OFFSET ${vs.length > 1 ? 0 : offset}`,
-      cached2 ? [...args, v.through_time] : args
+      cached3 ? [...args, v.through_time] : args
     )).rows;
     let rows = await query();
-    if (cached2 && rows.some((r) => !r.totals_ok)) {
-      cached2 = false;
+    if (cached3 && rows.some((r) => !r.totals_ok)) {
+      cached3 = false;
       rows = await query();
     }
     for (const r of rows) {
@@ -73545,7 +73548,7 @@ async function guardApi(db2, method, path, q, auth, body, cfg2 = guardConfig()) 
 }
 async function guardAdmin(db2, method, body, cfg2 = guardConfig()) {
   if (!cfg2) return err4(503, "NOT_CONFIGURED", "Guard is not switched on (GUARD_KEY_PEPPER and GUARD_SECRET_KEY)");
-  if (method === "GET") return ok(await one(db2, GUARD_SQL.admin_overview, []));
+  if (method === "GET") return ok(await one(db2, GUARD_ADMIN_SQL.admin_overview, []));
   if (method !== "POST") return err4(405, "METHOD_NOT_ALLOWED", "GET or POST");
   let o;
   try {
@@ -73559,25 +73562,58 @@ async function guardAdmin(db2, method, body, cfg2 = guardConfig()) {
     const plan = String(o.plan ?? "pilot");
     if (!name || name.length > 80) return err4(400, "BAD_PARAM", "name: 1 to 80 characters");
     if (!["developer", "pilot", "team", "business"].includes(plan)) return err4(400, "BAD_PARAM", "plan: developer, pilot, team or business");
-    return ok(await one(db2, GUARD_SQL.admin_account_create, [newId("ga"), name, plan]));
+    return ok(await one(db2, GUARD_ADMIN_SQL.admin_account_create, [newId("ga"), name, plan]));
   }
   if (o.action === "create_key") {
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err4(400, "BAD_PARAM", "account: ga_\u2026");
     const label = typeof o.label === "string" ? o.label.slice(0, 60) : null;
     const k = newApiKey(o.test === true);
-    const r = sqlOut(await one(db2, GUARD_SQL.admin_key_create, [o.account, k.prefix, keyHash(cfg2, k.key), label]), "no such account");
+    const r = sqlOut(await one(db2, GUARD_ADMIN_SQL.admin_key_create, [o.account, k.prefix, keyHash(cfg2, k.key), label]), "no such account");
     if (r.status !== 200) return r;
     return { status: 201, body: { ...r.body, data: { ...r.body.data ?? {}, key: k.key }, meta: { ...r.body.meta ?? {}, key_shown_once: true } } };
   }
   if (o.action === "revoke_key") {
     if (typeof o.account !== "string" || typeof o.prefix !== "string") return err4(400, "BAD_PARAM", "account and prefix");
-    return ok(await one(db2, GUARD_SQL.admin_key_revoke, [o.account, o.prefix]));
+    return ok(await one(db2, GUARD_ADMIN_SQL.admin_key_revoke, [o.account, o.prefix]));
   }
   if (o.action === "close_account") {
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err4(400, "BAD_PARAM", "account: ga_\u2026");
-    return sqlOut(await one(db2, GUARD_SQL.admin_account_close, [o.account]), "no such open account");
+    return sqlOut(await one(db2, GUARD_ADMIN_SQL.admin_account_close, [o.account]), "no such open account");
   }
   return err4(400, "BAD_PARAM", "action: create_account, create_key, revoke_key or close_account");
+}
+
+// src/guard/adminDb.ts
+function openGuardAdmin(connectionString) {
+  const pool = new esm_default.Pool({ connectionString, ssl: tls(), max: 1, idleTimeoutMillis: 1e4, connectionTimeoutMillis: 8e3, statement_timeout: 8e3 });
+  return {
+    async query(sql, params = []) {
+      if (!GUARD_ADMIN_SQL_SET.has(sql)) throw new Error("the Guard admin login runs only the guard_admin_* statements");
+      const c = await pool.connect();
+      try {
+        await c.query("BEGIN READ WRITE");
+        const r = await c.query(sql, params);
+        await c.query("COMMIT");
+        return { rows: r.rows };
+      } catch (e2) {
+        await c.query("ROLLBACK").catch(() => {
+        });
+        throw e2;
+      } finally {
+        c.release();
+      }
+    }
+  };
+}
+var cached = null;
+function guardAdminDb(apiDb, env = process.env) {
+  const url3 = env.GUARD_ADMIN_DATABASE_URL ?? "";
+  if (url3) {
+    if (!cached || cached.url !== url3) cached = { url: url3, db: openGuardAdmin(url3) };
+    return cached.db;
+  }
+  if (apiDb && typeof apiDb.writeOne === "function") return null;
+  return apiDb;
 }
 
 // src/api/stockCard.ts
@@ -74215,7 +74251,9 @@ async function handleRoute(db2, req, res) {
       if (req.method !== "GET" && req.method !== "HEAD" && body === null) return send(res, 413, err5("TOO_LARGE", "request body over 64 KB"), void 0, "no-store");
       if (p === "/v1/internal/guard") {
         if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "admin token required"), void 0, "no-store");
-        const out2 = await guardAdmin(db2, req.method ?? "GET", body);
+        const adb = guardAdminDb(db2);
+        if (!adb) return send(res, 503, err5("NOT_CONFIGURED", "the Guard admin database login is not set", "GUARD_ADMIN_DATABASE_URL (OPERATIONS.md)"), void 0, "no-store");
+        const out2 = await guardAdmin(adb, req.method ?? "GET", body);
         return send(res, out2.status, out2.body, void 0, "no-store");
       }
       const out = await guardApi(db2, req.method ?? "GET", p, url3.searchParams, req.headers["authorization"], body);

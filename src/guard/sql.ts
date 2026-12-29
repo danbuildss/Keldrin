@@ -1,4 +1,4 @@
-// Every SQL statement the Guard API runs. src/db/pg.ts allows exactly these through its write path (the API login is
+// Every SQL statement the Guard customer API runs. src/db/pg.ts allows exactly these through its write path (the API login is
 // read-only by default; guard_auth counts the call and the customer functions save changes).
 export const GUARD_SQL = {
   auth: "SELECT guard_auth($1) AS r",
@@ -15,10 +15,16 @@ export const GUARD_SQL = {
   endpoint_set_active: "SELECT guard_endpoint_set_active($1, $2, $3) AS r",
   endpoint_test: "SELECT guard_endpoint_test($1, $2, $3, $4, $5) AS r",
   delivery_replay: "SELECT guard_delivery_replay($1, $2) AS r",
+} as const;
+export const GUARD_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_SQL));
+
+// The founder admin statements. They run only on the separate Guard admin login (src/guard/adminDb.ts), never on the
+// website's API login (independent re-review 2026-12-29, G2 blocker).
+export const GUARD_ADMIN_SQL = {
   admin_overview: "SELECT guard_admin_overview() AS r",
   admin_account_create: "SELECT guard_admin_account_create($1, $2, $3) AS r",
   admin_key_create: "SELECT guard_admin_key_create($1, $2, $3, $4) AS r",
   admin_key_revoke: "SELECT guard_admin_key_revoke($1, $2) AS r",
   admin_account_close: "SELECT guard_admin_account_close($1) AS r",
 } as const;
-export const GUARD_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_SQL));
+export const GUARD_ADMIN_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_ADMIN_SQL));

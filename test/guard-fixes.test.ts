@@ -181,3 +181,17 @@ test("guard job: re-watching a stock after a long gap starts from a fresh baseli
     assert.equal((await guardPass(db, api, t(250))).events, 1, "a missed-run gap never hides a change");
   } finally { await db.close(); }
 });
+
+test("guard admin login: the deployed API login never runs admin statements; without the admin login the route answers 503", async () => {
+  const { guardAdminDb } = await import("../src/guard/adminDb.ts");
+  const { GUARD_ADMIN_SQL_SET } = await import("../src/guard/sql.ts");
+  for (const sql of GUARD_ADMIN_SQL_SET) assert.ok(!GUARD_SQL_SET.has(sql), "admin SQL is not on the API login's write path: " + sql);
+  const deployed = { query: async () => ({ rows: [] }), writeOne: async () => ({ rows: [] }) };
+  assert.equal(guardAdminDb(deployed, {}), null, "deployed API login without GUARD_ADMIN_DATABASE_URL");
+  const local = await openDb();
+  try {
+    assert.equal(guardAdminDb(local, {}), local, "local PGlite runs use their own database");
+    const viaUrl = guardAdminDb(deployed, { GUARD_ADMIN_DATABASE_URL: "postgres://x:y@127.0.0.1:1/db" })!;
+    await assert.rejects(viaUrl.query("SELECT guard_usage_get($1) AS r", ["x"]), /only the guard_admin/, "the admin login refuses anything but admin statements, before connecting");
+  } finally { await local.close(); }
+});

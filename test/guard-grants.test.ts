@@ -12,25 +12,28 @@ test("guard grants: least privilege for the API login and the Guard job", async 
     try { await db.query(sql, args); if (expectFail) bad.push("allowed: " + label); }
     catch (e: any) { if (!expectFail) bad.push(`refused: ${label}: ${e.message}`); }
   };
-  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE keldrin_reader; CREATE ROLE keldrin_writer; CREATE ROLE keldrin_verifier; CREATE SCHEMA keldrin; GRANT USAGE ON SCHEMA keldrin TO keldrin_reader, keldrin_writer; CREATE FUNCTION keldrin.keldrin_append_only() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'append-only'; END $f$; CREATE TABLE keldrin.assets (chain_id int, contract_address text, identity_state text); INSERT INTO keldrin.assets VALUES (8453, '0xb20000000000000000000078ee7ce2fe4908108c','verified');`);
+  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE keldrin_reader; CREATE ROLE keldrin_writer; CREATE ROLE keldrin_verifier; CREATE ROLE keldrin_guard_admin; CREATE SCHEMA keldrin; GRANT USAGE ON SCHEMA keldrin TO keldrin_reader, keldrin_writer; CREATE FUNCTION keldrin.keldrin_append_only() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'append-only'; END $f$; CREATE TABLE keldrin.assets (chain_id int, contract_address text, identity_state text); INSERT INTO keldrin.assets VALUES (8453, '0xb20000000000000000000078ee7ce2fe4908108c','verified');`);
   await db.exec("SET search_path = keldrin, public;\n" + readFileSync(new URL("../src/db/migrations/044_guard.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../src/db/migrations/supabase/050_guard_grants.sql", import.meta.url), "utf8"));
   
   // seed as owner
   
+  // seed one account and key as the owner (the reader can no longer create them)
+  await db.exec("SET search_path = keldrin, public; SELECT guard_admin_account_create('ga_aaaaaaaaaaaa','A','pilot'); SELECT guard_admin_key_create('ga_aaaaaaaaaaaa','kg_live_x','" + "a".repeat(64) + "',null);");
   await db.exec("SET ROLE keldrin_reader; SET search_path = keldrin, public;");
   await ok("reader cannot read accounts", "SELECT * FROM guard_accounts", [], true);
   await ok("reader cannot read keys", "SELECT * FROM guard_api_keys", [], true);
   await ok("reader cannot read endpoints", "SELECT * FROM guard_endpoints", [], true);
   await ok("reader cannot call helper", "SELECT guard_account_of('x')", [], true);
-  await ok("reader admin create", "SELECT guard_admin_account_create('ga_aaaaaaaaaaaa','A','pilot')");
-  await ok("reader admin key", "SELECT guard_admin_key_create('ga_aaaaaaaaaaaa','kg_live_x','" + "a".repeat(64) + "',null)");
+  await ok("reader cannot create accounts", "SELECT guard_admin_account_create('ga_bbbbbbbbbbbb','B','pilot')", [], true);
+  await ok("reader cannot create keys", "SELECT guard_admin_key_create('ga_aaaaaaaaaaaa','kg_live_y','" + "c".repeat(64) + "',null)", [], true);
+  await ok("reader cannot revoke keys", "SELECT guard_admin_key_revoke('ga_aaaaaaaaaaaa','kg_live_x')", [], true);
+  await ok("reader cannot see the admin overview", "SELECT guard_admin_overview()", [], true);
   await ok("reader auth", "SELECT guard_auth('" + "a".repeat(64) + "')");
   await ok("reader watchlist put", "SELECT guard_watchlist_put($1,NULL,'gw_aaaaaaaaaaaa','m',ARRAY['0xb20000000000000000000078ee7ce2fe4908108c'],ARRAY['nav.stale'],'{}'::jsonb,true)", ["a".repeat(64)]);
   await ok("reader endpoint create", "SELECT guard_endpoint_create($1,'ge_aaaaaaaaaaaa','https://x.example.com/h','v1.a.b.c','whsec_abcd')", ["a".repeat(64)]);
   await ok("reader events list", "SELECT guard_events_list($1,null,null,null,null,50)", ["a".repeat(64)]);
   await ok("reader usage", "SELECT guard_usage_get($1)", ["a".repeat(64)]);
-  await ok("reader overview", "SELECT guard_admin_overview()");
   await db.exec("RESET ROLE; SET ROLE keldrin_writer; SET search_path = keldrin, public;");
   await ok("writer cannot read keys", "SELECT * FROM guard_api_keys", [], true);
   await ok("writer reads watchlists", "SELECT account_id, assets FROM guard_watchlists");
@@ -61,7 +64,15 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   await ok("writer cannot delete accounts", "DELETE FROM guard_accounts", [], true);
   await db.exec("RESET ROLE; SET ROLE keldrin_reader; SET search_path = keldrin, public;");
   await ok("reader cannot run the cleanup", "SELECT guard_cleanup()", [], true);
-  await ok("reader closes an account (admin route)", "SELECT guard_admin_account_close('ga_aaaaaaaaaaaa')");
+  await ok("reader cannot close accounts", "SELECT guard_admin_account_close('ga_aaaaaaaaaaaa')", [], true);
+  await db.exec("RESET ROLE; SET ROLE keldrin_guard_admin; SET search_path = keldrin, public;");
+  await ok("admin login sees the overview", "SELECT guard_admin_overview()");
+  await ok("admin login cannot read accounts", "SELECT * FROM guard_accounts", [], true);
+  await ok("admin login cannot read keys", "SELECT * FROM guard_api_keys", [], true);
+  await ok("admin login cannot call customer functions", "SELECT guard_usage_get('x')", [], true);
+  await ok("admin login cannot run the cleanup", "SELECT guard_cleanup()", [], true);
+  await ok("admin login cannot read keldrin data", "SELECT * FROM assets", [], true);
+  await ok("admin login closes an account", "SELECT guard_admin_account_close('ga_aaaaaaaaaaaa')");
   await db.close();
   assert.deepEqual(bad, []);
 });
