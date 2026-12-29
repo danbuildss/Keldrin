@@ -50,6 +50,18 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   await ok("writer cannot call customer functions", "SELECT guard_usage_get('x')", [], true);
   
   
+  await ok("writer claims due deliveries", `WITH c AS (SELECT d.id FROM guard_deliveries d JOIN guard_endpoints e ON e.id = d.endpoint_id JOIN guard_accounts a ON a.id = d.account_id
+      WHERE d.status IN ('pending','failed') AND e.active AND e.deleted_at IS NULL AND a.status = 'active' ORDER BY d.next_attempt_at, d.id LIMIT 10 FOR UPDATE OF d SKIP LOCKED)
+    UPDATE guard_deliveries d SET next_attempt_at = now() FROM c, guard_endpoints e WHERE d.id = c.id AND e.id = d.endpoint_id RETURNING d.id, e.url, e.secret_enc`);
+  await ok("writer failing-since read back", "UPDATE guard_endpoints SET failing_since = coalesce(failing_since, now()) WHERE id = 1 RETURNING failing_since");
+  await ok("writer runs the retention cleanup", "SELECT guard_cleanup()");
+  await db.exec("SELECT set_config('keldrin.guard_cleanup', 'on', false)");
+  await ok("writer cannot delete events even with the cleanup flag", "DELETE FROM guard_events", [], true);
+  await db.exec("SELECT set_config('keldrin.guard_cleanup', 'off', false)");
+  await ok("writer cannot delete accounts", "DELETE FROM guard_accounts", [], true);
+  await db.exec("RESET ROLE; SET ROLE keldrin_reader; SET search_path = keldrin, public;");
+  await ok("reader cannot run the cleanup", "SELECT guard_cleanup()", [], true);
+  await ok("reader closes an account (admin route)", "SELECT guard_admin_account_close('ga_aaaaaaaaaaaa')");
   await db.close();
   assert.deepEqual(bad, []);
 });

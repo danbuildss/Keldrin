@@ -24,6 +24,14 @@ export const newId = (prefix: "ga" | "gw" | "ge" | "gd" | "gte"): string => {
 };
 
 export type GuardConfig = { pepper: Buffer; secretKey: Buffer };
+/** What the Guard job needs: only the webhook-secret key, never the API-key pepper (independent review 2026-12-29). */
+export type SigningConfig = { secretKey: Buffer };
+export function signingConfig(env: Record<string, string | undefined> = process.env): SigningConfig | null {
+  const k = env.GUARD_SECRET_KEY;
+  if (!k) return null;
+  const key = Buffer.from(k, "base64");
+  return key.length === 32 ? { secretKey: key } : null;
+}
 export function guardConfig(env: Record<string, string | undefined> = process.env): GuardConfig | null {
   const p = env.GUARD_KEY_PEPPER, k = env.GUARD_SECRET_KEY;
   if (!p || p.length < 32 || !k) return null;
@@ -48,18 +56,20 @@ export function bearerKey(h: string | string[] | undefined): string | null {
 }
 
 export function newWebhookSecret(): string { return `whsec_${randomBase62(32)}`; }
-export function encryptSecret(cfg: GuardConfig, plain: string): string {
+export function encryptSecret(cfg: SigningConfig, plain: string): string {
   const iv = randomBytes(12);
   const c = createCipheriv("aes-256-gcm", cfg.secretKey, iv);
   const body = Buffer.concat([c.update(plain, "utf8"), c.final()]);
   return `v1.${iv.toString("base64")}.${c.getAuthTag().toString("base64")}.${body.toString("base64")}`;
 }
-export function decryptSecret(cfg: GuardConfig, enc: string): string | null {
+export function decryptSecret(cfg: SigningConfig, enc: string): string | null {
   const [v, iv, tag, body] = enc.split(".");
   if (v !== "v1" || !iv || !tag || !body) return null;
   try {
-    const d = createDecipheriv("aes-256-gcm", cfg.secretKey, Buffer.from(iv, "base64"));
-    d.setAuthTag(Buffer.from(tag, "base64"));
+    const ivb = Buffer.from(iv, "base64"), tagb = Buffer.from(tag, "base64");
+    if (ivb.length !== 12 || tagb.length !== 16) return null; // full-length tag only
+    const d = createDecipheriv("aes-256-gcm", cfg.secretKey, ivb, { authTagLength: 16 });
+    d.setAuthTag(tagb);
     return Buffer.concat([d.update(Buffer.from(body, "base64")), d.final()]).toString("utf8");
   } catch {
     return null;

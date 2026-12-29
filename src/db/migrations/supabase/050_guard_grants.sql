@@ -42,6 +42,11 @@ ALTER FUNCTION keldrin.guard_endpoint_json(keldrin.guard_endpoints) SET search_p
 REVOKE ALL ON FUNCTION keldrin.guard_endpoint_json(keldrin.guard_endpoints) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier;
 ALTER FUNCTION keldrin.guard_watchlist_json(keldrin.guard_watchlists) SET search_path = keldrin, pg_temp;
 REVOKE ALL ON FUNCTION keldrin.guard_watchlist_json(keldrin.guard_watchlists) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier;
+ALTER FUNCTION keldrin.guard_events_protect() SET search_path = keldrin, pg_temp;
+-- retention (founder-approved 2026-12-29): only the Guard job may run the cleanup; it is the only way rows are deleted
+ALTER FUNCTION keldrin.guard_cleanup() SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+REVOKE ALL ON FUNCTION keldrin.guard_cleanup() FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier;
+GRANT EXECUTE ON FUNCTION keldrin.guard_cleanup() TO keldrin_writer;
 -- the API (reader): customer and admin functions only
 ALTER FUNCTION keldrin.guard_auth(text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
 REVOKE ALL ON FUNCTION keldrin.guard_auth(text) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier;
@@ -94,3 +99,6 @@ GRANT EXECUTE ON FUNCTION keldrin.guard_admin_key_revoke(text, text) TO keldrin_
 ALTER FUNCTION keldrin.guard_admin_overview() SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
 REVOKE ALL ON FUNCTION keldrin.guard_admin_overview() FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier;
 GRANT EXECUTE ON FUNCTION keldrin.guard_admin_overview() TO keldrin_reader;
+ALTER FUNCTION keldrin.guard_admin_account_close(text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+REVOKE ALL ON FUNCTION keldrin.guard_admin_account_close(text) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier;
+GRANT EXECUTE ON FUNCTION keldrin.guard_admin_account_close(text) TO keldrin_reader;

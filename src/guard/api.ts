@@ -5,6 +5,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { bearerKey, encryptSecret, guardConfig, keyHash, newApiKey, newId, newWebhookSecret, type GuardConfig } from "./crypto.ts";
 import { webhookUrlProblem } from "./ssrf.ts";
+import { GUARD_SQL } from "./sql.ts";
 import { EVENT_NOTE } from "./detectors.ts";
 
 type Json = Record<string, unknown>;
@@ -53,8 +54,11 @@ const sqlOut = (r: Json | null | undefined, notFound = "no such item on this acc
   if (r.error) return err(400, String(r.error), String(r.detail ?? ""));
   return ok(r.ok ?? r);
 };
-const one = async (db: PGlite, sql: string, args: unknown[]): Promise<Json | null> => {
-  const r = (await db.query<{ r: Json | string | null }>(sql, args)).rows[0]?.r ?? null;
+type GuardDb = PGlite & { writeOne?: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
+// The deployed API login is read-only by default; its write path (pg.ts writeOne) runs only the GUARD_SQL statements.
+const one = async (db: GuardDb, sql: string, args: unknown[]): Promise<Json | null> => {
+  const rows = db.writeOne ? (await db.writeOne(sql, args)).rows : (await db.query<{ r: Json | string | null }>(sql, args)).rows;
+  const r = (rows[0] as { r?: Json | string | null } | undefined)?.r ?? null;
   return typeof r === "string" ? JSON.parse(r) : r;
 };
 
@@ -64,7 +68,7 @@ export async function guardApi(db: PGlite, method: string, path: string, q: URLS
   const key = bearerKey(auth);
   if (!key) return err(401, "UNAUTHORIZED", "send Authorization: Bearer kg_live_… (or kg_test_…)");
   const h = keyHash(cfg, key);
-  const who = await one(db, "SELECT guard_auth($1) AS r", [h]);
+  const who = await one(db, GUARD_SQL.auth, [h]);
   if (!who) return err(401, "UNAUTHORIZED", "unknown or revoked key");
   if (who.limited) return err(429, "DAILY_LIMIT", `this plan allows ${(who.limits as Json).api_calls_per_day} calls a day`, "the count resets at 00:00 UTC");
   let json: unknown = null;
@@ -73,22 +77,22 @@ export async function guardApi(db: PGlite, method: string, path: string, q: URLS
 
   if (seg.length === 0 || (seg[0] === "usage" && seg.length === 1)) {
     if (method !== "GET") return err(405, "METHOD_NOT_ALLOWED", "GET only");
-    return sqlOut(await one(db, "SELECT guard_usage_get($1) AS r", [h]));
+    return sqlOut(await one(db, GUARD_SQL.usage_get, [h]));
   }
   if (seg[0] === "watchlists") {
     if (seg.length === 1) {
-      if (method === "GET") return sqlOut(await one(db, "SELECT guard_watchlists_list($1) AS r", [h]));
+      if (method === "GET") return sqlOut(await one(db, GUARD_SQL.watchlists_list, [h]));
       if (method === "POST") {
         const w = parseWatchlist(json);
         if ("error" in w) return err(400, "BAD_WATCHLIST", w.error);
-        const r = sqlOut(await one(db, "SELECT guard_watchlist_put($1, NULL, $2, $3, $4, $5, $6, $7) AS r", [h, newId("gw"), w.ok.name, w.ok.assets, w.ok.types, JSON.stringify(w.ok.thresholds), w.ok.active]));
+        const r = sqlOut(await one(db, GUARD_SQL.watchlist_create, [h, newId("gw"), w.ok.name, w.ok.assets, w.ok.types, JSON.stringify(w.ok.thresholds), w.ok.active]));
         return r.status === 200 ? { ...r, status: 201 } : r;
       }
       return err(405, "METHOD_NOT_ALLOWED", "GET or POST");
     }
     if (seg.length === 2 && PUB("gw").test(seg[1])) {
       if (method === "GET") {
-        const all = await one(db, "SELECT guard_watchlists_list($1) AS r", [h]);
+        const all = await one(db, GUARD_SQL.watchlists_list, [h]);
         if (!all) return sqlOut(null);
         const w = (all as unknown as Json[]).find((x) => x.id === seg[1]);
         return w ? ok(w) : err(404, "NOT_FOUND", "no such watchlist on this account");
@@ -96,9 +100,9 @@ export async function guardApi(db: PGlite, method: string, path: string, q: URLS
       if (method === "PUT") {
         const w = parseWatchlist(json);
         if ("error" in w) return err(400, "BAD_WATCHLIST", w.error);
-        return sqlOut(await one(db, "SELECT guard_watchlist_put($1, $2, NULL, $3, $4, $5, $6, $7) AS r", [h, seg[1], w.ok.name, w.ok.assets, w.ok.types, JSON.stringify(w.ok.thresholds), w.ok.active]), "no such watchlist on this account");
+        return sqlOut(await one(db, GUARD_SQL.watchlist_replace, [h, seg[1], w.ok.name, w.ok.assets, w.ok.types, JSON.stringify(w.ok.thresholds), w.ok.active]), "no such watchlist on this account");
       }
-      if (method === "DELETE") return sqlOut(await one(db, "SELECT guard_watchlist_delete($1, $2) AS r", [h, seg[1]]), "no such watchlist on this account");
+      if (method === "DELETE") return sqlOut(await one(db, GUARD_SQL.watchlist_delete, [h, seg[1]]), "no such watchlist on this account");
       return err(405, "METHOD_NOT_ALLOWED", "GET, PUT or DELETE");
     }
   }
@@ -108,28 +112,28 @@ export async function guardApi(db: PGlite, method: string, path: string, q: URLS
       const type = q.get("type"), asset = q.get("asset"), since = q.get("since"), before = q.get("before"), limit = q.get("limit");
       if (type !== null && !(GUARD_TYPES as readonly string[]).includes(type)) return err(400, "BAD_PARAM", "unknown type", GUARD_TYPES.join(", "));
       if (asset !== null && !ADDR.test(asset)) return err(400, "BAD_PARAM", "asset must be a contract address");
-      if (since !== null && Number.isNaN(Date.parse(since))) return err(400, "BAD_PARAM", "since must be an ISO date-time");
+      if (since !== null && (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})?)?$/.test(since) || Number.isNaN(Date.parse(since)))) return err(400, "BAD_PARAM", "since must be an ISO date or date-time, e.g. 2026-12-29T00:00:00Z");
       if (before !== null && !/^gev_[0-9a-f]{24,64}$/.test(before)) return err(400, "BAD_PARAM", "before must be an event id from a previous page");
       if (limit !== null && !/^\d{1,3}$/.test(limit)) return err(400, "BAD_PARAM", "limit must be 1 to 200");
-      const r = await one(db, "SELECT guard_events_list($1, $2, $3, $4::timestamptz, $5, $6) AS r", [h, type, asset, since, before, limit === null ? 50 : Number(limit)]);
+      const r = await one(db, GUARD_SQL.events_list, [h, type, asset, since, before, limit === null ? 50 : Number(limit)]);
       if (!r) return sqlOut(null);
       return ok(r.events, { next: r.next ?? null });
     }
     if (seg.length === 2 && /^gev_[0-9a-f]{24,64}$/.test(seg[1])) {
-      const r = await one(db, "SELECT guard_event_get($1, $2) AS r", [h, seg[1]]);
+      const r = await one(db, GUARD_SQL.event_get, [h, seg[1]]);
       if (r && r.ok) return ok({ ...(r.ok as Json), deliveries: r.deliveries });
       return sqlOut(r, "no such event on this account");
     }
   }
   if (seg[0] === "endpoints") {
     if (seg.length === 1) {
-      if (method === "GET") return sqlOut(await one(db, "SELECT guard_endpoints_list($1) AS r", [h]));
+      if (method === "GET") return sqlOut(await one(db, GUARD_SQL.endpoints_list, [h]));
       if (method === "POST") {
         const url = (json as Json | null)?.url;
         const problem = typeof url === "string" ? webhookUrlProblem(url) : "send {\"url\": \"https://…\"}";
         if (problem) return err(400, "BAD_URL", problem);
         const secret = newWebhookSecret();
-        const r = sqlOut(await one(db, "SELECT guard_endpoint_create($1, $2, $3, $4, $5) AS r", [h, newId("ge"), url, encryptSecret(cfg, secret), secret.slice(0, 10)]));
+        const r = sqlOut(await one(db, GUARD_SQL.endpoint_create, [h, newId("ge"), url, encryptSecret(cfg, secret), secret.slice(0, 10)]));
         if (r.status !== 200) return r;
         // the signing secret is shown once, here; keldrin keeps it only encrypted
         return { status: 201, body: { ...r.body, data: { ...((r.body.data ?? {}) as Json), secret }, meta: { ...((r.body.meta ?? {}) as Json), secret_shown_once: true } } };
@@ -137,17 +141,17 @@ export async function guardApi(db: PGlite, method: string, path: string, q: URLS
       return err(405, "METHOD_NOT_ALLOWED", "GET or POST");
     }
     if (PUB("ge").test(seg[1] ?? "")) {
-      if (seg.length === 2 && method === "DELETE") return sqlOut(await one(db, "SELECT guard_endpoint_delete($1, $2) AS r", [h, seg[1]]), "no such endpoint on this account");
+      if (seg.length === 2 && method === "DELETE") return sqlOut(await one(db, GUARD_SQL.endpoint_delete, [h, seg[1]]), "no such endpoint on this account");
       if (seg.length === 2 && method === "PATCH") {
         const active = (json as Json | null)?.active;
         if (typeof active !== "boolean") return err(400, "BAD_ENDPOINT", "send {\"active\": true} or {\"active\": false}");
-        return sqlOut(await one(db, "SELECT guard_endpoint_set_active($1, $2, $3) AS r", [h, seg[1], active]), "no such endpoint on this account");
+        return sqlOut(await one(db, GUARD_SQL.endpoint_set_active, [h, seg[1], active]), "no such endpoint on this account");
       }
       if (seg.length === 3 && seg[2] === "test" && method === "POST") {
         const id = newId("gte"), now = new Date().toISOString();
         const ev = { event_id: id, type: "guard.test", severity: "info", asset: null, detected_at: now, observed_at: now, before: null, after: null,
           reason: "A test event sent from the API. Your endpoint received and verified it if you see it.", evidence: [], dedupe_key: id, note: EVENT_NOTE };
-        const r = sqlOut(await one(db, "SELECT guard_endpoint_test($1, $2, $3, $4, $5) AS r", [h, seg[1], newId("gd"), id, JSON.stringify(ev)]), "no such endpoint on this account");
+        const r = sqlOut(await one(db, GUARD_SQL.endpoint_test, [h, seg[1], newId("gd"), id, JSON.stringify(ev)]), "no such endpoint on this account");
         return r.status === 200 ? { ...r, status: 202 } : r;
       }
       return err(405, "METHOD_NOT_ALLOWED", "PATCH or DELETE /endpoints/{id}; POST /endpoints/{id}/test");
@@ -155,7 +159,7 @@ export async function guardApi(db: PGlite, method: string, path: string, q: URLS
   }
   if (seg[0] === "deliveries" && seg.length === 3 && PUB("gd").test(seg[1]) && seg[2] === "replay") {
     if (method !== "POST") return err(405, "METHOD_NOT_ALLOWED", "POST only");
-    return sqlOut(await one(db, "SELECT guard_delivery_replay($1, $2) AS r", [h, seg[1]]));
+    return sqlOut(await one(db, GUARD_SQL.delivery_replay, [h, seg[1]]));
   }
   return err(404, "NOT_FOUND", "unknown Guard route", "see the Guard API reference you were given with your key");
 }
@@ -163,29 +167,34 @@ export async function guardApi(db: PGlite, method: string, path: string, q: URLS
 /** Founder admin (/v1/internal/guard): the server checks the admin token before calling this. */
 export async function guardAdmin(db: PGlite, method: string, body: string | null, cfg: GuardConfig | null = guardConfig()): Promise<GuardOut> {
   if (!cfg) return err(503, "NOT_CONFIGURED", "Guard is not switched on (GUARD_KEY_PEPPER and GUARD_SECRET_KEY)");
-  if (method === "GET") return ok(await one(db, "SELECT guard_admin_overview() AS r", []));
+  if (method === "GET") return ok(await one(db, GUARD_SQL.admin_overview, []));
   if (method !== "POST") return err(405, "METHOD_NOT_ALLOWED", "GET or POST");
   let o: Json;
   try { o = JSON.parse(body ?? ""); } catch { return err(400, "BAD_JSON", "the body is not valid JSON"); }
+  if (!o || typeof o !== "object" || Array.isArray(o)) return err(400, "BAD_JSON", "the body must be a JSON object");
   if (o.action === "create_account") {
     const name = typeof o.name === "string" ? o.name.trim() : "";
     const plan = String(o.plan ?? "pilot");
     if (!name || name.length > 80) return err(400, "BAD_PARAM", "name: 1 to 80 characters");
     if (!["developer", "pilot", "team", "business"].includes(plan)) return err(400, "BAD_PARAM", "plan: developer, pilot, team or business");
-    return ok(await one(db, "SELECT guard_admin_account_create($1, $2, $3) AS r", [newId("ga"), name, plan]));
+    return ok(await one(db, GUARD_SQL.admin_account_create, [newId("ga"), name, plan]));
   }
   if (o.action === "create_key") {
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err(400, "BAD_PARAM", "account: ga_…");
     const label = typeof o.label === "string" ? o.label.slice(0, 60) : null;
     const k = newApiKey(o.test === true);
-    const r = sqlOut(await one(db, "SELECT guard_admin_key_create($1, $2, $3, $4) AS r", [o.account, k.prefix, keyHash(cfg, k.key), label]), "no such account");
+    const r = sqlOut(await one(db, GUARD_SQL.admin_key_create, [o.account, k.prefix, keyHash(cfg, k.key), label]), "no such account");
     if (r.status !== 200) return r;
     // the key is shown once, here; keldrin keeps only its fingerprint
     return { status: 201, body: { ...r.body, data: { ...((r.body.data ?? {}) as Json), key: k.key }, meta: { ...((r.body.meta ?? {}) as Json), key_shown_once: true } } };
   }
   if (o.action === "revoke_key") {
     if (typeof o.account !== "string" || typeof o.prefix !== "string") return err(400, "BAD_PARAM", "account and prefix");
-    return ok(await one(db, "SELECT guard_admin_key_revoke($1, $2) AS r", [o.account, o.prefix]));
+    return ok(await one(db, GUARD_SQL.admin_key_revoke, [o.account, o.prefix]));
   }
-  return err(400, "BAD_PARAM", "action: create_account, create_key or revoke_key");
+  if (o.action === "close_account") {
+    if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err(400, "BAD_PARAM", "account: ga_…");
+    return sqlOut(await one(db, GUARD_SQL.admin_account_close, [o.account]), "no such open account");
+  }
+  return err(400, "BAD_PARAM", "action: create_account, create_key, revoke_key or close_account");
 }

@@ -28,6 +28,7 @@ export function guardDue(at: Date): boolean {
 // default); a dip that recovers before then never fires in that stream.
 export type HeldState = { base: D.LiqState; pending: { reason: string; first_seen: string } | null } | null;
 export function detectLiquidityHeld(asset: D.Asset, prev: HeldState, obs: D.LiqObs, now: string, minGapMs = 4 * 60_000): { events: (D.GuardEvent & { persisted_minutes: number })[]; state: HeldState } {
+  if (obs === null) return { events: [], state: prev }; // a failed read keeps the hold clock (review 2026-12-29)
   const base = prev?.base ?? null;
   const r = D.detectLiquidity(asset, base, obs, now);
   if (base === null) return { events: [], state: { base: r.state, pending: null } }; // first observation: baseline only
@@ -105,6 +106,9 @@ export function matches(d: Detected, w: Watch): boolean {
   return true;
 }
 
+/** Baselines older than this are treated as missing (3 off-hours runs). */
+export const STATE_MAX_AGE_MS = 45 * 60_000;
+
 // ---- one pass against the database (writer login) --------------------------------------------------------------
 export async function guardPass(db: PGlite, read: Reader, now = new Date()): Promise<{ stocks: number; events: number; inbox: number; deliveries: number; held: string[] }> {
   const iso = now.toISOString();
@@ -112,14 +116,16 @@ export async function guardPass(db: PGlite, read: Reader, now = new Date()): Pro
     `SELECT w.account_id, w.id AS watchlist_id, w.assets, w.types, w.thresholds FROM guard_watchlists w JOIN guard_accounts a ON a.id = w.account_id
       WHERE w.active AND a.status = 'active'`)).rows.map((w) => ({ ...w, thresholds: typeof w.thresholds === "string" ? JSON.parse(w.thresholds) : w.thresholds }));
   const contracts = [...new Set(watches.flatMap((w) => w.assets.map((a) => a.toLowerCase())))].sort();
-  const stateRows = (await db.query<{ asset: string; detector: string; value: unknown }>("SELECT asset, detector, value FROM guard_state")).rows;
+  // a baseline older than STATE_MAX_AGE_MS (the stock was unwatched for a while) is dropped, so re-watching a stock
+  // starts from a fresh baseline instead of replaying weeks of changes (independent review 2026-12-29)
+  const stateRows = (await db.query<{ asset: string; detector: string; value: unknown }>("SELECT asset, detector, value FROM guard_state WHERE observed_at >= $1",
+    [new Date(now.getTime() - STATE_MAX_AGE_MS).toISOString()])).rows;
   const state: StateMap = new Map(stateRows.map((r) => [`${r.asset}|${r.detector}`, typeof r.value === "string" ? JSON.parse(r.value) : r.value]));
   const { detected, state: next, held } = await detect(read, contracts, state, iso);
   let events = 0, inbox = 0, deliveries = 0;
   await db.query("BEGIN");
   try {
-    for (const [k, v] of next) {
-      if (JSON.stringify(state.get(k) ?? null) === JSON.stringify(v ?? null)) continue;
+    for (const [k, v] of next) { // every watched stock's baseline is stamped each run, so its age shows it is current
       const [asset, detector] = k.split("|");
       await db.query("INSERT INTO guard_state (asset, detector, value, observed_at) VALUES ($1, $2, $3, $4) ON CONFLICT (asset, detector) DO UPDATE SET value = EXCLUDED.value, observed_at = EXCLUDED.observed_at", [asset, detector, JSON.stringify(v), iso]);
     }
@@ -135,14 +141,16 @@ export async function guardPass(db: PGlite, read: Reader, now = new Date()): Pro
         sent.add(w.account_id);
         await db.query("INSERT INTO guard_inbox (account_id, event_id, watchlist_id, created_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [w.account_id, d.event.event_id, w.watchlist_id, iso]);
         inbox++;
-        const eps = (await db.query<{ id: number }>("SELECT id FROM guard_endpoints WHERE account_id = $1 AND active AND secret_enc <> 'deleted'", [w.account_id])).rows;
+        const eps = (await db.query<{ id: number }>("SELECT id FROM guard_endpoints WHERE account_id = $1 AND active AND deleted_at IS NULL", [w.account_id])).rows;
+        let queued = 0;
         for (const ep of eps) {
-          await db.query("INSERT INTO guard_deliveries (public_id, event_id, account_id, endpoint_id, body, next_attempt_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $6) ON CONFLICT DO NOTHING",
+          const q = await db.query("INSERT INTO guard_deliveries (public_id, event_id, account_id, endpoint_id, body, next_attempt_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $6) ON CONFLICT DO NOTHING RETURNING id",
             [deliveryId(d.event.event_id, ep.id), d.event.event_id, w.account_id, ep.id, JSON.stringify(payload), iso]);
-          deliveries++;
+          queued += q.rows.length;
         }
+        deliveries += queued;
         await db.query(`INSERT INTO guard_usage (account_id, day, events, deliveries) VALUES ($1, (now() AT TIME ZONE 'UTC')::date, 1, $2)
-          ON CONFLICT (account_id, day) DO UPDATE SET events = guard_usage.events + 1, deliveries = guard_usage.deliveries + EXCLUDED.deliveries`, [w.account_id, eps.length]);
+          ON CONFLICT (account_id, day) DO UPDATE SET events = guard_usage.events + 1, deliveries = guard_usage.deliveries + EXCLUDED.deliveries`, [w.account_id, queued]);
       }
     }
     await db.query("COMMIT");

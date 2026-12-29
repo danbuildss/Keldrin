@@ -14,8 +14,9 @@ CREATE TABLE IF NOT EXISTS guard_accounts (
   public_id text NOT NULL UNIQUE CHECK (public_id ~ '^ga_[0-9a-z]{12,32}$'),
   name text NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
   plan text NOT NULL CHECK (plan IN ('developer', 'pilot', 'team', 'business')),
-  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
-  created_at timestamptz NOT NULL DEFAULT now()
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'closed')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  closed_at timestamptz                           -- set when closed; every row of the account is removed 30 days later
 );
 
 CREATE TABLE IF NOT EXISTS guard_api_keys (
@@ -54,6 +55,7 @@ CREATE TABLE IF NOT EXISTS guard_endpoints (
   active boolean NOT NULL DEFAULT true,
   disabled_reason text,
   failing_since timestamptz,
+  deleted_at timestamptz,                         -- address and secret wiped at once; the row is removed 30 days later
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS guard_endpoints_account ON guard_endpoints (account_id);
@@ -81,7 +83,13 @@ CREATE TABLE IF NOT EXISTS guard_events (
 CREATE INDEX IF NOT EXISTS guard_events_asset_time ON guard_events (asset, detected_at DESC);
 CREATE INDEX IF NOT EXISTS guard_events_time ON guard_events (detected_at DESC);
 DROP TRIGGER IF EXISTS guard_events_append_only ON guard_events;
-CREATE TRIGGER guard_events_append_only BEFORE UPDATE OR DELETE ON guard_events FOR EACH ROW EXECUTE FUNCTION keldrin_append_only();
+-- events never change; they are removed only by guard_cleanup() (retention, founder-approved 2026-12-29)
+CREATE OR REPLACE FUNCTION guard_events_protect() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' AND current_setting('keldrin.guard_cleanup', true) = 'on' THEN RETURN OLD; END IF;
+  RAISE EXCEPTION 'table % is append-only', TG_TABLE_NAME;
+END $$;
+CREATE TRIGGER guard_events_append_only BEFORE UPDATE OR DELETE ON guard_events FOR EACH ROW EXECUTE FUNCTION guard_events_protect();
 
 -- which account saw which event (its inbox); written at fan-out by the Guard job
 CREATE TABLE IF NOT EXISTS guard_inbox (
@@ -164,14 +172,14 @@ CREATE OR REPLACE FUNCTION guard_watchlists_list(p_key_hash text) RETURNS jsonb 
 $$;
 
 -- Create (p_id null) or replace a watchlist. Returns {"ok":…} or {"error":code,"detail":…}. Assets must be tracked
--- contracts; types and thresholds are validated by the API before this call and checked again here.
+-- contracts (checked here); types and thresholds are validated by the API, the only caller.
 CREATE OR REPLACE FUNCTION guard_watchlist_put(p_key_hash text, p_id text, p_new_id text, p_name text, p_assets text[], p_types text[], p_thresholds jsonb, p_active boolean)
 RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE acc bigint; plan text; lim jsonb; unknown text[]; total integer; w guard_watchlists; clean text[];
 BEGIN
   acc := guard_account_of(p_key_hash);
   IF acc IS NULL THEN RETURN NULL; END IF;
-  SELECT a.plan INTO plan FROM guard_accounts a WHERE a.id = acc;
+  SELECT a.plan INTO plan FROM guard_accounts a WHERE a.id = acc FOR UPDATE; -- one change per account at a time (limits)
   lim := guard_limits(plan);
   clean := ARRAY(SELECT DISTINCT lower(x) FROM unnest(coalesce(p_assets, '{}')) x ORDER BY 1);
   unknown := ARRAY(SELECT x FROM unnest(clean) x WHERE NOT EXISTS (SELECT 1 FROM assets s WHERE s.chain_id = 8453 AND lower(s.contract_address) = x));
@@ -232,7 +240,9 @@ CREATE OR REPLACE FUNCTION guard_event_get(p_key_hash text, p_event_id text) RET
                  'last_status_code', d.last_status_code, 'last_error', d.last_error, 'delivered_at', d.delivered_at, 'next_attempt_at', d.next_attempt_at)), '[]')
            FROM guard_deliveries d JOIN guard_endpoints en ON en.id = d.endpoint_id WHERE d.event_id = e.event_id AND d.account_id = i.account_id))
        FROM guard_inbox i JOIN guard_events e ON e.event_id = i.event_id
-      WHERE i.account_id = guard_account_of(p_key_hash) AND i.event_id = p_event_id), jsonb_build_object('error', 'NOT_FOUND')) END
+      WHERE i.account_id = guard_account_of(p_key_hash) AND i.event_id = p_event_id
+        AND i.created_at >= now() - make_interval(days => (SELECT (guard_limits(a.plan)->>'history_days')::int FROM guard_accounts a WHERE a.id = i.account_id))),
+     jsonb_build_object('error', 'NOT_FOUND')) END
 $$;
 
 CREATE OR REPLACE FUNCTION guard_endpoint_json(e guard_endpoints) RETURNS jsonb LANGUAGE sql STABLE AS $$
@@ -242,7 +252,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION guard_endpoints_list(p_key_hash text) RETURNS jsonb LANGUAGE sql STABLE AS $$
   SELECT CASE WHEN guard_account_of(p_key_hash) IS NULL THEN NULL ELSE
-    (SELECT coalesce(jsonb_agg(guard_endpoint_json(e) ORDER BY e.id), '[]') FROM guard_endpoints e WHERE e.account_id = guard_account_of(p_key_hash)) END
+    (SELECT coalesce(jsonb_agg(guard_endpoint_json(e) ORDER BY e.id), '[]') FROM guard_endpoints e WHERE e.account_id = guard_account_of(p_key_hash) AND e.deleted_at IS NULL) END
 $$;
 
 CREATE OR REPLACE FUNCTION guard_endpoint_create(p_key_hash text, p_new_id text, p_url text, p_secret_enc text, p_secret_prefix text) RETURNS jsonb LANGUAGE plpgsql AS $$
@@ -250,8 +260,8 @@ DECLARE acc bigint; lim jsonb; e guard_endpoints;
 BEGIN
   acc := guard_account_of(p_key_hash);
   IF acc IS NULL THEN RETURN NULL; END IF;
-  SELECT guard_limits(plan) INTO lim FROM guard_accounts WHERE id = acc;
-  IF (SELECT count(*) FROM guard_endpoints WHERE account_id = acc) >= (lim->>'endpoints')::int THEN
+  SELECT guard_limits(plan) INTO lim FROM guard_accounts WHERE id = acc FOR UPDATE; -- one change per account at a time (limits)
+  IF (SELECT count(*) FROM guard_endpoints WHERE account_id = acc AND deleted_at IS NULL) >= (lim->>'endpoints')::int THEN
     RETURN jsonb_build_object('error', 'PLAN_LIMIT', 'detail', format('at most %s endpoints on this plan', lim->>'endpoints'));
   END IF;
   INSERT INTO guard_endpoints (public_id, account_id, url, secret_enc, secret_prefix) VALUES (p_new_id, acc, p_url, p_secret_enc, p_secret_prefix) RETURNING * INTO e;
@@ -266,18 +276,18 @@ BEGIN
   IF acc IS NULL THEN RETURN NULL; END IF;
   UPDATE guard_endpoints SET active = p_active, disabled_reason = CASE WHEN p_active THEN NULL ELSE 'paused by the account' END,
          failing_since = CASE WHEN p_active THEN NULL ELSE failing_since END
-   WHERE public_id = p_id AND account_id = acc RETURNING * INTO e;
+   WHERE public_id = p_id AND account_id = acc AND deleted_at IS NULL RETURNING * INTO e;
   RETURN CASE WHEN e IS NULL THEN jsonb_build_object('error', 'NOT_FOUND') ELSE jsonb_build_object('ok', guard_endpoint_json(e)) END;
 END $$;
 
--- deleting an endpoint keeps its delivery history (endpoint marked inactive with a reason instead of removed)
+-- deleting an endpoint wipes its address and secret at once; guard_cleanup() removes the row and its history 30 days later
 CREATE OR REPLACE FUNCTION guard_endpoint_delete(p_key_hash text, p_id text) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE acc bigint; n integer;
 BEGIN
   acc := guard_account_of(p_key_hash);
   IF acc IS NULL THEN RETURN NULL; END IF;
-  UPDATE guard_endpoints SET active = false, disabled_reason = 'deleted by the account', url = 'https://deleted.invalid/', secret_enc = 'deleted'
-   WHERE public_id = p_id AND account_id = acc AND secret_enc <> 'deleted';
+  UPDATE guard_endpoints SET active = false, disabled_reason = 'deleted by the account', url = 'https://deleted.invalid/', secret_enc = 'deleted', deleted_at = now()
+   WHERE public_id = p_id AND account_id = acc AND deleted_at IS NULL;
   GET DIAGNOSTICS n = ROW_COUNT;
   RETURN CASE WHEN n = 1 THEN jsonb_build_object('ok', true) ELSE jsonb_build_object('error', 'NOT_FOUND') END;
 END $$;
@@ -288,7 +298,8 @@ DECLARE acc bigint; ep guard_endpoints;
 BEGIN
   acc := guard_account_of(p_key_hash);
   IF acc IS NULL THEN RETURN NULL; END IF;
-  SELECT * INTO ep FROM guard_endpoints WHERE public_id = p_id AND account_id = acc AND secret_enc <> 'deleted';
+  PERFORM 1 FROM guard_accounts WHERE id = acc FOR UPDATE; -- the hourly test limit holds under parallel calls
+  SELECT * INTO ep FROM guard_endpoints WHERE public_id = p_id AND account_id = acc AND deleted_at IS NULL;
   IF ep IS NULL THEN RETURN jsonb_build_object('error', 'NOT_FOUND'); END IF;
   IF (SELECT count(*) FROM guard_deliveries WHERE account_id = acc AND event_id LIKE 'gte_%' AND created_at > now() - interval '1 hour') >= 20 THEN
     RETURN jsonb_build_object('error', 'RATE_LIMITED', 'detail', 'at most 20 test events an hour');
@@ -349,3 +360,51 @@ CREATE OR REPLACE FUNCTION guard_admin_overview() RETURNS jsonb LANGUAGE sql STA
     'events_24h', (SELECT count(*) FROM guard_events WHERE detected_at > now() - interval '24 hours'),
     'deliveries_failing', (SELECT count(*) FROM guard_deliveries WHERE status IN ('failed', 'dead')))
 $$;
+
+-- Close an account (founder admin, on the team's request): keys stop working at once, webhook addresses and secrets
+-- are wiped at once, alerts stop; guard_cleanup() removes every remaining row of the account 30 days later.
+CREATE OR REPLACE FUNCTION guard_admin_account_close(p_account text) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE acc bigint;
+BEGIN
+  UPDATE guard_accounts SET status = 'closed', closed_at = now() WHERE public_id = p_account AND status <> 'closed' RETURNING id INTO acc;
+  IF acc IS NULL THEN RETURN jsonb_build_object('error', 'NOT_FOUND'); END IF;
+  UPDATE guard_api_keys SET revoked_at = now() WHERE account_id = acc AND revoked_at IS NULL;
+  UPDATE guard_watchlists SET active = false WHERE account_id = acc;
+  UPDATE guard_endpoints SET active = false, disabled_reason = 'account closed', url = 'https://deleted.invalid/', secret_enc = 'deleted', deleted_at = coalesce(deleted_at, now())
+   WHERE account_id = acc;
+  RETURN jsonb_build_object('ok', jsonb_build_object('account', p_account, 'closed', true, 'removed_after_days', 30));
+END $$;
+
+-- Retention (privacy section approved by the founder 2026-12-29). Run daily by the Guard job (writer login).
+--  * an account's alerts (inbox) and delivery records: deleted after its plan's history window (7 / 90 / 365 days)
+--  * daily counts: deleted after 13 months
+--  * deleted webhooks: the row is removed 30 days after deletion (address and secret were wiped at deletion)
+--  * closed accounts: every row removed 30 days after closing
+--  * shared events (facts about a stock, no account data): removed once no account's alert points to them and
+--    they are older than the longest window (365 days)
+CREATE OR REPLACE FUNCTION guard_cleanup() RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE n_inbox int; n_deliv int; n_usage int; n_ep int; n_acc int; n_ev int; gone bigint[];
+BEGIN
+  PERFORM set_config('keldrin.guard_cleanup', 'on', true);
+  SELECT coalesce(array_agg(id), '{}') INTO gone FROM guard_accounts WHERE status = 'closed' AND closed_at < now() - interval '30 days';
+  DELETE FROM guard_deliveries d USING guard_accounts a WHERE a.id = d.account_id
+     AND (d.created_at < now() - make_interval(days => (guard_limits(a.plan)->>'history_days')::int) OR a.id = ANY (gone)
+          OR d.endpoint_id IN (SELECT id FROM guard_endpoints WHERE deleted_at < now() - interval '30 days'));
+  GET DIAGNOSTICS n_deliv = ROW_COUNT;
+  DELETE FROM guard_inbox i USING guard_accounts a WHERE a.id = i.account_id
+     AND (i.created_at < now() - make_interval(days => (guard_limits(a.plan)->>'history_days')::int) OR a.id = ANY (gone));
+  GET DIAGNOSTICS n_inbox = ROW_COUNT;
+  DELETE FROM guard_usage WHERE day < (now() AT TIME ZONE 'UTC')::date - interval '13 months' OR account_id = ANY (gone);
+  GET DIAGNOSTICS n_usage = ROW_COUNT;
+  DELETE FROM guard_endpoints WHERE deleted_at < now() - interval '30 days' OR account_id = ANY (gone);
+  GET DIAGNOSTICS n_ep = ROW_COUNT;
+  DELETE FROM guard_watchlists WHERE account_id = ANY (gone);
+  DELETE FROM guard_api_keys WHERE account_id = ANY (gone);
+  DELETE FROM guard_accounts WHERE id = ANY (gone);
+  GET DIAGNOSTICS n_acc = ROW_COUNT;
+  DELETE FROM guard_state WHERE observed_at < now() - interval '30 days'; -- baselines of stocks nobody watches (no account data)
+  DELETE FROM guard_events e WHERE e.detected_at < now() - interval '365 days' AND NOT EXISTS (SELECT 1 FROM guard_inbox i WHERE i.event_id = e.event_id);
+  GET DIAGNOSTICS n_ev = ROW_COUNT;
+  PERFORM set_config('keldrin.guard_cleanup', 'off', true);
+  RETURN jsonb_build_object('inbox', n_inbox, 'deliveries', n_deliv, 'daily_counts', n_usage, 'endpoints', n_ep, 'accounts', n_acc, 'events', n_ev);
+END $$;

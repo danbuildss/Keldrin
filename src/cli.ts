@@ -586,15 +586,20 @@ async function verifyFile() {
 async function guardTickCmd() {
   const { guardDue, guardPass, apiReader } = await import("./guard/tick.ts");
   const { deliverDue } = await import("./guard/deliver.ts");
-  const { guardConfig } = await import("./guard/crypto.ts");
-  const cfg = guardConfig();
-  if (!cfg) throw new Error("GUARD_KEY_PEPPER and GUARD_SECRET_KEY must be set for the Guard job");
+  const { signingConfig } = await import("./guard/crypto.ts");
+  const cfg = signingConfig(); // the job needs only the webhook-secret key, never the API-key pepper
+  if (!cfg) throw new Error("GUARD_SECRET_KEY (32 bytes, base64) must be set for the Guard job");
   const now = new Date();
   if (!args.includes("--force") && !guardDue(now)) { console.log(`guard: not due at ${now.toISOString()} (off hours, every 15 minutes)`); return; }
   const db = await openDb(DB_DIR);
   try {
     const p = await guardPass(db, apiReader(), now);
     const d = await deliverDue(db, cfg);
+    // retention (founder-approved 2026-12-29): once a day, on the 03:00 UTC run (or with --cleanup)
+    if (args.includes("--cleanup") || (now.getUTCHours() === 3 && now.getUTCMinutes() < 5)) {
+      const c = (await db.query<{ r: unknown }>("SELECT guard_cleanup() AS r")).rows[0]?.r;
+      console.log(`guard cleanup: ${typeof c === "string" ? c : JSON.stringify(c)}`);
+    }
     console.log(`guard: ${p.stocks} stocks, ${p.events} new events, ${p.inbox} inbox rows, ${p.deliveries} queued; sent ${d.sent}, retry ${d.failed}, dead ${d.dead}, endpoints switched off ${d.disabled}${p.held.length ? `; held ${p.held.length} (${p.held.slice(0, 5).join(", ")})` : ""}`);
   } finally {
     await db.close();

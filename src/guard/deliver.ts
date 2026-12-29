@@ -8,11 +8,16 @@
 // - An endpoint failing for 72 h in a row is switched off with the reason shown to the account.
 import { request } from "node:https";
 import type { PGlite } from "@electric-sql/pglite";
-import { decryptSecret, sign, type GuardConfig } from "./crypto.ts";
+import { decryptSecret, sign, type SigningConfig } from "./crypto.ts";
 import { isPrivateAddress, resolvesPublic, webhookUrlProblem } from "./ssrf.ts";
 
 export const RETRY_MINUTES = [1, 5, 15, 60, 180, 360, 720];
 export const DISABLE_AFTER_MS = 72 * 3600_000;
+/** Hard limit for one attempt: connect, TLS, headers and body together (independent review 2026-12-29: an idle
+ *  timeout alone let a server that trickles bytes hold the job open). */
+export const SEND_DEADLINE_MS = 10_000;
+/** A claimed row is not picked again for this long, so overlapping runs never send it twice. */
+export const CLAIM_MS = 5 * 60_000;
 
 export type SendResult = { ok: boolean; status: number | null; error: string | null; ms: number };
 export type Sender = (url: string, headers: Record<string, string>, body: string) => Promise<SendResult>;
@@ -27,7 +32,8 @@ export const httpsSender: Sender = async (url, headers, body) => {
   if (!pub.ok) return { ok: false, status: null, error: pub.reason, ms: Date.now() - t0 };
   return new Promise<SendResult>((resolve) => {
     let done = false;
-    const finish = (r: Omit<SendResult, "ms">) => { if (!done) { done = true; resolve({ ...r, ms: Date.now() - t0 }); } };
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const finish = (r: Omit<SendResult, "ms">) => { if (!done) { done = true; clearTimeout(deadline); resolve({ ...r, ms: Date.now() - t0 }); } };
     const req = request({
       host: u.hostname, servername: u.hostname, port: 443, path: u.pathname + u.search, method: "POST",
       headers: { ...headers, "content-length": Buffer.byteLength(body) },
@@ -40,38 +46,53 @@ export const httpsSender: Sender = async (url, headers, body) => {
     }, (res) => {
       let got = "";
       res.setEncoding("utf8");
-      res.on("data", (c: string) => { if (got.length < 512) got += c.slice(0, 512 - got.length); });
-      res.on("end", () => {
+      res.on("data", (c: string) => {
+        got += c.slice(0, 512 - got.length);
+        if (got.length >= 512) { res.destroy(); finishFromStatus(); } // keep at most 512 characters; read no more
+      });
+      const finishFromStatus = () => {
         const s = res.statusCode ?? 0;
         finish(s >= 200 && s < 300 ? { ok: true, status: s, error: null } : { ok: false, status: s, error: s >= 300 && s < 400 ? "redirects are not followed" : got.replace(/\s+/g, " ").slice(0, 200) || `HTTP ${s}` });
-      });
+      };
+      res.on("end", finishFromStatus);
       res.on("error", () => finish({ ok: false, status: res.statusCode ?? null, error: "the answer was cut off" }));
     });
     req.on("timeout", () => { req.destroy(); finish({ ok: false, status: null, error: "no answer within 10 s" }); });
+    deadline = setTimeout(() => { req.destroy(); finish({ ok: false, status: null, error: "not finished within 10 s" }); }, SEND_DEADLINE_MS);
     req.on("error", (e) => finish({ ok: false, status: null, error: (e as Error).message.slice(0, 200) }));
     req.end(body);
   });
 };
 
-/** Send every due delivery (pending, or failed with its retry time reached). Returns counts. */
-export async function deliverDue(db: PGlite, cfg: GuardConfig, send: Sender = httpsSender, now = new Date(), limit = 200): Promise<{ sent: number; failed: number; dead: number; disabled: number }> {
-  const due = (await db.query<{ id: number; event_id: string; body: unknown; attempts: number; endpoint_id: number; url: string; secret_enc: string; failing_since: string | null }>(
-    `SELECT d.id, d.event_id, d.body, d.attempts, e.id AS endpoint_id, e.url, e.secret_enc, e.failing_since
-       FROM guard_deliveries d JOIN guard_endpoints e ON e.id = d.endpoint_id
-      WHERE d.status IN ('pending', 'failed') AND d.next_attempt_at <= $1 AND e.active AND e.secret_enc <> 'deleted'
-      ORDER BY d.next_attempt_at, d.id LIMIT $2`, [now.toISOString(), limit])).rows;
+/** Send every due delivery (pending, or failed with its retry time reached) of active accounts. Each row is claimed first
+ *  (its next attempt moved CLAIM_MS ahead, skipping rows another run holds), so overlapping runs never send one twice
+ *  and a run that is killed mid-send cannot block the queue. Stops starting new sends after `budgetMs`. */
+export async function deliverDue(db: PGlite, cfg: SigningConfig, send: Sender = httpsSender, now = new Date(), limit = 200, budgetMs = 150_000): Promise<{ sent: number; failed: number; dead: number; disabled: number }> {
+  const t0 = Date.now();
+  const due = (await db.query<{ id: number; event_id: string; body: unknown; attempts: number; endpoint_id: number; url: string; secret_enc: string }>(
+    `WITH c AS (
+       SELECT d.id FROM guard_deliveries d
+         JOIN guard_endpoints e ON e.id = d.endpoint_id JOIN guard_accounts a ON a.id = d.account_id
+        WHERE d.status IN ('pending', 'failed') AND d.next_attempt_at <= $1 AND e.active AND e.deleted_at IS NULL AND a.status = 'active'
+        ORDER BY d.next_attempt_at, d.id LIMIT $2 FOR UPDATE OF d SKIP LOCKED)
+     UPDATE guard_deliveries d SET next_attempt_at = $3 FROM c, guard_endpoints e
+      WHERE d.id = c.id AND e.id = d.endpoint_id
+     RETURNING d.id, d.event_id, d.body, d.attempts, e.id AS endpoint_id, e.url, e.secret_enc`,
+    [now.toISOString(), limit, new Date(now.getTime() + CLAIM_MS).toISOString()])).rows.sort((a, b) => a.id - b.id);
   let sent = 0, failed = 0, dead = 0, disabled = 0;
   for (const d of due) {
+    if (Date.now() - t0 > budgetMs) break; // the rest stay claimed for CLAIM_MS, then the next run sends them
     const secret = decryptSecret(cfg, d.secret_enc);
     const body = typeof d.body === "string" ? d.body : JSON.stringify(d.body);
-    const ts = Math.floor(now.getTime() / 1000);
+    const ts = Math.floor(Date.now() / 1000); // per send, so a late send in a long run is still inside the 5-minute window
     const r: SendResult = secret === null
       ? { ok: false, status: null, error: "signing secret unreadable (key changed?)", ms: 0 }
       : await send(d.url, { "content-type": "application/json", "user-agent": "keldrin-guard/1", "keldrin-event-id": d.event_id, "keldrin-timestamp": String(ts), "keldrin-signature": sign(secret, ts, body) }, body);
     const attempts = d.attempts + 1;
+    const at = new Date(now.getTime() + (Date.now() - t0));
     if (r.ok) {
       sent++;
-      await db.query("UPDATE guard_deliveries SET status = 'delivered', attempts = $2, last_status_code = $3, last_error = NULL, last_latency_ms = $4, delivered_at = $5 WHERE id = $1", [d.id, attempts, r.status, r.ms, now.toISOString()]);
+      await db.query("UPDATE guard_deliveries SET status = 'delivered', attempts = $2, last_status_code = $3, last_error = NULL, last_latency_ms = $4, delivered_at = $5 WHERE id = $1", [d.id, attempts, r.status, r.ms, at.toISOString()]);
       await db.query("UPDATE guard_endpoints SET failing_since = NULL WHERE id = $1", [d.endpoint_id]);
       continue;
     }
@@ -79,10 +100,10 @@ export async function deliverDue(db: PGlite, cfg: GuardConfig, send: Sender = ht
     const status = wait === undefined ? "dead" : "failed";
     if (status === "dead") dead++; else failed++;
     await db.query("UPDATE guard_deliveries SET status = $2, attempts = $3, last_status_code = $4, last_error = $5, last_latency_ms = $6, next_attempt_at = $7 WHERE id = $1",
-      [d.id, status, attempts, r.status, r.error, r.ms, new Date(now.getTime() + (wait ?? 0) * 60_000).toISOString()]);
-    const since = d.failing_since ? Date.parse(d.failing_since) : now.getTime();
-    if (!d.failing_since) await db.query("UPDATE guard_endpoints SET failing_since = $2 WHERE id = $1 AND failing_since IS NULL", [d.endpoint_id, now.toISOString()]);
-    else if (now.getTime() - since >= DISABLE_AFTER_MS) {
+      [d.id, status, attempts, r.status, r.error, r.ms, new Date(at.getTime() + (wait ?? 0) * 60_000).toISOString()]);
+    // read the endpoint's failing-since afresh (a success earlier in this run may have cleared it)
+    const f = (await db.query<{ failing_since: string | Date }>("UPDATE guard_endpoints SET failing_since = coalesce(failing_since, $2) WHERE id = $1 RETURNING failing_since", [d.endpoint_id, at.toISOString()])).rows[0];
+    if (f && at.getTime() - new Date(f.failing_since).getTime() >= DISABLE_AFTER_MS) {
       const n = await db.query("UPDATE guard_endpoints SET active = false, disabled_reason = $2 WHERE id = $1 AND active RETURNING id", [d.endpoint_id, `switched off after failing for 72 hours (last error: ${r.error ?? r.status})`.slice(0, 300)]);
       if (n.rows.length) disabled++;
     }

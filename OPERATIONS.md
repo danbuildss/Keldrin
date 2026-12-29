@@ -14,6 +14,12 @@ Session closure: log date/commit, tasks, files, test results, actual costs, fail
 - Accounts and keys: `POST /v1/internal/guard` with the admin token, `{"action":"create_account","name":…,"plan":"pilot"}`
   then `{"action":"create_key","account":"ga_…"}`. The key is shown once; send it to the team privately.
   `{"action":"revoke_key","account":…,"prefix":…}` revokes. `GET` gives an overview without keys or secrets.
+- Closing an account: `{"action":"close_account","account":"ga_…"}`. Keys stop and webhooks are wiped at once;
+  the daily cleanup (03:00 UTC run, or `guard-tick --cleanup`) removes the rest after 30 days, and old alerts,
+  deliveries and counts per the approved retention (docs/guard/API.md).
+- The job holds only `GUARD_SECRET_KEY` (to sign webhooks); the API-key pepper stays on the website server.
+- Known gap before G2: the admin functions run on the website's database login (after the admin token check).
+  For the G2 security review: give admin its own database login.
 - Job: `.github/workflows/guard.yml` (no schedule; runs only when `GUARD_ENABLED` is `true`), started every 5 minutes by
   the scheduler. Each run logs stocks, new events, queued, sent, retried, dead and switched-off endpoints.
 - Load: per watched stock, 3 reads of keldrin's public answers per run (CDN-cacheable; not forced fresh).

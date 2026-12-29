@@ -69,6 +69,14 @@ const ok = (secret, header, ts, body) => {
 };
 ```
 
+## Keeping and deleting data (founder-approved 2026-12-29)
+
+- Your alerts and delivery records: deleted after your plan's history window (7, 90 or 365 days).
+- Daily counts: deleted after 13 months.
+- A deleted webhook: its address and secret are wiped at once; the rest of its record goes 30 days later.
+- Closing an account (ask keldrin): keys stop at once, webhooks are wiped at once, everything else is removed 30 days later.
+- A daily cleanup at 03:00 UTC does this.
+
 ## Cadence
 
 Every 5 minutes from 04:00 to 20:00 New York time on trading days (pre-market, session, after-hours); every 15 minutes
