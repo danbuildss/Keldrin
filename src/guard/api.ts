@@ -5,7 +5,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { bearerKey, encryptSecret, guardConfig, keyHash, newApiKey, newId, newWebhookSecret, type GuardConfig } from "./crypto.ts";
 import { webhookUrlProblem } from "./ssrf.ts";
-import { GUARD_SQL } from "./sql.ts";
+import { GUARD_ADMIN_SQL, GUARD_SQL } from "./sql.ts";
 import { EVENT_NOTE } from "./detectors.ts";
 
 type Json = Record<string, unknown>;
@@ -167,7 +167,7 @@ export async function guardApi(db: PGlite, method: string, path: string, q: URLS
 /** Founder admin (/v1/internal/guard): the server checks the admin token before calling this. */
 export async function guardAdmin(db: PGlite, method: string, body: string | null, cfg: GuardConfig | null = guardConfig()): Promise<GuardOut> {
   if (!cfg) return err(503, "NOT_CONFIGURED", "Guard is not switched on (GUARD_KEY_PEPPER and GUARD_SECRET_KEY)");
-  if (method === "GET") return ok(await one(db, GUARD_SQL.admin_overview, []));
+  if (method === "GET") return ok(await one(db, GUARD_ADMIN_SQL.admin_overview, []));
   if (method !== "POST") return err(405, "METHOD_NOT_ALLOWED", "GET or POST");
   let o: Json;
   try { o = JSON.parse(body ?? ""); } catch { return err(400, "BAD_JSON", "the body is not valid JSON"); }
@@ -177,24 +177,24 @@ export async function guardAdmin(db: PGlite, method: string, body: string | null
     const plan = String(o.plan ?? "pilot");
     if (!name || name.length > 80) return err(400, "BAD_PARAM", "name: 1 to 80 characters");
     if (!["developer", "pilot", "team", "business"].includes(plan)) return err(400, "BAD_PARAM", "plan: developer, pilot, team or business");
-    return ok(await one(db, GUARD_SQL.admin_account_create, [newId("ga"), name, plan]));
+    return ok(await one(db, GUARD_ADMIN_SQL.admin_account_create, [newId("ga"), name, plan]));
   }
   if (o.action === "create_key") {
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err(400, "BAD_PARAM", "account: ga_…");
     const label = typeof o.label === "string" ? o.label.slice(0, 60) : null;
     const k = newApiKey(o.test === true);
-    const r = sqlOut(await one(db, GUARD_SQL.admin_key_create, [o.account, k.prefix, keyHash(cfg, k.key), label]), "no such account");
+    const r = sqlOut(await one(db, GUARD_ADMIN_SQL.admin_key_create, [o.account, k.prefix, keyHash(cfg, k.key), label]), "no such account");
     if (r.status !== 200) return r;
     // the key is shown once, here; keldrin keeps only its fingerprint
     return { status: 201, body: { ...r.body, data: { ...((r.body.data ?? {}) as Json), key: k.key }, meta: { ...((r.body.meta ?? {}) as Json), key_shown_once: true } } };
   }
   if (o.action === "revoke_key") {
     if (typeof o.account !== "string" || typeof o.prefix !== "string") return err(400, "BAD_PARAM", "account and prefix");
-    return ok(await one(db, GUARD_SQL.admin_key_revoke, [o.account, o.prefix]));
+    return ok(await one(db, GUARD_ADMIN_SQL.admin_key_revoke, [o.account, o.prefix]));
   }
   if (o.action === "close_account") {
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err(400, "BAD_PARAM", "account: ga_…");
-    return sqlOut(await one(db, GUARD_SQL.admin_account_close, [o.account]), "no such open account");
+    return sqlOut(await one(db, GUARD_ADMIN_SQL.admin_account_close, [o.account]), "no such open account");
   }
   return err(400, "BAD_PARAM", "action: create_account, create_key, revoke_key or close_account");
 }

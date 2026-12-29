@@ -34,6 +34,7 @@ import { assetAdoption, pairs, pairsOverview } from "./adoption.ts";
 import { coverageMap, DEX_SCAN_MAX_AGE_MS, latestDexScan, MISSING_REASONS, UNKNOWN_COVERAGE } from "./coverage.ts";
 import { memo, memoForget, memoOn, MEMO_TTL } from "./memo.ts";
 import { guardAdmin, guardApi } from "../guard/api.ts";
+import { guardAdminDb } from "../guard/adminDb.ts";
 import { stockCardData, stockCardPng } from "./stockCard.ts";
 import { renderEdition, editionCardPng, hookTitles } from "./research.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
@@ -374,7 +375,9 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       if (req.method !== "GET" && req.method !== "HEAD" && body === null) return send(res, 413, err("TOO_LARGE", "request body over 64 KB"), undefined, "no-store");
       if (p === "/v1/internal/guard") {
         if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "admin token required"), undefined, "no-store");
-        const out = await guardAdmin(db as never, req.method ?? "GET", body);
+        const adb = guardAdminDb(db);
+        if (!adb) return send(res, 503, err("NOT_CONFIGURED", "the Guard admin database login is not set", "GUARD_ADMIN_DATABASE_URL (OPERATIONS.md)"), undefined, "no-store");
+        const out = await guardAdmin(adb as never, req.method ?? "GET", body);
         return send(res, out.status, out.body as Json, undefined, "no-store");
       }
       const out = await guardApi(db as never, req.method ?? "GET", p, url.searchParams, req.headers["authorization"], body);
