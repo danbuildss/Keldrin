@@ -15,7 +15,7 @@ jobs:
     if: vars.GUARD_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: keldrin-research
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
       # Actions pinned to the commits their tags pointed to on 2026-11-27 (git ls-remote), as in research.yml.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

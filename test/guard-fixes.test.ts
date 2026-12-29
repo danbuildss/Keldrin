@@ -237,6 +237,12 @@ test("guard G2: the test team sends signed alerts end to end to keldrin's own re
     // a delivery to the test receiver that fails (for example a signature problem) shows in health as failing
     await db.query("UPDATE guard_deliveries SET status = 'failed' WHERE endpoint_id = (SELECT id FROM guard_endpoints WHERE public_id = $1)", [s.endpoint]);
     assert.equal((await guardHealth(db)).test_hook!.failing, 1);
+    // a customer endpoint pointed at the receiver never counts (re-review 2026-12-29)
+    const other = await (async () => { const a = (await admin({ action: "create_account", name: "Other" })).data.account; return (await admin({ action: "create_key", account: a })).data.key as string; })();
+    const oe = (await call(other, "POST", "/v1/guard/endpoints", { url: "https://usekeldrin.co/v1/guard/test-hook/ge_zzzzzzzzzzzz" })).body as any;
+    assert.equal((await call(other, "POST", `/v1/guard/endpoints/${oe.data.id}/test`)).status, 202);
+    await db.query("UPDATE guard_deliveries SET status = 'dead' WHERE endpoint_id = (SELECT id FROM guard_endpoints WHERE public_id = $1)", [oe.data.id]);
+    assert.equal((await guardHealth(db)).test_hook!.failing, 1, "still only the test team's own failing delivery");
     // an endpoint that does not point at the receiver is unknown to it
     assert.equal((await testHook(db, CFG, "ge_aaaaaaaaaaaa", {}, body)).status, 404);
     assert.equal((await testHook(db, null, s.endpoint, {}, body)).status, 503);

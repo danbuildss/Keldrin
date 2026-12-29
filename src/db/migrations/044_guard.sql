@@ -493,6 +493,10 @@ CREATE OR REPLACE FUNCTION guard_test_hook_summary() RETURNS jsonb LANGUAGE sql 
     'received_6h', (SELECT count(*) FROM guard_test_hook WHERE received_at > now() - interval '6 hours'),
     'last_received_at', (SELECT max(received_at) FROM guard_test_hook),
     -- deliveries to keldrin's own test endpoints that are failing or dead (a signature problem shows here as a 401)
-    'test_failing', (SELECT count(*) FROM guard_deliveries d JOIN guard_endpoints e ON e.id = d.endpoint_id
-                      WHERE d.status IN ('failed', 'dead') AND e.url LIKE 'https://usekeldrin.co/v1/guard/test-hook/ge\_%'))
+    -- only the open "keldrin test" team's own receiver endpoint, last 6 hours (re-review 2026-12-29: a customer endpoint
+    -- pointed at the receiver, or one old dead delivery, must not keep the status check red)
+    'test_failing', (SELECT count(*) FROM guard_deliveries d JOIN guard_endpoints e ON e.id = d.endpoint_id JOIN guard_accounts a ON a.id = e.account_id
+                      WHERE d.status IN ('failed', 'dead') AND d.created_at > now() - interval '6 hours'
+                        AND a.name = 'keldrin test' AND a.status = 'active'
+                        AND e.url = 'https://usekeldrin.co/v1/guard/test-hook/' || e.public_id))
 $$;

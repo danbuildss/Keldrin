@@ -596,7 +596,7 @@ async function guardTickCmd() {
     const p = await guardPass(db, apiReader(), now);
     // the sending budget counts from the start of the run, so detection plus sending stay inside the job's 4-minute limit
     // and the run row below is always written (G2 review 2026-12-29)
-    const d = await deliverDue(db, cfg, undefined, new Date(), 200, Math.max(20_000, 170_000 - (Date.now() - now.getTime())));
+    const d = await deliverDue(db, cfg, undefined, new Date(), 200, Math.max(10_000, 130_000 - (Date.now() - now.getTime())));
     // retention (founder-approved 2026-12-29), or at once with --cleanup
     // from 03:00 UTC, once a day: the first run after 03:00 whose last cleanup is over 20 hours old (a late run still cleans)
     const last = (await db.query<{ observed_at: string | Date }>("SELECT observed_at FROM guard_state WHERE asset = 'all' AND detector = 'cleanup'")).rows[0];

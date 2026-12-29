@@ -108,7 +108,8 @@ export async function deliverDue(db: PGlite, cfg: SigningConfig, send: Sender = 
     const r: SendResult = secret === null
       ? { ok: false, status: null, error: "signing secret unreadable (key changed?)", ms: 0 }
       : await send(d.url, { "content-type": "application/json", "user-agent": "keldrin-guard/1", "keldrin-event-id": d.event_id, "keldrin-timestamp": String(ts), "keldrin-signature": sign(secret, ts, body) }, body);
-    if (!r.ok && r.status === null && /within 10 s/.test(r.error ?? "")) slow.set(d.account_id, (slow.get(d.account_id) ?? 0) + 1);
+    // slow = timed out, or answered with an error only after 8 s (re-review 2026-12-29: a 5xx at 9.9 s dodged the cap)
+    if (!r.ok && ((r.status === null && /within 10 s/.test(r.error ?? "")) || r.ms >= 8_000)) slow.set(d.account_id, (slow.get(d.account_id) ?? 0) + 1);
     const attempts = d.attempts + 1;
     const at = new Date(now.getTime() + (Date.now() - t0));
     if (r.ok) {
