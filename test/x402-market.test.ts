@@ -78,6 +78,7 @@ test("x402 routes: prices, descriptions and the free route each one mirrors", as
   assert.deepEqual(freePath("/x402/agent/asset-check", u("/x402/agent/asset-check?token=NVDAc&amount_usd=250.5")), { path: "/v1/agent/asset-check?token=NVDAc&amount_usd=250.5" });
   assert.ok("error" in freePath("/x402/agent/asset-check", u("/x402/agent/asset-check?token=NVDAc&amount_usd=1%26token%3DTSLAc")), "no parameter tricks through amount_usd");
   assert.ok("error" in freePath("/x402/agent/asset-check", u("/x402/agent/asset-check")), "token required");
+  for (const a of ["0", "0.000000", "2000000000"]) assert.ok("error" in freePath("/x402/agent/asset-check", u("/x402/agent/asset-check?token=NVDAc&amount_usd=" + a)), `amount ${a} refused before any payment`);
   assert.equal(X402_ROUTES["/x402/adoption"].name, "keldrin Adoption Intelligence");
   assert.ok(!("/x402/pairs" in X402_ROUTES));
   assert.ok("error" in freePath("/x402/check", u("/x402/check")), "token required");

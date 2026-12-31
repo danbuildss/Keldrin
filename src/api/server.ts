@@ -70,7 +70,7 @@ function send(res: ServerResponse, status: number, body: Json | string, type = "
   { const dep = deprecationHeaders(new URL((res as unknown as { req?: IncomingMessage }).req?.url ?? "/", "http://localhost").pathname); for (const [k, v] of Object.entries(dep)) res.setHeader(k, v); }
   const cache = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
   if (status >= 400) { res.removeHeader("x-keldrin-resolved-symbol"); res.removeHeader("x-keldrin-resolved-contract"); }
-  res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing, x-keldrin-api-version, deprecation, sunset, link, x-keldrin-deprecated, x-keldrin-served-age" });
+  res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": (res as unknown as { req?: IncomingMessage }).req?.url?.includes("/v1/agent/asset-check") ? "GET, POST, OPTIONS" : "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing, x-keldrin-api-version, deprecation, sunset, link, x-keldrin-deprecated, x-keldrin-served-age" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
 
@@ -435,8 +435,11 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       if (typeof token !== "string" || !token.trim()) return send(res, 400, err("BAD_REQUEST", "token is required (symbol such as NVDAc, ticker NVDA, or contract address)", "GET /v1/assets lists every tracked token"), undefined, "no-store");
       const amt = parseAmount(amountRaw);
       if (!amt.ok) return send(res, 400, err("BAD_REQUEST", amt.error), undefined, "no-store");
-      const sc = await toContract(token.trim());
-      if (!sc) return send(res, 400, await badAddress(db, token.trim(), p));
+      const sc = await toContract(token.trim(), true);
+      if (!sc) {
+        if ((await lookupTicker(db, token.trim(), true)) === "ambiguous") return send(res, 409, err("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "send the contract address"), undefined, "no-store");
+        return send(res, 400, await badAddress(db, token.trim(), p));
+      }
       const out = await specialistAssetCheck(db, sc, amt.value);
       if (out.server_timing) res.setHeader("server-timing", out.server_timing);
       return send(res, out.status, out.status === 200 ? withMeta(out.body as Json) : (out.body as Json), undefined, "no-store");

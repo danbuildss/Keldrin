@@ -97,3 +97,19 @@ test("specialist routes: input errors, POST shape, agent card", async () => {
     assert.deepEqual(c, JSON.parse(JSON.stringify(AGENT_CARD)));
   } finally { srv.close(); await db.close(); }
 });
+
+test("specialist review fixes: unknown outranks review, $0 depth is review, receipt recomputes from the sent JSON", async () => {
+  const unk = amountCheck(10, liq(null) as never, "t");
+  assert.equal(overall("review_required", unk), "unknown", "fail > unknown > review > pass, as in the Asset Check");
+  assert.equal(overall("verification_failed", unk), "failed");
+  const zero = amountCheck(10, liq(0) as never, "t");
+  assert.equal(zero.result, "review"); assert.equal(zero.code, "amount_above_2pct_depth");
+  assert.equal(receiptHash({ a: 1, b: undefined } as never), receiptHash({ a: 1 }));
+  const db = await openDb();
+  try {
+    const out = await specialistAssetCheck(db as never, T, 250, fakeCheck("all_checks_passed") as never);
+    const sent = JSON.parse(JSON.stringify(out.body)) as any;
+    const { receipt, ...rest } = sent.data;
+    assert.equal(receipt.sha256, receiptHash(rest), "a client can recompute the receipt from the JSON it received");
+  } finally { await db.close(); }
+});

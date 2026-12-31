@@ -65657,7 +65657,7 @@ var memoOn = () => process.env.KELDRIN_MEMO !== "off";
 // src/api/usage.ts
 var ADDR3 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
-var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/v1/reason-codes", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption", "/x402/agent/asset-check", "/v1/agent/asset-check", "/.well-known/agent.json"]);
+var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/v1/reason-codes", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption", "/x402/agent/asset-check", "/v1/agent/asset-check", "/.well-known/agent.json", "/.well-known/agent-card.json"]);
 var KNOWN_RE = [
   /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
   /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
@@ -73033,6 +73033,10 @@ function parseAmount(raw) {
 function amountCheck2(amountUsd, liquidity, at) {
   const depth = Number(liquidity?.evidence?.depth_2pct_usd);
   const base = { id: "amount_vs_depth", observed_at: liquidity?.observed_at ?? at };
+  const measured = liquidity?.evidence?.depth_2pct_usd;
+  if (liquidity && typeof measured === "number" && measured === 0) {
+    return { ...base, result: "review", code: "amount_above_2pct_depth", detail: "The main pool's measured 2% buy depth is about $0: any buy likely moves that pool's price more than 2% (other pools and routers are not counted)", evidence: { amount_usd: amountUsd, depth_2pct_usd: 0, ratio: null, depth_scope: "main_pool" } };
+  }
   if (!liquidity || !Number.isFinite(depth) || depth <= 0) {
     return { ...base, result: "unknown", code: "amount_depth_unknown", detail: "The amount cannot be compared: the main pool's 2% buy depth was not measured", evidence: { amount_usd: amountUsd, depth_2pct_usd: null } };
   }
@@ -73047,16 +73051,17 @@ function amountCheck2(amountUsd, liquidity, at) {
 }
 function overall(status, amount2) {
   const r = RESULT[status] ?? "unknown";
-  if (r === "all_passed" && amount2 && amount2.result === "review") return "review";
-  if (r === "all_passed" && amount2 && amount2.result === "unknown") return "unknown";
+  if (r === "failed") return "failed";
+  if (r === "unknown" || amount2?.result === "unknown") return "unknown";
+  if (r === "review" || amount2?.result === "review") return "review";
   return r;
 }
 function canonical(v) {
   if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
-  if (v && typeof v === "object") return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`;
+  if (v && typeof v === "object") return `{${Object.keys(v).filter((k) => v[k] !== void 0).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`;
   return JSON.stringify(v ?? null);
 }
-var receiptHash = (data) => createHash4("sha256").update(canonical(data)).digest("hex");
+var receiptHash = (data) => createHash4("sha256").update(canonical(JSON.parse(JSON.stringify(data)))).digest("hex");
 async function specialistAssetCheck(db2, contract, amountUsd, run = (d, c) => assetCheck(d, c)) {
   const ac = await run(db2, contract);
   if (ac.status !== 200) return ac;
@@ -73085,7 +73090,7 @@ async function specialistAssetCheck(db2, contract, amountUsd, run = (d, c) => as
     status: 200,
     server_timing: ac.server_timing,
     body: {
-      data: { ...data, receipt: { sha256: receiptHash(data), covers: "every field of data except receipt, as JSON with keys sorted at every level (no spaces)" } },
+      data: { ...data, receipt: { sha256: receiptHash(data), covers: "every field of data except receipt, as sent in this JSON, with keys sorted at every level and no spaces (meta is not covered)" } },
       meta: { source: "the same verified records and live reads as GET /v1/assets/{token}/check", docs: "https://usekeldrin.co/agents/asset-check", reason_codes: ac.body.meta?.reason_codes ?? null }
     }
   };
@@ -74610,7 +74615,8 @@ function freePath(p, url3) {
   if (p === "/x402/events") return { path: token ? `/v1/events?symbol=${encodeURIComponent(token)}` : "/v1/events" };
   if (p === "/x402/agent/asset-check") {
     const amount2 = (url3.searchParams.get("amount_usd") ?? "").trim();
-    if (amount2 && !/^\d+(\.\d{1,6})?$/.test(amount2)) return { error: "amount_usd must be a positive number of US dollars, such as 250" };
+    const amt = parseAmount(amount2);
+    if (!amt.ok) return { error: amt.error };
     return { path: `/v1/agent/asset-check?token=${encodeURIComponent(token)}${amount2 ? `&amount_usd=${amount2}` : ""}` };
   }
   return { path: r.free.replace("{token}", encodeURIComponent(token)) };
@@ -74717,7 +74723,7 @@ function send(res, status, body, type = "application/json", cacheOverride) {
     res.removeHeader("x-keldrin-resolved-symbol");
     res.removeHeader("x-keldrin-resolved-contract");
   }
-  res.writeHead(status, { "content-type": type, "cache-control": cache4, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing, x-keldrin-api-version, deprecation, sunset, link, x-keldrin-deprecated, x-keldrin-served-age" });
+  res.writeHead(status, { "content-type": type, "cache-control": cache4, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": res.req?.url?.includes("/v1/agent/asset-check") ? "GET, POST, OPTIONS" : "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing, x-keldrin-api-version, deprecation, sunset, link, x-keldrin-deprecated, x-keldrin-served-age" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
 function internalOk(v, key = process.env.KELDRIN_INTERNAL_KEY ?? "") {
@@ -75074,8 +75080,11 @@ async function handleRoute(db2, req, res) {
       if (typeof token !== "string" || !token.trim()) return send(res, 400, err5("BAD_REQUEST", "token is required (symbol such as NVDAc, ticker NVDA, or contract address)", "GET /v1/assets lists every tracked token"), void 0, "no-store");
       const amt = parseAmount(amountRaw);
       if (!amt.ok) return send(res, 400, err5("BAD_REQUEST", amt.error), void 0, "no-store");
-      const sc = await toContract(token.trim());
-      if (!sc) return send(res, 400, await badAddress(db2, token.trim(), p));
+      const sc = await toContract(token.trim(), true);
+      if (!sc) {
+        if (await lookupTicker(db2, token.trim(), true) === "ambiguous") return send(res, 409, err5("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "send the contract address"), void 0, "no-store");
+        return send(res, 400, await badAddress(db2, token.trim(), p));
+      }
       const out = await specialistAssetCheck(db2, sc, amt.value);
       if (out.server_timing) res.setHeader("server-timing", out.server_timing);
       return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, "no-store");

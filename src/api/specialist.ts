@@ -38,6 +38,10 @@ export function parseAmount(raw: unknown): { ok: true; value: number | null } | 
 export function amountCheck(amountUsd: number, liquidity: Check | undefined, at: string): Check {
   const depth = Number(liquidity?.evidence?.depth_2pct_usd);
   const base = { id: "amount_vs_depth", observed_at: liquidity?.observed_at ?? at };
+  const measured = liquidity?.evidence?.depth_2pct_usd;
+  if (liquidity && typeof measured === "number" && measured === 0) {
+    return { ...base, result: "review", code: "amount_above_2pct_depth", detail: "The main pool's measured 2% buy depth is about $0: any buy likely moves that pool's price more than 2% (other pools and routers are not counted)", evidence: { amount_usd: amountUsd, depth_2pct_usd: 0, ratio: null, depth_scope: "main_pool" } };
+  }
   if (!liquidity || !Number.isFinite(depth) || depth <= 0) {
     return { ...base, result: "unknown", code: "amount_depth_unknown", detail: "The amount cannot be compared: the main pool's 2% buy depth was not measured", evidence: { amount_usd: amountUsd, depth_2pct_usd: null } };
   }
@@ -53,19 +57,21 @@ export function amountCheck(amountUsd: number, liquidity: Check | undefined, at:
 
 /** Overall result: the Asset Check status mapped to the specialist's words; an amount above depth turns all_passed into review. */
 export function overall(status: string, amount: Check | null): SpecialistResult {
+  // same order as the Asset Check itself: fail > unknown > review > pass
   const r = RESULT[status] ?? "unknown";
-  if (r === "all_passed" && amount && amount.result === "review") return "review";
-  if (r === "all_passed" && amount && amount.result === "unknown") return "unknown";
+  if (r === "failed") return "failed";
+  if (r === "unknown" || amount?.result === "unknown") return "unknown";
+  if (r === "review" || amount?.result === "review") return "review";
   return r;
 }
 
 /** JSON with object keys sorted at every level, so the same answer always hashes the same. */
 export function canonical(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
-  if (v && typeof v === "object") return `{${Object.keys(v as Json).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Json)[k])}`).join(",")}}`;
+  if (v && typeof v === "object") return `{${Object.keys(v as Json).filter((k) => (v as Json)[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Json)[k])}`).join(",")}}`;
   return JSON.stringify(v ?? null);
 }
-export const receiptHash = (data: Json): string => createHash("sha256").update(canonical(data)).digest("hex");
+export const receiptHash = (data: Json): string => createHash("sha256").update(canonical(JSON.parse(JSON.stringify(data)))).digest("hex");
 
 /** The specialist answer for one token (contract already resolved) and an optional amount. */
 export async function specialistAssetCheck(db: PGlite, contract: string, amountUsd: number | null, run: AssetCheckFn = (d, c) => assetCheck(d, c)): Promise<Out> {
@@ -92,7 +98,7 @@ export async function specialistAssetCheck(db: PGlite, contract: string, amountU
   return {
     status: 200, server_timing: ac.server_timing,
     body: {
-      data: { ...data, receipt: { sha256: receiptHash(data), covers: "every field of data except receipt, as JSON with keys sorted at every level (no spaces)" } },
+      data: { ...data, receipt: { sha256: receiptHash(data), covers: "every field of data except receipt, as sent in this JSON, with keys sorted at every level and no spaces (meta is not covered)" } },
       meta: { source: "the same verified records and live reads as GET /v1/assets/{token}/check", docs: "https://usekeldrin.co/agents/asset-check", reason_codes: (ac.body as { meta?: Json }).meta?.reason_codes ?? null },
     },
   };

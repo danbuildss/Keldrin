@@ -95,7 +95,7 @@
 </tbody></table></section>
 
 <section id="receipt"><span class="label">Receipt</span><h2>A receipt your agent can log</h2>
-<p><code>data.receipt.sha256</code> is the SHA-256 of the whole answer (without the receipt), written as JSON with keys sorted. Store it next to the trade decision. Anyone can recompute it from the answer.</p>
+<p><code>data.receipt.sha256</code> is the SHA-256 of <code>data</code> (without <code>receipt</code>), written as JSON with keys sorted and no spaces. Store it next to the trade decision. Anyone can recompute it from the answer.</p>
 <p>keldrin gives facts with sources. It is not advice, not a trade signal, and never says a trade is safe.</p></section>
 </main>
 <footer id="foot"></footer>
@@ -116,7 +116,7 @@ async function run() {
     const d = j.data;
     const flagged = d.checks.filter((c) => c.result === "review" || c.result === "fail" || c.result === "unknown");
     $("#out").innerHTML = `<p class="verdict">${esc(d.symbol)}: <b>${esc(d.result)}</b>${d.amount_usd != null ? ` for $${esc(String(d.amount_usd))}` : ""}</p>
-<p>${d.counts.pass} pass · ${d.counts.review} review · ${d.counts.fail} fail · ${d.counts.unknown} unknown${flagged.length ? ". Flagged: " + flagged.map((c) => `<code>${esc(c.id)}</code> ${esc(c.detail ?? c.code)}`).join("; ") : ""}</p>
+<p>${esc(String(d.counts.pass))} pass · ${esc(String(d.counts.review))} review · ${esc(String(d.counts.fail))} fail · ${esc(String(d.counts.unknown))} unknown${flagged.length ? ". Flagged: " + flagged.map((c) => `<code>${esc(c.id)}</code> ${esc(c.detail ?? c.code)}`).join("; ") : ""}</p>
 <p>Receipt <code>${esc(d.receipt.sha256.slice(0, 16))}…</code> · as of ${esc(d.as_of)}</p>
 <div class="cb"><pre><code>${esc(JSON.stringify(j, null, 2))}</code></pre></div>`;
   } catch { $("#out").innerHTML = "<p>Unavailable right now.</p>"; }

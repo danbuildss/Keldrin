@@ -8,6 +8,7 @@ import type { IncomingMessage } from "node:http";
 // The free API, the Bankr x402 endpoints and /v1/snapshot + /v1/report's 3 free tries are unchanged.
 // Needs CDP_API_KEY_ID and CDP_API_KEY_SECRET (founder adds them in Vercel); without them every route answers 503.
 
+import { parseAmount } from "./specialist.ts";
 import { DIRECT_PAY_TO } from "../pipeline/payments.ts";
 export const X402_PAY_TO = DIRECT_PAY_TO; // founder's public payout address, 2026-12-11 (one constant, shared with the payment counter)
 export const X402_NETWORK = "eip155:8453"; // Base mainnet, USDC
@@ -94,7 +95,8 @@ export function freePath(p: string, url: URL): { path: string } | { error: strin
   if (p === "/x402/events") return { path: token ? `/v1/events?symbol=${encodeURIComponent(token)}` : "/v1/events" };
   if (p === "/x402/agent/asset-check") {
     const amount = (url.searchParams.get("amount_usd") ?? "").trim();
-    if (amount && !/^\d+(\.\d{1,6})?$/.test(amount)) return { error: "amount_usd must be a positive number of US dollars, such as 250" };
+    const amt = parseAmount(amount);
+    if (!amt.ok) return { error: amt.error };
     return { path: `/v1/agent/asset-check?token=${encodeURIComponent(token)}${amount ? `&amount_usd=${amount}` : ""}` };
   }
   return { path: r.free.replace("{token}", encodeURIComponent(token)) };
