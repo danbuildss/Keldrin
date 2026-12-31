@@ -19,6 +19,10 @@ export const GUARD_SQL = {
   test_hook_secret: "SELECT guard_test_hook_secret($1) AS r",
   test_hook_record: "SELECT guard_test_hook_record($1, $2, $3, $4, $5) AS r",
   test_hook_summary: "SELECT guard_test_hook_summary() AS r",
+  // credits and the app's sign-in (045; founder approvals 2026-12-29 and 2026-12-31)
+  credits_get: "SELECT guard_credits_get($1) AS r",
+  code_redeem: "SELECT guard_code_redeem($1, $2, $3, $4, $5, $6) AS r",
+  login_account: "SELECT guard_login_account($1) AS r",
 } as const;
 export const GUARD_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_SQL));
 
@@ -31,5 +35,10 @@ export const GUARD_ADMIN_SQL = {
   admin_key_revoke: "SELECT guard_admin_key_revoke($1, $2) AS r",
   admin_account_close: "SELECT guard_admin_account_close($1) AS r",
   admin_test_setup: "SELECT guard_admin_test_setup($1, $2, $3, $4, $5, $6) AS r",
+  admin_code_create: "SELECT guard_admin_code_create($1, $2, $3, $4, $5, $6) AS r",
+  admin_code_revoke: "SELECT guard_admin_code_revoke($1) AS r",
+  admin_codes: "SELECT guard_admin_codes() AS r",
+  admin_credit_gift: "SELECT guard_admin_credit_gift($1, $2, $3, $4) AS r",
+  admin_credits: "SELECT guard_admin_credits($1) AS r",
 } as const;
 export const GUARD_ADMIN_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_ADMIN_SQL));

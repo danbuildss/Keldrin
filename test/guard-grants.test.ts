@@ -15,6 +15,8 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE keldrin_reader; CREATE ROLE keldrin_writer; CREATE ROLE keldrin_verifier; CREATE ROLE keldrin_guard_admin; CREATE SCHEMA keldrin; GRANT USAGE ON SCHEMA keldrin TO keldrin_reader, keldrin_writer; CREATE FUNCTION keldrin.keldrin_append_only() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'append-only'; END $f$; CREATE TABLE keldrin.assets (chain_id int, contract_address text, identity_state text, symbol text); INSERT INTO keldrin.assets VALUES (8453, '0xb20000000000000000000078ee7ce2fe4908108c','verified','NVDAc'); CREATE TABLE keldrin.runs (run_id text, kind text);`);
   await db.exec("SET search_path = keldrin, public;\n" + readFileSync(new URL("../src/db/migrations/044_guard.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../src/db/migrations/supabase/050_guard_grants.sql", import.meta.url), "utf8"));
+  await db.exec("SET search_path = keldrin, public;\n" + readFileSync(new URL("../src/db/migrations/045_guard_credits_codes.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../src/db/migrations/supabase/051_guard_credits_codes_grants.sql", import.meta.url), "utf8"));
   
   // seed as owner
   
@@ -34,6 +36,15 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   await ok("reader endpoint create", "SELECT guard_endpoint_create($1,'ge_aaaaaaaaaaaa','https://x.example.com/h','v1.a.b.c','whsec_abcd')", ["a".repeat(64)]);
   await ok("reader events list", "SELECT guard_events_list($1,null,null,null,null,50)", ["a".repeat(64)]);
   await ok("reader usage", "SELECT guard_usage_get($1)", ["a".repeat(64)]);
+  await ok("reader credits", "SELECT guard_credits_get($1)", ["a".repeat(64)]);
+  await ok("reader redeems a code (none valid: BAD_CODE)", "SELECT guard_code_redeem($1,$2,'did:privy:x','@x','ga_cccccccccccc','gcl_cccccccccccc')", ["e".repeat(64), "f".repeat(64)]);
+  await ok("reader login lookup", "SELECT guard_login_account('did:privy:x')");
+  await ok("reader cannot read credit lots", "SELECT * FROM guard_credit_lots", [], true);
+  await ok("reader cannot read codes", "SELECT * FROM guard_beta_codes", [], true);
+  await ok("reader cannot read logins", "SELECT * FROM guard_logins", [], true);
+  await ok("reader cannot gift credits", "SELECT guard_admin_credit_gift('ga_aaaaaaaaaaaa','gcl_dddddddddddd',1000000,'x')", [], true);
+  await ok("reader cannot make codes", "SELECT guard_admin_code_create('KELD-ABCD','" + "9".repeat(64) + "','T','pilot',0,null)", [], true);
+  await ok("reader cannot charge", "SELECT guard_credit_charge(1, 1, 'x', null)", [], true);
   await db.exec("RESET ROLE; SET ROLE keldrin_writer; SET search_path = keldrin, public;");
   await ok("writer cannot read keys", "SELECT * FROM guard_api_keys", [], true);
   await ok("writer reads watchlists", "SELECT account_id, assets FROM guard_watchlists");
@@ -51,6 +62,8 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   await ok("writer cannot change endpoint url", "UPDATE guard_endpoints SET url = 'https://evil.example.com'", [], true);
   await ok("writer usage upsert", "INSERT INTO guard_usage (account_id, day, events, deliveries) SELECT id, current_date, 1, 1 FROM guard_accounts ON CONFLICT (account_id, day) DO UPDATE SET events = guard_usage.events + 1, deliveries = guard_usage.deliveries + EXCLUDED.deliveries");
   await ok("writer cannot call customer functions", "SELECT guard_usage_get('x')", [], true);
+  await ok("writer cannot read credit lots", "SELECT * FROM guard_credit_lots", [], true);
+  await ok("writer cannot insert credit lots", "INSERT INTO guard_credit_lots (public_id, account_id, kind, amount_micros, reason, receipt) VALUES ('gcl_eeeeeeeeeeee', 1, 'paid', 1, 'x', 'r')", [], true);
   
   
   await ok("writer claims due deliveries", `WITH c AS (SELECT d.id FROM guard_deliveries d JOIN guard_endpoints e ON e.id = d.endpoint_id JOIN guard_accounts a ON a.id = d.account_id
@@ -112,9 +125,13 @@ test("guard grants: least privilege for the API login and the Guard job", async 
     `SELECT p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'keldrin' AND p.prorettype <> 'trigger'::regtype AND has_function_privilege($1, p.oid, 'EXECUTE') ORDER BY 1`, [role])).rows.map((r) => r.f);
   const admin = await callable("keldrin_guard_admin");
-  if (JSON.stringify(admin) !== JSON.stringify(["guard_admin_account_close", "guard_admin_account_create", "guard_admin_key_create", "guard_admin_key_revoke", "guard_admin_overview", "guard_admin_test_setup"])) bad.push("admin login can call: " + admin.join(", "));
+  if (JSON.stringify(admin) !== JSON.stringify(["guard_admin_account_close", "guard_admin_account_create", "guard_admin_code_create", "guard_admin_code_revoke", "guard_admin_codes", "guard_admin_credit_gift", "guard_admin_credits", "guard_admin_key_create", "guard_admin_key_revoke", "guard_admin_overview", "guard_admin_test_setup"])) bad.push("admin login can call: " + admin.join(", "));
   const reader = await callable("keldrin_reader");
-  if (reader.some((f) => f.startsWith("guard_admin") || f === "guard_cleanup" || ["guard_account_of", "guard_limits"].includes(f))) bad.push("reader can call: " + reader.join(", "));
+  if (reader.some((f) => f.startsWith("guard_admin") || f === "guard_cleanup" || ["guard_account_of", "guard_limits", "guard_usd", "guard_credit_left", "guard_credits_json", "guard_credit_charge"].includes(f))) bad.push("reader can call: " + reader.join(", "));
+  // nobody may charge credits yet (the monthly charge job comes with the G3 prices), and the job reads no credit table
+  for (const role of ["keldrin_reader", "keldrin_writer", "keldrin_verifier", "keldrin_guard_admin", "anon", "authenticated"]) {
+    if ((await callable(role)).includes("guard_credit_charge")) bad.push(role + " can charge credits");
+  }
   await db.close();
   assert.deepEqual(bad, []);
 });

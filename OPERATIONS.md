@@ -10,7 +10,7 @@ Session closure: log date/commit, tasks, files, test results, actual costs, fail
   `GUARD_SECRET_KEY` (32 random bytes, base64). The founder sets both in Vercel and in the `keldrin-research`
   environment; they never go in the repository, chat or logs. Changing `GUARD_SECRET_KEY` makes every stored webhook
   secret unreadable (deliveries fail with "signing secret unreadable"), so endpoints must then be re-created.
-- Database: apply `044_guard.sql` then `supabase/050_guard_grants.sql`.
+- Database: apply `044_guard.sql` then `supabase/050_guard_grants.sql`; then `045_guard_credits_codes.sql` then `supabase/051_guard_credits_codes_grants.sql` (beta codes, logins, credits).
 - Accounts and keys: `POST /v1/internal/guard` with the admin token, `{"action":"create_account","name":…,"plan":"pilot"}`
   then `{"action":"create_key","account":"ga_…"}`. The key is shown once; send it to the team privately.
   `{"action":"revoke_key","account":…,"prefix":…}` revokes. `GET` gives an overview without keys or secrets.

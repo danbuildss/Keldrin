@@ -17,7 +17,7 @@ export function randomBase62(n: number): string {
   return out;
 }
 /** Lower-case id with a type prefix, e.g. ga_k3x… (accounts), gw_ (watchlists), ge_ (endpoints), gd_ (deliveries). */
-export const newId = (prefix: "ga" | "gw" | "ge" | "gd" | "gte"): string => {
+export const newId = (prefix: "ga" | "gw" | "ge" | "gd" | "gte" | "gcl"): string => {
   let s = "";
   while (s.length < 20) for (const b of randomBytes(40)) { if (b < 252 && s.length < 20) s += "0123456789abcdefghijklmnopqrstuvwxyz"[b % 36]; }
   return `${prefix}_${s}`;
@@ -53,6 +53,24 @@ export function bearerKey(h: string | string[] | undefined): string | null {
   const v = Array.isArray(h) ? h[0] : h;
   const m = typeof v === "string" ? v.match(/^Bearer\s+(\S+)$/) : null;
   return m && KEY_RE.test(m[1]) ? m[1] : null;
+}
+
+// Beta codes (app plan decision C, founder 2026-12-29): KELD-XXXX-XXXX-XXXX from an alphabet without look-alike
+// characters (no 0/O, 1/I/L): 12 random characters ≈ 60 bits, single use, 14 days, 5 wrong tries an hour per login.
+// Stored like API keys: HMAC with the pepper of the normalised code, plus the first group as a display prefix.
+const CODE_ABC = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+export function newBetaCode(): { code: string; prefix: string } {
+  let s = "";
+  while (s.length < 12) for (const b of randomBytes(24)) { if (b < 248 && s.length < 12) s += CODE_ABC[b % 31]; }
+  const code = `KELD-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`;
+  return { code, prefix: code.slice(0, 9) };
+}
+/** Upper-case, drop spaces, add the dashes back: "keld abcd efgh jkmn" → "KELD-ABCD-EFGH-JKMN"; null if malformed. */
+export function normaliseBetaCode(input: unknown): string | null {
+  if (typeof input !== "string" || input.length > 40) return null;
+  const s = input.toUpperCase().replace(/[\s-]/g, "");
+  const m = /^KELD([23456789ABCDEFGHJKMNPQRSTUVWXYZ]{12})$/.exec(s);
+  return m ? `KELD-${m[1].slice(0, 4)}-${m[1].slice(4, 8)}-${m[1].slice(8)}` : null;
 }
 
 export function newWebhookSecret(): string { return `whsec_${randomBase62(32)}`; }
