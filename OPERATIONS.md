@@ -5,6 +5,49 @@ Set up separate repo and environment; run local tests; verify migrations in disp
 
 Session closure: log date/commit, tasks, files, test results, actual costs, failures, decisions requested, next action. Preserve Notes.MD. Do not call unverified tests passed. See memory/journal.md and templates/SESSION.md.
 
+## keldrin Guard (T163, G1 founder-approved 2026-12-29; private beta, off until G2)
+- Off by default: `/v1/guard/*` answers 503 until the server has `GUARD_KEY_PEPPER` (32+ characters) and
+  `GUARD_SECRET_KEY` (32 random bytes, base64). The founder sets both in Vercel and in the `keldrin-research`
+  environment; they never go in the repository, chat or logs. Changing `GUARD_SECRET_KEY` makes every stored webhook
+  secret unreadable (deliveries fail with "signing secret unreadable"), so endpoints must then be re-created.
+- Database: apply `044_guard.sql` then `supabase/050_guard_grants.sql`.
+- Accounts and keys: `POST /v1/internal/guard` with the admin token, `{"action":"create_account","name":…,"plan":"pilot"}`
+  then `{"action":"create_key","account":"ga_…"}`. The key is shown once; send it to the team privately.
+  `{"action":"revoke_key","account":…,"prefix":…}` revokes. `GET` gives an overview without keys or secrets.
+- Closing an account: `{"action":"close_account","account":"ga_…"}`. Keys stop and webhooks are wiped at once;
+  the daily cleanup (03:00 UTC run, or `guard-tick --cleanup`) removes the rest after 30 days, and old alerts,
+  deliveries and counts per the approved retention (docs/guard/API.md).
+- The job holds only `GUARD_SECRET_KEY` (to sign webhooks); the API-key pepper stays on the website server.
+- Admin login (independent re-review 2026-12-29): the admin functions run only as `keldrin_guard_admin`
+  (supabase/050), which can run nothing else and read no table. The website's API login cannot run them.
+  Setup before any live key: give the role a password in Supabase (`ALTER ROLE keldrin_guard_admin WITH LOGIN
+  PASSWORD '…'`, typed by the founder in the SQL editor; then delete that query from the editor's history/snippets),
+  build its pooler connection string like the reader's (no `sslmode=` in it, so the CA certificate setting applies),
+  and set it in Vercel as `GUARD_ADMIN_DATABASE_URL`. Without it `/v1/internal/guard` answers 503.
+- Job: `.github/workflows/guard.yml` (no schedule; runs only when `GUARD_ENABLED` is `true`), started every 5 minutes by
+  the scheduler. Each run logs stocks, new events, queued, sent, retried, dead and switched-off endpoints.
+- Load: per watched stock, 3 reads of keldrin's public answers per run (CDN-cacheable; not forced fresh).
+- /admin "Guard (private beta)" section (G2 plan, founder-approved 2026-12-29): create a team, make a key (shown once
+  with a copy button), cancel a key, close a team (type its name to confirm). Same admin token and admin login as
+  `/v1/internal/guard`. Nothing there contacts a team.
+- Test team for the dry run: /admin "Start test team" (or `{"action":"test_setup","symbols":["NVDAc","TSLAc","AAPLc"]}`)
+  makes one team "keldrin test" with one watchlist at the lowest thresholds (gap 2%, liquidity 30%, no hold) and one
+  webhook at `https://usekeldrin.co/v1/guard/test-hook/<endpoint id>`, keldrin's own receiver. No key is made; only one
+  open test team at a time. The receiver checks every delivery's signature with that endpoint's secret and keeps only
+  genuine ones (event id and type; 20 per endpoint, 24 h), shown in /admin. A bad signature gets 401 and is not stored, so
+  it shows as a failing delivery. Close the test team when done.
+- Health: each full job run stores a `runs` row of kind `guard`. `GET /v1/internal/guard-health` (keldrin's internal key
+  only; not on the public /health, Guard being private) gives the last run and the test receiver's 6-hour counts. While
+  the repository variable `GUARD_ENABLED` is `true`, the 6-hourly status check fails if the job has not run for 40 minutes
+  or any alert to the test receiver is failing. Switching Guard off removes the check.
+- Fair sending (G2 security review 2026-12-29): round-robin across accounts, at most 10 per account per run, an account
+  whose endpoint times out twice gets no more sends that run, replays at most 20 an hour per account, and the sending
+  budget (130 s) counts from the start of the run so the run finishes well inside the job's 5-minute limit.
+
+## Short reuse of heavy reads (T162, founder-approved 2026-12-29)
+- Each server instance keeps the coverage map (stored-record part), adoption totals, public usage counts and the Stock ID genesis snapshot for 2–5 minutes (`src/api/memo.ts`, `MEMO_TTL`). So a new review, launch or holder run can take up to 5 minutes to show on /v1/assets, /v1/pairs and /v1/stockid/stats. DEX usable-price flags and identity are not delayed (identity is read fresh on every call, so a failed identity shows at once). Failures are never kept.
+- To turn it off (for example while debugging), set `KELDRIN_MEMO=off` in Vercel and redeploy.
+
 ## Automated checks (phase 3, founder-approved 2026-12-04)
 Who runs what. A failed run emails the repository owner (GitHub's default notification); nothing is fixed automatically.
 - **Every 6 hours** (`.github/workflows/status.yml`, started by cron-job.org): `scripts/status-check.mjs` reads public endpoints only. Service checks (site, API freshness under 30 h, MCP, agent guide, live chain read, x402 terms) plus data integrity: latest robot run ok; issued + not issued = tracked; on time + late + undated = confirmed records; external 5xx under 0.5% of external requests (usage window of /v1/stats); no corporate action past its payable date + 1 day unapplied; no NAV feed unexpectedly stale (regular-session or extended-hours rhythm) and none failing keldrin's own checks. Then a separate `store` job runs `scripts/status-record.ts`, which stores every result in `keldrin.status_checks` and checks the issued count against the last run: a fall, or a rise of more than 10 in one run, fails and needs a person. The store job uses the research robot's writer login (`KELDRIN_WRITER_URL`; its 006 grants, plus EXECUTE on the two status functions; nobody writes the table directly). It is kept apart from the check job, which has no secrets and is the only one that runs a package downloaded at run time (`npx keldrin`); the store job installs locked dependencies before any secret is set. A dedicated login with only the two functions would be tighter (founder decision, see the phase 3 PR). Every run ends with a `run stored` row holding the number of results before it. Until the founder SQL step (030 + 036) is run, storing prints a notice and the checks still alert.

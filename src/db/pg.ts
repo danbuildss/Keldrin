@@ -1,4 +1,5 @@
 import pg from "pg";
+import { GUARD_SQL_SET } from "../guard/sql.ts";
 
 // Read-only Postgres access for the deployed API (Supabase `keldrin_reader` login via the pooler).
 // Defence in depth: the role has SELECT-only grants AND every session is forced read-only.
@@ -49,7 +50,7 @@ export const INVESTIGATION_MODERATE_SQL = "SELECT investigation_moderate($1, $2,
 /** "check in for 2027" (042, supabase/048): a server-run Asset Check and a page event, stored only while open. */
 export const CAMPAIGN_ASSET_CHECK_SQL = "SELECT campaign_asset_check_record($1, $2, $3, $4, $5::text[]) AS n";
 export const CAMPAIGN_EVENT_SQL = "SELECT campaign_event($1, $2, $3, $4) AS n";
-const WRITE_ALLOWED = new Set([CAMPAIGN_ASSET_CHECK_SQL, CAMPAIGN_EVENT_SQL, TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, REQUEST_LOG_V1_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL, CONTENT_DESK_MARK_SQL, INVESTIGATION_SUBMIT_SQL, INVESTIGATION_MODERATE_SQL]);
+const WRITE_ALLOWED = new Set([CAMPAIGN_ASSET_CHECK_SQL, CAMPAIGN_EVENT_SQL, TRIAL_CONSUME_SQL, TRIAL_REFUND_SQL, FEEDBACK_SQL, CONTACT_SQL, REQUEST_LOG_SQL, REQUEST_LOG_V1_SQL, STOCKID_EVENT_SQL, CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL, CONTENT_DESK_MARK_SQL, INVESTIGATION_SUBMIT_SQL, INVESTIGATION_MODERATE_SQL, ...GUARD_SQL_SET]);
 
 export function openPg(connectionString: string): ReadDb {
   if (!connectionString) throw new Error("DATABASE_URL is not set");

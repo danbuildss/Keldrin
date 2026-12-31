@@ -6,7 +6,8 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { coverageMap } from "./coverage.ts";
 import { listEvents } from "./events.ts";
-import { stats } from "./stats.ts";
+import { confirmedClientNames, stats } from "./stats.ts";
+import { usageTeams } from "./usage.ts";
 import { RUN_STORED } from "../ops/statusRecord.ts";
 
 type J = Record<string, unknown>;
@@ -72,7 +73,7 @@ export async function weeklyVerification(db: PGlite): Promise<J> {
 }
 
 export async function analytics(db: PGlite, getOverview: () => Promise<Out>, now = new Date()): Promise<Out> {
-  const [st, ev, ov, cov, sid, up, wk] = await Promise.all([
+  const [st, ev, ov, cov, sid, up, wk, tm] = await Promise.all([
     section(async () => {
       const s = await stats(db);
       if (s.status !== 200) throw new Error(`stats HTTP ${s.status}`);
@@ -99,6 +100,13 @@ export async function analytics(db: PGlite, getOverview: () => Promise<Out>, now
     }),
     section(() => uptime(db, now.toISOString())),
     section(() => weeklyVerification(db)),
+    // usage truth (founder yes 2026-12-29): only the count of confirmed teams active 2 finished weeks in a row; no names
+    section(async () => {
+      const t = await usageTeams(db as never, 2, confirmedClientNames(), false); // headline only: skips the funnel
+      const w = (t?.weeks as J[] | undefined)?.find((x) => !x.in_progress);
+      if (!t || !w || typeof w.confirmed_active_two_weeks !== "number") throw new Error("not measured yet");
+      return { value: w.confirmed_active_two_weeks as number, week_start: w.week_start, rule: "Teams that confirmed in writing and got 3+ real data answers on 2+ different days in each of the last two finished UTC weeks (Monday to Sunday).", source: "keldrin's private request log (usage_teams)", note: "A count only; no names. Self-declared names that are not confirmed are never added in." };
+    }),
   ]);
   const d = st.v as J | null;
   const u = (d?.usage ?? null) as J | null;
@@ -166,7 +174,7 @@ export async function analytics(db: PGlite, getOverview: () => Promise<Out>, now
         uptime: up.v ?? { value: null, status: "not_yet_measured", reason: up.reason },
         weekly_verification: wk.v ?? { value: null, status: "not_yet_measured", reason: wk.reason },
         usage: u
-          ? { window_days: u.window_days, all_time: u.all_time ?? null, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, ...notFound(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." }
+          ? { window_days: u.window_days, all_time: u.all_time ?? null, requests_external: u.requests_external, external_clients_approx: u.external_clients_approx, returning_external_clients_approx: u.returning_external_clients_approx, external_mcp_tool_calls: u.external_mcp_tool_calls, external_client_errors: u.external_client_errors, external_errors: u.external_errors, teams_active_two_weeks_confirmed: tm.v ?? { value: null, unavailable_reason: tm.reason ?? "not measured yet" }, ...notFound(u.top_routes), since: u.since, source: "/v1/stats#usage", note: "Requests and hashed network addresses, not people. Answers served from the CDN cache are not counted." }
           : { value: null, unavailable_reason: "usage log unavailable right now" },
         payments: pay ? { x402_payments: pay.payments, internal_test_payments: pay.internal_test_payments, external_payments: pay.external_payments, external_paying_wallets: pay.external_paying_wallets, counted_at: pay.counted_at, source: "/v1/stats#x402_payments", note: "Payments from keldrin's own wallets are internal tests, not revenue." } : { value: null, unavailable_reason: String(d?.x402_payments_unavailable_reason ?? "payment records unavailable right now") },
         integrations: d ? { confirmed_external_integrations: (d.confirmed_external_integrations as unknown[]).length, source: "/v1/stats#confirmed_external_integrations", note: "Counted only when the other team confirms in writing." } : { value: null, unavailable_reason: "counts unavailable right now" },

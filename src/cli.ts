@@ -580,6 +580,41 @@ async function verifyFile() {
 
 /** The 15-minute issuance watch (freshness plan, founder-approved 2026-12-18). Exits 0 when a source was unavailable
  *  (stored as the run's outcome; /health turns degraded after an hour without an ok run), 1 on a database error. */
+// keldrin Guard job (G1 approved 2026-12-29; private beta, not scheduled until G2): detect once per watched stock from
+// keldrin's own public answers, store events, fan out to each account's inbox and webhooks, then send due deliveries.
+// Runs every 5 minutes; skips the off-hours runs that are not on a quarter hour (G1 D4) unless --force.
+async function guardTickCmd() {
+  const { guardDue, guardPass, apiReader } = await import("./guard/tick.ts");
+  const { deliverDue } = await import("./guard/deliver.ts");
+  const { signingConfig } = await import("./guard/crypto.ts");
+  const cfg = signingConfig(); // the job needs only the webhook-secret key, never the API-key pepper
+  if (!cfg) throw new Error("GUARD_SECRET_KEY (32 bytes, base64) must be set for the Guard job");
+  const now = new Date();
+  if (!args.includes("--force") && !guardDue(now)) { console.log(`guard: not due at ${now.toISOString()} (off hours, every 15 minutes)`); return; }
+  const db = await openDb(DB_DIR);
+  try {
+    const p = await guardPass(db, apiReader(), now);
+    // the sending budget counts from the start of the run, so detection plus sending stay inside the job's 5-minute limit
+    // and the run row below is always written (G2 review 2026-12-29)
+    const d = await deliverDue(db, cfg, undefined, new Date(), 200, Math.max(10_000, 130_000 - (Date.now() - now.getTime())));
+    // retention (founder-approved 2026-12-29), or at once with --cleanup
+    // from 03:00 UTC, once a day: the first run after 03:00 whose last cleanup is over 20 hours old (a late run still cleans)
+    const last = (await db.query<{ observed_at: string | Date }>("SELECT observed_at FROM guard_state WHERE asset = 'all' AND detector = 'cleanup'")).rows[0];
+    const lastMs = last ? new Date(last.observed_at).getTime() : 0;
+    if (args.includes("--cleanup") || (now.getUTCHours() >= 3 && now.getTime() - lastMs > 20 * 3600_000)) {
+      const c = (await db.query<{ r: unknown }>("SELECT guard_cleanup() AS r")).rows[0]?.r;
+      await db.query("INSERT INTO guard_state (asset, detector, value, observed_at) VALUES ('all', 'cleanup', $1, $2) ON CONFLICT (asset, detector) DO UPDATE SET value = EXCLUDED.value, observed_at = EXCLUDED.observed_at", [JSON.stringify(c), now.toISOString()]);
+      console.log(`guard cleanup: ${typeof c === "string" ? c : JSON.stringify(c)}`);
+    }
+    // one row per run (no account data), so /health and the status check can see the job is alive (G2 plan 2026-12-29)
+    await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ($1,'guard',$2,now(),'ok',$3)",
+      [`guard-${now.getTime()}`, now.toISOString(), JSON.stringify({ stocks: p.stocks })]);
+    console.log(`guard: ${p.stocks} stocks, ${p.events} new events, ${p.inbox} inbox rows, ${p.deliveries} queued; sent ${d.sent}, retry ${d.failed}, dead ${d.dead}, endpoints switched off ${d.disabled}${p.held.length ? `; held ${p.held.length} (${p.held.slice(0, 5).join(", ")})` : ""}`);
+  } finally {
+    await db.close();
+  }
+}
+
 async function issuanceWatchCmd() {
   const db = await openDb(DB_DIR);
   // one Coinbase list and one head block per pass, shared by the watch and the comparison (comparison plan 2026-12-18)
@@ -641,6 +676,7 @@ const commands: Record<string, () => Promise<void>> = {
   "weekly-report": weeklyReportCmd,
   "holders-index": holdersIndexCmd,
   "issuance-watch": issuanceWatchCmd,
+  "guard-tick": guardTickCmd,
   serve: async () => {
     const db = await openDb(DB_DIR);
     const port = Number(flag("port") ?? 8787);

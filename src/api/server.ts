@@ -23,16 +23,22 @@ import { campaignLink, campaignPng, cardPng, stockId } from "./stockid.ts";
 import { campaignCheck, recordReveal, signedByPartner } from "./campaignCheck.ts";
 import { stockIdEvent } from "./usage.ts";
 import { campaignEvent, PAGE_KINDS, recordAssetCheck, cardFacts, newyearCardPng } from "./newyear.ts";
-import { agentApp, clientKind, clientName, logRequest, mcpClientName, referrerHost, refTag, routeTemplate, usageAllTime, usageSummary, usageWeekly } from "./usage.ts";
+import { agentApp, clientKind, clientName, logRequest, mcpClientName, referrerHost, refTag, routeTemplate, usageAllTime, usageSummary, usageTeams, usageWeekly } from "./usage.ts";
 import { badAddress, isMcpGuess, lookupTicker, mcpWrongPath } from "./helpErrors.ts";
 import { submitContact, submitFeedback } from "./feedback.ts";
-import { overview, stats } from "./stats.ts";
+import { confirmedClientNames, overview, stats } from "./stats.ts";
 import { analytics } from "./analytics.ts";
 import { statusHistory } from "./statusHistory.ts";
 import { assetRisk } from "./risk.ts";
 import { assetEarnings } from "./earnings.ts";
 import { assetAdoption, pairs, pairsOverview } from "./adoption.ts";
 import { coverageMap, DEX_SCAN_MAX_AGE_MS, latestDexScan, MISSING_REASONS, UNKNOWN_COVERAGE } from "./coverage.ts";
+import { memo, memoForget, memoOn, MEMO_TTL } from "./memo.ts";
+import { guardAdmin, guardApi } from "../guard/api.ts";
+import { guardAdminDb } from "../guard/adminDb.ts";
+import { testHook } from "../guard/testHook.ts";
+import { guardHealth } from "../guard/health.ts";
+import { signingConfig } from "../guard/crypto.ts";
 import { stockCardData, stockCardPng } from "./stockCard.ts";
 import { renderEdition, editionCardPng, hookTitles } from "./research.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
@@ -63,7 +69,7 @@ function send(res: ServerResponse, status: number, body: Json | string, type = "
   { const dep = deprecationHeaders(new URL((res as unknown as { req?: IncomingMessage }).req?.url ?? "/", "http://localhost").pathname); for (const [k, v] of Object.entries(dep)) res.setHeader(k, v); }
   const cache = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
   if (status >= 400) { res.removeHeader("x-keldrin-resolved-symbol"); res.removeHeader("x-keldrin-resolved-contract"); }
-  res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing, x-keldrin-api-version, deprecation, sunset, link, x-keldrin-deprecated" });
+  res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing, x-keldrin-api-version, deprecation, sunset, link, x-keldrin-deprecated, x-keldrin-served-age" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
 
@@ -221,6 +227,66 @@ export async function readRawBody(req: IncomingMessage, max: number): Promise<st
 
 /** Every request: answer it, then append one row to the private request log before the response is finished
  *  (strategy v2 Phase 3; src/api/usage.ts). Logging is bounded to 250 ms and can never change an answer. */
+/**
+ * Speed (founder report 2026-12-28: numbers took seconds to appear, once a 504). The website's shared summary reads are
+ * kept ready on this server instance, so a visitor gets the last answer read from the database instead of waiting on it.
+ * - A visitor's request is answered from the stored answer while it is younger than its limit (HOT_MAX_AGE_MS); older,
+ *   it is read fresh from the database (and stored again). Nothing is typed in: every stored answer came from the database.
+ * - keldrin's own requests (valid x-keldrin-internal) always read fresh and refresh the store. The warm-up job
+ *   (.github/workflows/warm.yml) does this every ~90 s; the status checks and watchdog are never answered from the store.
+ * - Only 200 answers are stored; an error is never replayed. Each answer says its age in x-keldrin-served-age (seconds).
+ */
+export const HOT_KEYS = new Set([
+  "/health", "/v1/stats", "/v1/analytics", "/v1/overview", "/v1/assets", "/v1/assets?summary=1", "/v1/stockid/stats",
+  "/v1/investigations", "/v1/status/history", "/v1/events?within_days=7",
+  "/v1/pairs/overview?sort=all", "/v1/pairs/overview?sort=7d",
+  "/v1/comparisons?state=all&days=1", "/v1/comparisons?state=all&days=7", "/v1/comparisons?state=all&days=30",
+]);
+// /v1/stockid/stats holds the live campaign banner: kept at most 2 minutes so a banner never outlives its campaign by more
+export const HOT_MAX_AGE_MS = (key: string) => (key === "/health" ? 3 * 60_000 : key === "/v1/stockid/stats" ? 2 * 60_000 : 10 * 60_000);
+type HotEntry = { at: number; headers: Record<string, string>; body: Buffer };
+// one store per database connection (a server instance has one; tests open several)
+let hotStores = new WeakMap<object, Map<string, HotEntry>>();
+const hotStore = (db: object) => { let m = hotStores.get(db); if (!m) hotStores.set(db, (m = new Map())); return m; };
+export const hotKey = (url: string | undefined) => { const u = new URL(url ?? "/", "http://localhost"); return (u.pathname.replace(/\/+$/, "") || "/") + u.search; };
+/** Test hook: forget every stored answer. */
+export const hotReset = () => { hotStores = new WeakMap(); memoForget(); };
+/** On only in the deployed server (src/api/vercel.ts) and the tests that ask for it; local runs and other tests read fresh. */
+let hotOn = false;
+export const setHotEnabled = (on: boolean) => { hotOn = on; };
+
+async function serveHot(db: PGlite, req: IncomingMessage, res: ServerResponse) {
+  // the warm-up adds ?_warm=<time> so Vercel's CDN cannot answer it and it reaches this server (seen 28 Dec: CDN hits
+  // meant the store was never refreshed). Only keldrin's own requests have it removed; for anyone else it is an
+  // ordinary unknown parameter, so the URL matches no stored key and is read fresh.
+  if (req.method === "GET" && internalOk(req.headers["x-keldrin-internal"]) && /[?&]_warm=/.test(req.url ?? "")) {
+    const u = new URL(req.url ?? "/", "http://localhost"); u.searchParams.delete("_warm");
+    req.url = u.pathname + (u.searchParams.toString() ? "?" + u.searchParams.toString() : "");
+  }
+  const key = req.method === "GET" ? hotKey(req.url) : "";
+  if (!hotOn || !HOT_KEYS.has(key)) return handleRoute(db, req, res);
+  const own = internalOk(req.headers["x-keldrin-internal"]);
+  const store = hotStore(db);
+  const hit = store.get(key);
+  if (!own && hit && Date.now() - hit.at < HOT_MAX_AGE_MS(key)) {
+    // a short CDN lifetime on replays, so a stored answer is never given a fresh long cache life (review 2026-12-28)
+    res.writeHead(200, { ...hit.headers, "cache-control": "public, max-age=30, s-maxage=60", "x-keldrin-served-age": String(Math.round((Date.now() - hit.at) / 1000)) });
+    res.end(hit.body);
+    return;
+  }
+  const end = res.end.bind(res) as (...a: unknown[]) => ServerResponse;
+  (res as unknown as { end: (...a: unknown[]) => ServerResponse }).end = (...args: unknown[]) => {
+    const chunk = args[0];
+    if (res.statusCode === 200 && (typeof chunk === "string" || Buffer.isBuffer(chunk))) {
+      const headers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(res.getHeaders())) if (v !== undefined && k !== "set-cookie") headers[k] = Array.isArray(v) ? v.join(", ") : String(v);
+      store.set(key, { at: Date.now(), headers, body: Buffer.from(chunk as string) });
+    }
+    return end(...args);
+  };
+  return handleRoute(db, req, res);
+}
+
 export async function handle(db: PGlite, req: IncomingMessage, res: ServerResponse) {
   const started = Date.now();
   if (req.method === "OPTIONS") return handleRoute(db, req, res);
@@ -241,7 +307,7 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
     }).finally(() => end(...args));
     return res;
   };
-  return handleRoute(db, req, res);
+  return serveHot(db, req, res);
 }
 
 async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse) {
@@ -305,6 +371,36 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       const wait = rateLimited("campaign:" + (fwd || req.socket?.remoteAddress || "unknown"));
       if (wait !== null) { res.setHeader("retry-after", String(wait)); return send(res, 429, err("RATE_LIMITED", "too many campaign checks", `retry after ${wait} s`), undefined, "no-store"); }
       const out = await campaignCheck(db as never, rpcAt(rpcUrl), raw);
+      return send(res, out.status, out.body as Json, undefined, "no-store");
+    }
+    // keldrin Guard (G1 approved 2026-12-29): key-only customer API and the founder's admin route. Never cached; its own
+    // per-IP budget, and a per-key daily limit inside the database. Answers 503 until the founder sets the two Guard secrets.
+    if (p === "/v1/guard" || p.startsWith("/v1/guard/") || p === "/v1/internal/guard" || p === "/v1/internal/guard-health") {
+      const wait = rateLimited("guard:" + (fwd || req.socket?.remoteAddress || "unknown"));
+      if (wait !== null) { res.setHeader("retry-after", String(wait)); return send(res, 429, err("RATE_LIMITED", "too many Guard requests", `retry after ${wait} s`), undefined, "no-store"); }
+      const body = req.method === "GET" || req.method === "HEAD" ? null : await readRawBody(req, 64 * 1024);
+      if (req.method !== "GET" && req.method !== "HEAD" && body === null) return send(res, 413, err("TOO_LARGE", "request body over 64 KB"), undefined, "no-store");
+      // Guard health for keldrin's own status check only (G2 plan 2026-12-29): needs the real internal key, never "1"
+      if (p === "/v1/internal/guard-health") {
+        const k = process.env.KELDRIN_INTERNAL_KEY ?? "";
+        if (k.length < 24 || !internalOk(req.headers["x-keldrin-internal"], k)) return send(res, 401, err("UNAUTHORIZED", "keldrin's internal key required"), undefined, "no-store");
+        return send(res, 200, ok(await guardHealth(db as never)) as Json, undefined, "no-store");
+      }
+      // keldrin's own test webhook receiver (G2 plan 2026-12-29): records only signed Guard deliveries to its own test endpoints
+      const th = /^\/v1\/guard\/test-hook\/(ge_[0-9a-z]{12,32})$/.exec(p);
+      if (th) {
+        if (req.method !== "POST") return send(res, 405, err("METHOD_NOT_ALLOWED", "POST only"), undefined, "no-store");
+        const out = await testHook(db as never, signingConfig(), th[1], req.headers, body ?? "");
+        return send(res, out.status, out.body as Json, undefined, "no-store");
+      }
+      if (p === "/v1/internal/guard") {
+        if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "admin token required"), undefined, "no-store");
+        const adb = guardAdminDb(db);
+        if (!adb) return send(res, 503, err("NOT_CONFIGURED", "the Guard admin database login is not set", "GUARD_ADMIN_DATABASE_URL (OPERATIONS.md)"), undefined, "no-store");
+        const out = await guardAdmin(adb as never, req.method ?? "GET", body);
+        return send(res, out.status, out.body as Json, undefined, "no-store");
+      }
+      const out = await guardApi(db as never, req.method ?? "GET", p, url.searchParams, req.headers["authorization"], body);
       return send(res, out.status, out.body as Json, undefined, "no-store");
     }
     const retry = paidInner.has(req) ? null : rateLimited(fwd || req.socket?.remoteAddress || "unknown"); // a paid call's inner read was already counted
@@ -506,7 +602,8 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       const se = await db.query<{ s: Json | string }>("SELECT stockid_series() AS s").then((r) => r.rows[0]?.s).catch(() => null);
       const idx = (await db.query<Json>("SELECT to_block::text, to_char(to_time AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') to_time, transfers, addresses, wallets_ever, wallets_now, contracts FROM holder_index_runs ORDER BY to_block DESC LIMIT 1").catch(() => ({ rows: [] }))).rows[0] ?? null;
       // the Genesis snapshot: how all indexed wallets split across the identity rules (index block, not live)
-      const snap = (await db.query<Json>(`SELECT count(*) FILTER (WHERE NOT is_contract)::int wallets_ever,
+      // the snapshot only changes when the holder robot runs: reused 5 minutes (infrastructure audit 2026-12-29, step 1)
+      const snapRead = async () => (await db.query<Json>(`SELECT count(*) FILTER (WHERE NOT is_contract)::int wallets_ever,
           count(*) FILTER (WHERE NOT is_contract AND first_time < '2026-08-12'::date + 7)::int pioneers,
           count(*) FILTER (WHERE NOT is_contract AND stocks_now >= 5)::int diversified,
           count(*) FILTER (WHERE NOT is_contract AND stocks_now BETWEEN 2 AND 4)::int holders,
@@ -514,6 +611,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
           count(*) FILTER (WHERE NOT is_contract AND stocks_now = 0)::int former,
           (SELECT count(DISTINCT lower(l.creator))::int FROM platform_launches l WHERE l.platform IN ('clanker', 'basestonk', 'sento') AND l.creator <> '' AND EXISTS (SELECT 1 FROM platform_launch_starters s WHERE s.chain_id = l.chain_id AND s.platform = l.platform AND s.pool_ref = l.pool_ref AND s.creator_started) AND (SELECT r.verdict FROM platform_pool_reviews r WHERE r.pool_ref = l.pool_ref ORDER BY r.checked_at DESC LIMIT 1) = 'CONFIRMED') builders
         FROM holder_index`).catch(() => ({ rows: [] }))).rows[0] ?? null;
+      const snap = memoOn() ? await memo(db as object, "holders:genesis", MEMO_TTL.holders, snapRead) : await snapRead();
       // a live partner campaign with a known link: the page shows a banner pointing to the partner's claim page
       const lc = (await db.query<{ code: string; title: string; ends_at: string }>(`SELECT code, title, to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') ends_at FROM stockid_campaigns
           WHERE status = 'live' AND rule_version LIKE 'first\\_stock\\_%' AND now() >= starts_at AND now() < ends_at ORDER BY starts_at DESC LIMIT 1`).catch(() => ({ rows: [] }))).rows[0];
@@ -613,6 +711,13 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       // weekly returning users (migration 039): null until the founder's SQL step has run
       const u = u0 ? { ...u0, all_time: await usageAllTime(db as never), weekly: await usageWeekly(db as never, 8) } : null;
       return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: new Date().toISOString() } } : err("UNAVAILABLE", "usage log unavailable"), undefined, "no-store");
+    }
+    // Usage truth (founder yes 2026-12-29): weekly active teams, funnel and noise; admin key only, never cached
+    if (p === "/v1/internal/usage-truth") {
+      if (!adminOk(req)) return send(res, 401, err("UNAUTHORIZED", "private endpoint"), undefined, "no-store");
+      const weeks = Math.min(12, Math.max(1, Number(url.searchParams.get("weeks")) || 8));
+      const u = await usageTeams(db as never, weeks, confirmedClientNames());
+      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: new Date().toISOString(), confirmed_names: confirmedClientNames() } } : err("UNAVAILABLE", "usage teams unavailable (SQL step 043 not run yet)"), undefined, "no-store");
     }
     // keldrin Investigations: the founder's queue (all submissions, private ones included) and moderation; admin key only
     if (p === "/v1/internal/investigations") {
@@ -797,7 +902,8 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
       // market label plan (2026-12-19): how many tokens a verified pool can price right now, and when that was checked
       const scan = await latestDexScan(db as never);
       const usableCount = scan && cov ? data.filter((d) => (d.capabilities as Record<string, unknown>).dex_price_usable === true).length : null;
-      return send(res, 200, ok(data, { count: data.length, ...(type !== null ? { type } : {}), instrument_types: types, instrument_type_note: "Coinbase's own label for what each token represents: common_stock, etf (exchange-traded fund) or adr (a foreign company's US depositary receipt); unknown = not read yet (it is stored with the next nightly registry run). instrument_types counts every tracked token, before any type filter.", supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...(cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }), coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where a verified pool is usable); market = verified DEX pools without a verified NAV: the pools are real, but a DEX price is served only when one has at least $100 of 2% depth at a fee of 1% or less (capabilities.dex_price_usable, from the latest 15-minute check; capabilities.dex_price is the same value); identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read", dex_price_usable: usableCount, dex_scan: scan ? { checked_at: scan.checked_at, block: scan.block, max_age_hours: DEX_SCAN_MAX_AGE_MS / 3600_000 } : { unavailable_reason: "no DEX price check in the last 2 hours; dex_price_usable is null (unknown) per token" } }));
+      // ?summary=1 (speed fix 2026-12-28): the same counts in meta with an empty list, for pages that only show counts
+      return send(res, 200, ok(url.searchParams.get("summary") === "1" ? [] : data, { count: data.length, ...(type !== null ? { type } : {}), instrument_types: types, instrument_type_note: "Coinbase's own label for what each token represents: common_stock, etf (exchange-traded fund) or adr (a foreign company's US depositary receipt); unknown = not read yet (it is stored with the next nightly registry run). instrument_types counts every tracked token, before any type filter.", supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...(cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }), coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where a verified pool is usable); market = verified DEX pools without a verified NAV: the pools are real, but a DEX price is served only when one has at least $100 of 2% depth at a fee of 1% or less (capabilities.dex_price_usable, from the latest 15-minute check; capabilities.dex_price is the same value); identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read", dex_price_usable: usableCount, dex_scan: scan ? { checked_at: scan.checked_at, block: scan.block, max_age_hours: DEX_SCAN_MAX_AGE_MS / 3600_000 } : { unavailable_reason: "no DEX price check in the last 2 hours; dex_price_usable is null (unknown) per token" } }));
     }
     const meta = (body: Json) => ({ ...body, meta: { as_of: new Date().toISOString(), schema_version: SCHEMA_VERSION, ...((body.meta as Json) ?? {}) } });
     if (p === "/v1/reason-codes") return send(res, 200, reasonCodes() as Json);

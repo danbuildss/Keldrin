@@ -58,6 +58,18 @@ await check("api freshness", async () => {
   must(d.status === "ok", `DATA STALE: /health is ${d.status}: ${(d.degraded_reasons ?? []).join("; ") || "no reason given"}`);
   return `last run ${age.toFixed(1)} h ago, issuance ${d.freshness?.issuance?.state ?? "?"}${d.freshness?.issuance?.age_min != null ? ` (${d.freshness.issuance.age_min} min)` : ""}, ${d.records_confirmed} confirmed records`;
 });
+// keldrin Guard (G2 plan, founder-approved 2026-12-29): only while the founder has switched Guard on (repository
+// variable GUARD_ENABLED, passed in by status.yml). Fails when the Guard job has not run for 40 minutes, or when keldrin's
+// own test receiver are failing (bad signature or not delivered). Off: no check at all.
+if (process.env.GUARD_ENABLED === "true") await check("guard", async () => {
+  // a private address (Guard is a private beta): needs keldrin's internal key, which the status job sends
+  const r = await get(SITE + "/v1/internal/guard-health");
+  must(r.status === 200, `HTTP ${r.status} (is KELDRIN_INTERNAL_KEY set on the site and in this job?)`);
+  const g = JSON.parse(r.text).data;
+  must(g.state === "ok", `GUARD STOPPED: the Guard job last ran ${g.last_run_at ?? "never"}${g.age_min != null ? ` (${g.age_min} min ago)` : ""}; alerts are not being made or sent`);
+  must(!g.test_hook || g.test_hook.failing === 0, `GUARD DELIVERY: ${g.test_hook?.failing} alerts to keldrin's own test receiver are failing (a bad signature shows as 401)`);
+  return `last run ${g.age_min} min ago${g.test_hook ? `, test receiver ${g.test_hook.received_6h} in 6 h` : ""}`;
+});
 await check("mcp", async () => {
   const r = await get(SITE + "/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
   const tools = JSON.parse(r.text).result.tools.map((t) => t.name);

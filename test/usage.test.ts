@@ -1,5 +1,6 @@
 // Strategy v2 Phase 3: private request log, honest aggregates, our own checks excluded, private summary behind a key.
 import { test } from "node:test";
+import { memoForget } from "../src/api/memo.ts";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -61,6 +62,7 @@ test("usage: every request is logged without IP or content; internal checks and 
     assert.equal(rows[2].client_kind, "website");
     assert.equal(rows[3].tool, "get_market_session");
     assert.ok(rows.every((r) => /^[0-9a-f]{32}$/.test(r.client_hash) && !String(r.client_hash).includes("127.0.0.1")));
+    memoForget(db); // public usage counts are reused for 2 minutes (infrastructure audit step 1)
     const s = (await (await fetch(`${base}/v1/stats`)).json()).data.usage;
     assert.equal(s.requests_internal, 1);
     assert.ok(s.requests_external >= 3, "curl, mcp and not-found count as external; internal and website don't");

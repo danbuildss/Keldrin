@@ -18,7 +18,11 @@ export const short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "");
 export const basescan = (kind, v) => `https://basescan.org/${kind}/${v}`;
 export async function getJson(path, init) {
   const t0 = performance.now();
-  const r = await fetch(path, init);
+  // a gateway failure (502/504) or network error is tried once more after a short pause before a page says "unavailable"
+  const get = (init?.method ?? "GET").toUpperCase() === "GET";
+  let r;
+  try { r = await fetch(path, init); } catch (e) { if (!get) throw e; }
+  if (get && (!r || r.status === 502 || r.status === 504)) { await new Promise((ok) => setTimeout(ok, 1500)); r = await fetch(path, init); }
   const text = await r.text();
   let body;
   try { body = JSON.parse(text); } catch { body = text; }

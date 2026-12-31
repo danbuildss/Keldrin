@@ -1,4 +1,5 @@
 import type { IncomingMessage } from "node:http";
+import { memo, memoOn, MEMO_TTL } from "./memo.ts";
 import type { PGlite } from "@electric-sql/pglite";
 import { REQUEST_LOG_SQL, REQUEST_LOG_V1_SQL, STOCKID_EVENT_SQL } from "../db/pg.ts";
 import { clientHash } from "./trial.ts";
@@ -19,13 +20,15 @@ const KNOWN_RE = [
   /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
   /^\/stockid\/\{contract\}(\.png)?$/,
   /^\/research\/(latest|index|\{date\})\.(json|md|png)$/,
+  /^\/v1\/guard(\/(usage|watchlists|events|endpoints)(\/\{id\}(\/test)?)?|\/deliveries\/\{id\}\/replay|\/test-hook\/\{id\})?$/,
+  /^\/v1\/internal\/guard(-health)?$/,
 ];
 
 /** Route template for the private request log. Addresses become {contract}; tickers, dates, record ids and preview
  *  tokens become placeholders; a non-address in the address slot becomes {symbol}, {placeholder} or {invalid}. Only a
  *  known route shape is stored: anything else is stored as its kind (helpErrors.notFoundKind), never its text. */
 export function routeTemplate(path: string, status: number): string {
-  const t = path.replace(ADDR, "{contract}")
+  const t = path.replace(ADDR, "{contract}").replace(/^(\/v1\/guard\/(?:watchlists|events|endpoints|deliveries|test-hook)\/)(?:g[wed]|gev|gd)_[0-9a-z]+/, "$1{id}")
     .replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg: string) => (seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`))
     .replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}")
     .replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png?: string) => `/stocks/{symbol}${png ?? ""}`)
@@ -148,6 +151,12 @@ export async function logRequest(db: LogDb, row: { route: string; method: string
 
 /** Aggregates only (see usage_summary in 018_api_requests.sql). */
 export async function usageSummary(db: LogDb, days: number, detail: boolean): Promise<Record<string, unknown> | null> {
+  // public counts (/v1/stats, /v1/analytics, inbox) reuse the summary for 2 minutes (infrastructure audit 2026-12-29,
+  // step 1); the private detailed view (detail=true) always reads fresh
+  if (!detail && memoOn()) return memo(db, `usage:${days}`, MEMO_TTL.usage, () => usageSummaryRead(db, days, false));
+  return usageSummaryRead(db, days, detail);
+}
+async function usageSummaryRead(db: LogDb, days: number, detail: boolean): Promise<Record<string, unknown> | null> {
   try {
     const r = await db.query<{ u: Record<string, unknown> }>("SELECT usage_summary($1, $2) AS u", [days, detail]);
     const u = r.rows[0]?.u;
@@ -172,6 +181,20 @@ export async function usageAllTime(db: LogDb): Promise<Record<string, unknown> |
 export async function usageWeekly(db: LogDb, weeks = 8): Promise<Record<string, unknown> | null> {
   try {
     const r = await db.query<{ u: Record<string, unknown> }>("SELECT usage_weekly($1) AS u", [weeks]);
+    const u = r.rows[0]?.u;
+    return typeof u === "string" ? JSON.parse(u) : (u ?? null);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Usage truth A (043_usage_teams.sql): weekly active teams (self-declared names, confirmed ones kept apart), a weekly
+ * funnel of new addresses and the noise counted separately. Null until the founder's SQL step has run. Never throws.
+ */
+export async function usageTeams(db: LogDb, weeks: number, confirmed: string[], funnel = true): Promise<Record<string, unknown> | null> {
+  try {
+    const r = await db.query<{ u: Record<string, unknown> }>("SELECT usage_teams($1, $2, $3) AS u", [weeks, confirmed.map((c) => c.toLowerCase()), funnel]);
     const u = r.rows[0]?.u;
     return typeof u === "string" ? JSON.parse(u) : (u ?? null);
   } catch {

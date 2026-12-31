@@ -1,0 +1,120 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+
+// supabase/050 (Guard, G1 approved 2026-12-29) under the real role names: the API login reads no Guard table and can
+// only call the guard_* functions; the Guard job writes only the columns it needs and can never change an event.
+test("guard grants: least privilege for the API login and the Guard job", async () => {
+  const db = new PGlite();
+  const bad: string[] = [];
+  const ok = async (label: string, sql: string, args: unknown[] = [], expectFail = false) => {
+    try { await db.query(sql, args); if (expectFail) bad.push("allowed: " + label); }
+    catch (e: any) { if (!expectFail) bad.push(`refused: ${label}: ${e.message}`); }
+  };
+  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE keldrin_reader; CREATE ROLE keldrin_writer; CREATE ROLE keldrin_verifier; CREATE ROLE keldrin_guard_admin; CREATE SCHEMA keldrin; GRANT USAGE ON SCHEMA keldrin TO keldrin_reader, keldrin_writer; CREATE FUNCTION keldrin.keldrin_append_only() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'append-only'; END $f$; CREATE TABLE keldrin.assets (chain_id int, contract_address text, identity_state text, symbol text); INSERT INTO keldrin.assets VALUES (8453, '0xb20000000000000000000078ee7ce2fe4908108c','verified','NVDAc'); CREATE TABLE keldrin.runs (run_id text, kind text);`);
+  await db.exec("SET search_path = keldrin, public;\n" + readFileSync(new URL("../src/db/migrations/044_guard.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../src/db/migrations/supabase/050_guard_grants.sql", import.meta.url), "utf8"));
+  
+  // seed as owner
+  
+  // seed one account and key as the owner (the reader can no longer create them)
+  await db.exec("SET search_path = keldrin, public; SELECT guard_admin_account_create('ga_aaaaaaaaaaaa','A','pilot'); SELECT guard_admin_key_create('ga_aaaaaaaaaaaa','kg_live_x','" + "a".repeat(64) + "',null);");
+  await db.exec("SET ROLE keldrin_reader; SET search_path = keldrin, public;");
+  await ok("reader cannot read accounts", "SELECT * FROM guard_accounts", [], true);
+  await ok("reader cannot read keys", "SELECT * FROM guard_api_keys", [], true);
+  await ok("reader cannot read endpoints", "SELECT * FROM guard_endpoints", [], true);
+  await ok("reader cannot call helper", "SELECT guard_account_of('x')", [], true);
+  await ok("reader cannot create accounts", "SELECT guard_admin_account_create('ga_bbbbbbbbbbbb','B','pilot')", [], true);
+  await ok("reader cannot create keys", "SELECT guard_admin_key_create('ga_aaaaaaaaaaaa','kg_live_y','" + "c".repeat(64) + "',null)", [], true);
+  await ok("reader cannot revoke keys", "SELECT guard_admin_key_revoke('ga_aaaaaaaaaaaa','kg_live_x')", [], true);
+  await ok("reader cannot see the admin overview", "SELECT guard_admin_overview()", [], true);
+  await ok("reader auth", "SELECT guard_auth('" + "a".repeat(64) + "')");
+  await ok("reader watchlist put", "SELECT guard_watchlist_put($1,NULL,'gw_aaaaaaaaaaaa','m',ARRAY['0xb20000000000000000000078ee7ce2fe4908108c'],ARRAY['nav.stale'],'{}'::jsonb,true)", ["a".repeat(64)]);
+  await ok("reader endpoint create", "SELECT guard_endpoint_create($1,'ge_aaaaaaaaaaaa','https://x.example.com/h','v1.a.b.c','whsec_abcd')", ["a".repeat(64)]);
+  await ok("reader events list", "SELECT guard_events_list($1,null,null,null,null,50)", ["a".repeat(64)]);
+  await ok("reader usage", "SELECT guard_usage_get($1)", ["a".repeat(64)]);
+  await db.exec("RESET ROLE; SET ROLE keldrin_writer; SET search_path = keldrin, public;");
+  await ok("writer cannot read keys", "SELECT * FROM guard_api_keys", [], true);
+  await ok("writer reads watchlists", "SELECT account_id, assets FROM guard_watchlists");
+  await ok("writer state upsert", "INSERT INTO guard_state (asset, detector, value, observed_at) VALUES ('a','b','{}'::jsonb, now()) ON CONFLICT (asset, detector) DO UPDATE SET value = EXCLUDED.value, observed_at = EXCLUDED.observed_at");
+  await ok("writer state upsert again", "INSERT INTO guard_state (asset, detector, value, observed_at) VALUES ('a','b','{}'::jsonb, now()) ON CONFLICT (asset, detector) DO UPDATE SET value = EXCLUDED.value, observed_at = EXCLUDED.observed_at");
+  await ok("writer event insert", "INSERT INTO guard_events (event_id, type, severity, asset, persisted_minutes, payload, dedupe_key, detected_at) VALUES ('gev_aaaaaaaaaaaaaaaaaaaaaaaa','nav.stale','review',null,0,'{}'::jsonb,'k',now()) ON CONFLICT DO NOTHING RETURNING event_id");
+  await ok("writer cannot update event", "UPDATE guard_events SET severity = 'info'", [], true);
+  await ok("writer cannot delete event", "DELETE FROM guard_events", [], true);
+  await ok("writer inbox", "INSERT INTO guard_inbox (account_id, event_id, watchlist_id, created_at) SELECT account_id, 'gev_aaaaaaaaaaaaaaaaaaaaaaaa', id, now() FROM guard_watchlists ON CONFLICT DO NOTHING");
+  await ok("writer delivery", "INSERT INTO guard_deliveries (public_id, event_id, account_id, endpoint_id, body, next_attempt_at, created_at) SELECT 'gd_aaaaaaaaaaaaaaaaaaaaaaaaaa', 'gev_aaaaaaaaaaaaaaaaaaaaaaaa', account_id, id, '{}'::jsonb, now(), now() FROM guard_endpoints ON CONFLICT DO NOTHING");
+  await ok("writer due select", "SELECT d.id, d.event_id, d.body, d.attempts, e.id, e.url, e.secret_enc, e.failing_since FROM guard_deliveries d JOIN guard_endpoints e ON e.id = d.endpoint_id WHERE d.status IN ('pending','failed')");
+  await ok("writer delivery update", "UPDATE guard_deliveries SET status = 'delivered', attempts = 1, last_status_code = 200, last_error = NULL, last_latency_ms = 3, delivered_at = now() WHERE id = 1");
+  await ok("writer cannot change delivery body", "UPDATE guard_deliveries SET body = '{}'::jsonb", [], true);
+  await ok("writer endpoint failing", "UPDATE guard_endpoints SET failing_since = now() WHERE id = 1 AND failing_since IS NULL");
+  await ok("writer cannot change endpoint url", "UPDATE guard_endpoints SET url = 'https://evil.example.com'", [], true);
+  await ok("writer usage upsert", "INSERT INTO guard_usage (account_id, day, events, deliveries) SELECT id, current_date, 1, 1 FROM guard_accounts ON CONFLICT (account_id, day) DO UPDATE SET events = guard_usage.events + 1, deliveries = guard_usage.deliveries + EXCLUDED.deliveries");
+  await ok("writer cannot call customer functions", "SELECT guard_usage_get('x')", [], true);
+  
+  
+  await ok("writer claims due deliveries", `WITH c AS (SELECT d.id FROM guard_deliveries d JOIN guard_endpoints e ON e.id = d.endpoint_id JOIN guard_accounts a ON a.id = d.account_id
+      WHERE d.status IN ('pending','failed') AND e.active AND e.deleted_at IS NULL AND a.status = 'active' ORDER BY d.next_attempt_at, d.id LIMIT 10 FOR UPDATE OF d SKIP LOCKED)
+    UPDATE guard_deliveries d SET next_attempt_at = now() FROM c, guard_endpoints e WHERE d.id = c.id AND e.id = d.endpoint_id RETURNING d.id, e.url, e.secret_enc`);
+  await ok("writer failing-since read back", "UPDATE guard_endpoints SET failing_since = coalesce(failing_since, now()) WHERE id = 1 RETURNING failing_since");
+  await ok("writer runs the retention cleanup", "SELECT guard_cleanup()");
+  await db.exec("SELECT set_config('keldrin.guard_cleanup', 'on', false)");
+  await ok("writer cannot delete events even with the cleanup flag", "DELETE FROM guard_events", [], true);
+  await db.exec("SELECT set_config('keldrin.guard_cleanup', 'off', false)");
+  await ok("writer cannot delete accounts", "DELETE FROM guard_accounts", [], true);
+  await db.exec("RESET ROLE; SET ROLE keldrin_reader; SET search_path = keldrin, public;");
+  await ok("reader cannot run the cleanup", "SELECT guard_cleanup()", [], true);
+  await ok("reader cannot close accounts", "SELECT guard_admin_account_close('ga_aaaaaaaaaaaa')", [], true);
+  await db.exec("RESET ROLE; SET ROLE keldrin_guard_admin; SET search_path = keldrin, public;");
+  await ok("admin login sees the overview", "SELECT guard_admin_overview()");
+  await ok("admin login cannot read accounts", "SELECT * FROM guard_accounts", [], true);
+  await ok("admin login cannot read keys", "SELECT * FROM guard_api_keys", [], true);
+  await ok("admin login cannot call customer functions", "SELECT guard_usage_get('x')", [], true);
+  await ok("admin login cannot run the cleanup", "SELECT guard_cleanup()", [], true);
+  await ok("admin login cannot read keldrin data", "SELECT * FROM assets", [], true);
+  await ok("admin login creates an account", "SELECT guard_admin_account_create('ga_cccccccccccc','C','pilot')");
+  await ok("admin login creates a key", "SELECT guard_admin_key_create('ga_cccccccccccc','kg_live_z','" + "d".repeat(64) + "',null)");
+  await ok("admin login revokes a key", "SELECT guard_admin_key_revoke('ga_cccccccccccc','kg_live_z')");
+  await ok("admin login closes an account", "SELECT guard_admin_account_close('ga_aaaaaaaaaaaa')");
+  // the dry-run test team (G2 plan 2026-12-29)
+  await ok("admin login sets up the test team", "SELECT guard_admin_test_setup('ga_tttttttttttt','gw_tttttttttttt','ge_tttttttttttt','v1.a.b.c','whsec_abcd',ARRAY['NVDAc'])");
+  {
+    const again = (await db.query<{ r: { error?: string } }>("SELECT guard_admin_test_setup('ga_uuuuuuuuuuuu','gw_uuuuuuuuuuuu','ge_uuuuuuuuuuuu','v1.a.b.c','whsec_abcd',ARRAY['NVDAc']) AS r")).rows[0].r;
+    if (again.error !== "TEST_TEAM_EXISTS") bad.push("a second open test team was allowed");
+    const unknown = (await db.query<{ r: { error?: string } }>("SELECT guard_admin_test_setup('ga_vvvvvvvvvvvv','gw_vvvvvvvvvvvv','ge_vvvvvvvvvvvv','v1.a.b.c','whsec_abcd',ARRAY['NOPEc']) AS r")).rows[0].r;
+    if (unknown.error !== "TEST_TEAM_EXISTS" && unknown.error !== "UNKNOWN_ASSET") bad.push("unknown stock accepted");
+  }
+  await ok("admin login cannot read the test receiver table", "SELECT * FROM guard_test_hook", [], true);
+  await ok("admin login cannot read a test secret", "SELECT guard_test_hook_secret('ge_tttttttttttt')", [], true);
+  await db.exec("RESET ROLE; SET ROLE keldrin_reader; SET search_path = keldrin, public;");
+  {
+    const sec = (await db.query<{ r: string | null }>("SELECT guard_test_hook_secret('ge_tttttttttttt') AS r")).rows[0].r;
+    if (sec !== "v1.a.b.c") bad.push("reader could not read the test endpoint's encrypted secret");
+    const other = (await db.query<{ r: string | null }>("SELECT guard_test_hook_secret('ge_aaaaaaaaaaaa') AS r")).rows[0].r;
+    if (other !== null) bad.push("reader read the secret of an endpoint that is not a test endpoint");
+  }
+  await ok("reader records a test delivery", "SELECT guard_test_hook_record('ge_tttttttttttt','gte_1','guard.test',true,null)");
+  await ok("reader reads test receiver counts", "SELECT guard_test_hook_summary()");
+  await ok("reader cannot read the test receiver table", "SELECT * FROM guard_test_hook", [], true);
+  {
+    const r = (await db.query<{ r: { error?: string } }>("SELECT guard_test_hook_record('ge_aaaaaaaaaaaa','x','guard.test',true,null) AS r")).rows[0].r;
+    if (r.error !== "NOT_FOUND") bad.push("a delivery for a non-test endpoint was recorded");
+  }
+  await db.exec("RESET ROLE; SET ROLE keldrin_guard_admin; SET search_path = keldrin, public;");
+  {
+    const o = (await db.query<{ r: { test_hook: unknown[] } }>("SELECT guard_admin_overview() AS r")).rows[0].r;
+    if (!Array.isArray(o.test_hook) || o.test_hook.length !== 1) bad.push("overview does not list the test delivery");
+  }
+  await db.exec("RESET ROLE");
+  // every callable function in the schema, per role: the admin login gets exactly the six admin functions, and a
+  // function added later without its REVOKE fails this test (review 2026-12-29)
+  const callable = async (role: string) => (await db.query<{ f: string }>(
+    `SELECT p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'keldrin' AND p.prorettype <> 'trigger'::regtype AND has_function_privilege($1, p.oid, 'EXECUTE') ORDER BY 1`, [role])).rows.map((r) => r.f);
+  const admin = await callable("keldrin_guard_admin");
+  if (JSON.stringify(admin) !== JSON.stringify(["guard_admin_account_close", "guard_admin_account_create", "guard_admin_key_create", "guard_admin_key_revoke", "guard_admin_overview", "guard_admin_test_setup"])) bad.push("admin login can call: " + admin.join(", "));
+  const reader = await callable("keldrin_reader");
+  if (reader.some((f) => f.startsWith("guard_admin") || f === "guard_cleanup" || ["guard_account_of", "guard_limits"].includes(f))) bad.push("reader can call: " + reader.join(", "));
+  await db.close();
+  assert.deepEqual(bad, []);
+});
