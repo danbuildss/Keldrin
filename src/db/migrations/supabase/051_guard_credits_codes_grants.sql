@@ -13,12 +13,13 @@ ALTER TABLE keldrin.guard_credit_spends ENABLE ROW LEVEL SECURITY;
 -- codes keep their row without the account link (set null)
 -- helpers: called only from inside the definer functions
 ALTER FUNCTION keldrin.guard_credits_protect() SET search_path = keldrin, pg_temp;
+ALTER FUNCTION keldrin.guard_credit_spend_check() SET search_path = keldrin, pg_temp;
 ALTER FUNCTION keldrin.guard_usd(bigint) SET search_path = keldrin, pg_temp;
 REVOKE ALL ON FUNCTION keldrin.guard_usd(bigint) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
 ALTER FUNCTION keldrin.guard_credit_left(bigint) SET search_path = keldrin, pg_temp;
 REVOKE ALL ON FUNCTION keldrin.guard_credit_left(bigint) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
-ALTER FUNCTION keldrin.guard_credits_json(bigint) SET search_path = keldrin, pg_temp;
-REVOKE ALL ON FUNCTION keldrin.guard_credits_json(bigint) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+ALTER FUNCTION keldrin.guard_credits_json(bigint, boolean) SET search_path = keldrin, pg_temp;
+REVOKE ALL ON FUNCTION keldrin.guard_credits_json(bigint, boolean) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
 -- charging: no role may call it yet (the monthly charge job comes with the G3 prices)
 ALTER FUNCTION keldrin.guard_credit_charge(bigint, bigint, text, text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
 REVOKE ALL ON FUNCTION keldrin.guard_credit_charge(bigint, bigint, text, text) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;

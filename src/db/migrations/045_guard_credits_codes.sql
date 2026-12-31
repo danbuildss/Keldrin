@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS guard_credit_spends (
   account_id bigint NOT NULL,
   amount_micros bigint NOT NULL CHECK (amount_micros > 0),
   reason text NOT NULL CHECK (length(reason) BETWEEN 1 AND 200),
-  ref text CHECK (ref IS NULL OR length(ref) <= 200), -- e.g. "guard_monthly:2027-01"; one charge per ref and account
+  ref text NOT NULL CHECK (length(ref) BETWEEN 1 AND 200), -- e.g. "guard_monthly:2027-01"; one charge per ref and account
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS guard_credit_spends_lot ON guard_credit_spends (lot_id);
@@ -76,6 +76,25 @@ DROP TRIGGER IF EXISTS guard_credit_lots_append_only ON guard_credit_lots;
 CREATE TRIGGER guard_credit_lots_append_only BEFORE UPDATE OR DELETE ON guard_credit_lots FOR EACH ROW EXECUTE FUNCTION guard_credits_protect();
 DROP TRIGGER IF EXISTS guard_credit_spends_append_only ON guard_credit_spends;
 CREATE TRIGGER guard_credit_spends_append_only BEFORE UPDATE OR DELETE ON guard_credit_spends FOR EACH ROW EXECUTE FUNCTION guard_credits_protect();
+-- TRUNCATE skips row triggers: refuse it too (independent review 2026-12-31)
+DROP TRIGGER IF EXISTS guard_credit_lots_no_truncate ON guard_credit_lots;
+CREATE TRIGGER guard_credit_lots_no_truncate BEFORE TRUNCATE ON guard_credit_lots FOR EACH STATEMENT EXECUTE FUNCTION guard_credits_protect();
+DROP TRIGGER IF EXISTS guard_credit_spends_no_truncate ON guard_credit_spends;
+CREATE TRIGGER guard_credit_spends_no_truncate BEFORE TRUNCATE ON guard_credit_spends FOR EACH STATEMENT EXECUTE FUNCTION guard_credits_protect();
+-- every spend comes from a lot of the same account and never takes a lot below zero or from an expired gift, whoever
+-- writes it (the charge function also checks; this holds for any later writer)
+CREATE OR REPLACE FUNCTION guard_credit_spend_check() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE l record; used bigint;
+BEGIN
+  SELECT * INTO l FROM guard_credit_lots WHERE id = NEW.lot_id;
+  IF l IS NULL OR l.account_id <> NEW.account_id THEN RAISE EXCEPTION 'guard credit spend: lot belongs to another account'; END IF;
+  IF l.expires_at IS NOT NULL AND l.expires_at <= now() THEN RAISE EXCEPTION 'guard credit spend: gift has expired'; END IF;
+  SELECT coalesce(sum(amount_micros), 0) INTO used FROM guard_credit_spends WHERE lot_id = NEW.lot_id;
+  IF used + NEW.amount_micros > l.amount_micros THEN RAISE EXCEPTION 'guard credit spend: more than is left on the lot'; END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS guard_credit_spends_check ON guard_credit_spends;
+CREATE TRIGGER guard_credit_spends_check BEFORE INSERT ON guard_credit_spends FOR EACH ROW EXECUTE FUNCTION guard_credit_spend_check();
 
 -- internal: micro-dollars as a dollar string with 2 decimals (6 when it is not a whole cent)
 CREATE OR REPLACE FUNCTION guard_usd(p bigint) RETURNS text LANGUAGE sql IMMUTABLE AS $$
@@ -91,12 +110,14 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 -- internal: the balance and the last 50 credit lines of an account
-CREATE OR REPLACE FUNCTION guard_credits_json(p_account bigint) RETURNS jsonb LANGUAGE sql STABLE AS $$
+-- p_internal: the founder's view shows gift reasons; teams see "credits from keldrin" (independent review 2026-12-31)
+CREATE OR REPLACE FUNCTION guard_credits_json(p_account bigint, p_internal boolean DEFAULT false) RETURNS jsonb LANGUAGE sql STABLE AS $$
   WITH lots AS (SELECT * FROM guard_credit_left(p_account)),
   tot AS (SELECT coalesce(sum(left_micros) FILTER (WHERE kind = 'gift' AND NOT expired), 0)::bigint AS gift,
                  coalesce(sum(left_micros) FILTER (WHERE kind = 'paid'), 0)::bigint AS paid FROM lots),
   lines AS (
-    SELECT l.created_at AS at, CASE l.kind WHEN 'gift' THEN 'gift' ELSE 'top_up' END AS kind, l.amount_micros AS micros, l.reason, l.expires_at, l.public_id AS lot
+    SELECT l.created_at AS at, CASE l.kind WHEN 'gift' THEN 'gift' ELSE 'top_up' END AS kind, l.amount_micros AS micros,
+           CASE WHEN l.kind = 'gift' AND NOT p_internal THEN 'credits from keldrin' ELSE l.reason END AS reason, l.expires_at, l.public_id AS lot
       FROM guard_credit_lots l WHERE l.account_id = p_account
     UNION ALL
     SELECT s.created_at, 'charge', -s.amount_micros, s.reason, NULL, l.public_id
@@ -121,9 +142,10 @@ CREATE OR REPLACE FUNCTION guard_credit_charge(p_account bigint, p_amount bigint
 DECLARE r record; need bigint := p_amount; take bigint; have bigint;
 BEGIN
   IF p_amount IS NULL OR p_amount <= 0 THEN RETURN jsonb_build_object('error', 'BAD_PARAM', 'detail', 'amount must be above 0'); END IF;
-  PERFORM 1 FROM guard_accounts WHERE id = p_account FOR UPDATE; -- one charge at a time per account
+  IF p_ref IS NULL OR length(p_ref) NOT BETWEEN 1 AND 200 THEN RETURN jsonb_build_object('error', 'BAD_PARAM', 'detail', 'a charge needs a ref'); END IF;
+  PERFORM 1 FROM guard_accounts WHERE id = p_account AND status = 'active' FOR UPDATE; -- one charge at a time per account; open accounts only
   IF NOT FOUND THEN RETURN jsonb_build_object('error', 'NOT_FOUND'); END IF;
-  IF p_ref IS NOT NULL AND EXISTS (SELECT 1 FROM guard_credit_spends WHERE account_id = p_account AND ref = p_ref) THEN
+  IF EXISTS (SELECT 1 FROM guard_credit_spends WHERE account_id = p_account AND ref = p_ref) THEN
     RETURN jsonb_build_object('error', 'ALREADY_CHARGED', 'detail', p_ref);
   END IF;
   SELECT coalesce(sum(left_micros), 0) INTO have FROM guard_credit_left(p_account) WHERE NOT expired;
@@ -156,8 +178,10 @@ BEGIN
   IF EXISTS (SELECT 1 FROM guard_logins WHERE provider_user = p_user) THEN
     RETURN jsonb_build_object('error', 'ALREADY_MEMBER', 'detail', 'this login already belongs to a Guard team');
   END IF;
+  DELETE FROM guard_code_attempts WHERE window_start < now() - interval '1 day'; -- old counters are not kept
+  INSERT INTO guard_code_attempts (who, window_start) VALUES (p_who, now()) ON CONFLICT (who) DO NOTHING; -- the lock below always has a row
   SELECT * INTO a FROM guard_code_attempts WHERE who = p_who FOR UPDATE;
-  IF a IS NOT NULL AND a.window_start > now() - interval '1 hour' AND a.failures >= 5 THEN
+  IF a.window_start > now() - interval '1 hour' AND a.failures >= 5 THEN
     RETURN jsonb_build_object('error', 'RATE_LIMITED', 'detail', 'too many wrong codes; try again within the hour');
   END IF;
   SELECT * INTO c FROM guard_beta_codes WHERE code_hash = p_code_hash FOR UPDATE;
@@ -170,12 +194,17 @@ BEGIN
     -- one answer for unknown, used, expired and revoked codes, so the answer says nothing about which codes exist
     RETURN jsonb_build_object('error', 'BAD_CODE', 'detail', 'this code is not valid; ask keldrin for a new one', 'tries_left', greatest(0, 5 - f));
   END IF;
-  INSERT INTO guard_accounts (public_id, name, plan) VALUES (p_new_account, c.team_name, c.plan) RETURNING id INTO acc;
-  INSERT INTO guard_logins (account_id, provider_user, label) VALUES (acc, p_user, nullif(left(coalesce(p_label, ''), 120), ''));
+  BEGIN
+    INSERT INTO guard_accounts (public_id, name, plan) VALUES (p_new_account, c.team_name, c.plan) RETURNING id INTO acc;
+    INSERT INTO guard_logins (account_id, provider_user, label) VALUES (acc, p_user, nullif(left(coalesce(p_label, ''), 120), ''));
+  EXCEPTION WHEN unique_violation THEN
+    -- the same login used two codes at the same moment: this block (the new account) is undone; the code stays unused
+    RETURN jsonb_build_object('error', 'ALREADY_MEMBER', 'detail', 'this login already belongs to a Guard team');
+  END;
   UPDATE guard_beta_codes SET used_at = now(), account_id = acc WHERE id = c.id;
   IF c.gift_micros > 0 THEN
     INSERT INTO guard_credit_lots (public_id, account_id, kind, amount_micros, expires_at, reason)
-    VALUES (p_new_lot, acc, 'gift', c.gift_micros, now() + interval '30 days', 'beta code ' || c.prefix);
+    VALUES (p_new_lot, acc, 'gift', c.gift_micros, now() + interval '30 days', 'beta code ' || c.prefix || ' (' || c.team_name || ')');
   END IF;
   DELETE FROM guard_code_attempts WHERE who = p_who;
   RETURN jsonb_build_object('ok', jsonb_build_object('account', p_new_account, 'name', c.team_name, 'plan', c.plan, 'credits', guard_credits_json(acc)));
@@ -215,10 +244,10 @@ BEGIN
   SELECT id INTO acc FROM guard_accounts WHERE public_id = p_account AND status = 'active';
   IF acc IS NULL THEN RETURN jsonb_build_object('error', 'NOT_FOUND'); END IF;
   INSERT INTO guard_credit_lots (public_id, account_id, kind, amount_micros, expires_at, reason) VALUES (p_lot, acc, 'gift', p_micros, now() + interval '30 days', p_reason);
-  RETURN jsonb_build_object('ok', jsonb_build_object('account', p_account, 'gift_usd', guard_usd(p_micros), 'credits', guard_credits_json(acc)));
+  RETURN jsonb_build_object('ok', jsonb_build_object('account', p_account, 'gift_usd', guard_usd(p_micros), 'credits', guard_credits_json(acc, true)));
 END $$;
 CREATE OR REPLACE FUNCTION guard_admin_credits(p_account text) RETURNS jsonb LANGUAGE sql STABLE AS $$
   SELECT CASE WHEN a.id IS NULL THEN jsonb_build_object('error', 'NOT_FOUND')
-    ELSE jsonb_build_object('ok', jsonb_build_object('account', a.public_id, 'name', a.name) || guard_credits_json(a.id)) END
+    ELSE jsonb_build_object('ok', jsonb_build_object('account', a.public_id, 'name', a.name) || guard_credits_json(a.id, true)) END
   FROM (SELECT 1) x LEFT JOIN guard_accounts a ON a.public_id = p_account
 $$;

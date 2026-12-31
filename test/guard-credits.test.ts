@@ -188,3 +188,37 @@ test("closing a team that used a beta code removes its login link 30 days later"
     assert.equal((await t.admin({ action: "list_codes" })).json.data[0].status, "used", "the code row stays, without the account");
   } finally { await t.done(); }
 });
+
+test("review fixes: money rules hold in the database itself; a second code for the same login stays unused", async () => {
+  const t = await setup();
+  try {
+    const a = (await t.admin({ action: "create_account", name: "R", plan: "pilot" })).json.data.account;
+    const b = (await t.admin({ action: "create_account", name: "S", plan: "pilot" })).json.data.account;
+    await t.admin({ action: "gift_credits", account: a, usd: 10, reason: "internal note: pilot" });
+    const k = (await t.admin({ action: "create_key", account: a, label: "t" })).json.data.key;
+    // teams never see the founder's gift reason
+    const lines = (await t.call("GET", "/v1/guard/credits", k)).json.data.lines;
+    assert.equal(lines[0].reason, "credits from keldrin");
+    assert.equal((await t.admin({ action: "credits", account: a })).json.data.lines[0].reason, "internal note: pilot");
+    const ida = await t.q("SELECT id AS r FROM guard_accounts WHERE public_id = $1", [a]);
+    const idb = await t.q("SELECT id AS r FROM guard_accounts WHERE public_id = $1", [b]);
+    const lot = await t.q("SELECT id AS r FROM guard_credit_lots WHERE account_id = $1", [ida]);
+    await assert.rejects(t.db.query("INSERT INTO guard_credit_spends (lot_id, account_id, amount_micros, reason, ref) VALUES ($1, $2, 1, 'x', 'r1')", [lot, idb]), /another account/);
+    await assert.rejects(t.db.query("INSERT INTO guard_credit_spends (lot_id, account_id, amount_micros, reason, ref) VALUES ($1, $2, 10000001, 'x', 'r2')", [lot, ida]), /more than is left/);
+    await assert.rejects(t.db.query("INSERT INTO guard_credit_spends (lot_id, account_id, amount_micros, reason) VALUES ($1, $2, 1, 'x')", [lot, ida]));
+    await assert.rejects(t.db.query("TRUNCATE guard_credit_spends"), /append-only/);
+    await assert.rejects(t.db.query("TRUNCATE guard_credit_lots CASCADE"), /append-only/);
+    assert.equal((await t.q("SELECT guard_credit_charge($1, 1000000, 'x', NULL) AS r", [ida])).error, "BAD_PARAM", "a charge needs a ref");
+    await t.admin({ action: "close_account", account: a });
+    assert.equal((await t.q("SELECT guard_credit_charge($1, 1000000, 'x', 'm1') AS r", [ida])).error, "NOT_FOUND", "closed accounts are not charged");
+    // one login, two good codes: the second answers ALREADY_MEMBER and leaves no extra team or used code (the same
+    // answer comes from the guarded insert if two calls race past the early check)
+    const c1 = (await t.admin({ action: "create_code", team: "One" })).json.data, c2 = (await t.admin({ action: "create_code", team: "Two" })).json.data;
+    assert.ok((await t.redeem(c1.code, WHO, "did:privy:dan", 30)).ok);
+    const before = await t.q("SELECT count(*)::int AS r FROM guard_accounts");
+    const r2 = await t.redeem(c2.code, WHO2, "did:privy:dan", 31);
+    assert.equal(r2.error, "ALREADY_MEMBER");
+    assert.equal(await t.q("SELECT count(*)::int AS r FROM guard_accounts"), before, "no extra team");
+    assert.equal((await t.admin({ action: "list_codes" })).json.data.find((x: any) => x.prefix === c2.prefix).status, "open", "the code is still usable");
+  } finally { await t.done(); }
+});

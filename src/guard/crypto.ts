@@ -56,8 +56,9 @@ export function bearerKey(h: string | string[] | undefined): string | null {
 }
 
 // Beta codes (app plan decision C, founder 2026-12-29): KELD-XXXX-XXXX-XXXX from an alphabet without look-alike
-// characters (no 0/O, 1/I/L): 12 random characters ≈ 60 bits, single use, 14 days, 5 wrong tries an hour per login.
-// Stored like API keys: HMAC with the pepper of the normalised code, plus the first group as a display prefix.
+// characters (no 0/O, 1/I/L): 12 random characters, single use, 14 days, 5 wrong tries an hour per login. The first
+// group is stored and shown as the display prefix, so the secret part is the last 8 characters (≈ 40 bits: far out of
+// reach at 5 tries an hour). Stored like API keys: HMAC with the pepper of the normalised code.
 const CODE_ABC = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export function newBetaCode(): { code: string; prefix: string } {
   let s = "";
