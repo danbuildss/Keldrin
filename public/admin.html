@@ -25,6 +25,38 @@
 .a .acts button,.a .acts select{font:inherit;font-size:12.5px;padding:4px 10px;margin:4px 6px 0 0;border:1px solid #111;background:#fff;color:#111;cursor:pointer}
 .a .acts button.go{background:#111;color:#fff}.a .st{font-family:"JetBrains Mono",monospace;font-size:11px;float:right}
 .a .st.approved,.a .st.posted{color:#0A7A3D}.a .st.approved_changed,.a .st.skipped{color:#B45309}
+
+body.in .a{max-width:none;padding:0!important}body.in .a>.label,body.in .a>h1,body.in .a>.note,body.in #f{display:none}body.in{background:#fff}body.in #out{margin-top:0!important}
+.adm{display:grid;grid-template-columns:250px minmax(0,1fr);background:#fff;min-height:100vh}
+.adm .side{background:#F7F8FA;border-right:1px solid #ECEEF2;padding:18px 12px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column}
+.adm .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;padding:4px 8px 14px}.adm .logo svg{width:20px;height:20px}
+.adm .grp{font-size:12px;color:#8A8F9C;margin:14px 8px 4px}
+.adm .item{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;font-size:14px;color:#2A2E37;text-decoration:none}
+.adm .item i{width:14px;height:14px;border:1.6px solid #9AA0AD;border-radius:4px;flex:none}.adm .item:hover{background:#EEF0F4}
+.adm .item.on{background:#fff;box-shadow:0 0 0 1px #E6E8EE;font-weight:600}.adm .item.on i{border-color:#0000FF}
+.adm .item .c{margin-left:auto;font-size:11px;background:#0000FF;color:#fff;border-radius:10px;padding:1px 7px}
+.adm .side-foot{margin-top:auto;border-top:1px solid #ECEEF2;padding:12px 8px 0;font-size:12px;color:#666}.adm .side-foot b{display:block;color:#111}
+.adm .topbar{display:flex;align-items:center;gap:12px;border-bottom:1px solid #ECEEF2;padding:14px 28px;font-size:14px;position:sticky;top:0;background:#fff;z-index:2}
+.adm .crumb{color:#8A8F9C}.adm .crumb b{color:#111;font-weight:500}.adm .topbar .r{margin-left:auto;font-size:12.5px;color:#666}
+.adm .body{padding:8px 36px 60px;max-width:1240px}.adm section{scroll-margin-top:64px;padding:0;margin:0;border:0}.adm section h2{font-size:21px;margin:34px 0 10px}
+.adm #overview h2{font-size:26px;margin-top:22px}.adm .sub{color:#6B7080;font-size:14px;margin:0 0 18px}
+.adm .ovrow{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}.adm .cardx{border:1px solid #ECEEF2;border-radius:12px;padding:18px}
+.adm .bars{display:flex;flex-direction:column;gap:8px}.adm .bar{display:grid;grid-template-columns:170px 1fr 64px;align-items:center;gap:10px;font-size:12.5px}
+.adm .bar .t{height:15px;border-radius:4px;background:#E8EAF3}.adm .bar .t div{height:100%;border-radius:4px;background:#D2D6E8}.adm .bar.hi .t div{background:#0000FF}.adm .bar .n{text-align:right}
+.adm .mono{font-family:"JetBrains Mono",monospace;font-size:12px}.adm .foot{color:#8A8F9C;font-size:12px;margin-top:10px}
+.adm .kpis{display:grid;grid-template-columns:1fr 1fr;border:1px solid #ECEEF2;border-radius:12px}
+.adm .kpi{padding:18px;border-bottom:1px solid #ECEEF2}.adm .kpi:nth-child(odd){border-right:1px solid #ECEEF2}.adm .kpi:nth-last-child(-n+2){border-bottom:0}
+.adm .kpi .l{font-size:13px;color:#6B7080;margin-bottom:8px}.adm .kpi .v{font-size:24px;font-weight:600}.adm .kpi .d{font-size:11.5px;margin-left:6px;padding:2px 6px;border-radius:6px;background:#F1F2F5;color:#555;font-weight:500;vertical-align:middle}
+.adm .wait{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.adm .w{border:1px solid #ECEEF2;border-radius:10px;padding:14px;font-size:13px}.adm .w.hot{border-color:#0000FF;box-shadow:inset 3px 0 0 #0000FF}
+.adm .w .k{font-size:11px;color:#8A8F9C;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}.adm .w b{display:block;font-size:14px;margin-bottom:4px}
+.adm .sech{display:flex;align-items:center;margin:26px 0 10px}.adm .sech h3{font-size:18px;margin:0}.adm .btnx{margin-left:auto;background:#0000FF;color:#fff;border-radius:8px;padding:7px 12px;font-size:13px;text-decoration:none}
+.adm .tb{border:1px solid #ECEEF2}.adm .tb th{background:#F7F8FA;color:#6B7080;font-weight:500}.adm .tb td,.adm .tb th{padding:10px 12px}
+.adm .st2{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:500}
+.s-wait{background:#FFF4E5;color:#B45309}.s-sent{background:#EEF0FF;color:#0000FF}.s-ok{background:#EAF6EE;color:#0A7A3D}.s-off{background:#F1F2F5;color:#666}
+@media (max-width:860px){.adm{grid-template-columns:minmax(0,1fr)}.adm .kpis{grid-template-columns:1fr}.adm .kpi:nth-child(odd){border-right:0}.adm .kpi:nth-last-child(2){border-bottom:1px solid #ECEEF2}.adm .side{position:sticky;top:0;height:auto;z-index:3;flex-direction:row;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid #ECEEF2}
+.adm .side nav{display:flex;gap:4px}.adm .side .grp,.adm .side-foot,.adm .logo{display:none}.adm .item{white-space:nowrap}.adm .topbar{display:none}
+.adm .body{padding:8px 16px 40px}.adm .ovrow{grid-template-columns:1fr}.adm .bar{grid-template-columns:120px 1fr 54px}}
 </style>
 </head>
 <body>
@@ -97,6 +129,56 @@ async function loadNotes() {
   box.innerHTML = (d.dirs || []).map((dir) => { const ns = notes.filter((n) => n.dir === dir); return ns.length ? `<h3 style="margin-top:14px">${esc(label[dir] || dir)}</h3><ul class="notes">${ns.map((n) => `<li><button type="button" data-path="${esc(n.path)}">${esc(n.name)}</button></li>`).join("")}</ul>` : ""; }).join("") + '<div id="viewer" class="viewer" hidden></div>';
   box.querySelectorAll("button[data-path]").forEach((b) => b.addEventListener("click", () => { const v = document.getElementById("viewer"); v.hidden = false; openNote(b.dataset.path, "viewer"); v.scrollIntoView({ behavior: "smooth", block: "start" }); }));
 }
+// ---------------------------------------------------------------- Layout: sidebar + Overview (founder-approved design, 2026-12-31)
+// Small CSV reader for Claude's private lists (quoted fields allowed); the first row is the header.
+function csv(text) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; continue; }
+    if (ch === '"') q = true; else if (ch === ",") { row.push(f); f = ""; } else if (ch === "\n") { row.push(f); rows.push(row); row = []; f = ""; } else if (ch !== "\r") f += ch;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  const [head, ...body] = rows.filter((r) => r.some((x) => x.trim()));
+  return head ? body.map((r) => Object.fromEntries(head.map((h, i) => [h.trim().toLowerCase(), (r[i] ?? "").trim()]))) : [];
+}
+async function noteCsv(path) {
+  const d = await api("/v1/internal/notes/file?path=" + encodeURIComponent(path));
+  return d.error ? { error: d.error } : { rows: csv(d.text || "") };
+}
+function wireNav() {
+  const links = [...document.querySelectorAll(".side a[data-sec]")], crumb = document.getElementById("crumb");
+  const mark = (id) => { links.forEach((a) => a.classList.toggle("on", a.dataset.sec === id)); const s = document.getElementById(id); if (s && crumb) crumb.textContent = s.dataset.title.replace(/<[^>]+>/g, ""); };
+  mark("overview");
+  const io = new IntersectionObserver((es) => { const v = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]; if (v) mark(v.target.id); }, { rootMargin: "-10% 0px -75% 0px" });
+  document.querySelectorAll(".adm section[id]").forEach((s) => io.observe(s));
+  links.forEach((a) => a.addEventListener("click", () => mark(a.dataset.sec)));
+}
+const pillClass = (st) => /live|done|active/i.test(st) ? "s-ok" : /sent|replied|talking|testing/i.test(st) ? "s-sent" : /aside|paused|parked|no\b|not interested/i.test(st) ? "s-off" : "s-wait";
+async function loadOverview(d) {
+  const ov = document.getElementById("ov"), chan = document.getElementById("chan");
+  const u = d.usage_7d || {}, routes = d.usage_top_routes || [], named = d.usage_named_clients || [];
+  const [stats, up, ch] = await Promise.all([
+    fetch("/v1/stats", { cache: "no-store" }).then((r) => r.json()).then((j) => j.data).catch(() => null),
+    noteCsv("founder/upcoming.csv"), noteCsv("growth/channels.csv")]);
+  const max = Math.max(1, ...routes.map((r) => Number(r.requests) || 0));
+  const chart = routes.length ? `<div class="bars">${routes.slice(0, 8).map((r) => `<div class="bar${/\/check$/.test(r.route) ? " hi" : ""}"><span class="mono">${esc(String(r.route).replace("/v1/assets/{contract}", "/v1/…"))}</span><div class="t"><div style="width:${Math.max(2, Math.round(100 * Number(r.requests) / max))}%"></div></div><span class="n">${n(r.requests)}</span></div>`).join("")}</div><div class="foot">Busiest routes, outside requests, last 7 days. Asset check routes in blue.</div>` : why(d.usage_reason || "no route counts yet");
+  const pay = stats?.x402_payments, integ = stats?.confirmed_external_integrations;
+  const kpi = (l, v, sub) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${v}${sub ? `<span class="d">${esc(sub)}</span>` : ""}</div></div>`;
+  const kpis = `<div class="kpis">${kpi("Outside requests (7 days)", n(u.requests_external))}${kpi("Users (7 days, approx.)", n(u.external_clients_approx), u.returning_external_clients_approx != null ? `${n(u.returning_external_clients_approx)} returning` : "")}${kpi("x402 payments (outside)", pay ? n(pay.external_payments) : "—", pay ? `${n(pay.external_paying_wallets)} wallets` : "")}${kpi("Confirmed integrations", Array.isArray(integ) ? n(integ.length) : "—")}</div>`;
+  const cards = up.error ? why(up.error) : up.rows.length ? `<div class="wait">${up.rows.slice(0, 4).map((r) => `<div class="w${/^(yes|1|true)$/i.test(r.hot || "") ? " hot" : ""}"><div class="k">${esc(r.when)}</div><b>${esc(r.title)}</b>${esc(r.detail)}</div>`).join("")}</div>` : `<p class="note">Nothing coming up in founder/upcoming.csv.</p>`;
+  const tagged = (tag) => {
+    const t = String(tag || "").trim(); if (!t) return null;
+    if (t.startsWith("route:")) { const r = routes.find((x) => x.route === t.slice(6)); return r ? Number(r.requests) : null; }
+    const name = t.replace(/^client:/, "").toLowerCase();
+    return named.filter((x) => String(x.name).toLowerCase() === name).reduce((a, x) => a + Number(x.requests || 0), 0);
+  };
+  const table = (rows) => `<div class="scroll"><table class="tb"><thead><tr><th>Channel</th><th>What it is</th><th>Status</th><th>Calls tagged (7 days)</th><th>Next step</th></tr></thead><tbody>${rows.map((r) => { const c = tagged(r.tag); return `<tr><td><b>${esc(r.channel)}</b></td><td>${esc(r.what)}</td><td><span class="st2 ${pillClass(r.status)}">${esc(r.status)}</span></td><td class="mono">${c ? n(c) : "—"}</td><td>${esc(r.next)}</td></tr>`; }).join("")}</tbody></table></div>`;
+  const chanHtml = ch.error ? why(ch.error) : ch.rows.length ? table(ch.rows) : `<p class="note">No channels listed yet (growth/channels.csv).</p>`;
+  chan.innerHTML = chanHtml + `<p class="note" style="margin-top:8px">"—" means no calls tagged with that channel in the last 7 days.</p>`;
+  ov.innerHTML = `<p class="sub">Here is keldrin at a glance.</p><div class="ovrow"><div class="cardx">${chart}</div>${kpis}</div>${cards}
+    <div class="sech"><h3>Channels</h3><a class="btnx" href="#channels">Open Channels →</a></div>${chanHtml}`;
+}
 function render(d) {
   const w = d.waiting || [];
   const st = d.status;
@@ -104,7 +186,7 @@ function render(d) {
   const stHot = st && stState !== "all_passed";
   const ivN = Number(d.investigations_waiting) || 0;
   const waitingHtml = (w.length || stHot || ivN) ? [
-    ...(ivN ? [`<div class="card hot"><b>Investigations: ${ivN} new report${ivN === 1 ? "" : "s"} to review</b><div class="note">Private until you move them out of Submitted. <a href="#inv">Open the queue ↓</a></div></div>`] : []),
+    ...(ivN ? [`<div class="card hot"><b>Investigations: ${ivN} new report${ivN === 1 ? "" : "s"} to review</b><div class="note">Private until you move them out of Submitted. <a href="#inv-s">Open the queue ↓</a></div></div>`] : []),
     ...w.map((e) => `<div class="card hot"><b>Report edition ${esc(e.report_id)}</b> <span class="pill">draft</span>
       <div class="note">Week ${esc(short(e.period_start))} to ${esc(short(e.period_end))} · written ${esc(day(e.generated_at))}</div>
       ${e.preview_path ? `<p style="margin-top:8px"><a href="${esc(e.preview_path)}" target="_blank" rel="noopener noreferrer">Read the private preview →</a></p>` : `<p class="note">No preview link stored.</p>`}
@@ -128,19 +210,40 @@ function render(d) {
   const eds = d.editions;
   const edHtml = eds ? `<div class="scroll"><table><thead><tr><th>Edition</th><th>State</th><th>Title</th></tr></thead><tbody>${eds.map((e) => `<tr><td>${e.public_path ? `<a href="${esc(e.public_path)}">${esc(e.report_id)}</a>` : esc(e.report_id)}</td><td>${e.published ? `published ${esc(short(e.published_at))}` : e.skipped ? `skipped ${esc(short(e.skipped_at))}` : "draft, waiting for you"}</td><td>${esc(e.title || e.title_options?.[0] || "")}</td></tr>`).join("")}</tbody></table></div>` : why(d.editions_reason);
   document.title = (d.waiting_count ? `(${Number(d.waiting_count)}) ` : "") + "Founder inbox (private) · keldrin";
-  out.innerHTML = `<p class="note">As of ${esc(day(d.as_of))}</p>
-  <h2>Your to-do (kept by Claude)</h2><div id="todo" class="viewer"><p class="note">Loading…</p></div>
-  <h2>Content Desk</h2><div id="desk"><p class="note">Reading live data…</p></div>
-  <h2>Waiting for you (${Number(d.waiting_count) || 0})</h2>${waitingHtml}
-  <h2>Guard (private beta)</h2><p class="note">Teams, keys and the test team. Nothing here contacts a team: you send a key yourself, privately. A key is shown once.</p><div id="guard"><p class="note">Loading…</p></div>
-  <h2>Investigations</h2><p class="note">Community reports. Private until you move them out of Submitted. A report is a question: resolve it only with keldrin's own evidence; a correction still goes through a pull request.</p><div id="inv"><p class="note">Loading…</p></div>
-  <h2>New on Base (48 h)</h2>${issHtml}
-  <h2>Sources disagree (48 h)</h2>${disHtml}
-  <h2>Checks</h2>${statusHtml}
-  <h2>Partner campaigns</h2>${campHtml}
-  <h2>Usage</h2>${usageHtml}
-  <h2>Report editions</h2>${edHtml}
-  <h2>Notes and plans</h2><p class="note">Private notes Claude keeps for you: growth lists, draft messages, strategy. Read-only here.</p><div id="notes"><p class="note">Loading…</p></div>`;
+  // Founder-approved layout (2026-12-31): a sidebar that links to every section, and an Overview on top
+  const waitN = (Number(d.waiting_count) || 0);
+  const SECTIONS = [
+    ["", [["overview", "Overview"]]],
+    ["Today", [["waiting", "Waiting for you", waitN], ["todo-s", "To-do (kept by Claude)"], ["desk-s", "Content Desk"]]],
+    ["Growth", [["usage", "Usage"], ["channels", "Channels"], ["campaigns", "Partner campaigns"], ["editions", "Report editions"]]],
+    ["Products", [["guard-s", "Guard (private beta)"], ["inv-s", "Investigations"]]],
+    ["Data health", [["checks", "Checks"], ["newbase", "New on Base (48 h)"], ["disagree", "Sources disagree (48 h)"]]],
+    ["Others", [["notes-s", "Notes and plans"]]],
+  ];
+  const side = SECTIONS.map(([g, items]) => `${g ? `<div class="grp">${esc(g)}</div>` : ""}${items.map(([id, label, c]) => `<a class="item" href="#${id}" data-sec="${id}"><i></i>${esc(label)}${c ? `<span class="c">${Number(c)}</span>` : ""}</a>`).join("")}`).join("");
+  const sec = (id, title, body) => `<section id="${id}" data-title="${esc(id === "overview" ? "Overview" : title)}"><h2>${title}</h2>${body}</section>`;
+  const hour = Number(new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Africa/Lagos" }));
+  const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  document.body.classList.add("in");
+  out.innerHTML = `<div class="adm"><aside class="side"><div class="logo"><svg viewBox="0 0 32 32"><path fill="#0000FF" fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg>keldrin admin</div><nav>${side}</nav><div class="side-foot"><b>Founder only</b>Key kept until this tab closes. Nothing here publishes.</div></aside>
+  <div class="main"><div class="topbar"><span class="crumb">Admin / <b id="crumb">Overview</b></span><span class="r"><span class="${stHot ? "bad" : "ok"}">●</span> ${esc(stState.replace(/_/g, " "))} · as of ${esc(day(d.as_of))}</span></div><div class="body">
+  ${sec("overview", `${hello}, Dan`, `<div id="ov"><p class="note">Loading…</p></div>`)}
+  ${sec("waiting", `Waiting for you (${waitN})`, waitingHtml)}
+  ${sec("todo-s", "Your to-do (kept by Claude)", `<div id="todo" class="viewer"><p class="note">Loading…</p></div>`)}
+  ${sec("desk-s", "Content Desk", `<div id="desk"><p class="note">Reading live data…</p></div>`)}
+  ${sec("usage", "Usage", usageHtml)}
+  ${sec("channels", "Channels", `<p class="note">Where agent traffic comes from and what's next on each channel. The list is kept by Claude in your private notes (growth/channels.csv). Tagged calls come from <code>?client=</code> or <code>x-keldrin-client</code>: anyone can send any name, so they are a claim, not a confirmed user.</p><div id="chan"><p class="note">Loading…</p></div>`)}
+  ${sec("campaigns", "Partner campaigns", campHtml)}
+  ${sec("editions", "Report editions", edHtml)}
+  ${sec("guard-s", "Guard (private beta)", `<p class="note">Teams, keys and the test team. Nothing here contacts a team: you send a key yourself, privately. A key is shown once.</p><div id="guard"><p class="note">Loading…</p></div>`)}
+  ${sec("inv-s", "Investigations", `<p class="note">Community reports. Private until you move them out of Submitted. A report is a question: resolve it only with keldrin's own evidence; a correction still goes through a pull request.</p><div id="inv"><p class="note">Loading…</p></div>`)}
+  ${sec("checks", "Checks", statusHtml)}
+  ${sec("newbase", "New on Base (48 h)", issHtml)}
+  ${sec("disagree", "Sources disagree (48 h)", disHtml)}
+  ${sec("notes-s", "Notes and plans", `<p class="note">Private notes Claude keeps for you: growth lists, draft messages, strategy. Read-only here.</p><div id="notes"><p class="note">Loading…</p></div>`)}
+  </div></div></div>`;
+  wireNav();
+  loadOverview(d);
   loadNotes();
   loadDesk();
   loadInv();
