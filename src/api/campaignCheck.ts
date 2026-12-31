@@ -31,7 +31,16 @@ import { CAMPAIGN_LOG_SQL, CAMPAIGN_REVEAL_SQL } from "../db/pg.ts";
 
 export const RULE_VERSION = "first_stock_v1";
 export const RULE_VERSION_V2 = "first_stock_v2";
-export const RULES = new Set([RULE_VERSION, RULE_VERSION_V2]);
+// "check in for 2027" (founder approved 2026-12-28): rules 1, 4 and 5, AND the wallet ran a keldrin Asset Check on
+// usekeldrin.co/newyear while the campaign was open (campaign_asset_checks, run by keldrin's server), AND
+//   checked_new_v1:    rules 2 and 3 hold (never held a tokenized stock: the first-timers campaign);
+//   checked_holder_v1: rules 2 and 3 do NOT hold (it has held one: the holders campaign).
+// A wallet can win in only one of the two: "has held" is read live, so a first-timer who received its box would
+// otherwise pass the holders campaign too. campaign_won_elsewhere refuses it (won_other).
+export const RULE_CHECKED_NEW = "checked_new_v1";
+export const RULE_CHECKED_HOLDER = "checked_holder_v1";
+export const CHECKED_RULES = new Set([RULE_CHECKED_NEW, RULE_CHECKED_HOLDER]);
+export const RULES = new Set([RULE_VERSION, RULE_VERSION_V2, RULE_CHECKED_NEW, RULE_CHECKED_HOLDER]);
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const ADDR = /^0x[0-9a-f]{40}$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -43,7 +52,7 @@ const GET_NONCE = "0x35567e1a"; // getNonce(address,uint192)
 export const REPLAY_WINDOW_S = 300;
 
 export type Campaign = { code: string; provider: string; partner_slug: string; title: string; rule_version: string; active_block: string; active_label: string; min_tx: number; starts_at: string; ends_at: string; status: string };
-export type Result = "eligible" | "holds_now" | "held_before" | "not_active_before" | "too_few_tx" | "contract" | "closed" | "wrong_chain" | "unknown";
+export type Result = "eligible" | "holds_now" | "held_before" | "not_active_before" | "too_few_tx" | "contract" | "closed" | "wrong_chain" | "unknown" | "no_check" | "never_held" | "won_other";
 type Db = { query: PGlite["query"]; writeOne?: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
 
 /** True when the call came from the partner: the saved key, a fresh timestamp and HMAC-SHA256("<ts>.<raw body>").
@@ -63,8 +72,13 @@ export function signedByPartner(headers: Record<string, string | string[] | unde
 
 /** The participant-facing line for each answer (one line, plain text, under 200 characters). */
 export const REVEAL_HINT = "This wallet has held a tokenized stock. Reveal its Stock ID at usekeldrin.co/stockid, then verify again.";
+export const NO_CHECK_HINT = "Run your first check at usekeldrin.co/newyear with this wallet address, then verify again.";
+export const HOLDER_HINT = "This wallet has held a tokenized stock. Use the holders campaign linked on usekeldrin.co/newyear.";
+export const WON_HINT = "This wallet already got a box in the other check in for 2027 campaign. One box per wallet.";
+export const NEW_HINT = "This wallet has never held a tokenized stock. Use the first-timers campaign linked on usekeldrin.co/newyear.";
 export function message(r: Result, c?: Pick<Campaign, "active_label" | "min_tx"> & { rule_version?: string } | null): string {
   if (c?.rule_version === RULE_VERSION_V2 && (r === "holds_now" || r === "held_before")) return REVEAL_HINT;
+  if (c?.rule_version === RULE_CHECKED_NEW && (r === "holds_now" || r === "held_before")) return HOLDER_HINT;
   switch (r) {
     case "eligible": return "";
     case "holds_now": return "This wallet already holds a tokenized stock. This campaign is for first-time holders.";
@@ -75,6 +89,9 @@ export function message(r: Result, c?: Pick<Campaign, "active_label" | "min_tx">
     case "closed": return "This campaign is not open right now.";
     case "wrong_chain": return "This campaign runs on Base only.";
     case "unknown": return "";
+    case "no_check": return NO_CHECK_HINT;
+    case "never_held": return NEW_HINT;
+    case "won_other": return WON_HINT;
   }
 }
 
@@ -173,6 +190,18 @@ export async function evaluate(db: Db, rpc: Rpc, c: Campaign, wallet: string): P
     return null;
   };
 
+  if (CHECKED_RULES.has(c.rule_version)) {
+    const act = await activity();
+    if (act) return { result: act, evidence: ev };
+    const other = (await db.query<{ r: boolean }>("SELECT campaign_won_elsewhere($1, $2) AS r", [c.code, a])).rows[0]?.r === true;
+    if (other) return { result: "won_other", evidence: { ...ev, won_other: true } };
+    const checked = (await db.query<{ r: boolean }>("SELECT campaign_checked($1, $2) AS r", [c.code, a])).rows[0]?.r === true;
+    ev.checked = checked;
+    if (!checked) return { result: "no_check", evidence: ev };
+    const f = await firstStock();
+    if (c.rule_version === RULE_CHECKED_NEW) return f ? { result: f, evidence: ev } : { result: "eligible", evidence: { ...ev, eligible_by: "checked_first_time" } };
+    return f ? { result: "eligible", evidence: { ...ev, eligible_by: "checked_holder", held: f } } : { result: "never_held", evidence: ev };
+  }
   if (!v2) {
     const f = await firstStock();
     if (f) return { result: f, evidence: ev };
@@ -250,3 +279,4 @@ export async function recordReveal(db: Db, address: string): Promise<void> {
     await Promise.race([db.writeOne ? db.writeOne(CAMPAIGN_REVEAL_SQL, [a]) : db.query(CAMPAIGN_REVEAL_SQL, [a]), new Promise((r) => (t = setTimeout(r, 1_500)))]);
   } catch { /* a missed reveal only means the wallet is checked under the first-stock rule */ } finally { clearTimeout(t); }
 }
+
