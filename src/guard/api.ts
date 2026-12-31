@@ -3,7 +3,7 @@
 // trusted). Founder admin calls (/v1/internal/guard/*) need the admin token, checked by the server before this runs.
 // Answers are never cached (no-store). Nothing here changes any keyless endpoint.
 import type { PGlite } from "@electric-sql/pglite";
-import { bearerKey, encryptSecret, guardConfig, keyHash, newApiKey, newId, newWebhookSecret, type GuardConfig } from "./crypto.ts";
+import { bearerKey, encryptSecret, guardConfig, keyHash, newApiKey, newBetaCode, newId, newWebhookSecret, type GuardConfig } from "./crypto.ts";
 import { webhookUrlProblem } from "./ssrf.ts";
 import { GUARD_ADMIN_SQL, GUARD_SQL } from "./sql.ts";
 import { EVENT_NOTE } from "./detectors.ts";
@@ -44,6 +44,17 @@ export function parseWatchlist(b: unknown): { ok: { name: string; assets: string
   return { ok: { name, assets: [...new Set((o.assets as string[]).map((a) => a.toLowerCase()))], types: types as string[], thresholds: th, active: o.active !== false } };
 }
 
+/** A dollar amount from the founder (number or string, at most 2 decimals, above 0 and at most `max`) in micro-dollars. */
+export function usdMicros(v: unknown, max: number, allowZero = false): number | null {
+  const t = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : "";
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(t)) return null;
+  const [w, f = ""] = t.split(".");
+  const micros = Number(w) * 1_000_000 + Number((f + "00").slice(0, 2)) * 10_000;
+  if (micros > max * 1_000_000 || (!allowZero && micros === 0)) return null;
+  return micros;
+}
+const MAX_GIFT_USD = 1000; // per gift or code: a typo guard, not a business limit
+
 const sqlOut = (r: Json | null | undefined, notFound = "no such item on this account"): GuardOut => {
   if (!r) return err(401, "UNAUTHORIZED", "unknown or revoked key");
   if (r.error === "NOT_FOUND") return err(404, "NOT_FOUND", notFound);
@@ -78,6 +89,10 @@ export async function guardApi(db: PGlite, method: string, path: string, q: URLS
   if (seg.length === 0 || (seg[0] === "usage" && seg.length === 1)) {
     if (method !== "GET") return err(405, "METHOD_NOT_ALLOWED", "GET only");
     return sqlOut(await one(db, GUARD_SQL.usage_get, [h]));
+  }
+  if (seg[0] === "credits" && seg.length === 1) {
+    if (method !== "GET") return err(405, "METHOD_NOT_ALLOWED", "GET only");
+    return sqlOut(await one(db, GUARD_SQL.credits_get, [h]));
   }
   if (seg[0] === "watchlists") {
     if (seg.length === 1) {
@@ -205,5 +220,42 @@ export async function guardAdmin(db: PGlite, method: string, body: string | null
     if (r?.error === "TEST_TEAM_EXISTS") return err(409, "TEST_TEAM_EXISTS", String(r.detail));
     return sqlOut(r, "not found");
   }
-  return err(400, "BAD_PARAM", "action: create_account, create_key, revoke_key, close_account or test_setup");
+  // beta codes and gifted credits (app plan decision C 2026-12-29; credits rules 2026-12-31)
+  if (o.action === "create_code") {
+    const team = typeof o.team === "string" ? o.team.trim() : "";
+    const plan = String(o.plan ?? "pilot");
+    if (!team || team.length > 80) return err(400, "BAD_PARAM", "team: 1 to 80 characters");
+    if (!["developer", "pilot", "team", "business"].includes(plan)) return err(400, "BAD_PARAM", "plan: developer, pilot, team or business");
+    const gift = o.gift_usd === undefined ? 0 : usdMicros(o.gift_usd, MAX_GIFT_USD, true);
+    if (gift === null) return err(400, "BAD_PARAM", `gift_usd: 0 to ${MAX_GIFT_USD}, at most 2 decimals`);
+    const note = typeof o.note === "string" && o.note.trim() ? o.note.trim().slice(0, 200) : null;
+    for (let i = 0; i < 3; i++) {
+      const c = newBetaCode();
+      let r: Json | null;
+      try { r = await one(db, GUARD_ADMIN_SQL.admin_code_create, [c.prefix, keyHash(cfg, c.code), team, plan, gift, note]); }
+      catch (e) { if (/unique|duplicate/i.test(String((e as Error).message)) && i < 2) continue; throw e; }
+      const out = sqlOut(r);
+      if (out.status !== 200) return out;
+      // the code is shown once, here; keldrin keeps only its fingerprint
+      return { status: 201, body: { ...out.body, data: { ...((out.body.data ?? {}) as Json), code: c.code }, meta: { ...((out.body.meta ?? {}) as Json), code_shown_once: true } } };
+    }
+  }
+  if (o.action === "revoke_code") {
+    if (typeof o.prefix !== "string" || !/^KELD-[0-9A-Z]{4}$/.test(o.prefix)) return err(400, "BAD_PARAM", "prefix: KELD-XXXX");
+    return sqlOut(await one(db, GUARD_ADMIN_SQL.admin_code_revoke, [o.prefix]), "no open code with that prefix");
+  }
+  if (o.action === "list_codes") return ok(await one(db, GUARD_ADMIN_SQL.admin_codes, []));
+  if (o.action === "gift_credits") {
+    if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err(400, "BAD_PARAM", "account: ga_…");
+    const micros = usdMicros(o.usd, MAX_GIFT_USD);
+    if (micros === null) return err(400, "BAD_PARAM", `usd: above 0 and at most ${MAX_GIFT_USD}, at most 2 decimals`);
+    const reason = typeof o.reason === "string" ? o.reason.trim().slice(0, 200) : "";
+    if (!reason) return err(400, "BAD_PARAM", "reason: say why, e.g. \"pilot: Othelio\"");
+    return sqlOut(await one(db, GUARD_ADMIN_SQL.admin_credit_gift, [o.account, newId("gcl"), micros, reason]), "no such open account");
+  }
+  if (o.action === "credits") {
+    if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err(400, "BAD_PARAM", "account: ga_…");
+    return sqlOut(await one(db, GUARD_ADMIN_SQL.admin_credits, [o.account]), "no such account");
+  }
+  return err(400, "BAD_PARAM", "action: create_account, create_key, revoke_key, close_account, test_setup, create_code, revoke_code, list_codes, gift_credits or credits");
 }

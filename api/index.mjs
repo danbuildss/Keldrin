@@ -63263,7 +63263,11 @@ var GUARD_SQL = {
   // keldrin's own test receiver (G2 plan, 2026-12-29)
   test_hook_secret: "SELECT guard_test_hook_secret($1) AS r",
   test_hook_record: "SELECT guard_test_hook_record($1, $2, $3, $4, $5) AS r",
-  test_hook_summary: "SELECT guard_test_hook_summary() AS r"
+  test_hook_summary: "SELECT guard_test_hook_summary() AS r",
+  // credits and the app's sign-in (045; founder approvals 2026-12-29 and 2026-12-31)
+  credits_get: "SELECT guard_credits_get($1) AS r",
+  code_redeem: "SELECT guard_code_redeem($1, $2, $3, $4, $5, $6) AS r",
+  login_account: "SELECT guard_login_account($1) AS r"
 };
 var GUARD_SQL_SET = new Set(Object.values(GUARD_SQL));
 var GUARD_ADMIN_SQL = {
@@ -63272,7 +63276,12 @@ var GUARD_ADMIN_SQL = {
   admin_key_create: "SELECT guard_admin_key_create($1, $2, $3, $4) AS r",
   admin_key_revoke: "SELECT guard_admin_key_revoke($1, $2) AS r",
   admin_account_close: "SELECT guard_admin_account_close($1) AS r",
-  admin_test_setup: "SELECT guard_admin_test_setup($1, $2, $3, $4, $5, $6) AS r"
+  admin_test_setup: "SELECT guard_admin_test_setup($1, $2, $3, $4, $5, $6) AS r",
+  admin_code_create: "SELECT guard_admin_code_create($1, $2, $3, $4, $5, $6) AS r",
+  admin_code_revoke: "SELECT guard_admin_code_revoke($1) AS r",
+  admin_codes: "SELECT guard_admin_codes() AS r",
+  admin_credit_gift: "SELECT guard_admin_credit_gift($1, $2, $3, $4) AS r",
+  admin_credits: "SELECT guard_admin_credits($1) AS r"
 };
 var GUARD_ADMIN_SQL_SET = new Set(Object.values(GUARD_ADMIN_SQL));
 
@@ -74015,6 +74024,15 @@ function bearerKey(h) {
   const m = typeof v === "string" ? v.match(/^Bearer\s+(\S+)$/) : null;
   return m && KEY_RE.test(m[1]) ? m[1] : null;
 }
+var CODE_ABC = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+function newBetaCode() {
+  let s = "";
+  while (s.length < 12) for (const b of randomBytes(24)) {
+    if (b < 248 && s.length < 12) s += CODE_ABC[b % 31];
+  }
+  const code = `KELD-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`;
+  return { code, prefix: code.slice(0, 9) };
+}
 function newWebhookSecret() {
   return `whsec_${randomBase62(32)}`;
 }
@@ -74106,6 +74124,15 @@ function parseWatchlist(b) {
   if (o.active !== void 0 && typeof o.active !== "boolean") return { error: "active must be true or false" };
   return { ok: { name, assets: [...new Set(o.assets.map((a) => a.toLowerCase()))], types: types2, thresholds: th, active: o.active !== false } };
 }
+function usdMicros(v, max, allowZero = false) {
+  const t = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : "";
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(t)) return null;
+  const [w, f = ""] = t.split(".");
+  const micros = Number(w) * 1e6 + Number((f + "00").slice(0, 2)) * 1e4;
+  if (micros > max * 1e6 || !allowZero && micros === 0) return null;
+  return micros;
+}
+var MAX_GIFT_USD = 1e3;
 var sqlOut = (r, notFound3 = "no such item on this account") => {
   if (!r) return err4(401, "UNAUTHORIZED", "unknown or revoked key");
   if (r.error === "NOT_FOUND") return err4(404, "NOT_FOUND", notFound3);
@@ -74141,6 +74168,10 @@ async function guardApi(db2, method, path, q, auth, body, cfg2 = guardConfig()) 
   if (seg.length === 0 || seg[0] === "usage" && seg.length === 1) {
     if (method !== "GET") return err4(405, "METHOD_NOT_ALLOWED", "GET only");
     return sqlOut(await one(db2, GUARD_SQL.usage_get, [h]));
+  }
+  if (seg[0] === "credits" && seg.length === 1) {
+    if (method !== "GET") return err4(405, "METHOD_NOT_ALLOWED", "GET only");
+    return sqlOut(await one(db2, GUARD_SQL.credits_get, [h]));
   }
   if (seg[0] === "watchlists") {
     if (seg.length === 1) {
@@ -74279,7 +74310,46 @@ async function guardAdmin(db2, method, body, cfg2 = guardConfig()) {
     if (r?.error === "TEST_TEAM_EXISTS") return err4(409, "TEST_TEAM_EXISTS", String(r.detail));
     return sqlOut(r, "not found");
   }
-  return err4(400, "BAD_PARAM", "action: create_account, create_key, revoke_key, close_account or test_setup");
+  if (o.action === "create_code") {
+    const team = typeof o.team === "string" ? o.team.trim() : "";
+    const plan = String(o.plan ?? "pilot");
+    if (!team || team.length > 80) return err4(400, "BAD_PARAM", "team: 1 to 80 characters");
+    if (!["developer", "pilot", "team", "business"].includes(plan)) return err4(400, "BAD_PARAM", "plan: developer, pilot, team or business");
+    const gift = o.gift_usd === void 0 ? 0 : usdMicros(o.gift_usd, MAX_GIFT_USD, true);
+    if (gift === null) return err4(400, "BAD_PARAM", `gift_usd: 0 to ${MAX_GIFT_USD}, at most 2 decimals`);
+    const note = typeof o.note === "string" && o.note.trim() ? o.note.trim().slice(0, 200) : null;
+    for (let i = 0; i < 3; i++) {
+      const c = newBetaCode();
+      let r;
+      try {
+        r = await one(db2, GUARD_ADMIN_SQL.admin_code_create, [c.prefix, keyHash(cfg2, c.code), team, plan, gift, note]);
+      } catch (e2) {
+        if (/unique|duplicate/i.test(String(e2.message)) && i < 2) continue;
+        throw e2;
+      }
+      const out = sqlOut(r);
+      if (out.status !== 200) return out;
+      return { status: 201, body: { ...out.body, data: { ...out.body.data ?? {}, code: c.code }, meta: { ...out.body.meta ?? {}, code_shown_once: true } } };
+    }
+  }
+  if (o.action === "revoke_code") {
+    if (typeof o.prefix !== "string" || !/^KELD-[0-9A-Z]{4}$/.test(o.prefix)) return err4(400, "BAD_PARAM", "prefix: KELD-XXXX");
+    return sqlOut(await one(db2, GUARD_ADMIN_SQL.admin_code_revoke, [o.prefix]), "no open code with that prefix");
+  }
+  if (o.action === "list_codes") return ok(await one(db2, GUARD_ADMIN_SQL.admin_codes, []));
+  if (o.action === "gift_credits") {
+    if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err4(400, "BAD_PARAM", "account: ga_\u2026");
+    const micros = usdMicros(o.usd, MAX_GIFT_USD);
+    if (micros === null) return err4(400, "BAD_PARAM", `usd: above 0 and at most ${MAX_GIFT_USD}, at most 2 decimals`);
+    const reason = typeof o.reason === "string" ? o.reason.trim().slice(0, 200) : "";
+    if (!reason) return err4(400, "BAD_PARAM", 'reason: say why, e.g. "pilot: Othelio"');
+    return sqlOut(await one(db2, GUARD_ADMIN_SQL.admin_credit_gift, [o.account, newId("gcl"), micros, reason]), "no such open account");
+  }
+  if (o.action === "credits") {
+    if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err4(400, "BAD_PARAM", "account: ga_\u2026");
+    return sqlOut(await one(db2, GUARD_ADMIN_SQL.admin_credits, [o.account]), "no such account");
+  }
+  return err4(400, "BAD_PARAM", "action: create_account, create_key, revoke_key, close_account, test_setup, create_code, revoke_code, list_codes, gift_credits or credits");
 }
 
 // src/guard/adminDb.ts
