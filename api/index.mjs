@@ -65297,8 +65297,10 @@ async function campaignPng() {
   return new Resvg3(campaignSvg(), { fitTo: { mode: "width", value: 1200 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render().asPng();
 }
 var CAMPAIGN_LINKS = {
-  khot3: "https://www.giftedstock.com/campaign/keldrin/khot3"
+  khot3: "https://www.giftedstock.com/campaign/keldrin/khot3",
   // founder, 2026-12-24
+  ejwk4: "https://www.giftedstock.com/partner/keldrin/ejwk4"
+  // founder, 2026-12-31: check in for 2027, first-timers
 };
 function campaignLink(code) {
   const u = CAMPAIGN_LINKS[code];

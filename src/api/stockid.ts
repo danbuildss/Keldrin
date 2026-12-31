@@ -215,6 +215,7 @@ export async function campaignPng(): Promise<Uint8Array> {
  *  Keyed by stockid_campaigns.code. A live campaign with no link here shows no banner. Only https links on giftedstock. */
 export const CAMPAIGN_LINKS: Record<string, string> = {
   khot3: "https://www.giftedstock.com/campaign/keldrin/khot3", // founder, 2026-12-24
+  ejwk4: "https://www.giftedstock.com/partner/keldrin/ejwk4", // founder, 2026-12-31: check in for 2027, first-timers
 };
 export function campaignLink(code: string): string | null {
   const u = CAMPAIGN_LINKS[code];
