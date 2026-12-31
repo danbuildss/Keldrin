@@ -65842,6 +65842,7 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
     return typeof r === "string" ? JSON.parse(r) : r ?? [];
   });
   const us = await usageSummary(db2, 7, false);
+  const ud = await usageSummary(db2, 7, true);
   const cmp = await part(async () => episodes(db2, 2, now));
   const iss = await part(async () => (await db2.query(
     `SELECT symbol, contract_address, kind, total_supply_raw::text AS total_supply_raw, identity_state, observed_block::text AS observed_block, ${ts2("detected_at")} AS detected_at
@@ -65894,6 +65895,9 @@ async function inbox(db2, now = /* @__PURE__ */ new Date()) {
         campaigns_note: "Counts only. Real checks exclude the partner's test calls. Spending, not revenue or customers.",
         usage_7d: us ? { requests_external: us.requests_external, external_clients_approx: us.external_clients_approx, returning_external_clients_approx: us.returning_external_clients_approx, external_mcp_tool_calls: us.external_mcp_tool_calls, external_errors: us.external_errors } : null,
         usage_reason: us ? null : "usage log unavailable",
+        usage_top_routes: Array.isArray(us?.top_routes) ? us.top_routes : null,
+        usage_named_clients: Array.isArray(ud?.named_clients) ? ud.named_clients.slice(0, 200) : null,
+        usage_named_note: "Names come from x-keldrin-client or ?client=; anyone can send any name, so a tagged count is a claim, not a confirmed user.",
         disagreements_48h: cmp.ok ? cmp.v : null,
         disagreements_reason: cmp.ok ? null : cmp.reason,
         disagreements_note: "Where Coinbase's list, the chain, Chainlink and keldrin's own records disagree (checked every 15 minutes). Lasting = over 60 minutes. Check the values at the source before posting; never say a source is wrong, say they disagree.",
