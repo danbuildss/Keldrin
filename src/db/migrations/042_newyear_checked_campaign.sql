@@ -1,3 +1,6 @@
+-- Supabase SQL editor: run inside schema keldrin (the editor defaults to public).
+SET search_path TO keldrin, public;
+
 -- "check in for 2027" (keldrin x GiftedStock; founder approved the plan 2026-12-28). A wallet enters by running a real
 -- keldrin Asset Check on /newyear while the campaign is open. Two GiftedStock campaigns split the boxes:
 --   checked_new_v1:    anti-bot rules + a check run during the campaign + never held a tokenized stock (first-timers)
