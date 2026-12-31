@@ -97,7 +97,7 @@ curl "https://usekeldrin.co/v1/overview"
 ```
 
 ```bash
-# AI agents (remote MCP, 13 tools)
+# AI agents (remote MCP, 14 tools)
 claude mcp add --transport http keldrin https://usekeldrin.co/mcp
 ```
 

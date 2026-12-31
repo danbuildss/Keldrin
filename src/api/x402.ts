@@ -8,6 +8,7 @@ import type { IncomingMessage } from "node:http";
 // The free API, the Bankr x402 endpoints and /v1/snapshot + /v1/report's 3 free tries are unchanged.
 // Needs CDP_API_KEY_ID and CDP_API_KEY_SECRET (founder adds them in Vercel); without them every route answers 503.
 
+import { parseAmount } from "./specialist.ts";
 import { DIRECT_PAY_TO } from "../pipeline/payments.ts";
 export const X402_PAY_TO = DIRECT_PAY_TO; // founder's public payout address, 2026-12-11 (one constant, shared with the payment counter)
 export const X402_NETWORK = "eip155:8453"; // Base mainnet, USDC
@@ -58,6 +59,13 @@ const ROUTES: Record<string, Omit<Route, "description">> = {
     what: "onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, its 2% buy depth (main pool only, not a routed quote), whether other pools corroborate it, and every verified pool. Thin markets are flagged.",
     example: { data: { symbol: "NVDAc", block: "69048280", main: { venue: "uniswap_v3", quote: "WETH", price_usd: "124.83148936", depth_2pct_usd: 6844.79, corroborated: true, thin_market: false } } },
   },
+  // keldrin asset check, the specialist agent (founder approved phase 1, 2026-12-31): the same answer as the free
+  // /v1/agent/asset-check (optional amount_usd), with the fixed specialist shape and a receipt hash
+  "/x402/agent/asset-check": {
+    name: "keldrin asset check", price: "$0.001", token: "required", free: "/v1/agent/asset-check?token={token}",
+    what: "the specialist check before buying a tokenized stock on Base: one result (all_passed, review, failed, unknown), every check with evidence, an optional amount_usd against the main pool's 2% depth, and a SHA-256 receipt.",
+    example: { data: { agent: "keldrin asset check", symbol: "NVDAc", amount_usd: 250, result: "review", counts: { pass: 8, review: 1, fail: 0, unknown: 0, info: 2 }, receipt: { sha256: "9f2c…" } } },
+  },
   "/x402/adoption": {
     name: "keldrin Adoption Intelligence", price: "$0.001", token: "none", free: "/v1/pairs/overview",
     what: "how tokenized stocks are used as the pair asset for token launches on Base, per stock and platform (Clanker v5, Bankr, BaseStonk, Feel.cash, Sento): launches, verified pools, swaps and volume. Not a stock price.",
@@ -85,6 +93,12 @@ export function freePath(p: string, url: URL): { path: string } | { error: strin
   if (token && !/^(0x[0-9a-fA-F]{40}|[A-Za-z][A-Za-z0-9.]{0,11})$/.test(token)) return { error: "token must be a symbol, ticker or contract address" };
   if (p === "/x402/report") return { path: `/v1/report?token=${encodeURIComponent(token)}` };
   if (p === "/x402/events") return { path: token ? `/v1/events?symbol=${encodeURIComponent(token)}` : "/v1/events" };
+  if (p === "/x402/agent/asset-check") {
+    const amount = (url.searchParams.get("amount_usd") ?? "").trim();
+    const amt = parseAmount(amount);
+    if (!amt.ok) return { error: amt.error };
+    return { path: `/v1/agent/asset-check?token=${encodeURIComponent(token)}${amount ? `&amount_usd=${amount}` : ""}` };
+  }
   return { path: r.free.replace("{token}", encodeURIComponent(token)) };
 }
 
@@ -98,7 +112,7 @@ export async function routeConfigs(): Promise<Json> {
   for (const [path, r] of Object.entries(X402_ROUTES)) {
     const query = r.token === "none" ? {} : {
       input: { token: "NVDAc" },
-      inputSchema: { properties: { token: { type: "string", description: TOKEN_DESC } }, ...(r.token === "required" ? { required: ["token"] } : {}) },
+      inputSchema: { properties: { token: { type: "string", description: TOKEN_DESC }, ...(path === "/x402/agent/asset-check" ? { amount_usd: { type: "string", description: "Optional planned buy size in US dollars, compared with the main pool's 2% depth" } } : {}) }, ...(r.token === "required" ? { required: ["token"] } : {}) },
     };
     out[`GET ${path}`] = {
       accepts: { scheme: "exact", price: r.price, network: X402_NETWORK, payTo: X402_PAY_TO, maxTimeoutSeconds: 60 },

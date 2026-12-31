@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>keldrin for AI agents: MCP, x402 and the agent guide</title>
-<meta name="description" content="Connect an AI agent to verified financial intelligence on tokenized stocks: remote MCP server with 13 read-only tools, REST API, CLI, example prompts, x402 premium answers and a reproducible demo. Built for Agentic Stock Finance.">
+<meta name="description" content="Connect an AI agent to verified financial intelligence on tokenized stocks: remote MCP server with 14 read-only tools, REST API, CLI, example prompts, x402 premium answers and a reproducible demo. Built for Agentic Stock Finance.">
 <meta property="og:title" content="keldrin for AI agents: MCP, x402 and the agent guide">
-<meta property="og:description" content="Connect an AI agent to verified financial intelligence on tokenized stocks: remote MCP server with 13 read-only tools, REST API, CLI, example prompts, x402 premium answers and a reproducible demo. Built for Agentic Stock Finance.">
+<meta property="og:description" content="Connect an AI agent to verified financial intelligence on tokenized stocks: remote MCP server with 14 read-only tools, REST API, CLI, example prompts, x402 premium answers and a reproducible demo. Built for Agentic Stock Finance.">
 <link rel="canonical" href="https://usekeldrin.co/agents">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://usekeldrin.co/agents">
@@ -77,10 +77,11 @@
 }</code></pre>
 <p>Endpoint: <code>BASE/mcp</code> (Streamable HTTP, no key). Also in the official MCP Registry. Agents without MCP can read <a href="/skill.md">/skill.md</a>.</p></section>
 
-<section id="tools"><span class="label">Tools</span><h2>13 read-only tools</h2>
+<section id="tools"><span class="label">Tools</span><h2>14 read-only tools</h2>
 <p class="live" id="toolslive">Checking the live server…</p>
 <div class="scroll"><table><thead><tr><th>Tool</th><th>What it answers</th><th>Cost</th></tr></thead><tbody id="toolrows">
 <tr data-tool="check_asset"><td class="mono">check_asset</td><td><b>Check before acting</b></td><td>free</td></tr>
+<tr data-tool="asset_check_before_buy"><td class="mono">asset_check_before_buy</td><td><b>keldrin asset check</b>: one result, an optional amount against depth, and a receipt. <a href="/agents/asset-check">How it works</a></td><td>free</td></tr>
 <tr data-tool="list_assets"><td class="mono">list_assets</td><td><b>Find tokens</b></td><td>free</td></tr>
 <tr data-tool="get_market_context"><td class="mono">get_market_context</td><td><b>Is the price trustworthy now?</b></td><td>free</td></tr>
 <tr data-tool="get_corporate_actions"><td class="mono">get_corporate_actions</td><td><b>Dividends, splits, multipliers</b></td><td>free</td></tr>

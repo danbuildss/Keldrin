@@ -1,9 +1,20 @@
 {
  "schema": "changelog-1",
- "api_version": "1.2.0",
+ "api_version": "1.3.0",
  "promise": "Within /v1 keldrin only adds: new fields, codes and endpoints. Nothing is removed, renamed or changed in type or meaning without at least 90 days' notice: an entry here, plus Deprecation and Sunset headers on every affected answer. A breaking change becomes /v2, and /v1 keeps working for at least 6 months after /v2 ships. 'unknown' stays a valid answer. Treat a reason code you don't know as 'review'.",
  "deprecations": [],
  "entries": [
+  {
+   "version": "1.3.0",
+   "date": "2026-12-31",
+   "type": "added",
+   "title": "keldrin asset check (specialist agent)",
+   "details": "New endpoint GET and POST /v1/agent/asset-check (token, optional amount_usd), its paid twin GET /x402/agent/asset-check ($0.001), the MCP tool asset_check_before_buy and an agent card at /.well-known/agent.json. The same Asset Check in a fixed answer shape with an amount_vs_depth check and a receipt hash. Nothing existing changed.",
+   "endpoints": [
+    "/v1/agent/asset-check",
+    "/x402/agent/asset-check"
+   ]
+  },
   {
    "version": "1.2.0",
    "date": "2026-12-24",

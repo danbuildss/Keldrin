@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keldrin asset check: check a tokenized stock before your agent buys it</title>
+<meta name="description" content="One call before your agent buys a tokenized stock on Base: identity, issuance, official Chainlink NAV, DEX price, depth against your amount, market session and corporate actions. One result, every check with evidence, a receipt hash.">
+<meta property="og:title" content="keldrin asset check: check a tokenized stock before your agent buys it">
+<meta property="og:description" content="One call before your agent buys a tokenized stock on Base: identity, issuance, official Chainlink NAV, DEX price, depth against your amount, market session and corporate actions. One result, every check with evidence, a receipt hash.">
+<link rel="canonical" href="https://usekeldrin.co/agents/asset-check">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://usekeldrin.co/agents/asset-check">
+<meta property="og:image" content="https://usekeldrin.co/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="keldrin: Know a tokenized stock is real before you act on it. Agents and apps trade tokenized stocks on Base; keldrin checks every fact first, with proof.">
+<meta property="og:site_name" content="keldrin">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://usekeldrin.co/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230000FF' fill-rule='evenodd' d='M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+.ag h2{font-size:clamp(24px,3vw,32px);letter-spacing:-.02em;margin:0 0 10px;font-weight:600}
+.ag section{padding:44px 0;border-top:1px solid var(--line)}
+.ag section:first-of-type{border-top:0}
+.ag p,.ag li{font-size:14px;line-height:1.7;color:#333;max-width:780px}
+.ag ul,.ag ol{margin:6px 0 0 20px}
+.ag code{font-family:var(--mono);font-size:12px;background:#f2f3f7;padding:1px 5px}
+.ag .cb pre code{background:none;padding:0}
+.ag .paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.ag .paths pre{white-space:pre-wrap;word-break:break-all}
+.ag .paths .panel h3{font-size:17px;margin:6px 0 4px}.ag .paths .panel p{font-size:13px;margin:0 0 4px;color:#444}
+.ag .prompts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.ag .prompts div{border:1px solid var(--line);padding:14px 16px;font-size:14px;line-height:1.5}
+.ag .prompts small{display:block;font-family:var(--mono);font-size:10px;color:var(--mute);margin-top:6px;text-transform:uppercase}
+.ag td,.ag th{font-size:13px;vertical-align:top}
+.ag .track{display:inline-block;border:1px solid var(--blue);color:var(--blue);font-family:var(--mono);font-size:11px;padding:3px 8px;margin-top:14px;text-transform:uppercase;letter-spacing:.06em}
+.ag .live b{color:var(--blue)}
+@media(max-width:860px){.ag .paths{grid-template-columns:minmax(0,1fr)}.ag .prompts{grid-template-columns:minmax(0,1fr)}}
+.ag .res{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.ag .res div{border:1px solid var(--line);padding:12px 14px;font-size:13px;line-height:1.5}
+.ag .res b{display:block;font-family:var(--mono);font-size:12px;margin-bottom:4px}
+.ag .try{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.ag .try input{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);min-width:0}
+.ag .try button{font:inherit;font-size:14px;padding:8px 14px;border:0;background:var(--blue);color:#fff;cursor:pointer}
+.ag #out{margin-top:12px}.ag #out pre{max-height:420px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.ag .verdict{font-size:15px;margin:8px 0 6px}.ag .verdict b{font-family:var(--mono)}
+@media(max-width:860px){.ag .res{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="wrap ag">
+<section class="rv"><span class="label">keldrin asset check · agent</span><h1>Check a tokenized stock before your agent buys it.</h1>
+<p class="lead">One call. Your agent gets one result, every check with evidence, and a receipt it can log. If keldrin can't confirm something, it says unknown and why. It never says a trade is safe.</p></section>
+
+<section id="try"><span class="label">Try it</span><h2>Run a check now</h2>
+<p>Type a stock (NVDAc, TSLA, or a contract address) and, if you like, the dollar amount you plan to buy.</p>
+<form class="try" id="f"><input id="tk" value="NVDAc" aria-label="token" size="14"><input id="am" placeholder="amount in USD (optional)" aria-label="amount in USD" inputmode="decimal" size="22"><button>Check</button></form>
+<div id="out" class="live"></div></section>
+
+<section id="results"><span class="label">Results</span><h2>Four possible answers</h2>
+<div class="res">
+<div><b>all_passed</b>Every check passed. If you sent an amount, it fits within the main pool's 2% depth.</div>
+<div><b>review</b>At least one check needs a look, for example a stale price, a gap to NAV, or an amount larger than the 2% depth.</div>
+<div><b>failed</b>At least one check failed, for example the token is not the verified Coinbase-issued contract.</div>
+<div><b>unknown</b>keldrin could not confirm something. Unknown never means fine.</div>
+</div></section>
+
+<section id="call"><span class="label">Call it</span><h2>Three ways in. Same answer.</h2>
+<div class="paths">
+  <div class="panel"><span class="label">HTTP</span><h3>Rate-limited, no key</h3><p>GET with a query, or POST JSON.</p>
+<pre data-copy><code>curl -X POST BASE/v1/agent/asset-check \
+  -H 'content-type: application/json' \
+  -d '{"token":"NVDAc","amount_usd":250}'</code></pre></div>
+  <div class="panel"><span class="label">x402</span><h3>$0.001 USDC on Base</h3><p>For agents that pay per call. Only a complete answer is charged.</p>
+<pre data-copy><code>GET BASE/x402/agent/asset-check?token=NVDAc&amp;amount_usd=250</code></pre></div>
+  <div class="panel"><span class="label">MCP</span><h3>Tool: asset_check_before_buy</h3><p>Same server as the other keldrin tools.</p>
+<pre data-copy><code>claude mcp add --transport http keldrin BASE/mcp</code></pre></div>
+</div>
+<p>Agent card: <a href="/.well-known/agent.json">/.well-known/agent.json</a>. OpenAPI: <a href="/openapi.json">/openapi.json</a>. Tag your calls with <code>?client=your-name</code> so we can see which platforms use it.</p></section>
+
+<section id="checks"><span class="label">What it checks</span><h2>The checks behind the answer</h2>
+<table><thead><tr><th>Check</th><th>What it means</th></tr></thead><tbody>
+<tr><td class="mono">identity</td><td>The contract is the verified Coinbase-issued token for that stock.</td></tr>
+<tr><td class="mono">issuance</td><td>The token's issuance record matches.</td></tr>
+<tr><td class="mono">nav_feed · nav_freshness</td><td>An official Chainlink NAV feed exists and its latest round is fresh for the market session.</td></tr>
+<tr><td class="mono">dex_price · nav_dex_gap</td><td>A live onchain DEX price, and how far it sits from NAV.</td></tr>
+<tr><td class="mono">liquidity</td><td>The main pool's measured buy depth to a 2% price move.</td></tr>
+<tr><td class="mono">amount_vs_depth</td><td>Only when you send amount_usd: your amount against that 2% depth.</td></tr>
+<tr><td class="mono">market_session · corporate_action · multiplier</td><td>US market hours, upcoming dividends or splits, and the share multiplier.</td></tr>
+</tbody></table></section>
+
+<section id="receipt"><span class="label">Receipt</span><h2>A receipt your agent can log</h2>
+<p><code>data.receipt.sha256</code> is the SHA-256 of <code>data</code> (without <code>receipt</code>), written as JSON with keys sorted and no spaces. Store it next to the trade decision. Anyone can recompute it from the answer.</p>
+<p>keldrin gives facts with sources. It is not advice, not a trade signal, and never says a trade is safe.</p></section>
+</main>
+<footer id="foot"></footer>
+<script type="module">
+import { $, esc, nav, copyButtons } from "/site.js";
+nav("Agents (MCP)");
+document.querySelectorAll("main code").forEach((el) => { if (el.innerHTML.includes("BASE/")) el.innerHTML = el.innerHTML.replaceAll("BASE/", location.origin + "/"); });
+copyButtons();
+async function run() {
+  const token = $("#tk").value.trim(), amount = $("#am").value.trim();
+  if (!token) return;
+  $("#out").innerHTML = "<p>Checking…</p>";
+  const q = new URLSearchParams({ token }); if (amount) q.set("amount_usd", amount);
+  try {
+    const r = await fetch("/v1/agent/asset-check?" + q);
+    const j = await r.json();
+    if (!r.ok) { $("#out").innerHTML = `<p>${esc(j?.error?.message ?? "request failed")}</p>`; return; }
+    const d = j.data;
+    const flagged = d.checks.filter((c) => c.result === "review" || c.result === "fail" || c.result === "unknown");
+    $("#out").innerHTML = `<p class="verdict">${esc(d.symbol)}: <b>${esc(d.result)}</b>${d.amount_usd != null ? ` for $${esc(String(d.amount_usd))}` : ""}</p>
+<p>${esc(String(d.counts.pass))} pass · ${esc(String(d.counts.review))} review · ${esc(String(d.counts.fail))} fail · ${esc(String(d.counts.unknown))} unknown${flagged.length ? ". Flagged: " + flagged.map((c) => `<code>${esc(c.id)}</code> ${esc(c.detail ?? c.code)}`).join("; ") : ""}</p>
+<p>Receipt <code>${esc(d.receipt.sha256.slice(0, 16))}…</code> · as of ${esc(d.as_of)}</p>
+<div class="cb"><pre><code>${esc(JSON.stringify(j, null, 2))}</code></pre></div>`;
+  } catch { $("#out").innerHTML = "<p>Unavailable right now.</p>"; }
+}
+$("#f").addEventListener("submit", (e) => { e.preventDefault(); run(); });
+run();
+</script>
+</body>
+</html>

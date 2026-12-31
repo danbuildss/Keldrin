@@ -43,6 +43,7 @@ import { stockCardData, stockCardPng } from "./stockCard.ts";
 import { renderEdition, editionCardPng, hookTitles } from "./research.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
 import { API_VERSION, deprecationHeaders, reasonCodes } from "./versioning.ts";
+import { AGENT_CARD, SPECIALIST_PATH, specialistAssetCheck, parseAmount } from "./specialist.ts";
 import { adapter, freePath, isX402Path, x402Configured, x402Server, X402_ROUTES, X402_WELL_KNOWN } from "./x402.ts";
 
 // Read-only API. Serves ONLY records whose latest review CONFIRMED the exact payload hash
@@ -69,7 +70,7 @@ function send(res: ServerResponse, status: number, body: Json | string, type = "
   { const dep = deprecationHeaders(new URL((res as unknown as { req?: IncomingMessage }).req?.url ?? "/", "http://localhost").pathname); for (const [k, v] of Object.entries(dep)) res.setHeader(k, v); }
   const cache = cacheOverride ?? (status === 200 ? "public, max-age=30, s-maxage=60, stale-while-revalidate=300" : "no-store");
   if (status >= 400) { res.removeHeader("x-keldrin-resolved-symbol"); res.removeHeader("x-keldrin-resolved-contract"); }
-  res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing, x-keldrin-api-version, deprecation, sunset, link, x-keldrin-deprecated, x-keldrin-served-age" });
+  res.writeHead(status, { "content-type": type, "cache-control": cache, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": (res as unknown as { req?: IncomingMessage }).req?.url?.includes("/v1/agent/asset-check") ? "GET, POST, OPTIONS" : "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-free-tries-left, server-timing, x-keldrin-api-version, deprecation, sunset, link, x-keldrin-deprecated, x-keldrin-served-age" });
   res.end(typeof body === "string" ? body : JSON.stringify(body, null, 1));
 }
 
@@ -134,13 +135,13 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /v1/snapshot — every stock with a verified Chainlink NAV feed in one answer: live NAV + freshness, main DEX price + gap vs NAV, next corporate action, plus the session. 3 free complete answers per client per day (shared with /v1/report), then HTTP 402 with the paid x402 link ($0.05 USDC on Base): https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot
 - GET /v1/report?token=<symbol or address> — everything about one token in one answer: corporate actions, market context, 30 daily NAV closes, DEX pools. Same 3 free tries, then $0.05 via x402: https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-report
 - Paid via x402 on our origin (forward to Bankr x402 Cloud, same terms): GET /api/snapshot and GET /api/report?token= — x402 v2, scheme exact, eip155:8453, USDC amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Only a 2xx is charged; sign once, never re-sign automatically.
-- Paid via x402 directly on usekeldrin.co (Coinbase CDP facilitator; live and listed on Agentic Market. If the payment setup is ever switched off, they answer 503 X402_NOT_CONFIGURED and charge nothing): GET /x402/snapshot and /x402/report?token= ($0.05 each), and GET /x402/check?token=, /x402/events[?token=], /x402/market-context?token=, /x402/dex?token=, /x402/adoption ($0.001 each; listed as keldrin Asset Check, Corporate Actions, Market Context, DEX Price, Adoption Intelligence). x402 v2, scheme exact, eip155:8453, USDC, payTo 0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726. The same answers as the free routes; only a complete 200 answer is settled.
+- Paid via x402 directly on usekeldrin.co (Coinbase CDP facilitator; live and listed on Agentic Market. If the payment setup is ever switched off, they answer 503 X402_NOT_CONFIGURED and charge nothing): GET /x402/snapshot and /x402/report?token= ($0.05 each), and GET /x402/check?token=, /x402/events[?token=], /x402/market-context?token=, /x402/dex?token=, /x402/adoption, /x402/agent/asset-check?token=[&amount_usd=] ($0.001 each; listed as keldrin Asset Check, Corporate Actions, Market Context, DEX Price, Adoption Intelligence, keldrin asset check). x402 v2, scheme exact, eip155:8453, USDC, payTo 0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726. The same answers as the free routes; only a complete 200 answer is settled.
 - GET /v1/overview — every verified stock's NAV, freshness, DEX price and gap, next corporate action (free, CDN-cached and refreshed in the background, normally a few minutes old and at most about 30 min; the paid snapshot is live). Pollers: add ?client=yourname (the only query string it accepts) so your calls show in usage
 - GET /v1/analytics — every public metric in one dated object (coverage, verified data, corporate-action timing, NAV freshness, uptime from stored status checks, usage as requests and hashed addresses, Stock ID counters) with sources and consistency checks; a failed source is null with unavailable_reason
 - GET /roadmap.json — the public roadmap (shipped with proof, building, next, exploring) and changelog
 - GET /v1/stats — transparency counts from keldrin's records (assets, feeds, NAV rounds, confirmed records, pools, research runs) and x402 payments counted onchain
 - GET /docs — human-readable developer documentation (HTML)
-- GET /agents — agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 13 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
+- GET /agents — agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 14 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
 - GET /contact — contact and partnership form (HTML)
 - GET /v1/status/history — the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, data_flag, failing, no_recent_run). A data_flag is an official NAV updating late in US extended hours, or an issuer not yet applying a declared corporate action onchain (keldrin reports it; keldrin is not failing); it never counts as passed in the strict score (summary.percent_all_passed), and summary.percent_system_passed shows the score without it
 - GET /v1/issuance/events?kind=new_contract|first_supply|supply_to_zero&symbol=|contract=&since=ISO&limit=1..500 — when keldrin saw each tokenized stock appear on Coinbase's list, get its first supply onchain or go back to zero supply, newest first, with the block and detection time. Issuance is checked every 15 minutes (GET /health → freshness.issuance)
@@ -158,6 +159,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /v1/pairs?platform=clanker|bankr|basestonk|feelcash|sento&stock=0x…&sort=launch|swaps&limit=&offset= — verified stock-paired pools and markets (Clanker v5; Bankr and Feel.cash launches on Doppler; BaseStonk; Sento bonding-curve markets): pool id, community token, stock, launch tx and time, tax settings, swaps, stock-side volume. Facts, not recommendations
 - GET /v1/pairs/overview?platform=clanker|bankr|basestonk|feelcash|sento&sort=all|7d — totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
 - GET /stocks/{symbol} (share page) and /stocks/{symbol}.png (1200×630 link preview): a shareable card per stock with official NAV, DEX vs NAV and the next corporate action, each dated; not advice
+- keldrin asset check (the specialist agent): GET /v1/agent/asset-check?token=NVDAc&amount_usd=250 or POST /v1/agent/asset-check {"token":"NVDAc","amount_usd":250} — the same Asset Check in a fixed shape for agents: result all_passed / review / failed / unknown, every check with evidence, an optional amount compared with the main pool's 2% buy depth, as_of and a SHA-256 receipt. Paid: GET /x402/agent/asset-check?token= ($0.001). Agent card: /.well-known/agent.json. Guide: /agents/asset-check. MCP tool: asset_check_before_buy. Not advice; never says a trade is safe
 - GET /v1/assets/{contract}/check — Asset Check: documented pre-execution checks in one call (identity, issuance, official NAV + freshness, market session, verified DEX price, NAV/DEX gap, measured liquidity, upcoming corporate actions, multiplier), each with a result, reason code, timestamp and evidence, plus a rule-based status (all_checks_passed / review_required / insufficient_information / verification_failed). Not advice; never says a trade is safe
 - GET /paper — keldrin Research Paper 01, \"Verified records for tokenized equities on Base\" (by @danbuildss, figures as of 1 Dec 2026; PDF at /papers/01/keldrin-research-paper-01.pdf): how every fact is verified, results and limits
 - GET /research (page), /research/{date} (one edition), /research/latest.json (or .md), /research/index.json — keldrin Research: the weekly \"State of Tokenized Equities on Base\" from verified records, with sources, methodology and limits; published editions only (each approved by the founder)
@@ -357,6 +359,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     // keldrin Investigations (founder-approved 2026-12-24): the public submission and the founder's moderation
     const isInvSubmit = p === "/v1/investigations" && req.method === "POST";
     const isInvModerate = p === "/v1/internal/investigations" && req.method === "POST";
+    const isAgentCheck = p === SPECIALIST_PATH && req.method === "POST"; // keldrin asset check specialist (2026-12-31)
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     // Stock ID campaign check (src/api/campaignCheck.ts): a partner's API task, signed with a shared key. It has its
     // own per-IP budget (one partner server sends every participant's check), counted only for signed calls.
@@ -415,8 +418,32 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), undefined, "no-store");
     // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isNewyear && !isDeskMark && !isInvSubmit && !isInvModerate) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isNewyear && !isDeskMark && !isInvSubmit && !isInvModerate && !isAgentCheck) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db, req, res, p, url);
+    // keldrin asset check, the specialist agent (founder approved phase 1, 2026-12-31): today's Asset Check in a fixed
+    // answer shape for other agents, an optional amount vs the 2% depth, and a receipt hash. GET (query) or POST (JSON).
+    if (p === SPECIALIST_PATH) {
+      let token: unknown = url.searchParams.get("token"), amountRaw: unknown = url.searchParams.get("amount_usd");
+      if (isAgentCheck) {
+        const raw = await readBody(req, 4 * 1024);
+        if (raw === null) return send(res, 413, err("TOO_LARGE", "request body over 4 KB"), undefined, "no-store");
+        let b: unknown;
+        try { b = JSON.parse(raw); } catch { return send(res, 400, err("BAD_REQUEST", "send a JSON object such as {\"token\":\"NVDAc\",\"amount_usd\":250}"), undefined, "no-store"); }
+        if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, err("BAD_REQUEST", "send a JSON object"), undefined, "no-store");
+        token = (b as Json).token; amountRaw = (b as Json).amount_usd;
+      }
+      if (typeof token !== "string" || !token.trim()) return send(res, 400, err("BAD_REQUEST", "token is required (symbol such as NVDAc, ticker NVDA, or contract address)", "GET /v1/assets lists every tracked token"), undefined, "no-store");
+      const amt = parseAmount(amountRaw);
+      if (!amt.ok) return send(res, 400, err("BAD_REQUEST", amt.error), undefined, "no-store");
+      const sc = await toContract(token.trim(), true);
+      if (!sc) {
+        if ((await lookupTicker(db, token.trim(), true)) === "ambiguous") return send(res, 409, err("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "send the contract address"), undefined, "no-store");
+        return send(res, 400, await badAddress(db, token.trim(), p));
+      }
+      const out = await specialistAssetCheck(db, sc, amt.value);
+      if (out.server_timing) res.setHeader("server-timing", out.server_timing);
+      return send(res, out.status, out.status === 200 ? withMeta(out.body as Json) : (out.body as Json), undefined, "no-store");
+    }
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
       const raw = await readBody(req, max);
@@ -487,6 +514,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
     if (p === "/.well-known/x402") return send(res, 200, X402_WELL_KNOWN as unknown as Json);
+    if (p === "/.well-known/agent.json" || p === "/.well-known/agent-card.json") return send(res, 200, AGENT_CARD as unknown as Json, undefined, "public, max-age=300, s-maxage=3600");
 
     // Stock ID: Genesis Edition (founder-approved campaign): JSON, card PNG, share page, counters, campaign stats
     // a partner campaign with rule first_stock_v2 lets a wallet in if its Stock ID was revealed while the campaign was
