@@ -71,12 +71,19 @@ test("x402 routes: prices, descriptions and the free route each one mirrors", as
   assert.deepEqual(freePath("/x402/events", u("/x402/events")), { path: "/v1/events" });
   assert.deepEqual(freePath("/x402/events", u("/x402/events?token=NVDAc")), { path: "/v1/events?symbol=NVDAc" });
   assert.deepEqual(freePath("/x402/adoption", u("/x402/adoption")), { path: "/v1/pairs/overview" });
+  // keldrin asset check (specialist, 2026-12-31): same price as Asset Check; amount_usd passes through only when it is a plain number
+  assert.equal(X402_ROUTES["/x402/agent/asset-check"].price, "$0.001");
+  assert.equal(X402_ROUTES["/x402/agent/asset-check"].name, "keldrin asset check");
+  assert.deepEqual(freePath("/x402/agent/asset-check", u("/x402/agent/asset-check?token=NVDAc")), { path: "/v1/agent/asset-check?token=NVDAc" });
+  assert.deepEqual(freePath("/x402/agent/asset-check", u("/x402/agent/asset-check?token=NVDAc&amount_usd=250.5")), { path: "/v1/agent/asset-check?token=NVDAc&amount_usd=250.5" });
+  assert.ok("error" in freePath("/x402/agent/asset-check", u("/x402/agent/asset-check?token=NVDAc&amount_usd=1%26token%3DTSLAc")), "no parameter tricks through amount_usd");
+  assert.ok("error" in freePath("/x402/agent/asset-check", u("/x402/agent/asset-check")), "token required");
   assert.equal(X402_ROUTES["/x402/adoption"].name, "keldrin Adoption Intelligence");
   assert.ok(!("/x402/pairs" in X402_ROUTES));
   assert.ok("error" in freePath("/x402/check", u("/x402/check")), "token required");
   assert.ok("error" in freePath("/x402/dex", u("/x402/dex?token=../../v1/stats")), "no path tricks through token");
   const cfg = (await routeConfigs()) as Record<string, any>;
-  assert.equal(Object.keys(cfg).length, 7);
+  assert.equal(Object.keys(cfg).length, 8);
   for (const [k, c] of Object.entries(cfg)) {
     assert.equal(c.accepts.payTo, X402_PAY_TO, k);
     assert.equal(c.accepts.network, "eip155:8453", k);
@@ -231,7 +238,7 @@ test("/.well-known/x402 lists exactly keldrin's direct paid routes on this origi
     const b = await r.json();
     assert.equal(b.version, 1);
     assert.deepEqual(b.resources, Object.keys(X402_ROUTES).map((p) => "https://usekeldrin.co" + p));
-    assert.equal(b.resources.length, 7);
+    assert.equal(b.resources.length, 8);
     for (const u of b.resources) assert.ok(u.startsWith("https://usekeldrin.co/x402/"), u);
     assert.ok(!b.resources.some((u: string) => u.includes("/api/")), "Bankr-hosted routes are not ours to list");
   });

@@ -100,7 +100,7 @@ print(data["symbol"], "NAV", data["nav"]["nav"], "round", data["nav"]["round_id"
 <p><b>No MCP client?</b> The same tool call over plain HTTP:</p>
 <pre data-copy data-example="mcp-curl" data-run="shell" data-expect="&quot;isError&quot;: ?false"><code>curl -s BASE/mcp -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_market_context","arguments":{"token":"0xb20000000000000000000078ee7ce2fE4908108C"}}}'</code></pre>
-<p>All 13 tools, more prompts, premium answers over x402 and a reproducible demo: <a href="/agents">agent integration guide</a>.</p>
+<p>All 14 tools, more prompts, premium answers over x402 and a reproducible demo: <a href="/agents">agent integration guide</a>.</p>
 
 <h3>3. CLI, for terminals and scripts</h3>
 <pre data-copy data-example="cli-context" data-run="shell" data-expect="NVDAc: market"><code>npx -y keldrin context NVDAc</code></pre>
@@ -281,6 +281,7 @@ curl -X POST BASE/v1/investigations -H 'content-type: application/json' \
 <tr><td><code>GET /x402/snapshot</code></td><td>keldrin Snapshot</td><td>0.05 USDC</td><td><code>GET /v1/snapshot</code> (3 a day)</td></tr>
 <tr><td><code>GET /x402/report?token=</code></td><td>keldrin Report</td><td>0.05 USDC</td><td><code>GET /v1/report?token=</code> (3 a day)</td></tr>
 <tr><td><code>GET /x402/check?token=</code></td><td>keldrin Asset Check</td><td>0.001 USDC</td><td><code>GET /v1/assets/{token}/check</code></td></tr>
+<tr><td><code>GET /x402/agent/asset-check?token=</code></td><td>keldrin asset check (specialist; optional <code>amount_usd</code>, receipt hash)</td><td>0.001 USDC</td><td><code>GET /v1/agent/asset-check?token=</code> · <a href="/agents/asset-check">guide</a></td></tr>
 <tr><td><code>GET /x402/events[?token=]</code></td><td>keldrin Corporate Actions</td><td>0.001 USDC</td><td><code>GET /v1/events</code></td></tr>
 <tr><td><code>GET /x402/market-context?token=</code></td><td>keldrin Market Context</td><td>0.001 USDC</td><td><code>GET /v1/assets/{token}/market-context</code></td></tr>
 <tr><td><code>GET /x402/dex?token=</code></td><td>keldrin DEX Price</td><td>0.001 USDC</td><td><code>GET /v1/assets/{token}/dex</code></td></tr>

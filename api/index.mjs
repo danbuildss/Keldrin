@@ -65657,7 +65657,7 @@ var memoOn = () => process.env.KELDRIN_MEMO !== "off";
 // src/api/usage.ts
 var ADDR3 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
-var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/v1/reason-codes", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]);
+var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/v1/reason-codes", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption", "/x402/agent/asset-check", "/v1/agent/asset-check", "/.well-known/agent.json"]);
 var KNOWN_RE = [
   /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
   /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
@@ -67681,7 +67681,7 @@ var keldrin_v1_default = {
     "/mcp": {
       post: {
         summary: "Remote MCP server (Streamable HTTP, stateless JSON; no SSE)",
-        description: "One JSON-RPC 2.0 message per POST (max 64 KB): initialize, ping, tools/list, tools/call. 13 read-only tools: check_asset, list_assets, get_corporate_actions, get_nav_history, get_risk, get_earnings, get_adoption, list_stock_pairs, get_market_context, get_dex_price, get_snapshot, get_report, get_market_session. Tool results carry a plain lead sentence, the JSON, and structuredContent; API errors come back as isError with the same codes as the REST API. Add with: claude mcp add --transport http keldrin https://usekeldrin.co/mcp",
+        description: "One JSON-RPC 2.0 message per POST (max 64 KB): initialize, ping, tools/list, tools/call. 14 read-only tools: check_asset, asset_check_before_buy, list_assets, get_corporate_actions, get_nav_history, get_risk, get_earnings, get_adoption, list_stock_pairs, get_market_context, get_dex_price, get_snapshot, get_report, get_market_session. Tool results carry a plain lead sentence, the JSON, and structuredContent; API errors come back as isError with the same codes as the REST API. Add with: claude mcp add --transport http keldrin https://usekeldrin.co/mcp",
         requestBody: {
           required: true,
           content: {
@@ -69195,6 +69195,720 @@ var keldrin_v1_default = {
         security: []
       }
     },
+    "/v1/agent/asset-check": {
+      get: {
+        operationId: "agentAssetCheck",
+        summary: "keldrin asset check: check a tokenized stock before buying",
+        description: "keldrin asset check, the specialist agent: the same verified Asset Check as /v1/assets/{contract}/check in a fixed answer shape for other agents. result is all_passed, review, failed or unknown (failed if any check fails; unknown if any is unknown; review if any needs review, including an amount above the main pool's 2% buy depth). Optional amount_usd adds the amount_vs_depth check. data.receipt.sha256 is the SHA-256 of data without receipt, as JSON with keys sorted at every level. Not advice; never says a trade is safe. Same answer paid at /x402/agent/asset-check ($0.001).",
+        parameters: [
+          {
+            name: "token",
+            in: "query",
+            required: true,
+            schema: {
+              type: "string"
+            },
+            example: "NVDAc",
+            description: "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address"
+          },
+          {
+            name: "amount_usd",
+            in: "query",
+            required: false,
+            schema: {
+              type: "string",
+              pattern: "^\\d+(\\.\\d{1,6})?$"
+            },
+            example: "250",
+            description: "Optional planned buy size in US dollars"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Specialist answer",
+            content: {
+              "application/json": {
+                example: {
+                  data: {
+                    agent: "keldrin asset check",
+                    version: "1",
+                    symbol: "NVDAc",
+                    amount_usd: 250,
+                    result: "review",
+                    counts: {
+                      pass: 8,
+                      review: 1,
+                      fail: 0,
+                      unknown: 0,
+                      info: 2
+                    },
+                    as_of: "2026-12-31T10:05:12.914Z",
+                    receipt: {
+                      sha256: "\u2026"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Error",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        hint: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            description: "Error",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        hint: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            description: "Error",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        hint: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        security: []
+      },
+      post: {
+        operationId: "agentAssetCheckPost",
+        summary: "keldrin asset check: check a tokenized stock before buying",
+        description: "keldrin asset check, the specialist agent: the same verified Asset Check as /v1/assets/{contract}/check in a fixed answer shape for other agents. result is all_passed, review, failed or unknown (failed if any check fails; unknown if any is unknown; review if any needs review, including an amount above the main pool's 2% buy depth). Optional amount_usd adds the amount_vs_depth check. data.receipt.sha256 is the SHA-256 of data without receipt, as JSON with keys sorted at every level. Not advice; never says a trade is safe. Same answer paid at /x402/agent/asset-check ($0.001).",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: [
+                  "token"
+                ],
+                properties: {
+                  token: {
+                    type: "string"
+                  },
+                  amount_usd: {
+                    type: "number"
+                  }
+                },
+                additionalProperties: false
+              },
+              example: {
+                token: "NVDAc",
+                amount_usd: 250
+              }
+            }
+          }
+        },
+        responses: {
+          "200": {
+            description: "Specialist answer",
+            content: {
+              "application/json": {
+                example: {
+                  data: {
+                    agent: "keldrin asset check",
+                    version: "1",
+                    symbol: "NVDAc",
+                    amount_usd: 250,
+                    result: "review",
+                    counts: {
+                      pass: 8,
+                      review: 1,
+                      fail: 0,
+                      unknown: 0,
+                      info: 2
+                    },
+                    as_of: "2026-12-31T10:05:12.914Z",
+                    receipt: {
+                      sha256: "\u2026"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Error",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        hint: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            description: "Error",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        hint: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            description: "Error",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        hint: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        security: []
+      }
+    },
+    "/v1/reason-codes": {
+      get: {
+        operationId: "reasonCodes",
+        summary: "Every reason code keldrin answers with, and its meaning",
+        description: "Grouped by where each code appears (Asset Check checks, coverage missing reasons, DEX pool statuses, DEX and NAV unavailable reasons), plus check results and statuses. Codes are never reused or renamed; treat a code you don't know as 'review'.",
+        security: [],
+        responses: {
+          "200": {
+            description: "Reason codes",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/investigations": {
+      get: {
+        operationId: "listInvestigations",
+        summary: "keldrin Investigations: community reports reviewed by keldrin",
+        description: "Approved investigations, newest first. meta.counts_by_status counts all of them, private ones (waiting for review) included. Cached up to about 1 min.",
+        security: [],
+        parameters: [
+          {
+            name: "status",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "submitted",
+                "under_review",
+                "investigating",
+                "awaiting_evidence",
+                "resolved",
+                "unable_to_verify",
+                "rejected"
+              ]
+            }
+          },
+          {
+            name: "category",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "missing_stock",
+                "wrong_asset_info",
+                "nav_dex_gap",
+                "missing_corporate_action",
+                "stale_price_feed",
+                "suspected_fake_token",
+                "other_data_issue"
+              ]
+            }
+          },
+          {
+            name: "limit",
+            in: "query",
+            schema: {
+              type: "integer",
+              minimum: 1,
+              maximum: 200,
+              default: 100
+            }
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Investigations",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "array",
+                      items: {
+                        $ref: "#/components/schemas/Investigation"
+                      }
+                    },
+                    meta: {
+                      type: "object",
+                      properties: {
+                        as_of: {
+                          type: "string"
+                        },
+                        counts_by_status: {
+                          type: "object",
+                          additionalProperties: {
+                            type: "integer"
+                          }
+                        },
+                        total: {
+                          type: "integer"
+                        },
+                        private_waiting_review: {
+                          type: "integer"
+                        },
+                        note: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Bad filter",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            description: "Not open yet or unavailable",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      post: {
+        operationId: "submitInvestigation",
+        summary: "Open an investigation",
+        description: "Ask keldrin to look into a tokenized stock or a data issue. Private until reviewed by keldrin. No email, wallet or IP is stored. 3 per client per day. If the same stock and category is already open, the report is added to it (result already_open).",
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: [
+                  "category",
+                  "asset",
+                  "description"
+                ],
+                properties: {
+                  category: {
+                    type: "string",
+                    enum: [
+                      "missing_stock",
+                      "wrong_asset_info",
+                      "nav_dex_gap",
+                      "missing_corporate_action",
+                      "stale_price_feed",
+                      "suspected_fake_token",
+                      "other_data_issue"
+                    ]
+                  },
+                  asset: {
+                    type: "string",
+                    description: "token contract (0x\u2026) or ticker"
+                  },
+                  description: {
+                    type: "string",
+                    minLength: 20,
+                    maxLength: 600,
+                    description: "plain text; no email addresses or phone numbers"
+                  },
+                  links: {
+                    type: "array",
+                    maxItems: 2,
+                    items: {
+                      type: "string",
+                      pattern: "^https://"
+                    }
+                  },
+                  x: {
+                    type: "string",
+                    description: "optional X handle"
+                  },
+                  credit: {
+                    type: "boolean",
+                    description: "show the X handle on the investigation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          "200": {
+            description: "Already open or already sent (same shape)"
+          },
+          "201": {
+            description: "Opened",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "object",
+                      properties: {
+                        id: {
+                          type: "string"
+                        },
+                        result: {
+                          type: "string",
+                          enum: [
+                            "new",
+                            "already_open",
+                            "already_sent"
+                          ]
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        url: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Invalid",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            description: "Daily limit",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            description: "Unavailable",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/investigations/{id}": {
+      get: {
+        operationId: "getInvestigation",
+        summary: "One investigation with its public timeline",
+        security: [],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: {
+              type: "string",
+              pattern: "^KI-[0-9]{4,8}$"
+            }
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Investigation",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      $ref: "#/components/schemas/Investigation"
+                    },
+                    meta: {
+                      type: "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Bad ID",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            description: "Not found",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            description: "Not open yet or unavailable",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/x402/snapshot": {
       get: {
         operationId: "x402Snapshot",
@@ -69953,6 +70667,141 @@ var keldrin_v1_default = {
         }
       }
     },
+    "/x402/agent/asset-check": {
+      get: {
+        operationId: "x402Agent/assetCheck",
+        summary: "keldrin asset check ($0.001 USDC on Base, x402; listed on Agentic Market)",
+        description: "keldrin asset check: the specialist check before buying a tokenized stock on Base: one result (all_passed, review, failed, unknown), every check with evidence, an optional amount_usd against the main pool's 2% depth, and a SHA-256 receipt. Free alternative: GET https://usekeldrin.co/v1/agent/asset-check?token=NVDAc (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/agent/asset-check?token={token}. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
+        externalDocs: {
+          url: "https://usekeldrin.co/docs"
+        },
+        "x-payment-info": {
+          price: "0.001",
+          currency: "USDC",
+          network: "eip155:8453",
+          scheme: "exact",
+          x402Version: 2,
+          amount: "1000",
+          asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          payTo: "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726",
+          facilitator: "Coinbase CDP",
+          free_alternative: "/v1/agent/asset-check?token={token}"
+        },
+        parameters: [
+          {
+            name: "token",
+            in: "query",
+            required: true,
+            schema: {
+              type: "string"
+            },
+            example: "NVDAc",
+            description: "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address"
+          },
+          {
+            name: "amount_usd",
+            in: "query",
+            required: false,
+            schema: {
+              type: "string",
+              pattern: "^\\d+(\\.\\d{1,6})?$"
+            },
+            example: "250",
+            description: "Optional planned buy size in US dollars, compared with the main pool's 2% buy depth"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Complete answer (charged once; PAYMENT-RESPONSE header holds the settlement receipt)",
+            content: {
+              "application/json": {
+                example: {
+                  data: {
+                    agent: "keldrin asset check",
+                    symbol: "NVDAc",
+                    amount_usd: 250,
+                    result: "review",
+                    counts: {
+                      pass: 8,
+                      review: 1,
+                      fail: 0,
+                      unknown: 0,
+                      info: 2
+                    },
+                    receipt: {
+                      sha256: "9f2c\u2026"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Error (never charged)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        hint: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            description: "Payment required (x402 v2): terms in the PAYMENT-REQUIRED header (base64 JSON, repeated in the body), with the resource and the Bazaar discovery extension. scheme exact, eip155:8453, USDC amount 1000.",
+            headers: {
+              "payment-required": {
+                schema: {
+                  type: "string"
+                },
+                description: "Base64 JSON with the x402 payment requirements"
+              }
+            }
+          },
+          "503": {
+            description: "Error (never charged)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        hint: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/x402/adoption": {
       get: {
         operationId: "x402Adoption",
@@ -70049,443 +70898,6 @@ var keldrin_v1_default = {
                           type: "string"
                         },
                         hint: {
-                          type: "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/reason-codes": {
-      get: {
-        operationId: "reasonCodes",
-        summary: "Every reason code keldrin answers with, and its meaning",
-        description: "Grouped by where each code appears (Asset Check checks, coverage missing reasons, DEX pool statuses, DEX and NAV unavailable reasons), plus check results and statuses. Codes are never reused or renamed; treat a code you don't know as 'review'.",
-        security: [],
-        responses: {
-          "200": {
-            description: "Reason codes",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/investigations": {
-      get: {
-        operationId: "listInvestigations",
-        summary: "keldrin Investigations: community reports reviewed by keldrin",
-        description: "Approved investigations, newest first. meta.counts_by_status counts all of them, private ones (waiting for review) included. Cached up to about 1 min.",
-        security: [],
-        parameters: [
-          {
-            name: "status",
-            in: "query",
-            schema: {
-              type: "string",
-              enum: [
-                "submitted",
-                "under_review",
-                "investigating",
-                "awaiting_evidence",
-                "resolved",
-                "unable_to_verify",
-                "rejected"
-              ]
-            }
-          },
-          {
-            name: "category",
-            in: "query",
-            schema: {
-              type: "string",
-              enum: [
-                "missing_stock",
-                "wrong_asset_info",
-                "nav_dex_gap",
-                "missing_corporate_action",
-                "stale_price_feed",
-                "suspected_fake_token",
-                "other_data_issue"
-              ]
-            }
-          },
-          {
-            name: "limit",
-            in: "query",
-            schema: {
-              type: "integer",
-              minimum: 1,
-              maximum: 200,
-              default: 100
-            }
-          }
-        ],
-        responses: {
-          "200": {
-            description: "Investigations",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    data: {
-                      type: "array",
-                      items: {
-                        $ref: "#/components/schemas/Investigation"
-                      }
-                    },
-                    meta: {
-                      type: "object",
-                      properties: {
-                        as_of: {
-                          type: "string"
-                        },
-                        counts_by_status: {
-                          type: "object",
-                          additionalProperties: {
-                            type: "integer"
-                          }
-                        },
-                        total: {
-                          type: "integer"
-                        },
-                        private_waiting_review: {
-                          type: "integer"
-                        },
-                        note: {
-                          type: "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            description: "Bad filter",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    error: {
-                      type: "object",
-                      properties: {
-                        code: {
-                          type: "string"
-                        },
-                        message: {
-                          type: "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            description: "Not open yet or unavailable",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    error: {
-                      type: "object",
-                      properties: {
-                        code: {
-                          type: "string"
-                        },
-                        message: {
-                          type: "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      post: {
-        operationId: "submitInvestigation",
-        summary: "Open an investigation",
-        description: "Ask keldrin to look into a tokenized stock or a data issue. Private until reviewed by keldrin. No email, wallet or IP is stored. 3 per client per day. If the same stock and category is already open, the report is added to it (result already_open).",
-        security: [],
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: [
-                  "category",
-                  "asset",
-                  "description"
-                ],
-                properties: {
-                  category: {
-                    type: "string",
-                    enum: [
-                      "missing_stock",
-                      "wrong_asset_info",
-                      "nav_dex_gap",
-                      "missing_corporate_action",
-                      "stale_price_feed",
-                      "suspected_fake_token",
-                      "other_data_issue"
-                    ]
-                  },
-                  asset: {
-                    type: "string",
-                    description: "token contract (0x\u2026) or ticker"
-                  },
-                  description: {
-                    type: "string",
-                    minLength: 20,
-                    maxLength: 600,
-                    description: "plain text; no email addresses or phone numbers"
-                  },
-                  links: {
-                    type: "array",
-                    maxItems: 2,
-                    items: {
-                      type: "string",
-                      pattern: "^https://"
-                    }
-                  },
-                  x: {
-                    type: "string",
-                    description: "optional X handle"
-                  },
-                  credit: {
-                    type: "boolean",
-                    description: "show the X handle on the investigation"
-                  }
-                }
-              }
-            }
-          }
-        },
-        responses: {
-          "201": {
-            description: "Opened",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    data: {
-                      type: "object",
-                      properties: {
-                        id: {
-                          type: "string"
-                        },
-                        result: {
-                          type: "string",
-                          enum: [
-                            "new",
-                            "already_open",
-                            "already_sent"
-                          ]
-                        },
-                        message: {
-                          type: "string"
-                        },
-                        url: {
-                          type: "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "200": {
-            description: "Already open or already sent (same shape)"
-          },
-          "400": {
-            description: "Invalid",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    error: {
-                      type: "object",
-                      properties: {
-                        code: {
-                          type: "string"
-                        },
-                        message: {
-                          type: "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            description: "Daily limit",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    error: {
-                      type: "object",
-                      properties: {
-                        code: {
-                          type: "string"
-                        },
-                        message: {
-                          type: "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            description: "Unavailable",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    error: {
-                      type: "object",
-                      properties: {
-                        code: {
-                          type: "string"
-                        },
-                        message: {
-                          type: "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/investigations/{id}": {
-      get: {
-        operationId: "getInvestigation",
-        summary: "One investigation with its public timeline",
-        security: [],
-        parameters: [
-          {
-            name: "id",
-            in: "path",
-            required: true,
-            schema: {
-              type: "string",
-              pattern: "^KI-[0-9]{4,8}$"
-            }
-          }
-        ],
-        responses: {
-          "200": {
-            description: "Investigation",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    data: {
-                      $ref: "#/components/schemas/Investigation"
-                    },
-                    meta: {
-                      type: "object"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            description: "Bad ID",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    error: {
-                      type: "object",
-                      properties: {
-                        code: {
-                          type: "string"
-                        },
-                        message: {
-                          type: "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            description: "Not found",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    error: {
-                      type: "object",
-                      properties: {
-                        code: {
-                          type: "string"
-                        },
-                        message: {
-                          type: "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "503": {
-            description: "Not open yet or unavailable",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    error: {
-                      type: "object",
-                      properties: {
-                        code: {
-                          type: "string"
-                        },
-                        message: {
                           type: "string"
                         }
                       }
@@ -72415,8 +72827,8 @@ async function coverageRows(db2) {
   return new Map(rows.map((r) => [r.k, coverageOf({ ...r, adoption_ok: adopted === null ? null : adopted.has(r.k), ...usableOf(scan, r.k) })]));
 }
 
-// src/version.ts
-var PACKAGE_VERSION = "0.7.4";
+// src/api/specialist.ts
+import { createHash as createHash4 } from "node:crypto";
 
 // src/api/assetCheck.ts
 var supplyCache = /* @__PURE__ */ new Map();
@@ -72599,12 +73011,128 @@ async function calendarHealth(db2, contract, symbol2) {
   return { snapshot_id: run.snapshot_id, as_of: run.as_of, complete: run.outcome === "complete" && summary?.issuer_side_ok === true, sec_scope: Array.isArray(scope) && scope.includes(symbol2), unreviewed: Number(unreviewed?.n ?? 0) };
 }
 
+// src/api/specialist.ts
+var SPECIALIST_NAME = "keldrin asset check";
+var SPECIALIST_VERSION = "1";
+var NOT_ADVICE = "keldrin checks facts with sources. It is not a trade signal, a recommendation or advice, and never says a trade is safe.";
+var MAX_AMOUNT_USD = 1e9;
+var RESULT = {
+  all_checks_passed: "all_passed",
+  review_required: "review",
+  verification_failed: "failed",
+  insufficient_information: "unknown"
+};
+function parseAmount(raw) {
+  if (raw === void 0 || raw === null || raw === "") return { ok: true, value: null };
+  const s = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
+  if (!/^\d+(\.\d{1,6})?$/.test(s)) return { ok: false, error: "amount_usd must be a positive number of US dollars, such as 250 or 1000.50" };
+  const v = Number(s);
+  if (!(v > 0) || v > MAX_AMOUNT_USD) return { ok: false, error: `amount_usd must be above 0 and at most ${MAX_AMOUNT_USD}` };
+  return { ok: true, value: v };
+}
+function amountCheck2(amountUsd, liquidity, at) {
+  const depth = Number(liquidity?.evidence?.depth_2pct_usd);
+  const base = { id: "amount_vs_depth", observed_at: liquidity?.observed_at ?? at };
+  if (!liquidity || !Number.isFinite(depth) || depth <= 0) {
+    return { ...base, result: "unknown", code: "amount_depth_unknown", detail: "The amount cannot be compared: the main pool's 2% buy depth was not measured", evidence: { amount_usd: amountUsd, depth_2pct_usd: null } };
+  }
+  const within = amountUsd <= depth;
+  return {
+    ...base,
+    result: within ? "pass" : "review",
+    code: within ? "amount_within_2pct_depth" : "amount_above_2pct_depth",
+    detail: within ? "The amount is at or under the main pool's measured 2% buy depth" : "The amount is above the main pool's measured 2% buy depth: a buy this size likely moves that pool's price more than 2% (other pools and routers are not counted)",
+    evidence: { amount_usd: amountUsd, depth_2pct_usd: depth, ratio: Math.round(amountUsd / depth * 1e3) / 1e3, depth_scope: "main_pool" }
+  };
+}
+function overall(status, amount2) {
+  const r = RESULT[status] ?? "unknown";
+  if (r === "all_passed" && amount2 && amount2.result === "review") return "review";
+  if (r === "all_passed" && amount2 && amount2.result === "unknown") return "unknown";
+  return r;
+}
+function canonical(v) {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+  if (v && typeof v === "object") return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`;
+  return JSON.stringify(v ?? null);
+}
+var receiptHash = (data) => createHash4("sha256").update(canonical(data)).digest("hex");
+async function specialistAssetCheck(db2, contract, amountUsd, run = (d, c) => assetCheck(d, c)) {
+  const ac = await run(db2, contract);
+  if (ac.status !== 200) return ac;
+  const d = ac.body.data;
+  const checks = d.checks ?? [];
+  const at = String(d.checked_at ?? (/* @__PURE__ */ new Date()).toISOString());
+  const amount2 = amountUsd === null ? null : amountCheck2(amountUsd, checks.find((c) => c.id === "liquidity"), at);
+  const all3 = amount2 ? [...checks, amount2] : checks;
+  const count = (r) => all3.filter((c) => c.result === r).length;
+  const data = {
+    agent: SPECIALIST_NAME,
+    version: SPECIALIST_VERSION,
+    token: d.token,
+    symbol: d.symbol,
+    amount_usd: amountUsd,
+    result: overall(String(d.status), amount2),
+    result_rule: "failed if any check fails; unknown if any check is unknown; review if any check needs review (including an amount above the main pool's 2% depth); all_passed only when every check is pass or info",
+    asset_check_status: d.status,
+    counts: { pass: count("pass"), review: count("review"), fail: count("fail"), unknown: count("unknown"), info: count("info") },
+    checks: all3,
+    coverage_level: d.coverage_level ?? null,
+    as_of: at,
+    not_advice: NOT_ADVICE
+  };
+  return {
+    status: 200,
+    server_timing: ac.server_timing,
+    body: {
+      data: { ...data, receipt: { sha256: receiptHash(data), covers: "every field of data except receipt, as JSON with keys sorted at every level (no spaces)" } },
+      meta: { source: "the same verified records and live reads as GET /v1/assets/{token}/check", docs: "https://usekeldrin.co/agents/asset-check", reason_codes: ac.body.meta?.reason_codes ?? null }
+    }
+  };
+}
+var SPECIALIST_PATH = "/v1/agent/asset-check";
+var SPECIALIST_PAID_PATH = "/x402/agent/asset-check";
+var SPECIALIST_PRICE = "$0.001";
+var AGENT_CARD = {
+  name: SPECIALIST_NAME,
+  description: "Check a tokenized stock on Base before you buy it: identity, issuance, official Chainlink NAV and its freshness, DEX price agreement, liquidity (optionally against your amount), market session and corporate actions. Each check is pass, review, fail or unknown, with evidence and a receipt hash. Facts with sources, not advice; never says a trade is safe.",
+  url: "https://usekeldrin.co" + SPECIALIST_PATH,
+  documentationUrl: "https://usekeldrin.co/agents/asset-check",
+  iconUrl: "https://usekeldrin.co/icon.png",
+  version: SPECIALIST_VERSION,
+  provider: { organization: "keldrin", url: "https://usekeldrin.co" },
+  capabilities: { streaming: false, pushNotifications: false },
+  defaultInputModes: ["application/json"],
+  defaultOutputModes: ["application/json"],
+  skills: [{
+    id: "asset-check-before-buy",
+    name: "Asset check before buy",
+    description: "Input: token (symbol such as NVDAc, ticker NVDA, or contract) and optional amount_usd. Output: result (all_passed, review, failed or unknown), every check with evidence, as_of and a SHA-256 receipt.",
+    tags: ["tokenized stocks", "base", "verification", "pre-trade check"],
+    examples: ['{"token":"NVDAc","amount_usd":250}', "GET https://usekeldrin.co/v1/agent/asset-check?token=NVDAc&amount_usd=250"],
+    inputModes: ["application/json"],
+    outputModes: ["application/json"]
+  }],
+  interfaces: [
+    { kind: "http", method: "POST", url: "https://usekeldrin.co" + SPECIALIST_PATH, body: { token: "NVDAc", amount_usd: 250 }, price: "free, rate-limited" },
+    { kind: "http", method: "GET", url: "https://usekeldrin.co" + SPECIALIST_PATH + "?token=NVDAc&amount_usd=250", price: "free, rate-limited" },
+    { kind: "x402", method: "GET", url: "https://usekeldrin.co" + SPECIALIST_PAID_PATH + "?token=NVDAc&amount_usd=250", price: SPECIALIST_PRICE + " USDC on Base (only a complete answer is charged)" },
+    { kind: "mcp", url: "https://usekeldrin.co/mcp", tool: "asset_check_before_buy" }
+  ],
+  attribution: "Tag your calls with ?client=<your-name> or the x-keldrin-client header so keldrin can count usage by channel.",
+  not_advice: NOT_ADVICE
+};
+
+// src/version.ts
+var PACKAGE_VERSION = "0.7.4";
+
 // src/api/mcp.ts
 var PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 var tokenArg = { type: "string", description: "Token contract address (0x\u2026) or ticker: NVDAc, nvdac or NVDA all work when they name exactly one identity-verified token. Addresses are preferred." };
 var ro = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
 var TOOL_DEFS = [
   { name: "check_asset", title: "Asset Check before acting on a token", description: "The main check, in one call, for an app or agent about to interact with a tokenized stock: documented checks on verified records, each with result (pass/review/fail/unknown/info), reason code, timestamp and evidence: identity, issuance (tokens exist), official Chainlink NAV and its freshness, US exchange session for the underlying (not venue availability), verified DEX price, NAV vs DEX gap (2% threshold), measured liquidity (2% depth; you decide what is enough), corporate actions within 7 days, multiplier. Plus a rule-based status: all_checks_passed / review_required / insufficient_information / verification_failed. Not advice and never a statement that a trade is safe; 'unknown' never means fine.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
+  { name: "asset_check_before_buy", title: "keldrin asset check: before you buy", description: "The specialist answer for an agent about to buy a tokenized stock: one result (all_passed / review / failed / unknown), every Asset Check with evidence, an optional amount_usd compared with the main pool's measured 2% buy depth (above it turns all_passed into review), as_of and a SHA-256 receipt of the answer. Same verified records as check_asset. Not advice and never a statement that a trade is safe; 'unknown' never means fine.", inputSchema: { type: "object", properties: { token: tokenArg, amount_usd: { type: "number", description: "Optional planned buy size in US dollars (positive, up to 6 decimals)" } }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "list_assets", title: "List tokenized stocks", description: "Coinbase tokenized stocks on Base that keldrin tracks: symbol, contract address, current multiplier (WAD) and coverage_level (full = verified Chainlink NAV feed; market = verified DEX pools, priced only when one is big enough; identity = identity and corporate actions). Optional `query` filters by symbol or name.", inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional case-insensitive filter on symbol or name" }, with_nav_only: { type: "boolean", description: "Only tokens with an indexed Chainlink NAV feed" } }, additionalProperties: false }, annotations: ro },
   { name: "get_corporate_actions", title: "Corporate actions for a token", description: "Verified dividends, splits and multiplier changes for one token, applied and upcoming: multiplier before/after (WAD), effective time, SEC filing, onchain tx and evidence links. Balances never change; the multiplier does.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
   { name: "get_nav_history", title: "Chainlink NAV history with proof", description: "Official Chainlink total-return NAV history for one token, each point with feed, phase, aggregator and round id (re-readable with getRoundData). interval=daily gives the last official in-session round per NYSE trading day; interval=round gives every official round. Missing days are listed, never filled. The NAV already includes dividends and splits.", inputSchema: { type: "object", properties: { token: tokenArg, interval: { type: "string", enum: ["daily", "round"], default: "daily" }, from: { type: "string", description: "YYYY-MM-DD" }, to: { type: "string", description: "YYYY-MM-DD" }, limit: { type: "integer", minimum: 1, maximum: 1e3, description: "round interval only" } }, required: ["token"], additionalProperties: false }, annotations: ro },
@@ -72745,6 +73273,16 @@ async function callTool(db2, name, args, client) {
           const d = b.data;
           const flagged = d.checks.filter((c) => c.result === "review" || c.result === "fail" || c.result === "unknown").map((c) => `${c.id}: ${c.code}`);
           return `${d.symbol}: ${d.status} (${d.counts.pass} pass, ${d.counts.review} review, ${d.counts.fail} fail, ${d.counts.unknown} unknown)${flagged.length ? ". Flagged: " + flagged.join("; ") : ""}. Not advice; not a statement that a trade is safe.`;
+        });
+      }
+      case "asset_check_before_buy": {
+        const amt = parseAmount(args.amount_usd);
+        if (!amt.ok) return toolResult({ status: 400, body: { error: { code: "BAD_REQUEST", message: amt.error } } }, () => amt.error);
+        const out = await specialistAssetCheck(db2, await resolveToken(db2, args.token), amt.value);
+        return toolResult(out, (b) => {
+          const d = b.data;
+          const flagged = d.checks.filter((c) => c.result === "review" || c.result === "fail" || c.result === "unknown").map((c) => `${c.id}: ${c.code}`);
+          return `${d.symbol}: ${d.result}${d.amount_usd != null ? ` for ${d.amount_usd} USD` : ""} (${d.counts.pass} pass, ${d.counts.review} review, ${d.counts.fail} fail, ${d.counts.unknown} unknown)${flagged.length ? ". Flagged: " + flagged.join("; ") : ""}. Receipt ${String(d.receipt.sha256).slice(0, 16)}\u2026. Not advice; never says a trade is safe.`;
         });
       }
       case "get_market_session": {
@@ -73905,7 +74443,7 @@ ${tile(796, "NEXT ACTION", next[0], next[1])}
 var stockCardPng = (c) => svgToPng(stockCardSvg(c));
 
 // src/api/versioning.ts
-var API_VERSION = "1.2.0";
+var API_VERSION = "1.3.0";
 var NOTICE_DAYS = 90;
 var DEPRECATIONS = [];
 function deprecationHeaders(path, list = DEPRECATIONS) {
@@ -74041,6 +74579,16 @@ var ROUTES = {
     what: "onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, its 2% buy depth (main pool only, not a routed quote), whether other pools corroborate it, and every verified pool. Thin markets are flagged.",
     example: { data: { symbol: "NVDAc", block: "69048280", main: { venue: "uniswap_v3", quote: "WETH", price_usd: "124.83148936", depth_2pct_usd: 6844.79, corroborated: true, thin_market: false } } }
   },
+  // keldrin asset check, the specialist agent (founder approved phase 1, 2026-12-31): the same answer as the free
+  // /v1/agent/asset-check (optional amount_usd), with the fixed specialist shape and a receipt hash
+  "/x402/agent/asset-check": {
+    name: "keldrin asset check",
+    price: "$0.001",
+    token: "required",
+    free: "/v1/agent/asset-check?token={token}",
+    what: "the specialist check before buying a tokenized stock on Base: one result (all_passed, review, failed, unknown), every check with evidence, an optional amount_usd against the main pool's 2% depth, and a SHA-256 receipt.",
+    example: { data: { agent: "keldrin asset check", symbol: "NVDAc", amount_usd: 250, result: "review", counts: { pass: 8, review: 1, fail: 0, unknown: 0, info: 2 }, receipt: { sha256: "9f2c\u2026" } } }
+  },
   "/x402/adoption": {
     name: "keldrin Adoption Intelligence",
     price: "$0.001",
@@ -74060,6 +74608,11 @@ function freePath(p, url3) {
   if (token && !/^(0x[0-9a-fA-F]{40}|[A-Za-z][A-Za-z0-9.]{0,11})$/.test(token)) return { error: "token must be a symbol, ticker or contract address" };
   if (p === "/x402/report") return { path: `/v1/report?token=${encodeURIComponent(token)}` };
   if (p === "/x402/events") return { path: token ? `/v1/events?symbol=${encodeURIComponent(token)}` : "/v1/events" };
+  if (p === "/x402/agent/asset-check") {
+    const amount2 = (url3.searchParams.get("amount_usd") ?? "").trim();
+    if (amount2 && !/^\d+(\.\d{1,6})?$/.test(amount2)) return { error: "amount_usd must be a positive number of US dollars, such as 250" };
+    return { path: `/v1/agent/asset-check?token=${encodeURIComponent(token)}${amount2 ? `&amount_usd=${amount2}` : ""}` };
+  }
   return { path: r.free.replace("{token}", encodeURIComponent(token)) };
 }
 var x402Configured = () => Boolean(process.env.CDP_API_KEY_ID && process.env.CDP_API_KEY_SECRET);
@@ -74070,7 +74623,7 @@ async function routeConfigs() {
   for (const [path, r] of Object.entries(X402_ROUTES)) {
     const query = r.token === "none" ? {} : {
       input: { token: "NVDAc" },
-      inputSchema: { properties: { token: { type: "string", description: TOKEN_DESC } }, ...r.token === "required" ? { required: ["token"] } : {} }
+      inputSchema: { properties: { token: { type: "string", description: TOKEN_DESC }, ...path === "/x402/agent/asset-check" ? { amount_usd: { type: "string", description: "Optional planned buy size in US dollars, compared with the main pool's 2% depth" } } : {} }, ...r.token === "required" ? { required: ["token"] } : {} }
     };
     out[`GET ${path}`] = {
       accepts: { scheme: "exact", price: r.price, network: X402_NETWORK, payTo: X402_PAY_TO, maxTimeoutSeconds: 60 },
@@ -74216,13 +74769,13 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /v1/snapshot \u2014 every stock with a verified Chainlink NAV feed in one answer: live NAV + freshness, main DEX price + gap vs NAV, next corporate action, plus the session. 3 free complete answers per client per day (shared with /v1/report), then HTTP 402 with the paid x402 link ($0.05 USDC on Base): https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot
 - GET /v1/report?token=<symbol or address> \u2014 everything about one token in one answer: corporate actions, market context, 30 daily NAV closes, DEX pools. Same 3 free tries, then $0.05 via x402: https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-report
 - Paid via x402 on our origin (forward to Bankr x402 Cloud, same terms): GET /api/snapshot and GET /api/report?token= \u2014 x402 v2, scheme exact, eip155:8453, USDC amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Only a 2xx is charged; sign once, never re-sign automatically.
-- Paid via x402 directly on usekeldrin.co (Coinbase CDP facilitator; live and listed on Agentic Market. If the payment setup is ever switched off, they answer 503 X402_NOT_CONFIGURED and charge nothing): GET /x402/snapshot and /x402/report?token= ($0.05 each), and GET /x402/check?token=, /x402/events[?token=], /x402/market-context?token=, /x402/dex?token=, /x402/adoption ($0.001 each; listed as keldrin Asset Check, Corporate Actions, Market Context, DEX Price, Adoption Intelligence). x402 v2, scheme exact, eip155:8453, USDC, payTo 0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726. The same answers as the free routes; only a complete 200 answer is settled.
+- Paid via x402 directly on usekeldrin.co (Coinbase CDP facilitator; live and listed on Agentic Market. If the payment setup is ever switched off, they answer 503 X402_NOT_CONFIGURED and charge nothing): GET /x402/snapshot and /x402/report?token= ($0.05 each), and GET /x402/check?token=, /x402/events[?token=], /x402/market-context?token=, /x402/dex?token=, /x402/adoption, /x402/agent/asset-check?token=[&amount_usd=] ($0.001 each; listed as keldrin Asset Check, Corporate Actions, Market Context, DEX Price, Adoption Intelligence, keldrin asset check). x402 v2, scheme exact, eip155:8453, USDC, payTo 0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726. The same answers as the free routes; only a complete 200 answer is settled.
 - GET /v1/overview \u2014 every verified stock's NAV, freshness, DEX price and gap, next corporate action (free, CDN-cached and refreshed in the background, normally a few minutes old and at most about 30 min; the paid snapshot is live). Pollers: add ?client=yourname (the only query string it accepts) so your calls show in usage
 - GET /v1/analytics \u2014 every public metric in one dated object (coverage, verified data, corporate-action timing, NAV freshness, uptime from stored status checks, usage as requests and hashed addresses, Stock ID counters) with sources and consistency checks; a failed source is null with unavailable_reason
 - GET /roadmap.json \u2014 the public roadmap (shipped with proof, building, next, exploring) and changelog
 - GET /v1/stats \u2014 transparency counts from keldrin's records (assets, feeds, NAV rounds, confirmed records, pools, research runs) and x402 payments counted onchain
 - GET /docs \u2014 human-readable developer documentation (HTML)
-- GET /agents \u2014 agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 13 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
+- GET /agents \u2014 agent integration guide: MCP setup for Claude Code, Cursor and Claude Desktop, the 14 tools, example prompts, x402 premium answers, a reproducible MCP demo (GET /mcp-demo.mjs)
 - GET /contact \u2014 contact and partnership form (HTML)
 - GET /v1/status/history \u2014 the last 30 days of keldrin's own status-check runs as stored: time, all passed or which checks failed and why, gaps with no run, and the current state (all_passed, data_flag, failing, no_recent_run). A data_flag is an official NAV updating late in US extended hours, or an issuer not yet applying a declared corporate action onchain (keldrin reports it; keldrin is not failing); it never counts as passed in the strict score (summary.percent_all_passed), and summary.percent_system_passed shows the score without it
 - GET /v1/issuance/events?kind=new_contract|first_supply|supply_to_zero&symbol=|contract=&since=ISO&limit=1..500 \u2014 when keldrin saw each tokenized stock appear on Coinbase's list, get its first supply onchain or go back to zero supply, newest first, with the block and detection time. Issuance is checked every 15 minutes (GET /health \u2192 freshness.issuance)
@@ -74240,6 +74793,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /v1/pairs?platform=clanker|bankr|basestonk|feelcash|sento&stock=0x\u2026&sort=launch|swaps&limit=&offset= \u2014 verified stock-paired pools and markets (Clanker v5; Bankr and Feel.cash launches on Doppler; BaseStonk; Sento bonding-curve markets): pool id, community token, stock, launch tx and time, tax settings, swaps, stock-side volume. Facts, not recommendations
 - GET /v1/pairs/overview?platform=clanker|bankr|basestonk|feelcash|sento&sort=all|7d \u2014 totals per stock and platform (launches, pools traded, swaps, volume), sorted by swaps
 - GET /stocks/{symbol} (share page) and /stocks/{symbol}.png (1200\xD7630 link preview): a shareable card per stock with official NAV, DEX vs NAV and the next corporate action, each dated; not advice
+- keldrin asset check (the specialist agent): GET /v1/agent/asset-check?token=NVDAc&amount_usd=250 or POST /v1/agent/asset-check {"token":"NVDAc","amount_usd":250} \u2014 the same Asset Check in a fixed shape for agents: result all_passed / review / failed / unknown, every check with evidence, an optional amount compared with the main pool's 2% buy depth, as_of and a SHA-256 receipt. Paid: GET /x402/agent/asset-check?token= ($0.001). Agent card: /.well-known/agent.json. Guide: /agents/asset-check. MCP tool: asset_check_before_buy. Not advice; never says a trade is safe
 - GET /v1/assets/{contract}/check \u2014 Asset Check: documented pre-execution checks in one call (identity, issuance, official NAV + freshness, market session, verified DEX price, NAV/DEX gap, measured liquidity, upcoming corporate actions, multiplier), each with a result, reason code, timestamp and evidence, plus a rule-based status (all_checks_passed / review_required / insufficient_information / verification_failed). Not advice; never says a trade is safe
 - GET /paper \u2014 keldrin Research Paper 01, "Verified records for tokenized equities on Base" (by @danbuildss, figures as of 1 Dec 2026; PDF at /papers/01/keldrin-research-paper-01.pdf): how every fact is verified, results and limits
 - GET /research (page), /research/{date} (one edition), /research/latest.json (or .md), /research/index.json \u2014 keldrin Research: the weekly "State of Tokenized Equities on Base" from verified records, with sources, methodology and limits; published editions only (each approved by the founder)
@@ -74436,6 +74990,7 @@ async function handleRoute(db2, req, res) {
     const isDeskMark = p === "/v1/internal/content-desk" && req.method === "POST";
     const isInvSubmit = p === "/v1/investigations" && req.method === "POST";
     const isInvModerate = p === "/v1/internal/investigations" && req.method === "POST";
+    const isAgentCheck = p === SPECIALIST_PATH && req.method === "POST";
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     if (p === CAMPAIGN_CHECK_PATH) {
       if (req.method !== "POST") return send(res, 405, err5("METHOD_NOT_ALLOWED", "partner campaign check", "POST, signed by the partner"), void 0, "no-store");
@@ -74499,8 +75054,32 @@ async function handleRoute(db2, req, res) {
       }
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), void 0, "no-store");
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isNewyear && !isDeskMark && !isInvSubmit && !isInvModerate) return send(res, 405, err5("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isNewyear && !isDeskMark && !isInvSubmit && !isInvModerate && !isAgentCheck) return send(res, 405, err5("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db2, req, res, p, url3);
+    if (p === SPECIALIST_PATH) {
+      let token = url3.searchParams.get("token"), amountRaw = url3.searchParams.get("amount_usd");
+      if (isAgentCheck) {
+        const raw = await readBody(req, 4 * 1024);
+        if (raw === null) return send(res, 413, err5("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
+        let b;
+        try {
+          b = JSON.parse(raw);
+        } catch {
+          return send(res, 400, err5("BAD_REQUEST", 'send a JSON object such as {"token":"NVDAc","amount_usd":250}'), void 0, "no-store");
+        }
+        if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, err5("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+        token = b.token;
+        amountRaw = b.amount_usd;
+      }
+      if (typeof token !== "string" || !token.trim()) return send(res, 400, err5("BAD_REQUEST", "token is required (symbol such as NVDAc, ticker NVDA, or contract address)", "GET /v1/assets lists every tracked token"), void 0, "no-store");
+      const amt = parseAmount(amountRaw);
+      if (!amt.ok) return send(res, 400, err5("BAD_REQUEST", amt.error), void 0, "no-store");
+      const sc = await toContract(token.trim());
+      if (!sc) return send(res, 400, await badAddress(db2, token.trim(), p));
+      const out = await specialistAssetCheck(db2, sc, amt.value);
+      if (out.server_timing) res.setHeader("server-timing", out.server_timing);
+      return send(res, out.status, out.status === 200 ? withMeta(out.body) : out.body, void 0, "no-store");
+    }
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
       const raw = await readBody(req, max);
@@ -74568,6 +75147,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
     if (p === "/.well-known/x402") return send(res, 200, X402_WELL_KNOWN);
+    if (p === "/.well-known/agent.json" || p === "/.well-known/agent-card.json") return send(res, 200, AGENT_CARD, void 0, "public, max-age=300, s-maxage=3600");
     if (p === REVEAL_PATH && !isReveal) return send(res, 405, err5("METHOD_NOT_ALLOWED", "Stock ID reveal report", "POST { address }"), void 0, "no-store");
     if (isReveal) {
       const raw = await readBody(req, 512);

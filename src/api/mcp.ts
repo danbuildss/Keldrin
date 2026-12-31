@@ -8,6 +8,7 @@ import { assetAdoption, pairsOverview } from "./adoption.ts";
 import { coverageMap } from "./coverage.ts";
 import { marketContext } from "./marketContext.ts";
 import { liveDex } from "./dex.ts";
+import { specialistAssetCheck, parseAmount } from "./specialist.ts";
 import { marketNow } from "../lib/marketSession.ts";
 import { PACKAGE_VERSION } from "../version.ts";
 import { assetCheck } from "./assetCheck.ts";
@@ -23,6 +24,7 @@ const ro = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
 
 const TOOL_DEFS = [
   { name: "check_asset", title: "Asset Check before acting on a token", description: "The main check, in one call, for an app or agent about to interact with a tokenized stock: documented checks on verified records, each with result (pass/review/fail/unknown/info), reason code, timestamp and evidence: identity, issuance (tokens exist), official Chainlink NAV and its freshness, US exchange session for the underlying (not venue availability), verified DEX price, NAV vs DEX gap (2% threshold), measured liquidity (2% depth; you decide what is enough), corporate actions within 7 days, multiplier. Plus a rule-based status: all_checks_passed / review_required / insufficient_information / verification_failed. Not advice and never a statement that a trade is safe; 'unknown' never means fine.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
+  { name: "asset_check_before_buy", title: "keldrin asset check: before you buy", description: "The specialist answer for an agent about to buy a tokenized stock: one result (all_passed / review / failed / unknown), every Asset Check with evidence, an optional amount_usd compared with the main pool's measured 2% buy depth (above it turns all_passed into review), as_of and a SHA-256 receipt of the answer. Same verified records as check_asset. Not advice and never a statement that a trade is safe; 'unknown' never means fine.", inputSchema: { type: "object", properties: { token: tokenArg, amount_usd: { type: "number", description: "Optional planned buy size in US dollars (positive, up to 6 decimals)" } }, required: ["token"], additionalProperties: false }, annotations: { ...ro, idempotentHint: false } },
   { name: "list_assets", title: "List tokenized stocks", description: "Coinbase tokenized stocks on Base that keldrin tracks: symbol, contract address, current multiplier (WAD) and coverage_level (full = verified Chainlink NAV feed; market = verified DEX pools, priced only when one is big enough; identity = identity and corporate actions). Optional `query` filters by symbol or name.", inputSchema: { type: "object", properties: { query: { type: "string", description: "Optional case-insensitive filter on symbol or name" }, with_nav_only: { type: "boolean", description: "Only tokens with an indexed Chainlink NAV feed" } }, additionalProperties: false }, annotations: ro },
   { name: "get_corporate_actions", title: "Corporate actions for a token", description: "Verified dividends, splits and multiplier changes for one token, applied and upcoming: multiplier before/after (WAD), effective time, SEC filing, onchain tx and evidence links. Balances never change; the multiplier does.", inputSchema: { type: "object", properties: { token: tokenArg }, required: ["token"], additionalProperties: false }, annotations: ro },
   { name: "get_nav_history", title: "Chainlink NAV history with proof", description: "Official Chainlink total-return NAV history for one token, each point with feed, phase, aggregator and round id (re-readable with getRoundData). interval=daily gives the last official in-session round per NYSE trading day; interval=round gives every official round. Missing days are listed, never filled. The NAV already includes dividends and splits.", inputSchema: { type: "object", properties: { token: tokenArg, interval: { type: "string", enum: ["daily", "round"], default: "daily" }, from: { type: "string", description: "YYYY-MM-DD" }, to: { type: "string", description: "YYYY-MM-DD" }, limit: { type: "integer", minimum: 1, maximum: 1000, description: "round interval only" } }, required: ["token"], additionalProperties: false }, annotations: ro },
@@ -171,6 +173,16 @@ async function callTool(db: PGlite, name: unknown, args: Record<string, unknown>
           const d = b.data;
           const flagged = d.checks.filter((c: any) => c.result === "review" || c.result === "fail" || c.result === "unknown").map((c: any) => `${c.id}: ${c.code}`);
           return `${d.symbol}: ${d.status} (${d.counts.pass} pass, ${d.counts.review} review, ${d.counts.fail} fail, ${d.counts.unknown} unknown)${flagged.length ? ". Flagged: " + flagged.join("; ") : ""}. Not advice; not a statement that a trade is safe.`;
+        });
+      }
+      case "asset_check_before_buy": {
+        const amt = parseAmount(args.amount_usd);
+        if (!amt.ok) return toolResult({ status: 400, body: { error: { code: "BAD_REQUEST", message: amt.error } } }, () => amt.error);
+        const out = await specialistAssetCheck(db, await resolveToken(db, args.token), amt.value);
+        return toolResult(out, (b) => {
+          const d = b.data;
+          const flagged = d.checks.filter((c: any) => c.result === "review" || c.result === "fail" || c.result === "unknown").map((c: any) => `${c.id}: ${c.code}`);
+          return `${d.symbol}: ${d.result}${d.amount_usd != null ? ` for ${d.amount_usd} USD` : ""} (${d.counts.pass} pass, ${d.counts.review} review, ${d.counts.fail} fail, ${d.counts.unknown} unknown)${flagged.length ? ". Flagged: " + flagged.join("; ") : ""}. Receipt ${String(d.receipt.sha256).slice(0, 16)}…. Not advice; never says a trade is safe.`;
         });
       }
       case "get_market_session": {
