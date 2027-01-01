@@ -100,19 +100,22 @@ export async function indexPayments(db: PGlite, rpc: Rpc, rpcHost: string): Prom
 
 /**
  * vAPI integration (founder approved 2027-01-01): reads the builder codes (ERC-8021 suffix) on payments that have no
- * x402_payment_codes row yet, oldest first, at most `limit` per run, so earlier payments are filled in over a few runs.
- * A transaction that can't be read is skipped and retried on the next run. Returns how many rows were written.
+ * x402_payment_codes row yet, newest first, at most `limit` per run, so earlier payments are filled in over a few runs.
+ * A transaction that can't be fetched, or whose suffix can't be decoded, gets no row: it stays "not read yet" (unknown)
+ * and is tried again next run, so a decoding gap never becomes a permanent "no channel". Returns rows written.
  */
 export async function fillPaymentCodes(db: PGlite, rpc: Rpc, limit = 100): Promise<number> {
+  const { parseBuilderCodeSuffixFromCalldata } = await import("@x402/extensions/builder-code");
   const todo = (await db.query<{ tx_hash: string }>(
-    "SELECT p.tx_hash FROM x402_payments p LEFT JOIN x402_payment_codes c ON c.chain_id = p.chain_id AND c.tx_hash = p.tx_hash WHERE p.chain_id = $1 AND c.tx_hash IS NULL ORDER BY p.block_number LIMIT $2",
+    "SELECT p.tx_hash FROM x402_payments p LEFT JOIN x402_payment_codes c ON c.chain_id = p.chain_id AND c.tx_hash = p.tx_hash WHERE p.chain_id = $1 AND c.tx_hash IS NULL ORDER BY p.block_number DESC LIMIT $2",
     [CHAIN_ID, limit])).rows;
   let n = 0;
   for (const { tx_hash } of todo) {
     let input: unknown;
     try { input = ((await rpc("eth_getTransactionByHash", [tx_hash])) as { input?: unknown } | null)?.input; } catch { continue; }
     if (typeof input !== "string") continue;
-    const c = decodeBuilderCodes(input);
+    const c = decodeBuilderCodes(input, parseBuilderCodeSuffixFromCalldata as never);
+    if (c === "undecodable") continue;
     await db.query("INSERT INTO x402_payment_codes (chain_id, tx_hash, schema_id, app_code, wallet_code, services) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING",
       [CHAIN_ID, tx_hash, c?.schema ?? null, c?.app ?? null, c?.wallet ?? null, c?.services ?? []]);
     n++;

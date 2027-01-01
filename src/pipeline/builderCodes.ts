@@ -13,69 +13,39 @@ export const CHANNEL_BY_CODE: Record<string, string> = { vapi: "vapi" };
 
 const CODE = /^[A-Za-z0-9_.-]{1,32}$/;
 
-/** Minimal CBOR reader for the one shape ERC-8021 schema 2 uses: a map of text keys to text or arrays of text. */
-function cborMap(b: Uint8Array): Record<string, string | string[]> | null {
-  let i = 0;
-  const head = (): { major: number; len: number } | null => {
-    if (i >= b.length) return null;
-    const x = b[i++], major = x >> 5, info = x & 31;
-    if (info < 24) return { major, len: info };
-    if (info === 24 && i + 1 <= b.length) return { major, len: b[i++] };
-    if (info === 25 && i + 2 <= b.length) { const len = (b[i] << 8) | b[i + 1]; i += 2; return { major, len }; }
-    return null;
-  };
-  const text = (): string | null => {
-    const h = head();
-    if (!h || h.major !== 3 || i + h.len > b.length) return null;
-    const t = new TextDecoder("utf-8", { fatal: true }).decode(b.slice(i, i + h.len));
-    i += h.len;
-    return t;
-  };
-  try {
-    const m = head();
-    if (!m || m.major !== 5 || m.len > 16) return null;
-    const out: Record<string, string | string[]> = {};
-    for (let k = 0; k < m.len; k++) {
-      const key = text();
-      if (key === null) return null;
-      const save = i, peek = head();
-      if (!peek) return null;
-      if (peek.major === 4) {
-        if (peek.len > 16) return null;
-        const arr: string[] = [];
-        for (let j = 0; j < peek.len; j++) { const t = text(); if (t === null) return null; arr.push(t); }
-        out[key] = arr;
-      } else { i = save; const t = text(); if (t === null) return null; out[key] = t; }
-    }
-    return i === b.length ? out : null;
-  } catch {
-    return null;
-  }
-}
+/** Schema 2 parser: the official one from @x402/extensions (the same package that encodes the suffix). */
+export type Schema2Parser = (calldata: `0x${string}`) => { a?: unknown; w?: unknown; s?: unknown } | undefined;
 
-/** The builder codes in a transaction's input (hex), or null when it has no well-formed ERC-8021 suffix. */
-export function decodeBuilderCodes(inputHex: string): BuilderCodes | null {
+/**
+ * The builder codes in a transaction's input (hex).
+ * - null: no ERC-8021 marker, so the transaction carries no builder codes.
+ * - "undecodable": the marker is there but the suffix could not be read. The caller writes nothing, so the payment is
+ *   shown as not read yet (unknown) and read again later, never guessed as "no channel".
+ * Schema 2 (CBOR, what the Coinbase CDP facilitator writes) is read by the official parser, which also accepts the
+ * settlement metadata map "m"; schema 0 (a plain comma list of codes) is read here, every code as a service code.
+ */
+export function decodeBuilderCodes(inputHex: string, parse2: Schema2Parser): BuilderCodes | null | "undecodable" {
   const hex = inputHex.toLowerCase().replace(/^0x/, "");
-  if (hex.length < 36 || hex.length % 2 || !hex.endsWith(MARKER)) return null;
+  if (hex.length % 2 || !/^[0-9a-f]*$/.test(hex) || !hex.endsWith(MARKER)) return null;
+  if (hex.length < MARKER.length + 4) return "undecodable";
   const b = Uint8Array.from(Buffer.from(hex.slice(0, -MARKER.length), "hex"));
   const schema = b[b.length - 1];
   const keep = (v: unknown) => (typeof v === "string" && CODE.test(v) ? v : null);
   if (schema === 0) {
     const len = b[b.length - 2];
-    if (len === undefined || len > b.length - 2) return null;
-    const codes = Buffer.from(b.slice(b.length - 2 - len, b.length - 2)).toString("latin1").split(",").filter((c) => CODE.test(c));
-    return { schema, app: codes[0] ?? null, wallet: null, services: codes.slice(1) };
+    if (len === 0 || len > b.length - 2) return "undecodable";
+    const codes = Buffer.from(b.slice(b.length - 2 - len, b.length - 2)).toString("latin1").split(",");
+    if (!codes.every((c) => CODE.test(c))) return "undecodable";
+    return { schema, app: null, wallet: null, services: codes.slice(0, 8) };
   }
   if (schema === 2) {
-    if (b.length < 3) return null;
-    const len = (b[b.length - 3] << 8) | b[b.length - 2];
-    if (len > b.length - 3) return null;
-    const m = cborMap(b.slice(b.length - 3 - len, b.length - 3));
-    if (!m) return null;
-    const s = m.s;
-    return { schema, app: keep(m.a), wallet: keep(m.w), services: (Array.isArray(s) ? s : typeof s === "string" ? [s] : []).filter((c) => CODE.test(c)).slice(0, 8) };
+    let d: ReturnType<Schema2Parser>;
+    try { d = parse2(("0x" + hex) as `0x${string}`); } catch { return "undecodable"; }
+    if (!d) return "undecodable";
+    const s = Array.isArray(d.s) ? d.s : [];
+    return { schema, app: keep(d.a), wallet: keep(d.w), services: s.filter((c): c is string => typeof c === "string" && CODE.test(c)).slice(0, 8) };
   }
-  return null;
+  return "undecodable";
 }
 
 /** The channel a payment came through, from its service codes (first known code wins); null when none is known. */

@@ -326,7 +326,7 @@ test("usage page shows the weekly block and the grants file lets only the reader
   assert.match(g, /GRANT EXECUTE ON FUNCTION keldrin\.usage_weekly\(integer\) TO keldrin_reader/);
 });
 
-test("vAPI channel (2027-01-01): a paid route's payment header that names vapi is logged as ref vapi; free routes ignore it", async () => {
+test("vAPI channel (2027-01-01): a payment header that names vapi tags only settled (200) paid calls; unpaid ones and free routes are not tagged", async () => {
   const db = await openDb();
   const srv = createServer((q, s) => void handle(db, q, s));
   await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
@@ -337,7 +337,8 @@ test("vAPI channel (2027-01-01): a paid route's payment header that names vapi i
     await fetch(`${base}/x402/risk?token=NVDAc&ref=agentic-market`, { headers: { "payment-signature": header } });
     await fetch(`${base}/v1/stats`, { headers: { "payment-signature": header } });
     const rows = (await db.query<{ route: string; ref: string | null }>("SELECT route, ref FROM api_requests ORDER BY id")).rows;
-    assert.deepEqual(rows.map((r) => r.ref), ["vapi", "agentic-market", null], "an explicit ?ref= wins; a free route never reads the payment header");
+    assert.equal(rows[0].route, "/x402/risk");
+    assert.deepEqual(rows.map((r) => r.ref), [null, "agentic-market", null], "no CDP keys here, so nothing settled: no vapi tag; an explicit ?ref= is kept; a free route never reads the payment header");
   } finally {
     await new Promise((r) => srv.close(r));
     await db.close();

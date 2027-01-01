@@ -290,7 +290,7 @@ async function serveHot(db: PGlite, req: IncomingMessage, res: ServerResponse) {
   return handleRoute(db, req, res);
 }
 
-/** On a paid route, the channel the payment header names (e.g. vapi) as the usage row's ref; self-declared by the client. */
+/** On a paid route answered 200 (settled), the channel the payment header names (e.g. vapi) as the usage row's ref. */
 const paidChannel = (req: IncomingMessage, path: string) => (isX402Path(path) ? paymentHeaderChannel(req.headers["payment-signature"]) : null);
 
 export async function handle(db: PGlite, req: IncomingMessage, res: ServerResponse) {
@@ -309,7 +309,7 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
       route: routeTemplate(path, res.statusCode), method: req.method ?? "GET", status: res.statusCode, ms: Date.now() - started,
       kind: clientKind(req, path), name: clientName(req), tool: (req as unknown as { keldrinTool?: string }).keldrinTool ?? null,
       client: fwd || req.socket?.remoteAddress || "unknown", internal: internalOk(req.headers["x-keldrin-internal"]),
-      app: agentApp(req), mcpClient: (req as unknown as { keldrinMcpClient?: string | null }).keldrinMcpClient ?? null, ref: refTag(req) ?? paidChannel(req, path), referrer: referrerHost(req),
+      app: agentApp(req), mcpClient: (req as unknown as { keldrinMcpClient?: string | null }).keldrinMcpClient ?? null, ref: refTag(req) ?? (res.statusCode === 200 ? paidChannel(req, path) : null), referrer: referrerHost(req),
     }).finally(() => end(...args));
     return res;
   };

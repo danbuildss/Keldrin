@@ -218,3 +218,24 @@ test("vAPI channel: a transaction that can't be read is retried next run, and th
     await db.close();
   }
 });
+
+test("vAPI channel: a marker with a suffix that can't be decoded writes no row, so the payment stays unknown, not 'direct'", async () => {
+  const { DIRECT_PAY_TO } = await import("../src/pipeline/payments.ts");
+  const AUTH = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5";
+  const receipts: Record<string, unknown> = { "0xf1": { blockNumber: "0x3c2a010", status: "0x1", logs: [{ address: USDC, topics: [AUTH, pad(BUYER), "0x" + "77".repeat(32)], data: "0x" }, { address: USDC, topics: [TRANSFER, pad(BUYER), pad(DIRECT_PAY_TO)], data: amt(1000) }] } };
+  const rpc = async (m: string, p: any[]) => {
+    if (m === "eth_getBlockByNumber") return { number: "0x" + (63_085_000).toString(16) };
+    if (m === "eth_getLogs") return p[0].topics[1] === null ? [{ transactionHash: "0xf1", topics: [], data: "0x" }] : [];
+    if (m === "eth_getTransactionReceipt") return receipts[p[0]];
+    if (m === "eth_getTransactionByHash") return { input: "0xe3ee160e" + "ff" + "0001" + "02" + "80218021802180218021802180218021" };
+    throw new Error("unexpected " + m);
+  };
+  const db = await openDb();
+  try {
+    await indexPayments(db, rpc, "test");
+    assert.equal((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM x402_payment_codes")).rows[0].n, 0);
+    assert.deepEqual(Object.keys(((await stats(db)).body as any).data.x402_payments.external_by_channel), ["not_read_yet"]);
+  } finally {
+    await db.close();
+  }
+});

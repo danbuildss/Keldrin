@@ -251,3 +251,8 @@ test("/.well-known/x402 lists exactly keldrin's direct paid routes on this origi
     assert.ok(!b.resources.some((u: string) => u.includes("/api/")), "Bankr-hosted routes are not ours to list");
   });
 });
+
+test("every paid route is a known route in the usage log (a new paid route never shows up as 'not found')", async () => {
+  const { routeTemplate } = await import("../src/api/usage.ts");
+  for (const p of Object.keys(X402_ROUTES)) assert.equal(routeTemplate(p, 200), p, p);
+});

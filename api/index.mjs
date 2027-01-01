@@ -65666,7 +65666,7 @@ var memoOn = () => process.env.KELDRIN_MEMO !== "off";
 // src/api/usage.ts
 var ADDR3 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
-var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/v1/reason-codes", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption", "/x402/agent/asset-check", "/v1/agent/asset-check", "/.well-known/agent.json", "/.well-known/agent-card.json"]);
+var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/v1/reason-codes", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption", "/x402/agent/asset-check", "/x402/risk", "/x402/earnings", "/v1/agent/asset-check", "/.well-known/agent.json", "/.well-known/agent-card.json"]);
 var KNOWN_RE = [
   /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
   /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
@@ -74044,20 +74044,22 @@ async function stats(db2) {
         const groups = /* @__PURE__ */ new Map();
         for (const r of ext) {
           const ch = codes.has(r.tx_hash) ? channelOf(codes.get(r.tx_hash)) ?? (r.router === DIRECT_ROUTER ? "direct" : "bankr") : "not_read_yet";
-          groups.set(ch, [...groups.get(ch) ?? [], r]);
+          const g = groups.get(ch);
+          if (g) g.push(r);
+          else groups.set(ch, [r]);
         }
         const returning = (rs) => {
-          const days = /* @__PURE__ */ new Map();
+          const span = /* @__PURE__ */ new Map();
           for (const r of rs) {
-            const w = r.payer.toLowerCase();
-            days.set(w, (days.get(w) ?? /* @__PURE__ */ new Set()).add(BigInt(r.block_number) / 43200n));
+            const w = r.payer.toLowerCase(), b = BigInt(r.block_number), s = span.get(w);
+            span.set(w, s ? [s[0] < b ? s[0] : b, s[1] > b ? s[1] : b] : [b, b]);
           }
-          return [...days.values()].filter((d) => d.size >= 2).length;
+          return [...span.values()].filter(([lo, hi]) => hi - lo >= 43200n).length;
         };
         by_channel = Object.fromEntries([...groups].map(([ch, rs]) => [ch, { payments: rs.length, revenue_usdc: usdc(rs), paying_wallets: new Set(rs.map((r) => r.payer.toLowerCase())).size, returning_wallets: returning(rs) }]));
       } catch {
       }
-      payments = { external_revenue_usdc: usdc(ext), internal_test_usdc: usdc(rows.filter((r) => internal.has(r.payer.toLowerCase()))), by_rail: { all: rail(rows), external: rail(ext) }, payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, ...by_channel ? { external_by_channel: by_channel, channel_note: "Outside payments by the channel named in the builder codes on each settlement transaction (vapi = paid through vAPI). direct / bankr = no known channel code. Returning = paid on 2 or more days." } : {}, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
+      payments = { external_revenue_usdc: usdc(ext), internal_test_usdc: usdc(rows.filter((r) => internal.has(r.payer.toLowerCase()))), by_rail: { all: rail(rows), external: rail(ext) }, payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, ...by_channel ? { external_by_channel: by_channel, channel_note: "Outside payments by the channel named in the builder codes on each settlement transaction (vapi = paid through vAPI). direct / bankr = no known channel code. Returning = first and last payment at least a day apart (by block). not_read_yet = builder codes not read yet (unknown)." } : {}, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
     }
   } catch {
     payments_unavailable_reason = "payment records unavailable right now";
@@ -75341,7 +75343,7 @@ async function handle(db2, req, res) {
       internal: internalOk(req.headers["x-keldrin-internal"]),
       app: agentApp(req),
       mcpClient: req.keldrinMcpClient ?? null,
-      ref: refTag(req) ?? paidChannel(req, path),
+      ref: refTag(req) ?? (res.statusCode === 200 ? paidChannel(req, path) : null),
       referrer: referrerHost(req)
     }).finally(() => end(...args));
     return res;
