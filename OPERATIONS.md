@@ -11,6 +11,7 @@ Session closure: log date/commit, tasks, files, test results, actual costs, fail
   environment; they never go in the repository, chat or logs. Changing `GUARD_SECRET_KEY` makes every stored webhook
   secret unreadable (deliveries fail with "signing secret unreadable"), so endpoints must then be re-created.
 - Database: apply `044_guard.sql` then `supabase/050_guard_grants.sql`; then `045_guard_credits_codes.sql` then `supabase/051_guard_credits_codes_grants.sql` (beta codes, logins, credits).
+- vAPI channel (2027-01-01): apply `046_x402_payment_codes.sql` then `supabase/052_x402_payment_codes_grants.sql`. The payment robot then reads the builder codes on each x402 payment (about 100 a run, older ones over a few runs); /v1/stats shows `external_by_channel` and /admin Channels shows "Paid calls by channel". Until then both show nothing for it and the payment count is unaffected. Publishing on vAPI is the founder's step (vAPI console key + payout-wallet signature), never the agent's.
 - Accounts and keys: `POST /v1/internal/guard` with the admin token, `{"action":"create_account","name":…,"plan":"pilot"}`
   then `{"action":"create_key","account":"ga_…"}`. The key is shown once; send it to the team privately.
   `{"action":"revoke_key","account":…,"prefix":…}` revokes. `GET` gives an overview without keys or secrets.

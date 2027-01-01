@@ -29,6 +29,7 @@ export function confirmedClientNames(): string[] {
   return CONFIRMED_INTEGRATIONS.map((c) => c.name.toLowerCase());
 }
 import { DIRECT_PAY_TO, DIRECT_ROUTER, PAYOUT } from "../pipeline/payments.ts";
+import { channelOf } from "../pipeline/builderCodes.ts";
 import { usageAllTime, usageSummary } from "./usage.ts";
 
 /** keldrin's own wallets: the payout wallet plus any founder/test wallets listed in KELDRIN_INTERNAL_WALLETS
@@ -56,13 +57,27 @@ export async function stats(db: PGlite): Promise<Out> {
     const scan = (await db.query<{ to_block: string | null; at: string | null }>(`SELECT max(to_block)::text AS to_block, to_char(max(scanned_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at FROM x402_payment_scans WHERE chain_id = $1`, [CHAIN_ID])).rows[0];
     if (!scan?.to_block) payments_unavailable_reason = "not counted yet: the research robot has not completed its first payment scan";
     else {
-      const rows = (await db.query<{ tx_hash: string; payer: string; amount_raw: string; router: string }>("SELECT tx_hash, payer, amount_raw::text AS amount_raw, router FROM x402_payments WHERE chain_id = $1 ORDER BY block_number", [CHAIN_ID])).rows;
+      const rows = (await db.query<{ tx_hash: string; payer: string; amount_raw: string; router: string; block_number: string }>("SELECT tx_hash, payer, amount_raw::text AS amount_raw, router, block_number::text AS block_number FROM x402_payments WHERE chain_id = $1 ORDER BY block_number", [CHAIN_ID])).rows;
       const wallets = new Set(rows.map((r) => r.payer.toLowerCase()));
       const internal = internalWallets();
       const ext = rows.filter((r) => !internal.has(r.payer.toLowerCase()));
       const usdc = (rs: typeof rows) => { const raw = rs.reduce((a, r) => a + BigInt(r.amount_raw), 0n); return `${raw / 1_000_000n}.${(raw % 1_000_000n).toString().padStart(6, "0")}`; }; // 6-decimal USDC
       const rail = (rs: typeof rows) => ({ bankr: rs.filter((r) => r.router !== DIRECT_ROUTER).length, direct: rs.filter((r) => r.router === DIRECT_ROUTER).length });
-      payments = { external_revenue_usdc: usdc(ext), internal_test_usdc: usdc(rows.filter((r) => internal.has(r.payer.toLowerCase()))), by_rail: { all: rail(rows), external: rail(ext) }, payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
+      // vAPI integration (2027-01-01): the channel each outside payment came through, from the builder codes on its
+      // settlement transaction (x402_payment_codes, read by the robot). Null until the founder's SQL step has run.
+      let by_channel: Record<string, unknown> | null = null;
+      try {
+        const codes = new Map((await db.query<{ tx_hash: string; services: string[] | null }>("SELECT tx_hash, services FROM x402_payment_codes WHERE chain_id = $1", [CHAIN_ID])).rows.map((r) => [r.tx_hash, r.services ?? []]));
+        const groups = new Map<string, typeof rows>();
+        for (const r of ext) {
+          const ch = codes.has(r.tx_hash) ? (channelOf(codes.get(r.tx_hash)) ?? (r.router === DIRECT_ROUTER ? "direct" : "bankr")) : "not_read_yet";
+          const g = groups.get(ch); if (g) g.push(r); else groups.set(ch, [r]);
+        }
+        // a returning wallet's first and last payments are at least a day apart (Base makes a block every 2 s: 43,200 a day)
+        const returning = (rs: typeof rows) => { const span = new Map<string, [bigint, bigint]>(); for (const r of rs) { const w = r.payer.toLowerCase(), b = BigInt(r.block_number), s = span.get(w); span.set(w, s ? [s[0] < b ? s[0] : b, s[1] > b ? s[1] : b] : [b, b]); } return [...span.values()].filter(([lo, hi]) => hi - lo >= 43_200n).length; };
+        by_channel = Object.fromEntries([...groups].map(([ch, rs]) => [ch, { payments: rs.length, revenue_usdc: usdc(rs), paying_wallets: new Set(rs.map((r) => r.payer.toLowerCase())).size, returning_wallets: returning(rs) }]));
+      } catch { /* table not created yet */ }
+      payments = { external_revenue_usdc: usdc(ext), internal_test_usdc: usdc(rows.filter((r) => internal.has(r.payer.toLowerCase()))), by_rail: { all: rail(rows), external: rail(ext) }, payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, ...(by_channel ? { external_by_channel: by_channel, channel_note: "Outside payments by the channel named in the builder codes on each settlement transaction (vapi = paid through vAPI). direct / bankr = no known channel code. Returning = first and last payment at least a day apart (by block). not_read_yet = builder codes not read yet (unknown)." } : {}), transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
     }
   } catch {
     payments_unavailable_reason = "payment records unavailable right now";

@@ -44,6 +44,7 @@ import { renderEdition, editionCardPng, hookTitles } from "./research.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
 import { API_VERSION, deprecationHeaders, reasonCodes } from "./versioning.ts";
 import { AGENT_CARD, SPECIALIST_PATH, specialistAssetCheck, parseAmount } from "./specialist.ts";
+import { paymentHeaderChannel } from "../pipeline/builderCodes.ts";
 import { adapter, freePath, isX402Path, x402Configured, x402Server, X402_ROUTES, X402_WELL_KNOWN } from "./x402.ts";
 
 // Read-only API. Serves ONLY records whose latest review CONFIRMED the exact payload hash
@@ -135,7 +136,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /v1/snapshot — every stock with a verified Chainlink NAV feed in one answer: live NAV + freshness, main DEX price + gap vs NAV, next corporate action, plus the session. 3 free complete answers per client per day (shared with /v1/report), then HTTP 402 with the paid x402 link ($0.05 USDC on Base): https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot
 - GET /v1/report?token=<symbol or address> — everything about one token in one answer: corporate actions, market context, 30 daily NAV closes, DEX pools. Same 3 free tries, then $0.05 via x402: https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-report
 - Paid via x402 on our origin (forward to Bankr x402 Cloud, same terms): GET /api/snapshot and GET /api/report?token= — x402 v2, scheme exact, eip155:8453, USDC amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Only a 2xx is charged; sign once, never re-sign automatically.
-- Paid via x402 directly on usekeldrin.co (Coinbase CDP facilitator; live and listed on Agentic Market. If the payment setup is ever switched off, they answer 503 X402_NOT_CONFIGURED and charge nothing): GET /x402/snapshot and /x402/report?token= ($0.05 each), and GET /x402/check?token=, /x402/events[?token=], /x402/market-context?token=, /x402/dex?token=, /x402/adoption, /x402/agent/asset-check?token=[&amount_usd=] ($0.001 each; listed as keldrin Asset Check, Corporate Actions, Market Context, DEX Price, Adoption Intelligence, keldrin asset check). x402 v2, scheme exact, eip155:8453, USDC, payTo 0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726. The same answers as the free routes; only a complete 200 answer is settled.
+- Paid via x402 directly on usekeldrin.co (Coinbase CDP facilitator; live and listed on Agentic Market. If the payment setup is ever switched off, they answer 503 X402_NOT_CONFIGURED and charge nothing): GET /x402/snapshot and /x402/report?token= ($0.05 each), and GET /x402/check?token=, /x402/events[?token=], /x402/market-context?token=, /x402/dex?token=, /x402/adoption, /x402/agent/asset-check?token=[&amount_usd=], /x402/risk?token=, /x402/earnings?token= ($0.001 each; listed as keldrin Asset Check, Corporate Actions, Market Context, DEX Price, Adoption Intelligence, keldrin asset check, Risk, Earnings). x402 v2, scheme exact, eip155:8453, USDC, payTo 0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726. The same answers as the free routes; only a complete 200 answer is settled.
 - GET /v1/overview — every verified stock's NAV, freshness, DEX price and gap, next corporate action (free, CDN-cached and refreshed in the background, normally a few minutes old and at most about 30 min; the paid snapshot is live). Pollers: add ?client=yourname (the only query string it accepts) so your calls show in usage
 - GET /v1/analytics — every public metric in one dated object (coverage, verified data, corporate-action timing, NAV freshness, uptime from stored status checks, usage as requests and hashed addresses, Stock ID counters) with sources and consistency checks; a failed source is null with unavailable_reason
 - GET /roadmap.json — the public roadmap (shipped with proof, building, next, exploring) and changelog
@@ -289,6 +290,9 @@ async function serveHot(db: PGlite, req: IncomingMessage, res: ServerResponse) {
   return handleRoute(db, req, res);
 }
 
+/** On a paid route answered 200 (settled), the channel the payment header names (e.g. vapi) as the usage row's ref. */
+const paidChannel = (req: IncomingMessage, path: string) => (isX402Path(path) ? paymentHeaderChannel(req.headers["payment-signature"]) : null);
+
 export async function handle(db: PGlite, req: IncomingMessage, res: ServerResponse) {
   const started = Date.now();
   if (req.method === "OPTIONS") return handleRoute(db, req, res);
@@ -305,7 +309,7 @@ export async function handle(db: PGlite, req: IncomingMessage, res: ServerRespon
       route: routeTemplate(path, res.statusCode), method: req.method ?? "GET", status: res.statusCode, ms: Date.now() - started,
       kind: clientKind(req, path), name: clientName(req), tool: (req as unknown as { keldrinTool?: string }).keldrinTool ?? null,
       client: fwd || req.socket?.remoteAddress || "unknown", internal: internalOk(req.headers["x-keldrin-internal"]),
-      app: agentApp(req), mcpClient: (req as unknown as { keldrinMcpClient?: string | null }).keldrinMcpClient ?? null, ref: refTag(req), referrer: referrerHost(req),
+      app: agentApp(req), mcpClient: (req as unknown as { keldrinMcpClient?: string | null }).keldrinMcpClient ?? null, ref: refTag(req) ?? (res.statusCode === 200 ? paidChannel(req, path) : null), referrer: referrerHost(req),
     }).finally(() => end(...args));
     return res;
   };

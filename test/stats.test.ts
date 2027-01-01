@@ -155,3 +155,87 @@ test("usage all-time (2026-12-25): /v1/stats carries all_time totals and /analyt
   assert.match(page, /\.\.\.\(us\.all_time \? \[card\(\{ label: `External API requests since/);
   assert.match(page, /CDN-cached answers are not counted, so the real number is higher/);
 });
+
+test("vAPI channel (2027-01-01): the robot reads builder codes once per payment and /v1/stats splits outside payments by channel", async () => {
+  const { DIRECT_PAY_TO, fillPaymentCodes } = await import("../src/pipeline/payments.ts");
+  const AUTH = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5";
+  const MARK = "80218021802180218021802180218021";
+  const hx = (s: string) => Buffer.from(s, "latin1").toString("hex");
+  const map = "a2" + "6161" + "6b" + hx("bc_51yh7k8a") + "6173" + "81" + "64" + hx("vapi");
+  const VAPI_INPUT = "0xe3ee160e" + map + (map.length / 2).toString(16).padStart(4, "0") + "02" + MARK;
+  const pay = (from: string, block: number) => ({ blockNumber: "0x" + block.toString(16), status: "0x1", logs: [{ address: USDC, topics: [AUTH, pad(from), "0x" + "77".repeat(32)], data: "0x" }, { address: USDC, topics: [TRANSFER, pad(from), pad(DIRECT_PAY_TO)], data: amt(1000) }] });
+  const OTHER = "0x3333333333333333333333333333333333333333";
+  const receipts: Record<string, unknown> = {
+    "0xd1": pay(BUYER, 63_081_000), // through vAPI, day 1
+    "0xd2": pay(BUYER, 63_081_000 + 43_200), // through vAPI again, the next day: BUYER is returning
+    "0xd3": pay(OTHER, 63_081_100), // no suffix: direct, no channel code
+  };
+  const inputs: Record<string, string> = { "0xd1": VAPI_INPUT, "0xd2": VAPI_INPUT, "0xd3": "0xe3ee160e" + "00".repeat(32) };
+  let txReads = 0;
+  const rpc = async (m: string, p: any[]) => {
+    if (m === "eth_getBlockByNumber") return { number: "0x" + (63_200_000).toString(16) };
+    if (m === "eth_getLogs") return p[0].topics[1] === null ? Object.keys(receipts).map((h) => ({ transactionHash: h, topics: [], data: "0x" })) : [];
+    if (m === "eth_getTransactionReceipt") return receipts[p[0]];
+    if (m === "eth_getTransactionByHash") { txReads++; return { input: inputs[p[0]] }; }
+    throw new Error("unexpected " + m);
+  };
+  const db = await openDb();
+  try {
+    await indexPayments(db, rpc, "test");
+    assert.equal(txReads, 3, "each payment's transaction read once");
+    assert.equal(await fillPaymentCodes(db, rpc), 0, "nothing left to read: no second read");
+    const codes = (await db.query<{ tx_hash: string; services: string[]; schema_id: number | null }>("SELECT tx_hash, services, schema_id FROM x402_payment_codes ORDER BY tx_hash")).rows;
+    assert.deepEqual(codes.map((c) => [c.tx_hash, c.services, c.schema_id]), [["0xd1", ["vapi"], 2], ["0xd2", ["vapi"], 2], ["0xd3", [], null]]);
+    await assert.rejects(db.query("UPDATE x402_payment_codes SET services = '{}'"), "append-only");
+    const x = ((await stats(db)).body as any).data.x402_payments;
+    assert.deepEqual(x.external_by_channel, {
+      vapi: { payments: 2, revenue_usdc: "0.002000", paying_wallets: 1, returning_wallets: 1 },
+      direct: { payments: 1, revenue_usdc: "0.001000", paying_wallets: 1, returning_wallets: 0 },
+    });
+  } finally {
+    await db.close();
+  }
+});
+
+test("vAPI channel: a transaction that can't be read is retried next run, and the payment count never fails for it", async () => {
+  const { DIRECT_PAY_TO } = await import("../src/pipeline/payments.ts");
+  const AUTH = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5";
+  const receipts: Record<string, unknown> = { "0xe1": { blockNumber: "0x3c2a010", status: "0x1", logs: [{ address: USDC, topics: [AUTH, pad(BUYER), "0x" + "77".repeat(32)], data: "0x" }, { address: USDC, topics: [TRANSFER, pad(BUYER), pad(DIRECT_PAY_TO)], data: amt(1000) }] } };
+  const rpc = async (m: string, p: any[]) => {
+    if (m === "eth_getBlockByNumber") return { number: "0x" + (63_085_000).toString(16) };
+    if (m === "eth_getLogs") return p[0].topics[1] === null ? [{ transactionHash: "0xe1", topics: [], data: "0x" }] : [];
+    if (m === "eth_getTransactionReceipt") return receipts[p[0]];
+    if (m === "eth_getTransactionByHash") throw new Error("rpc down");
+    throw new Error("unexpected " + m);
+  };
+  const db = await openDb();
+  try {
+    const r = await indexPayments(db, rpc, "test");
+    assert.equal(r.found, 1, "the payment is still counted");
+    assert.equal((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM x402_payment_codes")).rows[0].n, 0, "no row written for an unread transaction");
+    assert.deepEqual(((await stats(db)).body as any).data.x402_payments.external_by_channel, { not_read_yet: { payments: 1, revenue_usdc: "0.001000", paying_wallets: 1, returning_wallets: 0 } });
+  } finally {
+    await db.close();
+  }
+});
+
+test("vAPI channel: a marker with a suffix that can't be decoded writes no row, so the payment stays unknown, not 'direct'", async () => {
+  const { DIRECT_PAY_TO } = await import("../src/pipeline/payments.ts");
+  const AUTH = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5";
+  const receipts: Record<string, unknown> = { "0xf1": { blockNumber: "0x3c2a010", status: "0x1", logs: [{ address: USDC, topics: [AUTH, pad(BUYER), "0x" + "77".repeat(32)], data: "0x" }, { address: USDC, topics: [TRANSFER, pad(BUYER), pad(DIRECT_PAY_TO)], data: amt(1000) }] } };
+  const rpc = async (m: string, p: any[]) => {
+    if (m === "eth_getBlockByNumber") return { number: "0x" + (63_085_000).toString(16) };
+    if (m === "eth_getLogs") return p[0].topics[1] === null ? [{ transactionHash: "0xf1", topics: [], data: "0x" }] : [];
+    if (m === "eth_getTransactionReceipt") return receipts[p[0]];
+    if (m === "eth_getTransactionByHash") return { input: "0xe3ee160e" + "ff" + "0001" + "02" + "80218021802180218021802180218021" };
+    throw new Error("unexpected " + m);
+  };
+  const db = await openDb();
+  try {
+    await indexPayments(db, rpc, "test");
+    assert.equal((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM x402_payment_codes")).rows[0].n, 0);
+    assert.deepEqual(Object.keys(((await stats(db)).body as any).data.x402_payments.external_by_channel), ["not_read_yet"]);
+  } finally {
+    await db.close();
+  }
+});
