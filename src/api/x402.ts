@@ -18,58 +18,73 @@ export const X402_ORIGIN = "https://usekeldrin.co";
 export const KELDRIN_BUILDER_CODE = "bc_51yh7k8a";
 
 type Json = Record<string, unknown>;
-type Route = { name: string; price: string; what: string; free: string; token: "required" | "optional" | "none"; example: Json; description: string };
+type Route = { name: string; price: string; what: string; free: string; token: "required" | "optional" | "none"; example: Json; description: string; input: string; alt: string };
 
 const TOKEN_DESC = "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address";
 export const X402_DOCS = X402_ORIGIN + "/docs";
 export const X402_ICON = X402_ORIGIN + "/icon.png";
 
-/** The listing text: what it returns, the free alternative, the docs link and the charging rule (500 characters at most). */
+/**
+ * The listing text in the 3-part form registries grade (vAPI, 2027-01-01): what one call returns, what it takes, and
+ * when to use another route instead; then the free alternative, the docs link and the charging rule (500 characters at
+ * most: the facilitator rejects longer).
+ */
 const listing = (r: Omit<Route, "description">) =>
-  `${r.name}: ${r.what} Free alternative: GET ${X402_ORIGIN}${r.free.replace("{token}", "NVDAc")}${r.token === "required" && r.free.endsWith("?token=") ? "NVDAc" : ""} (no payment, rate-limited${r.free.startsWith("/v1/snapshot") || r.free.startsWith("/v1/report") ? ", 3 a day" : ""}). Docs: ${X402_DOCS}. Data with provenance, not advice; only a complete answer is charged.`;
+  `${r.name}: ${r.what} Takes ${r.input}. ${r.alt} Free: GET ${X402_ORIGIN}${r.free.replace("{token}", "NVDAc")}${r.token === "required" && r.free.endsWith("?token=") ? "NVDAc" : ""} (rate-limited${r.free.startsWith("/v1/snapshot") || r.free.startsWith("/v1/report") ? ", 3 a day" : ""}). Docs: ${X402_DOCS}. Not advice; only a complete answer is charged.`;
 
 const ROUTES: Record<string, Omit<Route, "description">> = {
   "/x402/snapshot": {
-    name: "keldrin Snapshot", price: "$0.05", token: "none", free: "/v1/snapshot",
+    name: "keldrin Snapshot", input: "nothing", alt: "For one stock in depth, use keldrin Report.", price: "$0.05", token: "none", free: "/v1/snapshot",
     what: "every Coinbase tokenized stock on Base with a verified Chainlink NAV feed in one answer: latest NAV with round id and age, freshness, main DEX price and gap vs NAV, next corporate action, and the US market session.",
     example: { data: { market: { session: "open" }, count: 13, stocks: [{ symbol: "NVDAc", token: "0xb20000000000000000000078ee7ce2fE4908108C", nav: { nav: "124.97344201", round_id: "36893488147419105724", updated_at: "2026-12-11T14:37:14.000Z", age_s: 249 }, staleness: { state: "fresh" }, dex: { price_usd: "124.66571533", nav_premium_pct: -0.2462 }, next_corporate_action: { event_type: "dividend", expected_adjustment_date: "2026-12-23", per_share: "0.25" } }] } },
   },
   "/x402/report": {
-    name: "keldrin Report", price: "$0.05", token: "required", free: "/v1/report?token=",
+    name: "keldrin Report", input: "a token (NVDAc, NVDA or contract)", alt: "For every stock at once, use keldrin Snapshot.", price: "$0.05", token: "required", free: "/v1/report?token=",
     what: "everything keldrin verifies about one tokenized stock on Base: corporate actions with SEC and onchain evidence, market context with live Chainlink NAV, 30 daily NAV closes with round ids, and every verified DEX pool.",
     example: { data: { token: "0xb20000000000000000000078ee7ce2fE4908108C", symbol: "NVDAc", corporate_actions: [], market_context: { nav: { nav: "124.97344201", round_id: "36893488147419105724", updated_at: "2026-12-11T14:37:14.000Z", age_s: 249 }, staleness: { state: "fresh" } }, nav_daily_30d: { data: [] }, dex_pools: { main: { venue: "uniswap_v3", price_usd: "124.66571533" } } } },
   },
   "/x402/check": {
-    name: "keldrin Asset Check", price: "$0.001", token: "required", free: "/v1/assets/{token}/check",
-    what: "every documented check on one tokenized stock on Base: identity, issuance, official Chainlink price and freshness, DEX price agreement, liquidity, market session and corporate actions. Each check is pass, review, fail or unknown, with evidence.",
+    name: "keldrin Asset Check", input: "a token (NVDAc, NVDA or contract)", alt: "For one buy decision with an amount, use keldrin asset check.", price: "$0.001", token: "required", free: "/v1/assets/{token}/check",
+    what: "every documented check on one tokenized stock on Base: identity, issuance, Chainlink price and freshness, DEX agreement, liquidity, session, corporate actions. Each is pass, review, fail or unknown, with evidence.",
     example: { data: { symbol: "NVDAc", status: "all_checks_passed", counts: { pass: 8, review: 0, fail: 0, unknown: 0, info: 2 }, checks: [{ id: "identity", result: "pass", code: "identity_verified", evidence: { observed_block: "68737743" } }] } },
   },
   "/x402/events": {
-    name: "keldrin Corporate Actions", price: "$0.001", token: "optional", free: "/v1/events",
+    name: "keldrin Corporate Actions", input: "an optional token", alt: "For earnings releases, use keldrin Earnings.", price: "$0.001", token: "optional", free: "/v1/events",
     what: "applied and upcoming dividends, splits and multiplier changes for Coinbase tokenized stocks on Base, each with its SEC filing link and the onchain multiplier before and after. Optional token filter.",
     example: { data: [{ ticker: "NVDAc", event_type: "dividend", status: "predicted", per_share: "0.25", record_date: "2026-12-02", payable_date: "2026-12-23", sec_filing_url: "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm" }], meta: { count: 2 } },
   },
   "/x402/market-context": {
-    name: "keldrin Market Context", price: "$0.001", token: "required", free: "/v1/assets/{token}/market-context",
-    what: "for one tokenized stock on Base: whether the US market is open (NYSE calendar, extended and overnight labels), the latest official Chainlink NAV with round id and age, whether it is fresh or stale, and the DEX price gap.",
+    name: "keldrin Market Context", input: "a token (NVDAc, NVDA or contract)", alt: "For pool depth and every pool, use keldrin DEX Price.", price: "$0.001", token: "required", free: "/v1/assets/{token}/market-context",
+    what: "for one tokenized stock on Base: whether the US market is open (NYSE calendar, extended and overnight labels), the latest official Chainlink NAV with round id and age, fresh or stale, and the DEX price gap.",
     example: { data: { symbol: "NVDAc", market: { session: "open", next_close: "2026-12-11T21:00:00.000Z" }, nav: { nav: "124.97344201", round_id: "36893488147419105724", updated_at: "2026-12-11T14:37:14.000Z", age_s: 249 }, staleness: { state: "fresh" }, dex: { price_usd: "124.66571533", nav_premium_pct: -0.2462 } } },
   },
   "/x402/dex": {
-    name: "keldrin DEX Price", price: "$0.001", token: "required", free: "/v1/assets/{token}/dex",
-    what: "onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, its 2% buy depth (main pool only, not a routed quote), whether other pools corroborate it, and every verified pool. Thin markets are flagged.",
+    name: "keldrin DEX Price", input: "a token (NVDAc, NVDA or contract)", alt: "For NAV freshness and market hours, use keldrin Market Context.", price: "$0.001", token: "required", free: "/v1/assets/{token}/dex",
+    what: "onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, its 2% buy depth, whether other pools corroborate it, and every verified pool. Thin markets are flagged.",
     example: { data: { symbol: "NVDAc", block: "69048280", main: { venue: "uniswap_v3", quote: "WETH", price_usd: "124.83148936", depth_2pct_usd: 6844.79, corroborated: true, thin_market: false } } },
   },
   // keldrin asset check, the specialist agent (founder approved phase 1, 2026-12-31): the same answer as the free
   // /v1/agent/asset-check (optional amount_usd), with the fixed specialist shape and a receipt hash
   "/x402/agent/asset-check": {
-    name: "keldrin asset check", price: "$0.001", token: "required", free: "/v1/agent/asset-check?token={token}",
-    what: "the specialist check before buying a tokenized stock on Base: one result (all_passed, review, failed, unknown), every check with evidence, an optional amount_usd against the main pool's 2% depth, and a SHA-256 receipt.",
+    name: "keldrin asset check", input: "a token (NVDAc, NVDA or contract) and optional amount_usd", alt: "For full per-check evidence, use keldrin Asset Check.", price: "$0.001", token: "required", free: "/v1/agent/asset-check?token={token}",
+    what: "the check before buying a tokenized stock on Base: one result (all_passed, review, failed, unknown), every check with evidence, optional amount_usd vs the main pool 2% depth, and a SHA-256 receipt.",
     example: { data: { agent: "keldrin asset check", symbol: "NVDAc", amount_usd: 250, result: "review", counts: { pass: 8, review: 1, fail: 0, unknown: 0, info: 2 }, receipt: { sha256: "9f2c…" } } },
   },
   "/x402/adoption": {
-    name: "keldrin Adoption Intelligence", price: "$0.001", token: "none", free: "/v1/pairs/overview",
+    name: "keldrin Adoption Intelligence", input: "nothing", alt: "For a stock's own price, use keldrin Market Context.", price: "$0.001", token: "none", free: "/v1/pairs/overview",
     what: "how tokenized stocks are used as the pair asset for token launches on Base, per stock and platform (Clanker v5, Bankr, BaseStonk, Feel.cash, Sento): launches, verified pools, swaps and volume. Not a stock price.",
     example: { data: [{ symbol: "NVDAc", label: "Bankr", launches: 4443, pools_traded: 138, swaps: { all: 40122, "7d": 78 } }] },
+  },
+  // vAPI integration (founder approved 2027-01-01): risk and earnings as paid routes, the same answers as the free ones
+  "/x402/risk": {
+    name: "keldrin Risk", input: "a token (NVDAc, NVDA or contract)", alt: "For the latest NAV and DEX gap, use keldrin Market Context.", price: "$0.001", token: "required", free: "/v1/assets/{token}/risk",
+    what: "NAV-based risk for one tokenized stock on Base, from official Chainlink NAV daily closes: 30-day and 60-day annualized volatility and max drawdown, each with the dates and number of closes used. Facts, not a forecast.",
+    example: { data: { symbol: "NVDAc", as_of_close: "2026-12-31", closes_used: 102, stale: false, volatility_30d_annualized: { value_pct: 109.25, returns_used: 30, from: "2026-11-17", to: "2026-12-31" } } },
+  },
+  "/x402/earnings": {
+    name: "keldrin Earnings", input: "a token (NVDAc, NVDA or contract)", alt: "For dividends and splits, use keldrin Corporate Actions.", price: "$0.001", token: "required", free: "/v1/assets/{token}/earnings",
+    what: "earnings releases for the company behind one tokenized stock on Base: SEC Form 8-K filings with item 2.02, SEC's exact acceptance time, filing and index links, each re-checked against the filing on sec.gov.",
+    example: { data: [{ event_type: "earnings_release", form: "8-K", items: "2.02,9.01", accepted_at: "2026-11-17T21:20:51Z", sec_filing_url: "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/nvda-20261117.htm", verification: { verdict: "CONFIRMED" } }] },
   },
 };
 
@@ -104,6 +119,14 @@ export function freePath(p: string, url: URL): { path: string } | { error: strin
 
 export const x402Configured = () => Boolean(process.env.CDP_API_KEY_ID && process.env.CDP_API_KEY_SECRET);
 
+/** A shallow JSON Schema inferred from a real example answer, so registries can show agents the response shape. */
+export function schemaOf(v: unknown, depth = 0): Json {
+  if (Array.isArray(v)) return { type: "array", ...(v.length && depth < 4 ? { items: schemaOf(v[0], depth + 1) } : {}) };
+  if (v === null) return { type: "null" };
+  if (typeof v === "object") return { type: "object", ...(depth < 4 ? { properties: Object.fromEntries(Object.entries(v as Json).map(([k, x]) => [k, schemaOf(x, depth + 1)])) } : {}) };
+  return { type: typeof v === "number" ? "number" : typeof v === "boolean" ? "boolean" : "string" };
+}
+
 /** Route configs for x402HTTPResourceServer (exported for tests). */
 export async function routeConfigs(): Promise<Json> {
   const { declareDiscoveryExtension } = await import("@x402/extensions/bazaar");
@@ -122,7 +145,7 @@ export async function routeConfigs(): Promise<Json> {
       serviceName: r.name, // each service listed on its own, all under the keldrin brand (32 printable ASCII max)
       tags: ["keldrin", "tokenized-stocks", "base", "verification", "chainlink"],
       iconUrl: X402_ICON,
-      extensions: { ...declareDiscoveryExtension({ ...query, output: { example: r.example } }), [BUILDER_CODE]: declareBuilderCodeExtension(KELDRIN_BUILDER_CODE) },
+      extensions: { ...declareDiscoveryExtension({ ...query, output: { example: r.example, schema: schemaOf(r.example) } }), [BUILDER_CODE]: declareBuilderCodeExtension(KELDRIN_BUILDER_CODE) },
     };
   }
   return out;

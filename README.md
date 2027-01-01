@@ -149,7 +149,7 @@ Full guide: [skill.md](https://usekeldrin.co/skill.md) · contract: [openapi.jso
 Only a complete answer (2xx) is charged; anything incomplete is a free 503. Sign once and never re-sign automatically.
 The same answers are also sold directly on usekeldrin.co (Coinbase CDP facilitator, listed on Agentic Market):
 `/x402/snapshot` and `/x402/report` at $0.05, and `/x402/check`, `/x402/events`, `/x402/market-context`, `/x402/dex`,
-`/x402/adoption` at $0.001 each. Terms: [llms.txt](https://usekeldrin.co/llms.txt).
+`/x402/adoption`, `/x402/agent/asset-check`, `/x402/risk`, `/x402/earnings` at $0.001 each. Terms: [llms.txt](https://usekeldrin.co/llms.txt).
 A first real payment settled on 2026-11-28 ([tx](https://basescan.org/tx/0x5c3665fc952fb619bd869e4641ad391e30e2396281ea7a458596006bd7caab05)).
 
 ## Coverage, limits and privacy

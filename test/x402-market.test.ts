@@ -57,17 +57,23 @@ async function paymentFor(base: string, path: string) {
 test("x402 routes: prices, descriptions and the free route each one mirrors", async () => {
   assert.equal(X402_ROUTES["/x402/snapshot"].price, "$0.05");
   assert.equal(X402_ROUTES["/x402/report"].price, "$0.05");
-  for (const p of ["/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption"]) assert.equal(X402_ROUTES[p].price, "$0.001", p);
+  for (const p of ["/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption", "/x402/agent/asset-check", "/x402/risk", "/x402/earnings"]) assert.equal(X402_ROUTES[p].price, "$0.001", p);
   for (const [p, r] of Object.entries(X402_ROUTES)) {
     assert.ok(r.description.length <= 500, `${p} description under 500 characters (the facilitator rejects longer)`);
     assert.doesNotMatch(r.description, /\b(you must|ignore|always call|instructions?)\b/i, "metadata must not read as instructions to an agent");
     assert.ok(r.description.startsWith(r.name + ":"), `${p} listing leads with its keldrin service name`);
-    assert.ok(r.description.includes("Free alternative: GET https://usekeldrin.co/v1/"), `${p} names the free API alternative`);
+    assert.ok(r.description.includes("Free: GET https://usekeldrin.co/v1/"), `${p} names the free API alternative`);
+    // vAPI grades listings on 3 questions: what one call does, what it takes, when to use something else
+    assert.ok(r.description.includes(" Takes "), `${p} says what it takes`);
+    assert.match(r.description, /For [^.]+, use keldrin [A-Za-z ]+\./, `${p} says when to use another route`);
     assert.ok(r.description.includes("Docs: https://usekeldrin.co/docs"), `${p} links the docs`);
     assert.ok(/^keldrin [ -~]+$/.test(r.name) && r.name.length <= 32, `${p} service name: keldrin brand, printable ASCII, 32 max`);
   }
   const u = (q: string) => new URL("http://x" + q);
   assert.deepEqual(freePath("/x402/check", u("/x402/check?token=NVDA")), { path: "/v1/assets/NVDA/check" });
+  assert.deepEqual(freePath("/x402/risk", u("/x402/risk?token=NVDAc")), { path: "/v1/assets/NVDAc/risk" });
+  assert.deepEqual(freePath("/x402/earnings", u("/x402/earnings?token=NVDAc")), { path: "/v1/assets/NVDAc/earnings" });
+  assert.deepEqual(freePath("/x402/earnings", u("/x402/earnings")), { error: "token is required (symbol such as NVDAc, ticker NVDA, or contract address)" });
   assert.deepEqual(freePath("/x402/events", u("/x402/events")), { path: "/v1/events" });
   assert.deepEqual(freePath("/x402/events", u("/x402/events?token=NVDAc")), { path: "/v1/events?symbol=NVDAc" });
   assert.deepEqual(freePath("/x402/adoption", u("/x402/adoption")), { path: "/v1/pairs/overview" });
@@ -84,11 +90,12 @@ test("x402 routes: prices, descriptions and the free route each one mirrors", as
   assert.ok("error" in freePath("/x402/check", u("/x402/check")), "token required");
   assert.ok("error" in freePath("/x402/dex", u("/x402/dex?token=../../v1/stats")), "no path tricks through token");
   const cfg = (await routeConfigs()) as Record<string, any>;
-  assert.equal(Object.keys(cfg).length, 8);
+  assert.equal(Object.keys(cfg).length, 10);
   for (const [k, c] of Object.entries(cfg)) {
     assert.equal(c.accepts.payTo, X402_PAY_TO, k);
     assert.equal(c.accepts.network, "eip155:8453", k);
     assert.ok(c.extensions.bazaar, `${k} declares the Bazaar discovery extension`);
+    assert.equal(c.extensions.bazaar.schema.properties.output.properties.example.type, "object", `${k} shows agents the response shape`);
     assert.match(c.resource, /^https:\/\/usekeldrin\.co\/x402\//);
     assert.equal(c.serviceName, X402_ROUTES[k.slice(4)].name, `${k} listed as its own keldrin service`);
     assert.match(c.iconUrl, /^https:\/\/usekeldrin\.co\/icon\.png$/, "PNG icon (Agentic Market does not take SVG)");
@@ -239,7 +246,7 @@ test("/.well-known/x402 lists exactly keldrin's direct paid routes on this origi
     const b = await r.json();
     assert.equal(b.version, 1);
     assert.deepEqual(b.resources, Object.keys(X402_ROUTES).map((p) => "https://usekeldrin.co" + p));
-    assert.equal(b.resources.length, 8);
+    assert.equal(b.resources.length, 10);
     for (const u of b.resources) assert.ok(u.startsWith("https://usekeldrin.co/x402/"), u);
     assert.ok(!b.resources.some((u: string) => u.includes("/api/")), "Bankr-hosted routes are not ours to list");
   });

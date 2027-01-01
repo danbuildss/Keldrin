@@ -69922,7 +69922,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Snapshot",
         summary: "keldrin Snapshot ($0.05 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin Snapshot: every Coinbase tokenized stock on Base with a verified Chainlink NAV feed in one answer: latest NAV with round id and age, freshness, main DEX price and gap vs NAV, next corporate action, and the US market session. Free alternative: GET https://usekeldrin.co/v1/snapshot (no payment, rate-limited, 3 a day). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/snapshot. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
+        description: "keldrin Snapshot: every Coinbase tokenized stock on Base with a verified Chainlink NAV feed in one answer: latest NAV with round id and age, freshness, main DEX price and gap vs NAV, next corporate action, and the US market session. Takes nothing. For one stock in depth, use keldrin Report. Free: GET https://usekeldrin.co/v1/snapshot (rate-limited, 3 a day). Docs: https://usekeldrin.co/docs. Not advice; only a complete answer is charged. Same answer as the free route /v1/snapshot. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -70048,7 +70048,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Report",
         summary: "keldrin Report ($0.05 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin Report: everything keldrin verifies about one tokenized stock on Base: corporate actions with SEC and onchain evidence, market context with live Chainlink NAV, 30 daily NAV closes with round ids, and every verified DEX pool. Free alternative: GET https://usekeldrin.co/v1/report?token=NVDAc (no payment, rate-limited, 3 a day). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/report?token=. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
+        description: "keldrin Report: everything keldrin verifies about one tokenized stock on Base: corporate actions with SEC and onchain evidence, market context with live Chainlink NAV, 30 daily NAV closes with round ids, and every verified DEX pool. Takes a token (NVDAc, NVDA or contract). For every stock at once, use keldrin Snapshot. Free: GET https://usekeldrin.co/v1/report?token=NVDAc (rate-limited, 3 a day). Docs: https://usekeldrin.co/docs. Not advice; only a complete answer is charged. Same answer as the free route /v1/report?token=. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -70181,7 +70181,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Check",
         summary: "keldrin Asset Check ($0.001 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin Asset Check: every documented check on one tokenized stock on Base: identity, issuance, official Chainlink price and freshness, DEX price agreement, liquidity, market session and corporate actions. Each check is pass, review, fail or unknown, with evidence. Free alternative: GET https://usekeldrin.co/v1/assets/NVDAc/check (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/check. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
+        description: "keldrin Asset Check: every documented check on one tokenized stock on Base: identity, issuance, Chainlink price and freshness, DEX agreement, liquidity, session, corporate actions. Each is pass, review, fail or unknown, with evidence. Takes a token (NVDAc, NVDA or contract). For one buy decision with an amount, use keldrin asset check. Free: GET https://usekeldrin.co/v1/assets/NVDAc/check (rate-limited). Docs: https://usekeldrin.co/docs. Not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/check. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -70310,7 +70310,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Events",
         summary: "keldrin Corporate Actions ($0.001 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin Corporate Actions: applied and upcoming dividends, splits and multiplier changes for Coinbase tokenized stocks on Base, each with its SEC filing link and the onchain multiplier before and after. Optional token filter. Free alternative: GET https://usekeldrin.co/v1/events (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/events. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
+        description: "keldrin Corporate Actions: applied and upcoming dividends, splits and multiplier changes for Coinbase tokenized stocks on Base, each with its SEC filing link and the onchain multiplier before and after. Optional token filter. Takes an optional token. For earnings releases, use keldrin Earnings. Free: GET https://usekeldrin.co/v1/events (rate-limited). Docs: https://usekeldrin.co/docs. Not advice; only a complete answer is charged. Same answer as the free route /v1/events. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -70432,7 +70432,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402MarketContext",
         summary: "keldrin Market Context ($0.001 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin Market Context: for one tokenized stock on Base: whether the US market is open (NYSE calendar, extended and overnight labels), the latest official Chainlink NAV with round id and age, whether it is fresh or stale, and the DEX price gap. Free alternative: GET https://usekeldrin.co/v1/assets/NVDAc/market-context (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/market-context. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
+        description: "keldrin Market Context: for one tokenized stock on Base: whether the US market is open (NYSE calendar, extended and overnight labels), the latest official Chainlink NAV with round id and age, fresh or stale, and the DEX price gap. Takes a token (NVDAc, NVDA or contract). For pool depth and every pool, use keldrin DEX Price. Free: GET https://usekeldrin.co/v1/assets/NVDAc/market-context (rate-limited). Docs: https://usekeldrin.co/docs. Not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/market-context. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -70560,7 +70560,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Dex",
         summary: "keldrin DEX Price ($0.001 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin DEX Price: onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, its 2% buy depth (main pool only, not a routed quote), whether other pools corroborate it, and every verified pool. Thin markets are flagged. Free alternative: GET https://usekeldrin.co/v1/assets/NVDAc/dex (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/dex. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
+        description: "keldrin DEX Price: onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, its 2% buy depth, whether other pools corroborate it, and every verified pool. Thin markets are flagged. Takes a token (NVDAc, NVDA or contract). For NAV freshness and market hours, use keldrin Market Context. Free: GET https://usekeldrin.co/v1/assets/NVDAc/dex (rate-limited). Docs: https://usekeldrin.co/docs. Not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/dex. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -70680,7 +70680,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Agent/assetCheck",
         summary: "keldrin asset check ($0.001 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin asset check: the specialist check before buying a tokenized stock on Base: one result (all_passed, review, failed, unknown), every check with evidence, an optional amount_usd against the main pool's 2% depth, and a SHA-256 receipt. Free alternative: GET https://usekeldrin.co/v1/agent/asset-check?token=NVDAc (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/agent/asset-check?token={token}. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
+        description: "keldrin asset check: the check before buying a tokenized stock on Base: one result (all_passed, review, failed, unknown), every check with evidence, optional amount_usd vs the main pool 2% depth, and a SHA-256 receipt. Takes a token (NVDAc, NVDA or contract) and optional amount_usd. For full per-check evidence, use keldrin Asset Check. Free: GET https://usekeldrin.co/v1/agent/asset-check?token=NVDAc (rate-limited). Docs: https://usekeldrin.co/docs. Not advice; only a complete answer is charged. Same answer as the free route /v1/agent/asset-check?token={token}. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -70815,7 +70815,7 @@ var keldrin_v1_default = {
       get: {
         operationId: "x402Adoption",
         summary: "keldrin Adoption Intelligence ($0.001 USDC on Base, x402; listed on Agentic Market)",
-        description: "keldrin Adoption Intelligence: how tokenized stocks are used as the pair asset for token launches on Base, per stock and platform (Clanker v5, Bankr, BaseStonk, Feel.cash, Sento): launches, verified pools, swaps and volume. Not a stock price. Free alternative: GET https://usekeldrin.co/v1/pairs/overview (no payment, rate-limited). Docs: https://usekeldrin.co/docs. Data with provenance, not advice; only a complete answer is charged. Same answer as the free route /v1/pairs/overview. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
+        description: "keldrin Adoption Intelligence: how tokenized stocks are used as the pair asset for token launches on Base, per stock and platform (Clanker v5, Bankr, BaseStonk, Feel.cash, Sento): launches, verified pools, swaps and volume. Not a stock price. Takes nothing. For a stock's own price, use keldrin Market Context. Free: GET https://usekeldrin.co/v1/pairs/overview (rate-limited). Docs: https://usekeldrin.co/docs. Not advice; only a complete answer is charged. Same answer as the free route /v1/pairs/overview. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
         externalDocs: {
           url: "https://usekeldrin.co/docs"
         },
@@ -70846,6 +70846,246 @@ var keldrin_v1_default = {
                       swaps: {
                         all: 40122,
                         "7d": 78
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Error (never charged)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        hint: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            description: "Payment required (x402 v2): terms in the PAYMENT-REQUIRED header (base64 JSON, repeated in the body), with the resource and the Bazaar discovery extension. scheme exact, eip155:8453, USDC amount 1000.",
+            headers: {
+              "payment-required": {
+                schema: {
+                  type: "string"
+                },
+                description: "Base64 JSON with the x402 payment requirements"
+              }
+            }
+          },
+          "503": {
+            description: "Error (never charged)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        hint: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/x402/risk": {
+      get: {
+        operationId: "x402Risk",
+        summary: "keldrin Risk ($0.001 USDC on Base, x402; listed on Agentic Market)",
+        description: "keldrin Risk: NAV-based risk for one tokenized stock on Base, from official Chainlink NAV daily closes: 30-day and 60-day annualized volatility and max drawdown, each with the dates and number of closes used. Facts, not a forecast. Takes a token (NVDAc, NVDA or contract). For the latest NAV and DEX gap, use keldrin Market Context. Free: GET https://usekeldrin.co/v1/assets/NVDAc/risk (rate-limited). Docs: https://usekeldrin.co/docs. Not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/risk. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
+        externalDocs: {
+          url: "https://usekeldrin.co/docs"
+        },
+        "x-payment-info": {
+          price: "0.001",
+          currency: "USDC",
+          network: "eip155:8453",
+          scheme: "exact",
+          x402Version: 2,
+          amount: "1000",
+          asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          payTo: "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726",
+          facilitator: "Coinbase CDP",
+          free_alternative: "/v1/assets/{token}/risk"
+        },
+        parameters: [
+          {
+            name: "token",
+            in: "query",
+            required: true,
+            schema: {
+              type: "string"
+            },
+            example: "NVDAc",
+            description: "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Complete answer (charged once; PAYMENT-RESPONSE header holds the settlement receipt)",
+            content: {
+              "application/json": {
+                example: {
+                  data: {
+                    symbol: "NVDAc",
+                    as_of_close: "2026-12-31",
+                    closes_used: 102,
+                    stale: false,
+                    volatility_30d_annualized: {
+                      value_pct: 109.25,
+                      returns_used: 30,
+                      from: "2026-11-17",
+                      to: "2026-12-31"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            description: "Error (never charged)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        hint: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            description: "Payment required (x402 v2): terms in the PAYMENT-REQUIRED header (base64 JSON, repeated in the body), with the resource and the Bazaar discovery extension. scheme exact, eip155:8453, USDC amount 1000.",
+            headers: {
+              "payment-required": {
+                schema: {
+                  type: "string"
+                },
+                description: "Base64 JSON with the x402 payment requirements"
+              }
+            }
+          },
+          "503": {
+            description: "Error (never charged)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: {
+                      type: "object",
+                      properties: {
+                        code: {
+                          type: "string"
+                        },
+                        message: {
+                          type: "string"
+                        },
+                        hint: {
+                          type: "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/x402/earnings": {
+      get: {
+        operationId: "x402Earnings",
+        summary: "keldrin Earnings ($0.001 USDC on Base, x402; listed on Agentic Market)",
+        description: "keldrin Earnings: earnings releases for the company behind one tokenized stock on Base: SEC Form 8-K filings with item 2.02, SEC's exact acceptance time, filing and index links, each re-checked against the filing on sec.gov. Takes a token (NVDAc, NVDA or contract). For dividends and splits, use keldrin Corporate Actions. Free: GET https://usekeldrin.co/v1/assets/NVDAc/earnings (rate-limited). Docs: https://usekeldrin.co/docs. Not advice; only a complete answer is charged. Same answer as the free route /v1/assets/{token}/earnings. Settled by Coinbase's CDP facilitator; Live; if the payment setup is ever switched off it answers 503 X402_NOT_CONFIGURED (nothing charged).",
+        externalDocs: {
+          url: "https://usekeldrin.co/docs"
+        },
+        "x-payment-info": {
+          price: "0.001",
+          currency: "USDC",
+          network: "eip155:8453",
+          scheme: "exact",
+          x402Version: 2,
+          amount: "1000",
+          asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          payTo: "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726",
+          facilitator: "Coinbase CDP",
+          free_alternative: "/v1/assets/{token}/earnings"
+        },
+        parameters: [
+          {
+            name: "token",
+            in: "query",
+            required: true,
+            schema: {
+              type: "string"
+            },
+            example: "NVDAc",
+            description: "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "Complete answer (charged once; PAYMENT-RESPONSE header holds the settlement receipt)",
+            content: {
+              "application/json": {
+                example: {
+                  data: [
+                    {
+                      event_type: "earnings_release",
+                      form: "8-K",
+                      items: "2.02,9.01",
+                      accepted_at: "2026-11-17T21:20:51Z",
+                      sec_filing_url: "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/nvda-20261117.htm",
+                      verification: {
+                        verdict: "CONFIRMED"
                       }
                     }
                   ]
@@ -73728,6 +73968,26 @@ async function submitContact(db2, raw, client) {
   }
 }
 
+// src/pipeline/builderCodes.ts
+var CHANNEL_BY_CODE = { vapi: "vapi" };
+function channelOf(services) {
+  for (const c of services ?? []) {
+    const ch = CHANNEL_BY_CODE[c.toLowerCase()];
+    if (ch) return ch;
+  }
+  return null;
+}
+function paymentHeaderChannel(header) {
+  if (typeof header !== "string" || !header || header.length > 16384) return null;
+  try {
+    const p = JSON.parse(Buffer.from(header, "base64").toString("utf8"));
+    const s = p?.extensions?.["builder-code"]?.info?.s;
+    return channelOf((Array.isArray(s) ? s : typeof s === "string" ? [s] : []).filter((c) => typeof c === "string"));
+  } catch {
+    return null;
+  }
+}
+
 // src/pipeline/payments.ts
 var PAYOUT = "0xb98f0de777eea8c481b64e33d3e0066cea38fa91";
 var DIRECT_PAY_TO = "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726";
@@ -73769,7 +74029,7 @@ async function stats(db2) {
     const scan = (await db2.query(`SELECT max(to_block)::text AS to_block, to_char(max(scanned_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at FROM x402_payment_scans WHERE chain_id = $1`, [CHAIN_ID])).rows[0];
     if (!scan?.to_block) payments_unavailable_reason = "not counted yet: the research robot has not completed its first payment scan";
     else {
-      const rows = (await db2.query("SELECT tx_hash, payer, amount_raw::text AS amount_raw, router FROM x402_payments WHERE chain_id = $1 ORDER BY block_number", [CHAIN_ID])).rows;
+      const rows = (await db2.query("SELECT tx_hash, payer, amount_raw::text AS amount_raw, router, block_number::text AS block_number FROM x402_payments WHERE chain_id = $1 ORDER BY block_number", [CHAIN_ID])).rows;
       const wallets = new Set(rows.map((r) => r.payer.toLowerCase()));
       const internal = internalWallets();
       const ext = rows.filter((r) => !internal.has(r.payer.toLowerCase()));
@@ -73778,7 +74038,26 @@ async function stats(db2) {
         return `${raw / 1000000n}.${(raw % 1000000n).toString().padStart(6, "0")}`;
       };
       const rail = (rs) => ({ bankr: rs.filter((r) => r.router !== DIRECT_ROUTER).length, direct: rs.filter((r) => r.router === DIRECT_ROUTER).length });
-      payments = { external_revenue_usdc: usdc(ext), internal_test_usdc: usdc(rows.filter((r) => internal.has(r.payer.toLowerCase()))), by_rail: { all: rail(rows), external: rail(ext) }, payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
+      let by_channel = null;
+      try {
+        const codes = new Map((await db2.query("SELECT tx_hash, services FROM x402_payment_codes WHERE chain_id = $1", [CHAIN_ID])).rows.map((r) => [r.tx_hash, r.services ?? []]));
+        const groups = /* @__PURE__ */ new Map();
+        for (const r of ext) {
+          const ch = codes.has(r.tx_hash) ? channelOf(codes.get(r.tx_hash)) ?? (r.router === DIRECT_ROUTER ? "direct" : "bankr") : "not_read_yet";
+          groups.set(ch, [...groups.get(ch) ?? [], r]);
+        }
+        const returning = (rs) => {
+          const days = /* @__PURE__ */ new Map();
+          for (const r of rs) {
+            const w = r.payer.toLowerCase();
+            days.set(w, (days.get(w) ?? /* @__PURE__ */ new Set()).add(BigInt(r.block_number) / 43200n));
+          }
+          return [...days.values()].filter((d) => d.size >= 2).length;
+        };
+        by_channel = Object.fromEntries([...groups].map(([ch, rs]) => [ch, { payments: rs.length, revenue_usdc: usdc(rs), paying_wallets: new Set(rs.map((r) => r.payer.toLowerCase())).size, returning_wallets: returning(rs) }]));
+      } catch {
+      }
+      payments = { external_revenue_usdc: usdc(ext), internal_test_usdc: usdc(rows.filter((r) => internal.has(r.payer.toLowerCase()))), by_rail: { all: rail(rows), external: rail(ext) }, payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, ...by_channel ? { external_by_channel: by_channel, channel_note: "Outside payments by the channel named in the builder codes on each settlement transaction (vapi = paid through vAPI). direct / bankr = no known channel code. Returning = paid on 2 or more days." } : {}, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
     }
   } catch {
     payments_unavailable_reason = "payment records unavailable right now";
@@ -74518,7 +74797,7 @@ ${tile(796, "NEXT ACTION", next[0], next[1])}
 var stockCardPng = (c) => svgToPng(stockCardSvg(c));
 
 // src/api/versioning.ts
-var API_VERSION = "1.3.0";
+var API_VERSION = "1.4.0";
 var NOTICE_DAYS = 90;
 var DEPRECATIONS = [];
 function deprecationHeaders(path, list = DEPRECATIONS) {
@@ -74604,10 +74883,12 @@ var KELDRIN_BUILDER_CODE = "bc_51yh7k8a";
 var TOKEN_DESC = "Tokenized stock: exact symbol such as NVDAc, the ticker NVDA, or the contract address";
 var X402_DOCS = X402_ORIGIN + "/docs";
 var X402_ICON = X402_ORIGIN + "/icon.png";
-var listing = (r) => `${r.name}: ${r.what} Free alternative: GET ${X402_ORIGIN}${r.free.replace("{token}", "NVDAc")}${r.token === "required" && r.free.endsWith("?token=") ? "NVDAc" : ""} (no payment, rate-limited${r.free.startsWith("/v1/snapshot") || r.free.startsWith("/v1/report") ? ", 3 a day" : ""}). Docs: ${X402_DOCS}. Data with provenance, not advice; only a complete answer is charged.`;
+var listing = (r) => `${r.name}: ${r.what} Takes ${r.input}. ${r.alt} Free: GET ${X402_ORIGIN}${r.free.replace("{token}", "NVDAc")}${r.token === "required" && r.free.endsWith("?token=") ? "NVDAc" : ""} (rate-limited${r.free.startsWith("/v1/snapshot") || r.free.startsWith("/v1/report") ? ", 3 a day" : ""}). Docs: ${X402_DOCS}. Not advice; only a complete answer is charged.`;
 var ROUTES = {
   "/x402/snapshot": {
     name: "keldrin Snapshot",
+    input: "nothing",
+    alt: "For one stock in depth, use keldrin Report.",
     price: "$0.05",
     token: "none",
     free: "/v1/snapshot",
@@ -74616,6 +74897,8 @@ var ROUTES = {
   },
   "/x402/report": {
     name: "keldrin Report",
+    input: "a token (NVDAc, NVDA or contract)",
+    alt: "For every stock at once, use keldrin Snapshot.",
     price: "$0.05",
     token: "required",
     free: "/v1/report?token=",
@@ -74624,14 +74907,18 @@ var ROUTES = {
   },
   "/x402/check": {
     name: "keldrin Asset Check",
+    input: "a token (NVDAc, NVDA or contract)",
+    alt: "For one buy decision with an amount, use keldrin asset check.",
     price: "$0.001",
     token: "required",
     free: "/v1/assets/{token}/check",
-    what: "every documented check on one tokenized stock on Base: identity, issuance, official Chainlink price and freshness, DEX price agreement, liquidity, market session and corporate actions. Each check is pass, review, fail or unknown, with evidence.",
+    what: "every documented check on one tokenized stock on Base: identity, issuance, Chainlink price and freshness, DEX agreement, liquidity, session, corporate actions. Each is pass, review, fail or unknown, with evidence.",
     example: { data: { symbol: "NVDAc", status: "all_checks_passed", counts: { pass: 8, review: 0, fail: 0, unknown: 0, info: 2 }, checks: [{ id: "identity", result: "pass", code: "identity_verified", evidence: { observed_block: "68737743" } }] } }
   },
   "/x402/events": {
     name: "keldrin Corporate Actions",
+    input: "an optional token",
+    alt: "For earnings releases, use keldrin Earnings.",
     price: "$0.001",
     token: "optional",
     free: "/v1/events",
@@ -74640,37 +74927,66 @@ var ROUTES = {
   },
   "/x402/market-context": {
     name: "keldrin Market Context",
+    input: "a token (NVDAc, NVDA or contract)",
+    alt: "For pool depth and every pool, use keldrin DEX Price.",
     price: "$0.001",
     token: "required",
     free: "/v1/assets/{token}/market-context",
-    what: "for one tokenized stock on Base: whether the US market is open (NYSE calendar, extended and overnight labels), the latest official Chainlink NAV with round id and age, whether it is fresh or stale, and the DEX price gap.",
+    what: "for one tokenized stock on Base: whether the US market is open (NYSE calendar, extended and overnight labels), the latest official Chainlink NAV with round id and age, fresh or stale, and the DEX price gap.",
     example: { data: { symbol: "NVDAc", market: { session: "open", next_close: "2026-12-11T21:00:00.000Z" }, nav: { nav: "124.97344201", round_id: "36893488147419105724", updated_at: "2026-12-11T14:37:14.000Z", age_s: 249 }, staleness: { state: "fresh" }, dex: { price_usd: "124.66571533", nav_premium_pct: -0.2462 } } }
   },
   "/x402/dex": {
     name: "keldrin DEX Price",
+    input: "a token (NVDAc, NVDA or contract)",
+    alt: "For NAV freshness and market hours, use keldrin Market Context.",
     price: "$0.001",
     token: "required",
     free: "/v1/assets/{token}/dex",
-    what: "onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, its 2% buy depth (main pool only, not a routed quote), whether other pools corroborate it, and every verified pool. Thin markets are flagged.",
+    what: "onchain DEX price for one tokenized stock on Base at one pinned block: the main verified pool's USD price, its 2% buy depth, whether other pools corroborate it, and every verified pool. Thin markets are flagged.",
     example: { data: { symbol: "NVDAc", block: "69048280", main: { venue: "uniswap_v3", quote: "WETH", price_usd: "124.83148936", depth_2pct_usd: 6844.79, corroborated: true, thin_market: false } } }
   },
   // keldrin asset check, the specialist agent (founder approved phase 1, 2026-12-31): the same answer as the free
   // /v1/agent/asset-check (optional amount_usd), with the fixed specialist shape and a receipt hash
   "/x402/agent/asset-check": {
     name: "keldrin asset check",
+    input: "a token (NVDAc, NVDA or contract) and optional amount_usd",
+    alt: "For full per-check evidence, use keldrin Asset Check.",
     price: "$0.001",
     token: "required",
     free: "/v1/agent/asset-check?token={token}",
-    what: "the specialist check before buying a tokenized stock on Base: one result (all_passed, review, failed, unknown), every check with evidence, an optional amount_usd against the main pool's 2% depth, and a SHA-256 receipt.",
+    what: "the check before buying a tokenized stock on Base: one result (all_passed, review, failed, unknown), every check with evidence, optional amount_usd vs the main pool 2% depth, and a SHA-256 receipt.",
     example: { data: { agent: "keldrin asset check", symbol: "NVDAc", amount_usd: 250, result: "review", counts: { pass: 8, review: 1, fail: 0, unknown: 0, info: 2 }, receipt: { sha256: "9f2c\u2026" } } }
   },
   "/x402/adoption": {
     name: "keldrin Adoption Intelligence",
+    input: "nothing",
+    alt: "For a stock's own price, use keldrin Market Context.",
     price: "$0.001",
     token: "none",
     free: "/v1/pairs/overview",
     what: "how tokenized stocks are used as the pair asset for token launches on Base, per stock and platform (Clanker v5, Bankr, BaseStonk, Feel.cash, Sento): launches, verified pools, swaps and volume. Not a stock price.",
     example: { data: [{ symbol: "NVDAc", label: "Bankr", launches: 4443, pools_traded: 138, swaps: { all: 40122, "7d": 78 } }] }
+  },
+  // vAPI integration (founder approved 2027-01-01): risk and earnings as paid routes, the same answers as the free ones
+  "/x402/risk": {
+    name: "keldrin Risk",
+    input: "a token (NVDAc, NVDA or contract)",
+    alt: "For the latest NAV and DEX gap, use keldrin Market Context.",
+    price: "$0.001",
+    token: "required",
+    free: "/v1/assets/{token}/risk",
+    what: "NAV-based risk for one tokenized stock on Base, from official Chainlink NAV daily closes: 30-day and 60-day annualized volatility and max drawdown, each with the dates and number of closes used. Facts, not a forecast.",
+    example: { data: { symbol: "NVDAc", as_of_close: "2026-12-31", closes_used: 102, stale: false, volatility_30d_annualized: { value_pct: 109.25, returns_used: 30, from: "2026-11-17", to: "2026-12-31" } } }
+  },
+  "/x402/earnings": {
+    name: "keldrin Earnings",
+    input: "a token (NVDAc, NVDA or contract)",
+    alt: "For dividends and splits, use keldrin Corporate Actions.",
+    price: "$0.001",
+    token: "required",
+    free: "/v1/assets/{token}/earnings",
+    what: "earnings releases for the company behind one tokenized stock on Base: SEC Form 8-K filings with item 2.02, SEC's exact acceptance time, filing and index links, each re-checked against the filing on sec.gov.",
+    example: { data: [{ event_type: "earnings_release", form: "8-K", items: "2.02,9.01", accepted_at: "2026-11-17T21:20:51Z", sec_filing_url: "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/nvda-20261117.htm", verification: { verdict: "CONFIRMED" } }] }
   }
 };
 var X402_ROUTES = Object.fromEntries(Object.entries(ROUTES).map(([p, r]) => [p, { ...r, description: listing(r) }]));
@@ -74692,6 +75008,12 @@ function freePath(p, url3) {
   return { path: r.free.replace("{token}", encodeURIComponent(token)) };
 }
 var x402Configured = () => Boolean(process.env.CDP_API_KEY_ID && process.env.CDP_API_KEY_SECRET);
+function schemaOf(v, depth = 0) {
+  if (Array.isArray(v)) return { type: "array", ...v.length && depth < 4 ? { items: schemaOf(v[0], depth + 1) } : {} };
+  if (v === null) return { type: "null" };
+  if (typeof v === "object") return { type: "object", ...depth < 4 ? { properties: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, schemaOf(x, depth + 1)])) } : {} };
+  return { type: typeof v === "number" ? "number" : typeof v === "boolean" ? "boolean" : "string" };
+}
 async function routeConfigs() {
   const { declareDiscoveryExtension: declareDiscoveryExtension2 } = await Promise.resolve().then(() => (init_bazaar(), bazaar_exports));
   const { declareBuilderCodeExtension: declareBuilderCodeExtension2, BUILDER_CODE: BUILDER_CODE2 } = await Promise.resolve().then(() => (init_builder_code(), builder_code_exports));
@@ -74710,7 +75032,7 @@ async function routeConfigs() {
       // each service listed on its own, all under the keldrin brand (32 printable ASCII max)
       tags: ["keldrin", "tokenized-stocks", "base", "verification", "chainlink"],
       iconUrl: X402_ICON,
-      extensions: { ...declareDiscoveryExtension2({ ...query, output: { example: r.example } }), [BUILDER_CODE2]: declareBuilderCodeExtension2(KELDRIN_BUILDER_CODE) }
+      extensions: { ...declareDiscoveryExtension2({ ...query, output: { example: r.example, schema: schemaOf(r.example) } }), [BUILDER_CODE2]: declareBuilderCodeExtension2(KELDRIN_BUILDER_CODE) }
     };
   }
   return out;
@@ -74845,7 +75167,7 @@ Tickers work wherever a contract address goes: /v1/assets/NVDA/check, /v1/assets
 - GET /v1/snapshot \u2014 every stock with a verified Chainlink NAV feed in one answer: live NAV + freshness, main DEX price + gap vs NAV, next corporate action, plus the session. 3 free complete answers per client per day (shared with /v1/report), then HTTP 402 with the paid x402 link ($0.05 USDC on Base): https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-snapshot
 - GET /v1/report?token=<symbol or address> \u2014 everything about one token in one answer: corporate actions, market context, 30 daily NAV closes, DEX pools. Same 3 free tries, then $0.05 via x402: https://x402.bankr.bot/0xb98f0de777eea8c481b64e33d3e0066cea38fa91/keldrin-report
 - Paid via x402 on our origin (forward to Bankr x402 Cloud, same terms): GET /api/snapshot and GET /api/report?token= \u2014 x402 v2, scheme exact, eip155:8453, USDC amount 50000 ($0.05), payTo 0x8AEE621035D93Deb3C0C1177fac252dC2dd501a0. Only a 2xx is charged; sign once, never re-sign automatically.
-- Paid via x402 directly on usekeldrin.co (Coinbase CDP facilitator; live and listed on Agentic Market. If the payment setup is ever switched off, they answer 503 X402_NOT_CONFIGURED and charge nothing): GET /x402/snapshot and /x402/report?token= ($0.05 each), and GET /x402/check?token=, /x402/events[?token=], /x402/market-context?token=, /x402/dex?token=, /x402/adoption, /x402/agent/asset-check?token=[&amount_usd=] ($0.001 each; listed as keldrin Asset Check, Corporate Actions, Market Context, DEX Price, Adoption Intelligence, keldrin asset check). x402 v2, scheme exact, eip155:8453, USDC, payTo 0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726. The same answers as the free routes; only a complete 200 answer is settled.
+- Paid via x402 directly on usekeldrin.co (Coinbase CDP facilitator; live and listed on Agentic Market. If the payment setup is ever switched off, they answer 503 X402_NOT_CONFIGURED and charge nothing): GET /x402/snapshot and /x402/report?token= ($0.05 each), and GET /x402/check?token=, /x402/events[?token=], /x402/market-context?token=, /x402/dex?token=, /x402/adoption, /x402/agent/asset-check?token=[&amount_usd=], /x402/risk?token=, /x402/earnings?token= ($0.001 each; listed as keldrin Asset Check, Corporate Actions, Market Context, DEX Price, Adoption Intelligence, keldrin asset check, Risk, Earnings). x402 v2, scheme exact, eip155:8453, USDC, payTo 0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726. The same answers as the free routes; only a complete 200 answer is settled.
 - GET /v1/overview \u2014 every verified stock's NAV, freshness, DEX price and gap, next corporate action (free, CDN-cached and refreshed in the background, normally a few minutes old and at most about 30 min; the paid snapshot is live). Pollers: add ?client=yourname (the only query string it accepts) so your calls show in usage
 - GET /v1/analytics \u2014 every public metric in one dated object (coverage, verified data, corporate-action timing, NAV freshness, uptime from stored status checks, usage as requests and hashed addresses, Stock ID counters) with sources and consistency checks; a failed source is null with unavailable_reason
 - GET /roadmap.json \u2014 the public roadmap (shipped with proof, building, next, exploring) and changelog
@@ -74992,6 +75314,7 @@ async function serveHot(db2, req, res) {
   };
   return handleRoute(db2, req, res);
 }
+var paidChannel = (req, path) => isX402Path(path) ? paymentHeaderChannel(req.headers["payment-signature"]) : null;
 async function handle(db2, req, res) {
   const started = Date.now();
   if (req.method === "OPTIONS") return handleRoute(db2, req, res);
@@ -75018,7 +75341,7 @@ async function handle(db2, req, res) {
       internal: internalOk(req.headers["x-keldrin-internal"]),
       app: agentApp(req),
       mcpClient: req.keldrinMcpClient ?? null,
-      ref: refTag(req),
+      ref: refTag(req) ?? paidChannel(req, path),
       referrer: referrerHost(req)
     }).finally(() => end(...args));
     return res;

@@ -1,9 +1,21 @@
 {
  "schema": "changelog-1",
- "api_version": "1.3.0",
+ "api_version": "1.4.0",
  "promise": "Within /v1 keldrin only adds: new fields, codes and endpoints. Nothing is removed, renamed or changed in type or meaning without at least 90 days' notice: an entry here, plus Deprecation and Sunset headers on every affected answer. A breaking change becomes /v2, and /v1 keeps working for at least 6 months after /v2 ships. 'unknown' stays a valid answer. Treat a reason code you don't know as 'review'.",
  "deprecations": [],
  "entries": [
+  {
+   "version": "1.4.0",
+   "date": "2027-01-01",
+   "type": "added",
+   "title": "Paid risk and earnings routes; payments by channel",
+   "details": "New paid routes GET /x402/risk?token= and GET /x402/earnings?token= ($0.001 each), the same answers as the free /v1/assets/{contract}/risk and /earnings. Every paid route's description now says what one call returns, what it takes and when to use another route, and its discovery metadata carries a response schema. /v1/stats x402_payments adds external_by_channel (outside payments per channel, read from the builder codes on each settlement transaction; vapi = paid through vAPI) and channel_note. Nothing removed or changed.",
+   "endpoints": [
+    "/x402/risk",
+    "/x402/earnings",
+    "/v1/stats"
+   ]
+  },
   {
    "version": "1.3.0",
    "date": "2026-12-31",
