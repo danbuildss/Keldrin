@@ -33,7 +33,8 @@ export function decodeBuilderCodes(inputHex: string, parse2: Schema2Parser): Bui
   const keep = (v: unknown) => (typeof v === "string" && CODE.test(v) ? v : null);
   if (schema === 0) {
     const len = b[b.length - 2];
-    if (len === 0 || len > b.length - 2) return "undecodable";
+    if (len === 0) return { schema, app: null, wallet: null, services: [] };
+    if (len > b.length - 2) return "undecodable";
     const codes = Buffer.from(b.slice(b.length - 2 - len, b.length - 2)).toString("latin1").split(",");
     if (!codes.every((c) => CODE.test(c))) return "undecodable";
     return { schema, app: null, wallet: null, services: codes.slice(0, 8) };

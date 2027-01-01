@@ -32,6 +32,7 @@ test("no marker is null (no codes); a marker with a broken suffix is 'undecodabl
   assert.equal(decodeBuilderCodes("0x" + "ff" + "2000" + MARK, P), "undecodable", "schema 0 length longer than the data");
   assert.equal(decodeBuilderCodes("0x" + hex("a b") + "0300" + MARK, P), "undecodable", "schema 0 code with a space");
   assert.equal(decodeBuilderCodes("0x" + MARK, P), "undecodable", "marker only");
+  assert.deepEqual(decodeBuilderCodes("0x" + "ff" + "0000" + MARK, P), { schema: 0, app: null, wallet: null, services: [] }, "schema 0 with no codes is valid: no channel");
   assert.equal(decodeBuilderCodes("0x00" + "02" + MARK, P, ), "undecodable");
   assert.equal(decodeBuilderCodes("0x" + "aa" + "0002" + MARK, (() => { throw new Error("boom"); }) as never), "undecodable", "a parser error is caught");
 });
