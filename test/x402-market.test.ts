@@ -256,3 +256,16 @@ test("every paid route is a known route in the usage log (a new paid route never
   const { routeTemplate } = await import("../src/api/usage.ts");
   for (const p of Object.keys(X402_ROUTES)) assert.equal(routeTemplate(p, 200), p, p);
 });
+
+test("/.well-known/vapi.json names keldrin's vAPI account wallet (origin claim), never the payout wallet", async () => {
+  const { DIRECT_PAY_TO } = await import("../src/pipeline/payments.ts");
+  await withServer(async (base) => {
+    const r = await fetch(base + "/.well-known/vapi.json");
+    assert.equal(r.status, 200);
+    const b = await r.json();
+    assert.deepEqual(Object.keys(b), ["version", "account"]);
+    assert.equal(b.version, 1);
+    assert.match(b.account, /^0x[0-9a-f]{40}$/);
+    assert.notEqual(b.account.toLowerCase(), DIRECT_PAY_TO.toLowerCase());
+  });
+});

@@ -65666,7 +65666,7 @@ var memoOn = () => process.env.KELDRIN_MEMO !== "off";
 // src/api/usage.ts
 var ADDR3 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
-var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/v1/reason-codes", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption", "/x402/agent/asset-check", "/x402/risk", "/x402/earnings", "/v1/agent/asset-check", "/.well-known/agent.json", "/.well-known/agent-card.json"]);
+var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/v1/reason-codes", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption", "/x402/agent/asset-check", "/x402/risk", "/x402/earnings", "/v1/agent/asset-check", "/.well-known/agent.json", "/.well-known/vapi.json", "/.well-known/agent-card.json"]);
 var KNOWN_RE = [
   /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
   /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
@@ -75098,6 +75098,7 @@ function adapter2(req, path, url3) {
 }
 
 // src/api/server.ts
+var VAPI_ORIGIN_CLAIM = { version: 1, account: "0x4456e276faa5767d7de996dddd39cec4f53801f1" };
 var ADDR9 = /^0x[0-9a-fA-F]{40}$/;
 var escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function adminOk(req) {
@@ -75551,6 +75552,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
     if (p === "/.well-known/x402") return send(res, 200, X402_WELL_KNOWN);
+    if (p === "/.well-known/vapi.json") return send(res, 200, VAPI_ORIGIN_CLAIM, void 0, "public, max-age=300");
     if (p === "/.well-known/agent.json" || p === "/.well-known/agent-card.json") return send(res, 200, AGENT_CARD, void 0, "public, max-age=300, s-maxage=3600");
     if (p === REVEAL_PATH && !isReveal) return send(res, 405, err5("METHOD_NOT_ALLOWED", "Stock ID reveal report", "POST { address }"), void 0, "no-store");
     if (isReveal) {
