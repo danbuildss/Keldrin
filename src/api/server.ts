@@ -51,6 +51,8 @@ import { adapter, freePath, isX402Path, x402Configured, x402Server, X402_ROUTES,
 // (view `confirmed_records`). Phase 1: localhost only; deployment needs founder approval.
 
 type Json = Record<string, unknown>;
+/** vAPI origin claim: the wallet address of keldrin's vAPI account (public, not the payout wallet). */
+export const VAPI_ORIGIN_CLAIM = { version: 1, account: "0x4456e276faa5767d7de996dddd39cec4f53801f1" } as const;
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
 
 // Successful reads may be cached at the CDN briefly (data changes at most once per research run);
@@ -518,6 +520,9 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
     if (p === "/.well-known/x402") return send(res, 200, X402_WELL_KNOWN as unknown as Json);
+    // vAPI origin claim (founder approved 2027-01-01): names the founder's vAPI account wallet so vAPI can hand keldrin the
+    // listings it indexed from usekeldrin.co, with no signature. Payouts are unchanged (payTo stays DIRECT_PAY_TO).
+    if (p === "/.well-known/vapi.json") return send(res, 200, VAPI_ORIGIN_CLAIM as unknown as Json, undefined, "public, max-age=300");
     if (p === "/.well-known/agent.json" || p === "/.well-known/agent-card.json") return send(res, 200, AGENT_CARD as unknown as Json, undefined, "public, max-age=300, s-maxage=3600");
 
     // Stock ID: Genesis Edition (founder-approved campaign): JSON, card PNG, share page, counters, campaign stats
