@@ -7,7 +7,9 @@ import { openDb } from "../src/db/db.ts";
 import { handle } from "../src/api/server.ts";
 import { appKey, makeSession, readSession, useAppDeps, verifyPrivyToken, COOKIE } from "../src/guard/app.ts";
 import { alertText, sendChannel } from "../src/guard/channels.ts";
-import { deliverDue } from "../src/guard/deliver.ts";
+import { deliverDue, setApiSender } from "../src/guard/deliver.ts";
+// instant test alerts (051): no network in tests; the queued path below is what the Guard job then sends
+setApiSender(async () => ({ ok: false, status: null, error: "offline in tests", ms: 0 }));
 import { guardConfig, signingConfig } from "../src/guard/crypto.ts";
 
 // keldrin app for Guard teams (founder approved 2027-01-02) + Telegram and Discord alerts ("Add both now")
@@ -95,7 +97,7 @@ test("session cookie: signed, expires, can't be forged; app key is stable per us
   const [p, mac] = s.split(".");
   const forged = Buffer.from(JSON.stringify({ u: "did:privy:someoneelse000000", exp: 9e9 })).toString("base64url");
   assert.equal(readSession(cfg, `${forged}.${mac}`), null);
-  assert.equal(readSession(cfg, `${p}.${mac.slice(0, -1)}A`), null);
+  assert.equal(readSession(cfg, `${p}.${mac.slice(0, -1)}${mac.endsWith("A") ? "B" : "A"}`), null); // always a real change (1 in 64 macs end in A)
   const k = appKey(cfg, "did:privy:abcdefghij0123456789");
   assert.match(k, /^kg_live_[0-9A-Za-z]{32}$/);
   assert.equal(k, appKey(cfg, "did:privy:abcdefghij0123456789"));
@@ -233,6 +235,17 @@ test("alerts: Discord paste, Telegram connect via the bot, per-kind switches, de
     assert.equal(JSON.parse(tgMsg.body).chat_id, "7021605011");
     assert.match(JSON.parse(tgMsg.body).text, /^keldrin Guard: Test alert/);
     const dMsg = got.find((g) => g.url.startsWith("https://discord.com/"))!;
+    // instant test alert (051): with a working sender the Telegram test arrives at once, as text through the bot
+    const now: { url: string; body: string }[] = [];
+    setApiSender(async (url, _h, body) => { now.push({ url, body }); return { ok: true, status: 200, error: null, ms: 2 }; });
+    try {
+      const fast = await t.call("POST", `/v1/app/guard/endpoints/${tgEp.id}/test`, { body: {}, cookie: c });
+      assert.equal(fast.status, 200);
+      assert.equal(fast.json.data.status, "delivered");
+      assert.equal(now.length, 1);
+      assert.equal(now[0].url, `https://api.telegram.org/bot${BOT}/sendMessage`);
+      assert.match(JSON.parse(now[0].body).text, /^keldrin Guard: Test alert/);
+    } finally { setApiSender(async () => ({ ok: false, status: null, error: "offline in tests", ms: 0 })); }
     assert.deepEqual(JSON.parse(dMsg.body).allowed_mentions, { parse: [] });
     // delete wipes the chat id
     assert.equal((await t.call("DELETE", `/v1/app/guard/endpoints/${tgEp.id}`, { cookie: c })).status, 200);

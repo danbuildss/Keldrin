@@ -75,6 +75,22 @@ export const httpsSender: Sender = async (url, headers, body) => {
   });
 };
 
+/** The sender the API server uses for instant test alerts; tests swap in a fake so they never reach the network. */
+let apiSender: Sender | null = null;
+export function setApiSender(s: Sender | null): void { apiSender = s; }
+export function currentApiSender(): Sender { return apiSender ?? httpsSender; }
+
+/** Send one delivery to its endpoint: Telegram or Discord as text, a webhook as signed JSON. Used by the Guard job and
+ *  by the instant test alert (051), so both send exactly the same way. */
+export async function sendOne(cfg: SigningConfig, d: { kind: string; url: string; chat_id: string | null; secret_enc: string; event_id: string; body: unknown }, send: Sender = httpsSender): Promise<SendResult> {
+  const body = typeof d.body === "string" ? d.body : JSON.stringify(d.body);
+  if (d.kind === "discord" || d.kind === "telegram") return sendChannel(d.kind, d.url, d.chat_id, body, send);
+  const secret = decryptSecret(cfg, d.secret_enc);
+  if (secret === null) return { ok: false, status: null, error: "signing secret unreadable (key changed?)", ms: 0 };
+  const ts = Math.floor(Date.now() / 1000); // per send, so a late send in a long run is still inside the 5-minute window
+  return send(d.url, { "content-type": "application/json", "user-agent": "keldrin-guard/1", "keldrin-event-id": d.event_id, "keldrin-timestamp": String(ts), "keldrin-signature": sign(secret, ts, body) }, body);
+}
+
 /** Send every due delivery (pending, or failed with its retry time reached) of active accounts. Each row is claimed first
  *  (its next attempt moved CLAIM_MS ahead, skipping rows another run holds), so overlapping runs never send one twice
  *  and a run that is killed mid-send cannot block the queue. Stops starting new sends after `budgetMs`. */
@@ -90,7 +106,8 @@ export async function deliverDue(db: PGlite, cfg: SigningConfig, send: Sender = 
         WHERE r.n <= $4 -- at most PER_ACCOUNT_PER_RUN per account, so one account cannot use up the run for everyone
         ORDER BY r.n, d.next_attempt_at, d.id LIMIT $2 FOR UPDATE OF d SKIP LOCKED)
      UPDATE guard_deliveries d SET next_attempt_at = $3 FROM c, guard_endpoints e
-      WHERE d.id = c.id AND e.id = d.endpoint_id
+      -- re-check on the newest row version: an instant test send (051) may have claimed or delivered it meanwhile
+      WHERE d.id = c.id AND e.id = d.endpoint_id AND d.status IN ('pending', 'failed') AND d.next_attempt_at <= $1
      RETURNING d.id, d.account_id, c.n, d.event_id, d.body, d.attempts, e.id AS endpoint_id, e.url, e.secret_enc, e.kind, e.chat_id`,
     [now.toISOString(), limit, new Date(now.getTime() + CLAIM_MS).toISOString(), PER_ACCOUNT_PER_RUN]))
     // round-robin: every account's first delivery, then every account's second, … (G2 review 2026-12-29: sending in id
@@ -103,13 +120,7 @@ export async function deliverDue(db: PGlite, cfg: SigningConfig, send: Sender = 
     // an account whose endpoint timed out twice in this run gets no more sends this run (its rows wait CLAIM_MS, with no
     // attempt counted), so one slow endpoint cannot hold the run for everyone else
     if ((slow.get(d.account_id) ?? 0) >= SLOW_PER_ACCOUNT) continue;
-    const secret = decryptSecret(cfg, d.secret_enc);
-    const body = typeof d.body === "string" ? d.body : JSON.stringify(d.body);
-    const ts = Math.floor(Date.now() / 1000); // per send, so a late send in a long run is still inside the 5-minute window
-    const r: SendResult = d.kind === "discord" || d.kind === "telegram" ? await sendChannel(d.kind, d.url, d.chat_id, body, send)
-      : secret === null
-      ? { ok: false, status: null, error: "signing secret unreadable (key changed?)", ms: 0 }
-      : await send(d.url, { "content-type": "application/json", "user-agent": "keldrin-guard/1", "keldrin-event-id": d.event_id, "keldrin-timestamp": String(ts), "keldrin-signature": sign(secret, ts, body) }, body);
+    const r = await sendOne(cfg, d, send);
     // slow = timed out, or answered with an error only after 8 s (re-review 2026-12-29: a 5xx at 9.9 s dodged the cap)
     if (!r.ok && ((r.status === null && /within 10 s/.test(r.error ?? "")) || r.ms >= 8_000)) slow.set(d.account_id, (slow.get(d.account_id) ?? 0) + 1);
     const attempts = d.attempts + 1;

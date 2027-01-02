@@ -30,6 +30,9 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   // credits per stock watched, per day (050/056, founder decision 2027-01-02)
   await db.exec("SET search_path = keldrin, public;\n" + readFileSync(new URL("../src/db/migrations/050_guard_daily_credits.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../src/db/migrations/supabase/056_guard_daily_credits_grants.sql", import.meta.url), "utf8"));
+  // instant test alerts (051/057)
+  await db.exec("SET search_path = keldrin, public;\n" + readFileSync(new URL("../src/db/migrations/051_guard_instant_test.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../src/db/migrations/supabase/057_guard_instant_test_grants.sql", import.meta.url), "utf8"));
   
   // seed as owner
   
@@ -180,13 +183,15 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   const admin = await callable("keldrin_guard_admin");
   if (JSON.stringify(admin) !== JSON.stringify(["guard_admin_account_close", "guard_admin_account_create", "guard_admin_billing", "guard_admin_code_create", "guard_admin_code_revoke", "guard_admin_codes", "guard_admin_credit_gift", "guard_admin_credit_paid", "guard_admin_credits", "guard_admin_daily_price_set", "guard_admin_key_create", "guard_admin_key_revoke", "guard_admin_overview", "guard_admin_test_setup", "guard_admin_topup_dismiss", "guard_admin_topups"])) bad.push("admin login can call: " + admin.join(", "));
   const reader = await callable("keldrin_reader");
-  if (reader.some((f) => f.startsWith("guard_admin") || f === "guard_cleanup" || ["guard_account_of", "guard_limits", "guard_usd", "guard_credit_left", "guard_credits_json", "guard_credit_charge", "guard_topup_reconcile", "guard_credits_daily", "guard_daily_price", "guard_stocks_watched", "guard_credit_usage_json"].includes(f)) || !["guard_wallet_add", "guard_wallet_list", "guard_wallet_remove", "guard_wallet_credit", "guard_topup_claim", "guard_topup_hold", "guard_topup_credit", "guard_topup_link_create", "guard_topup_health", "guard_app_session", "guard_keys_list", "guard_key_create", "guard_key_revoke", "guard_channel_discord", "guard_endpoint_types", "guard_telegram_link_create", "guard_telegram_link_use"].every((f) => reader.includes(f)) || reader.includes("guard_endpoint_json")) bad.push("reader can call: " + reader.join(", "));
+  if (reader.some((f) => f.startsWith("guard_admin") || f === "guard_cleanup" || ["guard_account_of", "guard_limits", "guard_usd", "guard_credit_left", "guard_credits_json", "guard_credit_charge", "guard_topup_reconcile", "guard_credits_daily", "guard_daily_price", "guard_stocks_watched", "guard_credit_usage_json"].includes(f)) || !["guard_wallet_add", "guard_wallet_list", "guard_wallet_remove", "guard_wallet_credit", "guard_topup_claim", "guard_topup_hold", "guard_topup_credit", "guard_topup_link_create", "guard_topup_health", "guard_test_claim", "guard_test_result", "guard_app_session", "guard_keys_list", "guard_key_create", "guard_key_revoke", "guard_channel_discord", "guard_endpoint_types", "guard_telegram_link_create", "guard_telegram_link_use"].every((f) => reader.includes(f)) || reader.includes("guard_endpoint_json")) bad.push("reader can call: " + reader.join(", "));
   // no login calls the charge directly; the job charges only through guard_credits_daily (050, founder 2027-01-02)
   for (const role of ["keldrin_reader", "keldrin_writer", "keldrin_verifier", "keldrin_guard_admin", "anon", "authenticated"]) {
     if ((await callable(role)).includes("guard_credit_charge")) bad.push(role + " can charge credits");
     if (role !== "keldrin_writer" && (await callable(role)).includes("guard_credits_daily")) bad.push(role + " can run the daily charge");
   }
   const writer = await callable("keldrin_writer");
+  for (const role of ["keldrin_writer", "keldrin_verifier", "keldrin_guard_admin", "anon", "authenticated"])
+    for (const f of ["guard_test_claim", "guard_test_result"]) if ((await callable(role)).includes(f)) bad.push(role + " can call " + f);
   if (!writer.includes("guard_credits_daily")) bad.push("the job cannot run the daily charge");
   await db.close();
   assert.deepEqual(bad, []);

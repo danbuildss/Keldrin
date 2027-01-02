@@ -32,7 +32,7 @@ Events are facts with provenance from keldrin's verified records. They are not i
 | GET | `/v1/guard/events/{gev_id}` | one event with its delivery attempts |
 | GET, POST | `/v1/guard/endpoints` | list; add a webhook (`201`, the signing secret is shown once) |
 | PATCH, DELETE | `/v1/guard/endpoints/{ge_id}` | `{"active": false}` pauses; delete wipes the secret |
-| POST | `/v1/guard/endpoints/{ge_id}/test` | queue a `guard.test` event (`202`; at most 20 an hour) |
+| POST | `/v1/guard/endpoints/{ge_id}/test` | send a `guard.test` event at once: `200` with `status: "delivered"`, or `202` with `status: "pending"` and the `error` when the send failed (the Guard job then retries it); at most 20 an hour |
 | POST | `/v1/guard/deliveries/{gd_id}/replay` | send a failed or dead delivery again (at most 20 replays an hour per account; 429 after) |
 
 Watchlist body:
