@@ -112,7 +112,7 @@
   // ---- screens outside the app ----
   function signInScreen() {
     root.innerHTML = `<div class="center"><div class="auth">
-      <div class="brand"><span class="mark">k</span>keldrin <small>Guard</small></div>
+      <div class="brand"><span class="mark"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg></span>keldrin <small>GUARD</small></div>
       <div class="card">
         <h1>Sign in</h1>
         <p class="lead">Alerts for the tokenized stocks your team works with.</p>
@@ -125,7 +125,7 @@
   }
   function codeScreen() {
     root.innerHTML = `<div class="center"><div class="auth">
-      <div class="brand"><span class="mark">k</span>keldrin <small>Guard</small></div>
+      <div class="brand"><span class="mark"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg></span>keldrin <small>GUARD</small></div>
       <div class="card">
         <h1>Enter your beta code</h1>
         <p class="lead">You're signed in${state.me?.label ? " as " + esc(state.me.label) : ""}. Your code sets up your team.</p>
@@ -154,7 +154,7 @@
     const me = state.me, initial = (me.label ?? me.name ?? "?").replace(/^@/, "").slice(0, 1).toUpperCase();
     root.innerHTML = `<div class="shell${state.collapsed ? " collapsed" : ""}${state.open ? " open" : ""}">
       <aside class="side">
-        <div class="brand"><span class="mark">k</span><span class="label">keldrin</span> <small>Guard</small></div>
+        <div class="brand"><span class="mark"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg></span><span class="label">keldrin</span> <small>GUARD</small></div>
         <nav class="nav">${PAGES.map(([k, t]) => `<a href="#/${k}" class="${state.page === k ? "on" : ""}" title="${t}">${ic(k)}<span class="label">${t}</span></a>`).join("")}</nav>
         <button class="collapse" id="collapse">${ic(state.collapsed ? "right" : "left")}<span class="label">Collapse</span></button>
         <div class="grow"></div>
