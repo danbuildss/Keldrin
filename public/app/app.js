@@ -177,7 +177,7 @@
     $("#menu").addEventListener("click", () => { state.open = !state.open; $(".shell").classList.toggle("open", state.open); });
     $(".side").addEventListener("click", (e) => { if (e.target.closest(".nav a")) state.open = false; });
   }
-  const loading = (title, sub) => `<h1>${title}</h1><p class="sub">${sub}</p><div class="card"><div class="empty">Loading…</div></div>`;
+  const loading = (title, sub) => `<div class="crumbs">guard / ${String(title).toLowerCase()}</div><h1>${title}</h1><p class="sub">${sub}</p><div class="card"><div class="empty">Loading…</div></div>`;
 
   // ---- data helpers ----
   async function assets() {
@@ -211,7 +211,7 @@
     const today = u.data?.days?.[0] ?? null;
     const lim = u.data?.limits ?? {};
     const events = Array.isArray(e.data) ? e.data : [];
-    $("#main").innerHTML = `<h1>Overview</h1><p class="sub">${esc(state.me.name)} · ${esc(cap(u.data?.plan ?? state.me.plan ?? ""))} plan</p>
+    $("#main").innerHTML = `<div class="crumbs">guard / overview</div><h1>Overview</h1><p class="sub">${esc(state.me.name)} · ${esc(cap(u.data?.plan ?? state.me.plan ?? ""))} plan</p>
       <div class="grid4">
         <div class="stat"><div class="n">${u.data?.stocks_watched ?? 0}<span class="dim"> / ${lim.assets ?? "?"}</span></div><div class="l">Stocks watched</div></div>
         <div class="stat"><div class="n">${u.data?.endpoints ?? 0}<span class="dim"> / ${lim.endpoints ?? "?"}</span></div><div class="l">Alert destinations</div></div>
@@ -245,7 +245,7 @@
     const picked = new Set((wl?.assets ?? []).map((a) => a.toLowerCase()));
     const max = u.data?.limits?.assets ?? 50;
     const sorted = [...list].sort((a, b) => Number(b.issued) - Number(a.issued) || a.s.localeCompare(b.s));
-    $("#main").innerHTML = `<h1>Stocks</h1><p class="sub">Pick the tokenized stocks your team wants alerts for. Your plan covers up to ${max}.</p>
+    $("#main").innerHTML = `<div class="crumbs">guard / stocks</div><h1>Stocks</h1><p class="sub">Pick the tokenized stocks your team wants alerts for. Your plan covers up to ${max}.</p>
       <div class="card">
         <div class="head"><input class="input" id="q" placeholder="Search by symbol or name" style="max-width:320px"><div class="grow"></div><span class="dim" id="count"></span><button class="btn primary" id="save">Save</button></div>
         <div class="stocks" id="grid">${sorted.map((a) => `<label class="stock${picked.has(a.c) ? " on" : ""}" data-s="${esc((a.s + " " + a.n).toLowerCase())}"><input type="checkbox" value="${esc(a.c)}"${picked.has(a.c) ? " checked" : ""}><div class="nm"><div><b>${esc(a.s)}</b>${a.issued ? "" : ' <span class="pill">not issued yet</span>'}</div><div>${esc(a.n)}</div></div></label>`).join("")}</div>
@@ -277,7 +277,7 @@
       return `<div class="tog"><div class="t"><div>${esc(t)}</div><div>${esc(d)}</div></div><button class="switch${on ? " on" : ""}" data-ep="${esc(e.id)}" data-g="${i}" aria-label="${esc(t)}" aria-pressed="${on}"></button></div>`;
     }).join("")}</div>`;
     const actions = (e) => `<div class="row" style="margin-top:12px"><button class="btn small" data-test="${esc(e.id)}">Test alert</button>${e.active ? "" : `<button class="btn small" data-resume="${esc(e.id)}">Turn back on</button>`}<button class="btn small danger" data-del="${esc(e.id)}">Disconnect</button></div>${e.disabled_reason && e.disabled_reason !== "paused by the account" ? `<div class="notice bad">${esc(e.disabled_reason)}</div>` : ""}`;
-    $("#main").innerHTML = `<h1>Alerts</h1><p class="sub">Choose where your team's alerts go. Each channel can get all alert kinds or only some.</p>
+    $("#main").innerHTML = `<div class="crumbs">guard / alerts</div><h1>Alerts</h1><p class="sub">Choose where your team's alerts go. Each channel can get all alert kinds or only some.</p>
       <div class="grid2">
         <div class="card"><div class="head"><div class="logo tg">${TG}</div><div class="grow"><div class="row"><h2>Telegram</h2>${status(tg)}</div>${tg?.label ? `<div class="dim">${esc(tg.label)}</div>` : ""}</div></div>
           ${tg ? `<div class="dim">Connected ${esc(day(tg.created_at))}</div>${actions(tg)}${kinds(tg)}`
@@ -302,7 +302,7 @@
       </div>`;
     $("#tg")?.addEventListener("click", async () => {
       const x = await api("POST", "/channels/telegram", {});
-      if (!x.ok) return fail(x, "Telegram");
+      if (!x.ok) { $("#tgmsg").innerHTML = `<div class="notice bad">${esc(x.error?.code === "NOT_CONFIGURED" ? "Telegram alerts aren't switched on yet. keldrin is setting up its Telegram bot; use Discord or a webhook for now." : x.error?.message ?? "Telegram didn't connect. Try again.")}</div>`; return; }
       window.open(x.data.url, "_blank", "noopener");
       $("#tgmsg").innerHTML = `<div class="notice">Telegram opened keldrin's bot. Press <b>Start</b> there. The link works once, for 10 minutes. <a href="${esc(x.data.url)}" target="_blank" rel="noopener">Open it again</a><div class="row" style="margin-top:10px"><button class="btn small" id="tgdone">I pressed Start</button></div></div>`;
       $("#tgdone").addEventListener("click", alerts);
@@ -348,7 +348,7 @@
     const [r, list] = await Promise.all([api("GET", "/guard/events?limit=100"), assets()]);
     if (state.page !== "events") return;
     const ev = Array.isArray(r.data) ? r.data : [];
-    $("#main").innerHTML = `<h1>Events</h1><p class="sub">Every alert for your team's stocks, newest first. Facts from keldrin's records; not advice or a trading signal.</p>
+    $("#main").innerHTML = `<div class="crumbs">guard / events</div><h1>Events</h1><p class="sub">Every alert for your team's stocks, newest first. Facts from keldrin's records; not advice or a trading signal.</p>
       <div class="card"><div class="list">${ev.length ? ev.map((x) => eventRow(x, list)).join("") : `<div class="empty">No alerts yet.</div>`}</div></div>`;
   }
 
@@ -358,7 +358,7 @@
     if (state.page !== "keys") return;
     const ks = Array.isArray(r.data) ? r.data : [];
     const live = ks.filter((k) => !k.revoked_at);
-    $("#main").innerHTML = `<h1>API keys</h1><p class="sub">Only needed if your own code calls keldrin Guard. You don't need a key to use this app.</p>
+    $("#main").innerHTML = `<div class="crumbs">guard / api keys</div><h1>API keys</h1><p class="sub">Only needed if your own code calls keldrin Guard. You don't need a key to use this app.</p>
       <div class="card"><div class="head"><h2 class="grow">Your team's keys</h2><span class="dim">${live.length} of 5</span></div>
         <div class="list">${ks.length ? ks.map((k) => `<div class="item"><div class="grow"><div class="mono">${esc(k.prefix)}…</div><div class="dim">${esc(k.label ?? "No name")} · made ${esc(day(k.created_at))}${k.last_used_at ? " · last used " + esc(when(k.last_used_at)) : " · never used"}</div></div>${k.revoked_at ? `<span class="pill">Cancelled</span>` : `<button class="btn small danger" data-rev="${esc(k.prefix)}">Cancel</button>`}</div>`).join("") : `<div class="empty">No keys yet.</div>`}</div>
         <div class="row" style="margin-top:14px"><input class="input" id="klabel" maxlength="60" placeholder="Name, e.g. trading bot" style="flex:1;min-width:200px"><button class="btn primary" id="kmake"${live.length >= 5 ? " disabled" : ""}>Make a key</button></div>
@@ -394,7 +394,7 @@
     if (state.page !== "credits") return;
     const d = c.data ?? {}, wallets = Array.isArray(w.data) ? w.data : [];
     const lines = Array.isArray(d.lines) ? d.lines.slice(0, 12) : [];
-    $("#main").innerHTML = `<h1>Credits</h1><p class="sub">Prepaid credit for Guard, paid in USDC on Base.</p>
+    $("#main").innerHTML = `<div class="crumbs">guard / credits</div><h1>Credits</h1><p class="sub">Prepaid credit for Guard, paid in USDC on Base.</p>
       <div class="grid2">
         <div>
           <div class="card"><h3>Balance</h3><div style="font-size:32px;font-weight:650">${usd(d.balance_usd ?? 0)}</div>
@@ -488,7 +488,7 @@
 
   async function account() {
     const me = state.me;
-    shell(`<h1>Account</h1><p class="sub">Your sign-in and your team.</p>
+    shell(`<div class="crumbs">guard / account</div><h1>Account</h1><p class="sub">Your sign-in and your team.</p>
       <div class="grid2">
         <div class="card"><div class="head"><div class="avatar" style="width:56px;height:56px;font-size:20px">${esc((me.label ?? me.name ?? "?").replace(/^@/, "").slice(0, 1).toUpperCase())}</div><div class="grow"><h2>${esc(me.label ?? "Signed in")}</h2><div class="dim">Signed in with ${esc(String(me.label ?? "").startsWith("@") ? "X" : "Google")}</div></div></div>
           <hr class="sep"><p class="help">Your name and email are managed by your X or Google account. keldrin stores your sign-in ID and this label, nothing else from them.</p>
