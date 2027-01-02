@@ -146,7 +146,7 @@
           "value": "app.usekeldrin.co"
         }
       ],
-      "destination": "/app.html"
+      "destination": "/app"
     },
     {
       "source": "/",
