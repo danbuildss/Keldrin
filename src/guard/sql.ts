@@ -33,6 +33,11 @@ export const GUARD_SQL = {
   wallet_list: "SELECT guard_wallet_list($1) AS r",
   wallet_remove: "SELECT guard_wallet_remove($1, $2) AS r",
   wallet_credit: "SELECT guard_wallet_credit($1, $2, $3, $4, $5, $6) AS r",
+  // the keldrin app (049; founder approved 2027-01-02)
+  app_session: "SELECT guard_app_session($1, $2, $3) AS r",
+  keys_list: "SELECT guard_keys_list($1) AS r",
+  key_create: "SELECT guard_key_create($1, $2, $3, $4) AS r",
+  key_revoke: "SELECT guard_key_revoke($1, $2) AS r",
 } as const;
 export const GUARD_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_SQL));
 
