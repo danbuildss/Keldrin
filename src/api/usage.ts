@@ -22,6 +22,7 @@ const KNOWN_RE = [
   /^\/research\/(latest|index|\{date\})\.(json|md|png)$/,
   /^\/v1\/guard(\/(usage|watchlists|events|endpoints)(\/\{id\}(\/test)?)?|\/deliveries\/\{id\}\/replay|\/test-hook\/\{id\})?$/,
   /^\/v1\/internal\/guard(-health)?$/,
+  /^\/v1\/guard\/(credits(\/(topup|claim))?|wallets(\/(challenge|\{contract\}))?)$/, // credits and wallet top-ups (2027-01-02)
 ];
 
 /** Route template for the private request log. Addresses become {contract}; tickers, dates, record ids and preview

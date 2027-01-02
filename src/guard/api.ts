@@ -8,6 +8,7 @@ import { webhookUrlProblem } from "./ssrf.ts";
 import { GUARD_ADMIN_SQL, GUARD_SQL } from "./sql.ts";
 import { EVENT_NOTE } from "./detectors.ts";
 import { newTopupToken, packOf, TOPUP_PACKS } from "./topup.ts";
+import { challengeText, challengeValid, isAddress, readTreasuryTransfer, TX_RE, verifyWalletSignature, walletRpc } from "./wallet.ts";
 import { DIRECT_PAY_TO } from "../pipeline/payments.ts";
 
 type Json = Record<string, unknown>;
@@ -95,6 +96,42 @@ export async function guardApi(db: PGlite, method: string, path: string, q: URLS
   if (seg[0] === "credits" && seg.length === 1) {
     if (method !== "GET") return err(405, "METHOD_NOT_ALLOWED", "GET only");
     return sqlOut(await guardOne(db, GUARD_SQL.credits_get, [h]));
+  }
+  // Wallet top-ups (founder approved 2027-01-02): connect a wallet by signing keldrin's message, then claim transfers
+  if (seg[0] === "wallets") {
+    const j = (json ?? {}) as Json;
+    if (seg[1] === "challenge" && seg.length === 2) {
+      if (method !== "POST") return err(405, "METHOD_NOT_ALLOWED", "POST only");
+      if (!isAddress(j.address)) return err(400, "BAD_PARAM", "address: the wallet to connect (0x + 40 hex)");
+      const issued = new Date().toISOString();
+      return ok({ message: challengeText(cfg, h, j.address, issued), address: j.address.toLowerCase(), expires_at: new Date(Date.parse(issued) + 15 * 60_000).toISOString(),
+        how: "Sign this exact message with the wallet (personal_sign), then POST /v1/guard/wallets {address, message, signature}. Signing is free and moves no money." });
+    }
+    if (seg.length === 1 && method === "GET") return sqlOut(await guardOne(db, GUARD_SQL.wallet_list, [h]));
+    if (seg.length === 1 && method === "POST") {
+      if (!isAddress(j.address)) return err(400, "BAD_PARAM", "address: 0x + 40 hex");
+      if (!challengeValid(cfg, h, j.address, j.message)) return err(400, "BAD_CHALLENGE", "message: the exact text from POST /v1/guard/wallets/challenge for this key and wallet, under 15 minutes old");
+      if (typeof j.signature !== "string" || !(await verifyWalletSignature(j.address, j.message as string, j.signature))) return err(400, "BAD_SIGNATURE", "the signature is not this wallet's signature of the message");
+      return sqlOut(await guardOne(db, GUARD_SQL.wallet_add, [h, j.address.toLowerCase()]));
+    }
+    if (seg.length === 2 && method === "DELETE") {
+      if (!isAddress(seg[1])) return err(400, "BAD_PARAM", "DELETE /v1/guard/wallets/{address}");
+      return sqlOut(await guardOne(db, GUARD_SQL.wallet_remove, [h, seg[1].toLowerCase()]), "this wallet is not connected to this team");
+    }
+    return err(405, "METHOD_NOT_ALLOWED", "GET or POST /v1/guard/wallets, POST /v1/guard/wallets/challenge, DELETE /v1/guard/wallets/{address}");
+  }
+  // "I've sent it": a USDC transfer from a connected wallet to the treasury, read onchain now and credited at once
+  if (seg[0] === "credits" && seg[1] === "claim" && seg.length === 2) {
+    if (method !== "POST") return err(405, "METHOD_NOT_ALLOWED", "POST only");
+    const tx = (json as Json | null)?.tx;
+    if (typeof tx !== "string" || !TX_RE.test(tx)) return err(400, "BAD_PARAM", "tx: the transaction hash of your USDC transfer on Base (0x + 64 hex)");
+    const read = await readTreasuryTransfer(await walletRpc(), tx.toLowerCase(), DIRECT_PAY_TO);
+    if (!read.ok) return err(read.code === "UNAVAILABLE" ? 503 : 400, read.code, read.detail);
+    // One sender per transaction: the receipt is the whole transaction, so crediting one sender's part would leave
+    // another sender's part (maybe another team's) unclaimable. Such transactions are refused and handled by a person.
+    if (read.senders.length !== 1) return err(400, "AMBIGUOUS", "this transaction has USDC transfers to keldrin from more than one wallet, so it can't be credited here; send each top-up as its own transfer, and contact keldrin about this one");
+    const one = read.senders[0];
+    return sqlOut(await guardOne(db, GUARD_SQL.wallet_credit, [h, tx.toLowerCase(), one.sender, one.micros.toString(), read.block.toString(), newId("gcl")]));
   }
   // USDC top-up (founder approved 2027-01-02): a one-time payment link for this team, 30 minutes, any x402 wallet pays it
   if (seg[0] === "credits" && seg[1] === "topup" && seg.length === 2) {
