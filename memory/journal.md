@@ -217,3 +217,9 @@
 - Re-review found the admin functions still on the website's login; #204 moved them to their own login. Review follow-up: a test now lists every callable function per role, so a future function without its REVOKE fails CI.
 - Lesson: a review fix (PGlite class check) silently added ~0.7 MB to the deployed bundle; check api/index.mjs size after any new import on the server path.
 - Lesson: I told the founder a deleted webhook keeps its address; the code already wiped it. Re-read the code before describing data handling.
+
+2027-01-02 — Guard app, credits, instant tests.
+- #223 rewrote app pages to "/app.html", but `cleanUrls: true` serves that file only at /app, so the rewrite fell through to the API catch-all (404). Lesson: with cleanUrls, rewrite to the clean path; test host-specific rewrites on production right after merge, because previews don't match the host condition.
+- #225 merged before its migration was applied: one Guard run failed (column missing). For #226 the additive migration was applied first. Lesson: when new code needs new database objects and the objects are harmless to the old code, apply the migration before merging.
+- Independent review of daily credits found a real bypass: a paused team switching its watchlists off for one run (nothing to pay) was set back to "ok". Fixed and tested. Review of instant tests found that the job's claim didn't re-check rows locked after its snapshot (double send). Both found by reading, not by tests: keep the independent review step.
+- A cookie-tamper test replaced the last character with "A"; 1 in 64 signatures already end in "A", so it failed at random. Lesson: a tamper must always change the value.
