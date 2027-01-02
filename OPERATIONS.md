@@ -48,6 +48,16 @@ Session closure: log date/commit, tasks, files, test results, actual costs, fail
   whose endpoint times out twice gets no more sends that run, replays at most 20 an hour per account, and the sending
   budget (130 s) counts from the start of the run so the run finishes well inside the job's 5-minute limit.
 
+### keldrin app for Guard teams (founder approved 2027-01-02)
+- **Where:** `app.usekeldrin.co` (vercel.json rewrites that host's `/` to `public/app.html`; `/app` works on any keldrin host). Server routes: `/v1/app/*` (src/guard/app.ts) and `/v1/telegram/webhook`.
+- **Sign-in:** Privy (X, Google). The browser bundle `public/app/privy.js` is built by `npm run build:app` from the pinned `@privy-io/js-sdk-core`. Only app pages may connect to `auth.privy.io` (CSP in vercel.json).
+- **Vercel settings (founder sets; never in chat):** `PRIVY_APP_SECRET` (Privy dashboard, App settings), or instead `PRIVY_VERIFICATION_KEY` (the public verification key from the same page). `PRIVY_APP_ID` is optional (the public id is built in). Telegram: `TELEGRAM_BOT_TOKEN` (from @BotFather), `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (24+ random characters). The Guard job (GitHub Actions secret) also needs `TELEGRAM_BOT_TOKEN` to send Telegram alerts.
+- **Privy dashboard:** turn on X and Google; allowed domains `app.usekeldrin.co` (and a preview domain while testing).
+- **Telegram bot webhook (one-time, needs the founder's yes):** `setWebhook` to `https://usekeldrin.co/v1/telegram/webhook` with `secret_token` = `TELEGRAM_WEBHOOK_SECRET`, `allowed_updates=["message"]`.
+- **Database:** migrations 049 + supabase/055 (by hand, as for 048/054), then check the reader can call `guard_app_session`, `guard_keys_*`, `guard_channel_discord`, `guard_endpoint_types`, `guard_telegram_link_*`, and nobody can read `guard_telegram_links`.
+- **Cutting a login off:** in /admin, cancel that team's key with prefix `kg_live_APP` (the login's app key). The person can't sign in again until keldrin re-issues it.
+- **Limits:** app calls count toward the team's daily API limit; the "developer" plan allows 1 alert destination in total (Telegram, Discord and webhooks together).
+
 ## Short reuse of heavy reads (T162, founder-approved 2026-12-29)
 - Each server instance keeps the coverage map (stored-record part), adoption totals, public usage counts and the Stock ID genesis snapshot for 2–5 minutes (`src/api/memo.ts`, `MEMO_TTL`). So a new review, launch or holder run can take up to 5 minutes to show on /v1/assets, /v1/pairs and /v1/stockid/stats. DEX usable-price flags and identity are not delayed (identity is read fresh on every call, so a failed identity shows at once). Failures are never kept.
 - To turn it off (for example while debugging), set `KELDRIN_MEMO=off` in Vercel and redeploy.
