@@ -302,7 +302,7 @@
       </div>`;
     $("#tg")?.addEventListener("click", async () => {
       const x = await api("POST", "/channels/telegram", {});
-      if (!x.ok) return fail(x, "Telegram");
+      if (!x.ok) { $("#tgmsg").innerHTML = `<div class="notice bad">${esc(x.error?.code === "NOT_CONFIGURED" ? "Telegram alerts aren't switched on yet. keldrin is setting up its Telegram bot; use Discord or a webhook for now." : x.error?.message ?? "Telegram didn't connect. Try again.")}</div>`; return; }
       window.open(x.data.url, "_blank", "noopener");
       $("#tgmsg").innerHTML = `<div class="notice">Telegram opened keldrin's bot. Press <b>Start</b> there. The link works once, for 10 minutes. <a href="${esc(x.data.url)}" target="_blank" rel="noopener">Open it again</a><div class="row" style="margin-top:10px"><button class="btn small" id="tgdone">I pressed Start</button></div></div>`;
       $("#tgdone").addEventListener("click", alerts);
