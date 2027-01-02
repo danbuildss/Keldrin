@@ -90,8 +90,15 @@ test("x402 routes: prices, descriptions and the free route each one mirrors", as
   assert.ok("error" in freePath("/x402/check", u("/x402/check")), "token required");
   assert.ok("error" in freePath("/x402/dex", u("/x402/dex?token=../../v1/stats")), "no path tricks through token");
   const cfg = (await routeConfigs()) as Record<string, any>;
-  assert.equal(Object.keys(cfg).length, 10);
-  for (const [k, c] of Object.entries(cfg)) {
+  assert.equal(Object.keys(cfg).length, 13, "10 data routes + 3 Guard credit packs");
+  const topups = Object.keys(cfg).filter((k) => k.startsWith("GET /x402/guard/topup/"));
+  assert.deepEqual(topups, ["GET /x402/guard/topup/10", "GET /x402/guard/topup/50", "GET /x402/guard/topup/200"]);
+  for (const k of topups) {
+    assert.equal(cfg[k].accepts.payTo, X402_PAY_TO, k);
+    assert.equal(cfg[k].extensions.bazaar, undefined, `${k} is never declared for catalog discovery`);
+    assert.ok(cfg[k].extensions["builder-code"], k);
+  }
+  for (const [k, c] of Object.entries(cfg).filter(([k]) => !topups.includes(k))) {
     assert.equal(c.accepts.payTo, X402_PAY_TO, k);
     assert.equal(c.accepts.network, "eip155:8453", k);
     assert.ok(c.extensions.bazaar, `${k} declares the Bazaar discovery extension`);

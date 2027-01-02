@@ -117,6 +117,8 @@ test("direct x402 payments (Coinbase CDP): only an EIP-3009 transfer of $0.05 or
     "0xc4": pay(BUYER, 1000, false), // plain transfer, not an x402 settlement
     "0xc5": pay(BUYER, 7000), // other amount
     "0xc6": { ...pay(BUYER, 1000), status: "0x0" }, // reverted
+    "0xc8": pay(BUYER, 10_000_000), // a $10 Guard credit pack (2027-01-02): counted, then shown apart in /v1/stats
+    "0xc9": pay(FOUNDER, 50_000_000), // the founder's own $50 pack test
     "0xc7": { blockNumber: "0x3c2a010", status: "0x1", logs: [{ address: USDC, topics: [AUTH, pad(FOUNDER), "0x" + "77".repeat(32)], data: "0x" }, { address: USDC, topics: [TRANSFER, pad(BUYER), pad(DIRECT_PAY_TO)], data: amt(1000) }] }, // authorization by someone else
   };
   const rpc = async (m: string, p: any[]) => {
@@ -126,7 +128,7 @@ test("direct x402 payments (Coinbase CDP): only an EIP-3009 transfer of $0.05 or
     throw new Error("unexpected " + m);
   };
   const found = await scanDirectPayments(rpc, 63_080_000n, 63_085_000n);
-  assert.deepEqual(found.map((x) => [x.tx_hash, x.amount_raw]), [["0xc1", 1000n], ["0xc2", 50000n], ["0xc3", 1000n]]);
+  assert.deepEqual(found.map((x) => [x.tx_hash, x.amount_raw]), [["0xc1", 1000n], ["0xc2", 50000n], ["0xc3", 1000n], ["0xc8", 10_000_000n], ["0xc9", 50_000_000n]]);
   const prev = process.env.KELDRIN_INTERNAL_WALLETS;
   process.env.KELDRIN_INTERNAL_WALLETS = FOUNDER;
   const db = await openDb();
@@ -138,6 +140,7 @@ test("direct x402 payments (Coinbase CDP): only an EIP-3009 transfer of $0.05 or
     assert.equal(x.internal_test_payments, 1);
     assert.equal(x.external_payments, 2);
     assert.equal(x.external_revenue_usdc, "0.051000");
+    assert.deepEqual([x.credit_top_ups.payments, x.credit_top_ups.usdc, x.credit_top_ups.internal_test_payments], [1, "10.000000", 1], "packs are counted apart from API revenue; the founder's own pack only as a test");
     assert.equal(x.internal_test_usdc, "0.001000");
     assert.deepEqual(x.by_rail, { all: { bankr: 0, direct: 3 }, external: { bankr: 0, direct: 2 } });
   } finally {

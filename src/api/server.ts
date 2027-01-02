@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { GUARD_PREVIEW_PATHS, handleGuardPreview } from "./guardPreview.ts";
 import { submitInvestigation, listInvestigations, getInvestigation, adminInvestigations, moderateInvestigation, ID_RE as INVESTIGATION_ID } from "./investigations.ts";
 import { inbox } from "./inbox.ts";
@@ -34,11 +34,13 @@ import { assetEarnings } from "./earnings.ts";
 import { assetAdoption, pairs, pairsOverview } from "./adoption.ts";
 import { coverageMap, DEX_SCAN_MAX_AGE_MS, latestDexScan, MISSING_REASONS, UNKNOWN_COVERAGE } from "./coverage.ts";
 import { memo, memoForget, memoOn, MEMO_TTL } from "./memo.ts";
-import { guardAdmin, guardApi } from "../guard/api.ts";
+import { guardAdmin, guardApi, guardOne } from "../guard/api.ts";
+import { isTopupPath, TOPUP_PATHS, TOPUP_TOKEN } from "../guard/topup.ts";
+import { GUARD_SQL } from "../guard/sql.ts";
 import { guardAdminDb } from "../guard/adminDb.ts";
 import { testHook } from "../guard/testHook.ts";
 import { guardHealth } from "../guard/health.ts";
-import { signingConfig } from "../guard/crypto.ts";
+import { guardConfig, keyHash, newId, signingConfig } from "../guard/crypto.ts";
 import { stockCardData, stockCardPng } from "./stockCard.ts";
 import { renderEdition, editionCardPng, hookTitles } from "./research.ts";
 import { PAID, refundTry, report, reserveTry, snapshot, trialUnavailable, trialUsedUp } from "./trial.ts";
@@ -426,6 +428,7 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     // HEAD is answered like GET without a body (Node drops the body), so uptime monitors that use HEAD work
     if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isNewyear && !isDeskMark && !isInvSubmit && !isInvModerate && !isAgentCheck) return send(res, 405, err("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db, req, res, p, url);
+    if (isTopupPath(p)) return handleTopup(db, req, res, p, url);
     // keldrin asset check, the specialist agent (founder approved phase 1, 2026-12-31): today's Asset Check in a fixed
     // answer shape for other agents, an optional amount vs the 2% depth, and a receipt hash. GET (query) or POST (JSON).
     if (p === SPECIALIST_PATH) {
@@ -1136,6 +1139,84 @@ function writeOut(res: ServerResponse, status: number, headers: Record<string, s
  * x402 flow on one paid route: no payment -> 402 with the payment requirements (and the Bazaar declaration);
  * verified payment -> compute the answer; only a 200 answer is settled, anything else cancels and nothing is charged.
  */
+/** The library's 402 / payment error, with the PAYMENT-REQUIRED header repeated (decoded) in the body for clients that read the body. */
+function writePaymentError(res: ServerResponse, r: { status: number; headers: Record<string, unknown>; body?: unknown; isHtml?: boolean }) {
+  const hdrs: Record<string, string> = Object.fromEntries(Object.entries(r.headers).map(([k, v]) => [k, String(v)]));
+  let body = typeof r.body === "string" ? r.body : JSON.stringify(r.body ?? {});
+  const pr = hdrs["PAYMENT-REQUIRED"] ?? hdrs["payment-required"];
+  if (r.status === 402 && pr && !r.isHtml) { try { body = JSON.stringify(JSON.parse(Buffer.from(pr, "base64").toString("utf8"))); for (const k of Object.keys(hdrs)) if (k.toLowerCase() === "content-type") delete hdrs[k]; hdrs["content-type"] = "application/json"; } catch { /* keep the library's body */ } }
+  if (!Object.keys(hdrs).some((k) => k.toLowerCase() === "content-type")) hdrs["content-type"] = r.isHtml ? "text/html; charset=utf-8" : "application/json";
+  return writeOut(res, r.status, hdrs, body);
+}
+
+/**
+ * Guard USDC top-up (founder approved 2027-01-02). Order: the one-time link is checked and taken BEFORE the payment is
+ * settled (a bad link is refused and nothing is charged); the paid credit lot is written only AFTER settlement
+ * succeeded, with the settlement transaction as its one-use receipt. If that write fails after the money moved, the
+ * answer says so and the founder credits it by hand. After any failed or unknown settlement the link is closed, so a
+ * retry needs a new link and can never charge twice from /admin (the robot shows it as "paid, not credited").
+ */
+/** Close a top-up link after a failed or unknown settlement; if even that fails, say so loudly (the founder checks). */
+async function holdLink(db: PGlite, h: string, claimId: string) {
+  try { if (await guardOne(db as never, GUARD_SQL.topup_hold, [h, claimId])) return; } catch { /* logged below */ }
+  console.error("guard top-up: could not close a payment link after a failed or unpaid-credit settlement; it may reopen in 10 minutes");
+}
+
+async function handleTopup(db: PGlite, req: IncomingMessage, res: ServerResponse, p: string, url: URL) {
+  const pack = TOPUP_PATHS[p];
+  const t = url.searchParams.get("t") ?? "";
+  const paying = Boolean(req.headers["payment-signature"]);
+  if (paying && !TOPUP_TOKEN.test(t)) return send(res, 400, err("BAD_LINK", "this top-up needs its one-time payment link (?t=gtu_…); nothing was charged", "POST /v1/guard/credits/topup with your Guard key gives one"), undefined, "no-store");
+  const cfg = guardConfig();
+  if (!x402Configured() || !cfg) return send(res, 503, err("X402_NOT_CONFIGURED", "Guard top-ups are not switched on yet; nothing was charged"), undefined, "no-store");
+  const unavailable = () => send(res, 503, err("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), undefined, "no-store");
+  let http: Awaited<ReturnType<typeof x402Server>>;
+  try { http = await x402Server(); } catch { return unavailable(); }
+  const ad = adapter(req, p, url);
+  const context = { adapter: ad, path: p, decodedPath: p, method: req.method ?? "GET", paymentHeader: ad.getHeader("payment-signature") };
+  let result: Awaited<ReturnType<typeof http.processHTTPRequest>>;
+  try { result = await http.processHTTPRequest(context as never); } catch { return unavailable(); }
+  if (result.type === "no-payment-required") return send(res, 500, err("X402_ROUTE_MISSING", "paid route is not configured"), undefined, "no-store");
+  if (result.type === "payment-error") return writePaymentError(res, result.response);
+  // payment verified, not settled: take the link for this payment
+  const h = keyHash(cfg, t), claimId = randomBytes(16).toString("hex"); // this payment's own claim on the link
+  const cancel = async (status: number, body: Json) => {
+    const c = await result.cancellationDispatcher.cancel({ reason: "handler_failed", responseStatus: status }).catch(() => null);
+    const fail = c ? http.createFailurePathSettlementHeaders(c as never, result.beforeHandlerSettlement, result.paymentPayload, "no-store") : null;
+    return writeOut(res, status, { "content-type": "application/json", ...Object.fromEntries(Object.entries(fail ?? {}).map(([k, v]) => [k, String(v)])), "cache-control": "no-store" }, JSON.stringify(body));
+  };
+  let claim: Json | null;
+  try { claim = await guardOne(db as never, GUARD_SQL.topup_claim, [h, pack, claimId]); } catch { return cancel(503, err("UNAVAILABLE", "keldrin's database can't be reached; nothing was charged", "retry in a minute")); }
+  if (!claim || claim.error) return cancel(claim?.error === "BUSY" ? 409 : 400, err(String(claim?.error ?? "BAD_LINK"), String(claim?.detail ?? "this payment link is not valid") + "; nothing was charged"));
+  let settled: Awaited<ReturnType<typeof http.processSettlement>>;
+  const receiptBody = Buffer.from(JSON.stringify({ topup: true }));
+  try {
+    settled = await http.processSettlement(result.paymentPayload, result.paymentRequirements, result.declaredExtensions,
+      { request: context as never, responseBody: receiptBody, responseHeaders: { "content-type": "application/json" } }, undefined, result.beforeHandlerSettlement);
+  } catch {
+    // unknown outcome (the library normally reports errors as !success, handled below): close the link
+    await holdLink(db, h, claimId);
+    return send(res, 402, err("SETTLEMENT_FAILED", "the payment could not be confirmed as settled, and this link is now closed. Check the payment transaction before asking for a new link: if it settled, keldrin credits it by hand."), undefined, "no-store");
+  }
+  if (!settled.success) {
+    // a failure may be a timeout that still lands onchain, so the link is closed, never reopened: no second charge
+    await holdLink(db, h, claimId);
+    const r = settled.response;
+    return writeOut(res, r.status, { "content-type": "application/json", ...Object.fromEntries(Object.entries(r.headers).map(([k, v]) => [k, String(v)])), "cache-control": "no-store" }, typeof r.body === "string" ? r.body : JSON.stringify(r.body ?? {}));
+  }
+  const tx = String(settled.transaction ?? "").toLowerCase();
+  const settleHeaders = Object.fromEntries(Object.entries(settled.headers).map(([k, v]) => [k, String(v)]));
+  let credit: Json | null = null;
+  try { credit = await guardOne(db as never, GUARD_SQL.topup_credit, [h, claimId, tx, String(settled.payer ?? ""), newId("gcl")]); } catch { credit = null; }
+  if (!credit || credit.error) {
+    await holdLink(db, h, claimId); // closed, so the customer isn't charged again on retry
+    console.error(`guard top-up: paid but not credited (tx ${tx}, ${credit?.error ?? "database error"})`);
+    return writeOut(res, 202, { "content-type": "application/json", ...settleHeaders, "cache-control": "no-store" },
+      JSON.stringify(err("PAID_NOT_CREDITED", `your payment settled (transaction ${tx}) but the credit could not be written yet; keldrin credits it by hand from the onchain payment`, "nothing else to do; GET /v1/guard/credits shows the balance once credited")));
+  }
+  return writeOut(res, 200, { "content-type": "application/json", ...settleHeaders, "cache-control": "private, no-store" }, JSON.stringify({ data: credit.ok, meta: { as_of: new Date().toISOString(), note: "Prepaid keldrin Guard credit; non-refundable, non-transferable." } }));
+}
+
 async function handlePaid(db: PGlite, req: IncomingMessage, res: ServerResponse, p: string, url: URL) {
   const fp = freePath(p, url);
   // A request without a payment always gets the 402 terms, even without a token: discovery (Agentic Market) and
@@ -1151,16 +1232,7 @@ async function handlePaid(db: PGlite, req: IncomingMessage, res: ServerResponse,
   let result: Awaited<ReturnType<typeof http.processHTTPRequest>>;
   try { result = await http.processHTTPRequest(context as never); } catch { return unavailable(); }
   if (result.type === "no-payment-required") return send(res, 500, err("X402_ROUTE_MISSING", "paid route is not configured"), undefined, "no-store");
-  if (result.type === "payment-error") {
-    const r = result.response;
-    const hdrs: Record<string, string> = Object.fromEntries(Object.entries(r.headers).map(([k, v]) => [k, String(v)]));
-    let body = typeof r.body === "string" ? r.body : JSON.stringify(r.body ?? {});
-    // the 402 body repeats the PAYMENT-REQUIRED header (decoded) so clients that read the body see the same requirements
-    const pr = hdrs["PAYMENT-REQUIRED"] ?? hdrs["payment-required"];
-    if (r.status === 402 && pr && !r.isHtml) { try { body = JSON.stringify(JSON.parse(Buffer.from(pr, "base64").toString("utf8"))); for (const k of Object.keys(hdrs)) if (k.toLowerCase() === "content-type") delete hdrs[k]; hdrs["content-type"] = "application/json"; } catch { /* keep the library's body */ } }
-    if (!Object.keys(hdrs).some((k) => k.toLowerCase() === "content-type")) hdrs["content-type"] = r.isHtml ? "text/html; charset=utf-8" : "application/json";
-    return writeOut(res, r.status, hdrs, body);
-  }
+  if (result.type === "payment-error") return writePaymentError(res, result.response);
   if ("error" in fp) return badToken(); // unreachable: a request with a payment and a bad token was answered above
   // payment verified (not yet settled): compute the answer first
   let answer: Captured;

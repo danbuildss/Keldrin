@@ -1,4 +1,5 @@
 import type { PGlite } from "@electric-sql/pglite";
+import { TOPUP_PACKS_RAW } from "../guard/topup.ts";
 import { randomUUID } from "node:crypto";
 import { CHAIN_ID } from "../config.ts";
 import { decodeBuilderCodes } from "./builderCodes.ts";
@@ -15,7 +16,8 @@ export const PRICE_RAW = 50_000n; // $0.05 USDC (6 decimals)
 // keldrin's own x402 routes on usekeldrin.co (Agentic Market, approved 2026-12-11): the Coinbase CDP facilitator settles
 // each payment as one USDC transferWithAuthorization (EIP-3009) from the payer straight to this address.
 export const DIRECT_PAY_TO = "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726";
-export const DIRECT_PRICES_RAW = [50_000n, 1_000n]; // $0.05 (snapshot, report) and $0.001 (the five others)
+/** $0.05 (snapshot, report), $0.001 (the other paid routes) and the Guard credit packs $10 / $50 / $200 (top-ups, 2027-01-02). */
+export const DIRECT_PRICES_RAW = [50_000n, 1_000n, ...TOPUP_PACKS_RAW];
 export const DIRECT_ROUTER = "cdp-direct"; // stored in x402_payments.router for direct payments (no router contract)
 const AUTHORIZATION_USED = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5"; // AuthorizationUsed(address,bytes32)
 export const PAYMENTS_FROM_BLOCK = 63_080_000n; // keldrin's Bankr endpoints went live after this block (2026-11-27)
@@ -48,7 +50,7 @@ export async function scanPayments(rpc: Rpc, from: bigint, to: bigint): Promise<
 }
 
 /**
- * Direct payments in [from, to]: a USDC transfer of exactly $0.05 or $0.001 into DIRECT_PAY_TO made by an EIP-3009
+ * Direct payments in [from, to]: a USDC transfer of exactly one of DIRECT_PRICES_RAW into DIRECT_PAY_TO made by an EIP-3009
  * authorization (USDC's AuthorizationUsed for the same payer immediately before it), which is how x402 "exact" settles.
  * A plain USDC transfer into the same wallet is not counted. Limit: the facilitator is not identified, so another
  * x402 seller's payment of the same amount to this address would also count; a dedicated payout wallet avoids that.
