@@ -1218,7 +1218,7 @@ var require_utils2 = __commonJS({
     var nodeCrypto2 = __require("crypto");
     module.exports = {
       postgresMd5PasswordHash,
-      randomBytes: randomBytes2,
+      randomBytes: randomBytes4,
       deriveKey,
       sha256,
       hashByName,
@@ -1228,7 +1228,7 @@ var require_utils2 = __commonJS({
     var webCrypto = nodeCrypto2.webcrypto || globalThis.crypto;
     var subtleCrypto = webCrypto.subtle;
     var textEncoder2 = new TextEncoder();
-    function randomBytes2(length) {
+    function randomBytes4(length) {
       return webCrypto.getRandomValues(Buffer.alloc(length));
     }
     async function md5(string4) {
@@ -21650,7 +21650,7 @@ var init_az = __esm({
 });
 
 // node_modules/zod/v4/locales/be.js
-function getBelarusianPlural(count, one2, few, many) {
+function getBelarusianPlural(count, one, few, many) {
   const absCount = Math.abs(count);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
@@ -21658,7 +21658,7 @@ function getBelarusianPlural(count, one2, few, many) {
     return many;
   }
   if (lastDigit === 1) {
-    return one2;
+    return one;
   }
   if (lastDigit >= 2 && lastDigit <= 4) {
     return few;
@@ -24424,8 +24424,8 @@ var init_hu = __esm({
 });
 
 // node_modules/zod/v4/locales/hy.js
-function getArmenianPlural(count, one2, many) {
-  return Math.abs(count) === 1 ? one2 : many;
+function getArmenianPlural(count, one, many) {
+  return Math.abs(count) === 1 ? one : many;
 }
 function withDefiniteArticle(word8) {
   if (!word8)
@@ -27300,7 +27300,7 @@ var init_ro = __esm({
 });
 
 // node_modules/zod/v4/locales/ru.js
-function getRussianPlural(count, one2, few, many) {
+function getRussianPlural(count, one, few, many) {
   const absCount = Math.abs(count);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
@@ -27308,7 +27308,7 @@ function getRussianPlural(count, one2, few, many) {
     return many;
   }
   if (lastDigit === 1) {
-    return one2;
+    return one;
   }
   if (lastDigit >= 2 && lastDigit <= 4) {
     return few;
@@ -54169,17 +54169,17 @@ var init_URLSearchParams = __esm({
 
 // node_modules/axios/lib/platform/node/index.js
 import crypto2 from "crypto";
-var ALPHA, DIGIT, ALPHABET, generateString, node_default;
+var ALPHA2, DIGIT, ALPHABET, generateString, node_default;
 var init_node = __esm({
   "node_modules/axios/lib/platform/node/index.js"() {
     init_URLSearchParams();
     init_FormData();
-    ALPHA = "abcdefghijklmnopqrstuvwxyz";
+    ALPHA2 = "abcdefghijklmnopqrstuvwxyz";
     DIGIT = "0123456789";
     ALPHABET = {
       DIGIT,
-      ALPHA,
-      ALPHA_DIGIT: ALPHA + ALPHA.toUpperCase() + DIGIT
+      ALPHA: ALPHA2,
+      ALPHA_DIGIT: ALPHA2 + ALPHA2.toUpperCase() + DIGIT
     };
     generateString = (size2 = 16, alphabet = ALPHABET.ALPHA_DIGIT) => {
       let str = "";
@@ -63083,7 +63083,7 @@ var init_server2 = __esm({
 });
 
 // src/api/server.ts
-import { timingSafeEqual as timingSafeEqual4 } from "node:crypto";
+import { randomBytes as randomBytes3, timingSafeEqual as timingSafeEqual4 } from "node:crypto";
 
 // src/api/guardPreview.ts
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -63267,7 +63267,13 @@ var GUARD_SQL = {
   // credits and the app's sign-in (045; founder approvals 2026-12-29 and 2026-12-31)
   credits_get: "SELECT guard_credits_get($1) AS r",
   code_redeem: "SELECT guard_code_redeem($1, $2, $3, $4, $5, $6) AS r",
-  login_account: "SELECT guard_login_account($1) AS r"
+  login_account: "SELECT guard_login_account($1) AS r",
+  // USDC top-ups (047; founder approved 2027-01-02)
+  topup_link_create: "SELECT guard_topup_link_create($1, $2, $3) AS r",
+  topup_claim: "SELECT guard_topup_claim($1, $2, $3) AS r",
+  topup_hold: "SELECT guard_topup_hold($1, $2) AS r",
+  topup_credit: "SELECT guard_topup_credit($1, $2, $3, $4, $5) AS r",
+  topup_health: "SELECT guard_topup_health($1) AS r"
 };
 var GUARD_SQL_SET = new Set(Object.values(GUARD_SQL));
 var GUARD_ADMIN_SQL = {
@@ -63281,7 +63287,10 @@ var GUARD_ADMIN_SQL = {
   admin_code_revoke: "SELECT guard_admin_code_revoke($1) AS r",
   admin_codes: "SELECT guard_admin_codes() AS r",
   admin_credit_gift: "SELECT guard_admin_credit_gift($1, $2, $3, $4) AS r",
-  admin_credits: "SELECT guard_admin_credits($1) AS r"
+  admin_credits: "SELECT guard_admin_credits($1) AS r",
+  admin_topups: "SELECT guard_admin_topups($1) AS r",
+  admin_topup_dismiss: "SELECT guard_admin_topup_dismiss($1, $2, $3) AS r",
+  admin_credit_paid: "SELECT guard_admin_credit_paid($1, $2, $3, $4) AS r"
 };
 var GUARD_ADMIN_SQL_SET = new Set(Object.values(GUARD_ADMIN_SQL));
 
@@ -65666,7 +65675,7 @@ var memoOn = () => process.env.KELDRIN_MEMO !== "off";
 // src/api/usage.ts
 var ADDR3 = /0x[0-9a-fA-F]{40}/g;
 var SITES = /^https?:\/\/(www\.)?(usekeldrin\.co|keldrin\.vercel\.app)(\/|$)/;
-var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/v1/reason-codes", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption", "/x402/agent/asset-check", "/x402/risk", "/x402/earnings", "/v1/agent/asset-check", "/.well-known/agent.json", "/.well-known/vapi.json", "/.well-known/agent-card.json"]);
+var KNOWN = /* @__PURE__ */ new Set(["/", "/health", "/llms.txt", "/mcp", "/openapi.json", "/v1/reason-codes", "/stockid/og.png", "/v1", "/v1/actions", "/v1/actions/{record_id}", "/v1/adoption/leaderboard", "/v1/assets", "/v1/calendar", "/v1/changes", "/v1/contact", "/v1/events", "/v1/feedback", "/v1/internal/inbox", "/v1/internal/notes", "/v1/internal/notes/file", "/v1/internal/usage", "/v1/issuance/events", "/v1/comparisons", "/v1/market/session", "/v1/overview", "/v1/pairs", "/v1/pairs/overview", "/v1/report", "/v1/snapshot", "/v1/stats", "/v1/stockid/event", "/v1/stockid/stats", "/v1/stockid/{contract}", "/research/preview/{token}", "/research/{date}", "/x402/snapshot", "/x402/report", "/x402/check", "/x402/events", "/x402/market-context", "/x402/dex", "/x402/adoption", "/x402/agent/asset-check", "/x402/risk", "/x402/earnings", "/x402/guard/topup/10", "/x402/guard/topup/50", "/x402/guard/topup/200", "/v1/guard/credits/topup", "/v1/agent/asset-check", "/.well-known/agent.json", "/.well-known/vapi.json", "/.well-known/agent-card.json"]);
 var KNOWN_RE = [
   /^\/v1\/assets\/\{(contract|symbol|placeholder|invalid)\}(\/(check|dex|market-context|corporate-actions|earnings|adoption|risk|nav\/history))?$/,
   /^\/stocks\/\{(contract|symbol)\}(\.png)?$/,
@@ -73968,6 +73977,22 @@ async function submitContact(db2, raw, client) {
   }
 }
 
+// src/guard/topup.ts
+import { randomBytes } from "node:crypto";
+var TOPUP_PACKS = { 10: 1e7, 50: 5e7, 200: 2e8 };
+var TOPUP_PACKS_RAW = Object.values(TOPUP_PACKS).map((v) => BigInt(v));
+var TOPUP_PATHS = Object.fromEntries(Object.entries(TOPUP_PACKS).map(([usd, micros]) => [`/x402/guard/topup/${usd}`, micros]));
+var isTopupPath = (p) => Object.prototype.hasOwnProperty.call(TOPUP_PATHS, p);
+var TOPUP_TOKEN = /^gtu_[0-9a-z]{32}$/;
+var ALPHA = "0123456789abcdefghijklmnopqrstuvwxyz";
+function newTopupToken() {
+  const b = randomBytes(32);
+  let s = "";
+  for (let i = 0; i < 32; i++) s += ALPHA[b[i] % 36];
+  return "gtu_" + s;
+}
+var packOf = (v) => v === 10 || v === 50 || v === 200 || v === "10" || v === "50" || v === "200" ? Number(v) : null;
+
 // src/pipeline/builderCodes.ts
 var CHANNEL_BY_CODE = { vapi: "vapi" };
 function channelOf(services) {
@@ -73991,6 +74016,7 @@ function paymentHeaderChannel(header) {
 // src/pipeline/payments.ts
 var PAYOUT = "0xb98f0de777eea8c481b64e33d3e0066cea38fa91";
 var DIRECT_PAY_TO = "0x0AC6f85C955c1658570e9d3d1CB3b3e72A1A9726";
+var DIRECT_PRICES_RAW = [50000n, 1000n, ...TOPUP_PACKS_RAW];
 var DIRECT_ROUTER = "cdp-direct";
 
 // src/api/stats.ts
@@ -74012,16 +74038,16 @@ function internalWallets(env = process.env.KELDRIN_INTERNAL_WALLETS ?? "") {
   return /* @__PURE__ */ new Set([PAYOUT.toLowerCase(), DIRECT_PAY_TO.toLowerCase(), ...env.split(",").map((w) => w.trim().toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w))]);
 }
 async function stats(db2) {
-  const one2 = async (sql, params = []) => (await db2.query(sql, params)).rows[0];
+  const one = async (sql, params = []) => (await db2.query(sql, params)).rows[0];
   const [assets2, feeds, rounds, records, calendar, pools, runs] = await Promise.all([
-    one2("SELECT count(*)::int AS n, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric > 0)::int AS issued, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric = 0)::int AS not_issued FROM assets"),
-    one2("SELECT count(*)::int AS n, count(*) FILTER (WHERE v.verdict = 'CONFIRMED')::int AS confirmed FROM nav_feeds f LEFT JOIN LATERAL (SELECT verdict FROM nav_reviews r WHERE r.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) v ON true WHERE f.chain_id = $1", [CHAIN_ID]),
-    one2(`SELECT count(*)::int AS n, to_char(min(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first, to_char(max(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last FROM nav_rounds`),
-    one2("SELECT count(*)::int AS n, count(DISTINCT lower(payload->'asset'->>'contract_address'))::int AS tokens, count(*) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied, count(DISTINCT lower(payload->'asset'->>'contract_address')) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied_tokens FROM confirmed_records"),
-    one2("SELECT count(DISTINCT entry_id)::int AS n FROM calendar_entries"),
+    one("SELECT count(*)::int AS n, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric > 0)::int AS issued, count(*) FILTER (WHERE (identity->>'total_supply_raw')::numeric = 0)::int AS not_issued FROM assets"),
+    one("SELECT count(*)::int AS n, count(*) FILTER (WHERE v.verdict = 'CONFIRMED')::int AS confirmed FROM nav_feeds f LEFT JOIN LATERAL (SELECT verdict FROM nav_reviews r WHERE r.feed_address = f.feed_address ORDER BY checked_at DESC LIMIT 1) v ON true WHERE f.chain_id = $1", [CHAIN_ID]),
+    one(`SELECT count(*)::int AS n, to_char(min(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first, to_char(max(updated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last FROM nav_rounds`),
+    one("SELECT count(*)::int AS n, count(DISTINCT lower(payload->'asset'->>'contract_address'))::int AS tokens, count(*) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied, count(DISTINCT lower(payload->'asset'->>'contract_address')) FILTER (WHERE payload->'action'->>'status' = 'applied')::int AS applied_tokens FROM confirmed_records"),
+    one("SELECT count(DISTINCT entry_id)::int AS n FROM calendar_entries"),
     // served pools only: those in each token's latest CONFIRMED review (the same rule as /v1/assets/{c}/dex)
-    one2("SELECT count(*) FILTER (WHERE v.verdict = 'CONFIRMED' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v.detail->'covered') c WHERE lower(c) = lower(p.venue || ':' || p.pool_ref)))::int AS n, count(DISTINCT lower(p.token_address)) FILTER (WHERE v.verdict = 'CONFIRMED' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v.detail->'covered') c WHERE lower(c) = lower(p.venue || ':' || p.pool_ref)))::int AS tokens, count(*)::int AS discovered FROM dex_pools p LEFT JOIN LATERAL (SELECT verdict, detail FROM dex_reviews r WHERE r.chain_id = p.chain_id AND lower(r.token_address) = lower(p.token_address) ORDER BY checked_at DESC LIMIT 1) v ON true WHERE p.chain_id = $1", [CHAIN_ID]),
-    one2(`SELECT count(*)::int AS n, count(*) FILTER (WHERE outcome = 'ok')::int AS ok, to_char(max(finished_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_at, (SELECT outcome FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1) AS last_outcome FROM runs WHERE kind = 'discover'`)
+    one("SELECT count(*) FILTER (WHERE v.verdict = 'CONFIRMED' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v.detail->'covered') c WHERE lower(c) = lower(p.venue || ':' || p.pool_ref)))::int AS n, count(DISTINCT lower(p.token_address)) FILTER (WHERE v.verdict = 'CONFIRMED' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v.detail->'covered') c WHERE lower(c) = lower(p.venue || ':' || p.pool_ref)))::int AS tokens, count(*)::int AS discovered FROM dex_pools p LEFT JOIN LATERAL (SELECT verdict, detail FROM dex_reviews r WHERE r.chain_id = p.chain_id AND lower(r.token_address) = lower(p.token_address) ORDER BY checked_at DESC LIMIT 1) v ON true WHERE p.chain_id = $1", [CHAIN_ID]),
+    one(`SELECT count(*)::int AS n, count(*) FILTER (WHERE outcome = 'ok')::int AS ok, to_char(max(finished_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_at, (SELECT outcome FROM runs WHERE kind = 'discover' ORDER BY started_at DESC LIMIT 1) AS last_outcome FROM runs WHERE kind = 'discover'`)
   ]);
   let payments = null;
   let payments_unavailable_reason;
@@ -74029,7 +74055,9 @@ async function stats(db2) {
     const scan = (await db2.query(`SELECT max(to_block)::text AS to_block, to_char(max(scanned_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at FROM x402_payment_scans WHERE chain_id = $1`, [CHAIN_ID])).rows[0];
     if (!scan?.to_block) payments_unavailable_reason = "not counted yet: the research robot has not completed its first payment scan";
     else {
-      const rows = (await db2.query("SELECT tx_hash, payer, amount_raw::text AS amount_raw, router, block_number::text AS block_number FROM x402_payments WHERE chain_id = $1 ORDER BY block_number", [CHAIN_ID])).rows;
+      const all3 = (await db2.query("SELECT tx_hash, payer, amount_raw::text AS amount_raw, router, block_number::text AS block_number FROM x402_payments WHERE chain_id = $1 ORDER BY block_number", [CHAIN_ID])).rows;
+      const isPack = (r) => TOPUP_PACKS_RAW.includes(BigInt(r.amount_raw));
+      const rows = all3.filter((r) => !isPack(r)), packs = all3.filter(isPack);
       const wallets = new Set(rows.map((r) => r.payer.toLowerCase()));
       const internal = internalWallets();
       const ext = rows.filter((r) => !internal.has(r.payer.toLowerCase()));
@@ -74059,7 +74087,7 @@ async function stats(db2) {
         by_channel = Object.fromEntries([...groups].map(([ch, rs]) => [ch, { payments: rs.length, revenue_usdc: usdc(rs), paying_wallets: new Set(rs.map((r) => r.payer.toLowerCase())).size, returning_wallets: returning(rs) }]));
       } catch {
       }
-      payments = { external_revenue_usdc: usdc(ext), internal_test_usdc: usdc(rows.filter((r) => internal.has(r.payer.toLowerCase()))), by_rail: { all: rail(rows), external: rail(ext) }, payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, ...by_channel ? { external_by_channel: by_channel, channel_note: "Outside payments by the channel named in the builder codes on each settlement transaction (vapi = paid through vAPI). direct / bankr = no known channel code. Returning = first and last payment at least a day apart (by block). not_read_yet = builder codes not read yet (unknown)." } : {}, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
+      payments = { external_revenue_usdc: usdc(ext), internal_test_usdc: usdc(rows.filter((r) => internal.has(r.payer.toLowerCase()))), by_rail: { all: rail(rows), external: rail(ext) }, payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, ...by_channel ? { external_by_channel: by_channel, channel_note: "Outside payments by the channel named in the builder codes on each settlement transaction (vapi = paid through vAPI). direct / bankr = no known channel code. Returning = first and last payment at least a day apart (by block). not_read_yet = builder codes not read yet (unknown)." } : {}, credit_top_ups: { payments: packs.filter((r) => !internal.has(r.payer.toLowerCase())).length, usdc: usdc(packs.filter((r) => !internal.has(r.payer.toLowerCase()))), internal_test_payments: packs.filter((r) => internal.has(r.payer.toLowerCase())).length, note: "Guard credit bought with USDC ($10, $50 or $200 packs); payments and usdc count outside payers only, internal_test_payments counts keldrin's own test wallets. Prepaid credit, not included in the API-call figures above." }, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
     }
   } catch {
     payments_unavailable_reason = "payment records unavailable right now";
@@ -74263,18 +74291,18 @@ async function analytics(db2, getOverview, now = /* @__PURE__ */ new Date()) {
 }
 
 // src/guard/crypto.ts
-import { createCipheriv, createDecipheriv, createHmac as createHmac3, randomBytes, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac as createHmac3, randomBytes as randomBytes2, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
 var B62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 function randomBase62(n2) {
   let out = "";
-  while (out.length < n2) for (const b of randomBytes(n2 * 2)) {
+  while (out.length < n2) for (const b of randomBytes2(n2 * 2)) {
     if (b < 248 && out.length < n2) out += B62[b % 62];
   }
   return out;
 }
 var newId = (prefix) => {
   let s = "";
-  while (s.length < 20) for (const b of randomBytes(40)) {
+  while (s.length < 20) for (const b of randomBytes2(40)) {
     if (b < 252 && s.length < 20) s += "0123456789abcdefghijklmnopqrstuvwxyz"[b % 36];
   }
   return `${prefix}_${s}`;
@@ -74308,7 +74336,7 @@ function bearerKey(h) {
 var CODE_ABC = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 function newBetaCode() {
   let s = "";
-  while (s.length < 12) for (const b of randomBytes(24)) {
+  while (s.length < 12) for (const b of randomBytes2(24)) {
     if (b < 248 && s.length < 12) s += CODE_ABC[b % 31];
   }
   const code = `KELD-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`;
@@ -74318,7 +74346,7 @@ function newWebhookSecret() {
   return `whsec_${randomBase62(32)}`;
 }
 function encryptSecret(cfg2, plain) {
-  const iv = randomBytes(12);
+  const iv = randomBytes2(12);
   const c = createCipheriv("aes-256-gcm", cfg2.secretKey, iv);
   const body = Buffer.concat([c.update(plain, "utf8"), c.final()]);
   return `v1.${iv.toString("base64")}.${c.getAuthTag().toString("base64")}.${body.toString("base64")}`;
@@ -74424,7 +74452,7 @@ var sqlOut = (r, notFound3 = "no such item on this account") => {
   if (r.error) return err4(400, String(r.error), String(r.detail ?? ""));
   return ok(r.ok ?? r);
 };
-var one = async (db2, sql, args) => {
+var guardOne = async (db2, sql, args) => {
   const rows = db2.writeOne ? (await db2.writeOne(sql, args)).rows : (await db2.query(sql, args)).rows;
   const r = rows[0]?.r ?? null;
   return typeof r === "string" ? JSON.parse(r) : r;
@@ -74434,7 +74462,7 @@ async function guardApi(db2, method, path, q, auth, body, cfg2 = guardConfig()) 
   const key = bearerKey(auth);
   if (!key) return err4(401, "UNAUTHORIZED", "send Authorization: Bearer kg_live_\u2026 (or kg_test_\u2026)");
   const h = keyHash(cfg2, key);
-  const who = await one(db2, GUARD_SQL.auth, [h]);
+  const who = await guardOne(db2, GUARD_SQL.auth, [h]);
   if (!who) return err4(401, "UNAUTHORIZED", "unknown or revoked key");
   if (who.limited) return err4(429, "DAILY_LIMIT", `this plan allows ${who.limits.api_calls_per_day} calls a day`, "the count resets at 00:00 UTC");
   let json2 = null;
@@ -74448,26 +74476,41 @@ async function guardApi(db2, method, path, q, auth, body, cfg2 = guardConfig()) 
   const seg = path.replace(/\/+$/, "").split("/").slice(3);
   if (seg.length === 0 || seg[0] === "usage" && seg.length === 1) {
     if (method !== "GET") return err4(405, "METHOD_NOT_ALLOWED", "GET only");
-    return sqlOut(await one(db2, GUARD_SQL.usage_get, [h]));
+    return sqlOut(await guardOne(db2, GUARD_SQL.usage_get, [h]));
   }
   if (seg[0] === "credits" && seg.length === 1) {
     if (method !== "GET") return err4(405, "METHOD_NOT_ALLOWED", "GET only");
-    return sqlOut(await one(db2, GUARD_SQL.credits_get, [h]));
+    return sqlOut(await guardOne(db2, GUARD_SQL.credits_get, [h]));
+  }
+  if (seg[0] === "credits" && seg[1] === "topup" && seg.length === 2) {
+    if (method !== "POST") return err4(405, "METHOD_NOT_ALLOWED", "POST only");
+    const pack = packOf(json2?.pack);
+    if (pack === null) return err4(400, "BAD_PARAM", "pack: 10, 50 or 200 (US dollars of credit, paid in USDC on Base)");
+    const token = newTopupToken();
+    const r = sqlOut(await guardOne(db2, GUARD_SQL.topup_link_create, [h, keyHash(cfg2, token), TOPUP_PACKS[pack]]));
+    if (r.status !== 200) return r;
+    const d = r.body.data;
+    return ok({
+      pay_url: `https://usekeldrin.co/x402/guard/topup/${pack}?t=${token}`,
+      pack_usd: d.pack_usd,
+      expires_at: d.expires_at,
+      how: "Pay this link once with any x402 wallet (USDC on Base). Your balance goes up when the payment settles. The link works once, for 30 minutes, and only pays into this team's credit; it is not a key."
+    });
   }
   if (seg[0] === "watchlists") {
     if (seg.length === 1) {
-      if (method === "GET") return sqlOut(await one(db2, GUARD_SQL.watchlists_list, [h]));
+      if (method === "GET") return sqlOut(await guardOne(db2, GUARD_SQL.watchlists_list, [h]));
       if (method === "POST") {
         const w = parseWatchlist(json2);
         if ("error" in w) return err4(400, "BAD_WATCHLIST", w.error);
-        const r = sqlOut(await one(db2, GUARD_SQL.watchlist_create, [h, newId("gw"), w.ok.name, w.ok.assets, w.ok.types, JSON.stringify(w.ok.thresholds), w.ok.active]));
+        const r = sqlOut(await guardOne(db2, GUARD_SQL.watchlist_create, [h, newId("gw"), w.ok.name, w.ok.assets, w.ok.types, JSON.stringify(w.ok.thresholds), w.ok.active]));
         return r.status === 200 ? { ...r, status: 201 } : r;
       }
       return err4(405, "METHOD_NOT_ALLOWED", "GET or POST");
     }
     if (seg.length === 2 && PUB("gw").test(seg[1])) {
       if (method === "GET") {
-        const all3 = await one(db2, GUARD_SQL.watchlists_list, [h]);
+        const all3 = await guardOne(db2, GUARD_SQL.watchlists_list, [h]);
         if (!all3) return sqlOut(null);
         const w = all3.find((x) => x.id === seg[1]);
         return w ? ok(w) : err4(404, "NOT_FOUND", "no such watchlist on this account");
@@ -74475,9 +74518,9 @@ async function guardApi(db2, method, path, q, auth, body, cfg2 = guardConfig()) 
       if (method === "PUT") {
         const w = parseWatchlist(json2);
         if ("error" in w) return err4(400, "BAD_WATCHLIST", w.error);
-        return sqlOut(await one(db2, GUARD_SQL.watchlist_replace, [h, seg[1], w.ok.name, w.ok.assets, w.ok.types, JSON.stringify(w.ok.thresholds), w.ok.active]), "no such watchlist on this account");
+        return sqlOut(await guardOne(db2, GUARD_SQL.watchlist_replace, [h, seg[1], w.ok.name, w.ok.assets, w.ok.types, JSON.stringify(w.ok.thresholds), w.ok.active]), "no such watchlist on this account");
       }
-      if (method === "DELETE") return sqlOut(await one(db2, GUARD_SQL.watchlist_delete, [h, seg[1]]), "no such watchlist on this account");
+      if (method === "DELETE") return sqlOut(await guardOne(db2, GUARD_SQL.watchlist_delete, [h, seg[1]]), "no such watchlist on this account");
       return err4(405, "METHOD_NOT_ALLOWED", "GET, PUT or DELETE");
     }
   }
@@ -74490,36 +74533,36 @@ async function guardApi(db2, method, path, q, auth, body, cfg2 = guardConfig()) 
       if (since !== null && (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})?)?$/.test(since) || Number.isNaN(Date.parse(since)))) return err4(400, "BAD_PARAM", "since must be an ISO date or date-time, e.g. 2026-12-29T00:00:00Z");
       if (before !== null && !/^gev_[0-9a-f]{24,64}$/.test(before)) return err4(400, "BAD_PARAM", "before must be an event id from a previous page");
       if (limit !== null && !/^\d{1,3}$/.test(limit)) return err4(400, "BAD_PARAM", "limit must be 1 to 200");
-      const r = await one(db2, GUARD_SQL.events_list, [h, type, asset2, since, before, limit === null ? 50 : Number(limit)]);
+      const r = await guardOne(db2, GUARD_SQL.events_list, [h, type, asset2, since, before, limit === null ? 50 : Number(limit)]);
       if (!r) return sqlOut(null);
       return ok(r.events, { next: r.next ?? null });
     }
     if (seg.length === 2 && /^gev_[0-9a-f]{24,64}$/.test(seg[1])) {
-      const r = await one(db2, GUARD_SQL.event_get, [h, seg[1]]);
+      const r = await guardOne(db2, GUARD_SQL.event_get, [h, seg[1]]);
       if (r && r.ok) return ok({ ...r.ok, deliveries: r.deliveries });
       return sqlOut(r, "no such event on this account");
     }
   }
   if (seg[0] === "endpoints") {
     if (seg.length === 1) {
-      if (method === "GET") return sqlOut(await one(db2, GUARD_SQL.endpoints_list, [h]));
+      if (method === "GET") return sqlOut(await guardOne(db2, GUARD_SQL.endpoints_list, [h]));
       if (method === "POST") {
         const url3 = json2?.url;
         const problem = typeof url3 === "string" ? webhookUrlProblem(url3) : 'send {"url": "https://\u2026"}';
         if (problem) return err4(400, "BAD_URL", problem);
         const secret = newWebhookSecret();
-        const r = sqlOut(await one(db2, GUARD_SQL.endpoint_create, [h, newId("ge"), url3, encryptSecret(cfg2, secret), secret.slice(0, 10)]));
+        const r = sqlOut(await guardOne(db2, GUARD_SQL.endpoint_create, [h, newId("ge"), url3, encryptSecret(cfg2, secret), secret.slice(0, 10)]));
         if (r.status !== 200) return r;
         return { status: 201, body: { ...r.body, data: { ...r.body.data ?? {}, secret }, meta: { ...r.body.meta ?? {}, secret_shown_once: true } } };
       }
       return err4(405, "METHOD_NOT_ALLOWED", "GET or POST");
     }
     if (PUB("ge").test(seg[1] ?? "")) {
-      if (seg.length === 2 && method === "DELETE") return sqlOut(await one(db2, GUARD_SQL.endpoint_delete, [h, seg[1]]), "no such endpoint on this account");
+      if (seg.length === 2 && method === "DELETE") return sqlOut(await guardOne(db2, GUARD_SQL.endpoint_delete, [h, seg[1]]), "no such endpoint on this account");
       if (seg.length === 2 && method === "PATCH") {
         const active = json2?.active;
         if (typeof active !== "boolean") return err4(400, "BAD_ENDPOINT", 'send {"active": true} or {"active": false}');
-        return sqlOut(await one(db2, GUARD_SQL.endpoint_set_active, [h, seg[1], active]), "no such endpoint on this account");
+        return sqlOut(await guardOne(db2, GUARD_SQL.endpoint_set_active, [h, seg[1], active]), "no such endpoint on this account");
       }
       if (seg.length === 3 && seg[2] === "test" && method === "POST") {
         const id = newId("gte"), now = (/* @__PURE__ */ new Date()).toISOString();
@@ -74537,7 +74580,7 @@ async function guardApi(db2, method, path, q, auth, body, cfg2 = guardConfig()) 
           dedupe_key: id,
           note: EVENT_NOTE
         };
-        const r = sqlOut(await one(db2, GUARD_SQL.endpoint_test, [h, seg[1], newId("gd"), id, JSON.stringify(ev)]), "no such endpoint on this account");
+        const r = sqlOut(await guardOne(db2, GUARD_SQL.endpoint_test, [h, seg[1], newId("gd"), id, JSON.stringify(ev)]), "no such endpoint on this account");
         return r.status === 200 ? { ...r, status: 202 } : r;
       }
       return err4(405, "METHOD_NOT_ALLOWED", "PATCH or DELETE /endpoints/{id}; POST /endpoints/{id}/test");
@@ -74545,13 +74588,13 @@ async function guardApi(db2, method, path, q, auth, body, cfg2 = guardConfig()) 
   }
   if (seg[0] === "deliveries" && seg.length === 3 && PUB("gd").test(seg[1]) && seg[2] === "replay") {
     if (method !== "POST") return err4(405, "METHOD_NOT_ALLOWED", "POST only");
-    return sqlOut(await one(db2, GUARD_SQL.delivery_replay, [h, seg[1]]));
+    return sqlOut(await guardOne(db2, GUARD_SQL.delivery_replay, [h, seg[1]]));
   }
   return err4(404, "NOT_FOUND", "unknown Guard route", "see the Guard API reference you were given with your key");
 }
 async function guardAdmin(db2, method, body, cfg2 = guardConfig()) {
   if (!cfg2) return err4(503, "NOT_CONFIGURED", "Guard is not switched on (GUARD_KEY_PEPPER and GUARD_SECRET_KEY)");
-  if (method === "GET") return ok(await one(db2, GUARD_ADMIN_SQL.admin_overview, []));
+  if (method === "GET") return ok(await guardOne(db2, GUARD_ADMIN_SQL.admin_overview, []));
   if (method !== "POST") return err4(405, "METHOD_NOT_ALLOWED", "GET or POST");
   let o;
   try {
@@ -74565,29 +74608,29 @@ async function guardAdmin(db2, method, body, cfg2 = guardConfig()) {
     const plan = String(o.plan ?? "pilot");
     if (!name || name.length > 80) return err4(400, "BAD_PARAM", "name: 1 to 80 characters");
     if (!["developer", "pilot", "team", "business"].includes(plan)) return err4(400, "BAD_PARAM", "plan: developer, pilot, team or business");
-    return ok(await one(db2, GUARD_ADMIN_SQL.admin_account_create, [newId("ga"), name, plan]));
+    return ok(await guardOne(db2, GUARD_ADMIN_SQL.admin_account_create, [newId("ga"), name, plan]));
   }
   if (o.action === "create_key") {
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err4(400, "BAD_PARAM", "account: ga_\u2026");
     const label = typeof o.label === "string" ? o.label.slice(0, 60) : null;
     const k = newApiKey(o.test === true);
-    const r = sqlOut(await one(db2, GUARD_ADMIN_SQL.admin_key_create, [o.account, k.prefix, keyHash(cfg2, k.key), label]), "no such account");
+    const r = sqlOut(await guardOne(db2, GUARD_ADMIN_SQL.admin_key_create, [o.account, k.prefix, keyHash(cfg2, k.key), label]), "no such account");
     if (r.status !== 200) return r;
     return { status: 201, body: { ...r.body, data: { ...r.body.data ?? {}, key: k.key }, meta: { ...r.body.meta ?? {}, key_shown_once: true } } };
   }
   if (o.action === "revoke_key") {
     if (typeof o.account !== "string" || typeof o.prefix !== "string") return err4(400, "BAD_PARAM", "account and prefix");
-    return ok(await one(db2, GUARD_ADMIN_SQL.admin_key_revoke, [o.account, o.prefix]));
+    return ok(await guardOne(db2, GUARD_ADMIN_SQL.admin_key_revoke, [o.account, o.prefix]));
   }
   if (o.action === "close_account") {
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err4(400, "BAD_PARAM", "account: ga_\u2026");
-    return sqlOut(await one(db2, GUARD_ADMIN_SQL.admin_account_close, [o.account]), "no such open account");
+    return sqlOut(await guardOne(db2, GUARD_ADMIN_SQL.admin_account_close, [o.account]), "no such open account");
   }
   if (o.action === "test_setup") {
     const symbols = o.symbols;
     if (!Array.isArray(symbols) || !symbols.length || symbols.length > 5 || !symbols.every((x) => typeof x === "string" && /^[A-Za-z0-9.]{1,15}$/.test(x))) return err4(400, "BAD_PARAM", "symbols: 1 to 5 stock symbols, like NVDAc");
     const secret = newWebhookSecret();
-    const r = await one(db2, GUARD_ADMIN_SQL.admin_test_setup, [newId("ga"), newId("gw"), newId("ge"), encryptSecret(cfg2, secret), secret.slice(0, 10), [...new Set(symbols)]]);
+    const r = await guardOne(db2, GUARD_ADMIN_SQL.admin_test_setup, [newId("ga"), newId("gw"), newId("ge"), encryptSecret(cfg2, secret), secret.slice(0, 10), [...new Set(symbols)]]);
     if (r?.error === "TEST_TEAM_EXISTS") return err4(409, "TEST_TEAM_EXISTS", String(r.detail));
     return sqlOut(r, "not found");
   }
@@ -74603,7 +74646,7 @@ async function guardAdmin(db2, method, body, cfg2 = guardConfig()) {
       const c = newBetaCode();
       let r;
       try {
-        r = await one(db2, GUARD_ADMIN_SQL.admin_code_create, [c.prefix, keyHash(cfg2, c.code), team, plan, gift, note]);
+        r = await guardOne(db2, GUARD_ADMIN_SQL.admin_code_create, [c.prefix, keyHash(cfg2, c.code), team, plan, gift, note]);
       } catch (e2) {
         if (/unique|duplicate/i.test(String(e2.message)) && i < 2) continue;
         throw e2;
@@ -74615,22 +74658,33 @@ async function guardAdmin(db2, method, body, cfg2 = guardConfig()) {
   }
   if (o.action === "revoke_code") {
     if (typeof o.prefix !== "string" || !/^KELD-[0-9A-Z]{4}$/.test(o.prefix)) return err4(400, "BAD_PARAM", "prefix: KELD-XXXX");
-    return sqlOut(await one(db2, GUARD_ADMIN_SQL.admin_code_revoke, [o.prefix]), "no open code with that prefix");
+    return sqlOut(await guardOne(db2, GUARD_ADMIN_SQL.admin_code_revoke, [o.prefix]), "no open code with that prefix");
   }
-  if (o.action === "list_codes") return ok(await one(db2, GUARD_ADMIN_SQL.admin_codes, []));
+  if (o.action === "list_codes") return ok(await guardOne(db2, GUARD_ADMIN_SQL.admin_codes, []));
   if (o.action === "gift_credits") {
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err4(400, "BAD_PARAM", "account: ga_\u2026");
     const micros = usdMicros(o.usd, MAX_GIFT_USD);
     if (micros === null) return err4(400, "BAD_PARAM", `usd: above 0 and at most ${MAX_GIFT_USD}, at most 2 decimals`);
     const reason = typeof o.reason === "string" ? o.reason.trim().slice(0, 200) : "";
     if (!reason) return err4(400, "BAD_PARAM", 'reason: say why, e.g. "pilot: Othelio"');
-    return sqlOut(await one(db2, GUARD_ADMIN_SQL.admin_credit_gift, [o.account, newId("gcl"), micros, reason]), "no such open account");
+    return sqlOut(await guardOne(db2, GUARD_ADMIN_SQL.admin_credit_gift, [o.account, newId("gcl"), micros, reason]), "no such open account");
+  }
+  if (o.action === "topups") return sqlOut(await guardOne(db2, GUARD_ADMIN_SQL.admin_topups, [DIRECT_PAY_TO]));
+  if (o.action === "credit_paid") {
+    if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err4(400, "BAD_PARAM", "account: ga_\u2026");
+    if (typeof o.receipt !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(o.receipt)) return err4(400, "BAD_PARAM", "receipt: the payment's transaction hash (0x + 64 hex)");
+    return sqlOut(await guardOne(db2, GUARD_ADMIN_SQL.admin_credit_paid, [o.account, newId("gcl"), o.receipt.toLowerCase(), DIRECT_PAY_TO]), "no such open account");
+  }
+  if (o.action === "dismiss_topup") {
+    if (typeof o.receipt !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(o.receipt)) return err4(400, "BAD_PARAM", "receipt: the payment's transaction hash (0x + 64 hex)");
+    if (typeof o.reason !== "string" || o.reason.trim().length < 3 || o.reason.length > 300) return err4(400, "BAD_PARAM", "reason: 3 to 300 characters");
+    return sqlOut(await guardOne(db2, GUARD_ADMIN_SQL.admin_topup_dismiss, [o.receipt.toLowerCase(), o.reason, DIRECT_PAY_TO]));
   }
   if (o.action === "credits") {
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err4(400, "BAD_PARAM", "account: ga_\u2026");
-    return sqlOut(await one(db2, GUARD_ADMIN_SQL.admin_credits, [o.account]), "no such account");
+    return sqlOut(await guardOne(db2, GUARD_ADMIN_SQL.admin_credits, [o.account]), "no such account");
   }
-  return err4(400, "BAD_PARAM", "action: create_account, create_key, revoke_key, close_account, test_setup, create_code, revoke_code, list_codes, gift_credits or credits");
+  return err4(400, "BAD_PARAM", "action: create_account, create_key, revoke_key, close_account, test_setup, create_code, revoke_code, list_codes, gift_credits, credits, topups, credit_paid or dismiss_topup");
 }
 
 // src/guard/adminDb.ts
@@ -74710,13 +74764,22 @@ async function guardHealth(db2, now = /* @__PURE__ */ new Date()) {
   )).rows[0];
   const raw = (await db2.query(GUARD_SQL.test_hook_summary).catch(() => ({ rows: [] }))).rows[0]?.r;
   const hook = typeof raw === "string" ? JSON.parse(raw) : raw;
+  let topups;
+  try {
+    const tRaw = (await db2.query(GUARD_SQL.topup_health, [DIRECT_PAY_TO])).rows[0]?.r;
+    const top = typeof tRaw === "string" ? JSON.parse(tRaw) : tRaw;
+    topups = top ? { mismatch: Number(top.mismatch) || 0, paid_not_credited: Number(top.paid_not_credited) || 0 } : { error: "no answer" };
+  } catch {
+    topups = { error: "the top-up check could not run" };
+  }
   const age = last?.finished_at ? Math.round((now.getTime() - Date.parse(last.finished_at)) / 6e4) : null;
   return {
     state: !last ? "not_started" : age !== null && age <= GUARD_MAX_MIN ? "ok" : "stale",
     last_run_at: last?.finished_at ?? null,
     age_min: age,
     stale_after_min: GUARD_MAX_MIN,
-    test_hook: hook ? { received_6h: Number(hook.received_6h) || 0, failing: Number(hook.test_failing) || 0 } : null
+    test_hook: hook ? { received_6h: Number(hook.received_6h) || 0, failing: Number(hook.test_failing) || 0 } : null,
+    topups
   };
 }
 
@@ -74799,7 +74862,7 @@ ${tile(796, "NEXT ACTION", next[0], next[1])}
 var stockCardPng = (c) => svgToPng(stockCardSvg(c));
 
 // src/api/versioning.ts
-var API_VERSION = "1.4.0";
+var API_VERSION = "1.5.0";
 var NOTICE_DAYS = 90;
 var DEPRECATIONS = [];
 function deprecationHeaders(path, list = DEPRECATIONS) {
@@ -75035,6 +75098,17 @@ async function routeConfigs() {
       tags: ["keldrin", "tokenized-stocks", "base", "verification", "chainlink"],
       iconUrl: X402_ICON,
       extensions: { ...declareDiscoveryExtension2({ ...query, output: { example: r.example, schema: schemaOf(r.example) } }), [BUILDER_CODE2]: declareBuilderCodeExtension2(KELDRIN_BUILDER_CODE) }
+    };
+  }
+  for (const [path, micros] of Object.entries(TOPUP_PATHS)) {
+    const usd = micros / 1e6;
+    out[`GET ${path}`] = {
+      accepts: { scheme: "exact", price: `$${usd}.00`, network: X402_NETWORK, payTo: X402_PAY_TO, maxTimeoutSeconds: 60 },
+      resource: X402_ORIGIN + path,
+      description: `keldrin Guard credit: $${usd} of prepaid credit for one Guard team, paid in USDC on Base. Needs a one-time payment link (?t=) from POST /v1/guard/credits/topup; without a valid link nothing is charged. Non-refundable; not advice.`,
+      mimeType: "application/json",
+      serviceName: "keldrin Guard credit",
+      extensions: { [BUILDER_CODE2]: declareBuilderCodeExtension2(KELDRIN_BUILDER_CODE) }
     };
   }
   return out;
@@ -75458,6 +75532,7 @@ async function handleRoute(db2, req, res) {
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), void 0, "no-store");
     if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isNewyear && !isDeskMark && !isInvSubmit && !isInvModerate && !isAgentCheck) return send(res, 405, err5("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db2, req, res, p, url3);
+    if (isTopupPath(p)) return handleTopup(db2, req, res, p, url3);
     if (p === SPECIALIST_PATH) {
       let token = url3.searchParams.get("token"), amountRaw = url3.searchParams.get("amount_usd");
       if (isAgentCheck) {
@@ -76150,10 +76225,109 @@ async function paidAnswer(db2, req, p, url3, path) {
   return cap;
 }
 function writeOut(res, status, headers2, body) {
-  const one2 = {};
-  for (const [k, v] of Object.entries(headers2)) one2[k.toLowerCase()] = v;
-  res.writeHead(status, { ...one2, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-api-version" });
+  const one = {};
+  for (const [k, v] of Object.entries(headers2)) one[k.toLowerCase()] = v;
+  res.writeHead(status, { ...one, "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "PAYMENT-SIGNATURE, Content-Type", "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, x-keldrin-resolved-symbol, x-keldrin-resolved-contract, x-keldrin-api-version" });
   res.end(body);
+}
+function writePaymentError(res, r) {
+  const hdrs = Object.fromEntries(Object.entries(r.headers).map(([k, v]) => [k, String(v)]));
+  let body = typeof r.body === "string" ? r.body : JSON.stringify(r.body ?? {});
+  const pr = hdrs["PAYMENT-REQUIRED"] ?? hdrs["payment-required"];
+  if (r.status === 402 && pr && !r.isHtml) {
+    try {
+      body = JSON.stringify(JSON.parse(Buffer.from(pr, "base64").toString("utf8")));
+      for (const k of Object.keys(hdrs)) if (k.toLowerCase() === "content-type") delete hdrs[k];
+      hdrs["content-type"] = "application/json";
+    } catch {
+    }
+  }
+  if (!Object.keys(hdrs).some((k) => k.toLowerCase() === "content-type")) hdrs["content-type"] = r.isHtml ? "text/html; charset=utf-8" : "application/json";
+  return writeOut(res, r.status, hdrs, body);
+}
+async function holdLink(db2, h, claimId) {
+  try {
+    if (await guardOne(db2, GUARD_SQL.topup_hold, [h, claimId])) return;
+  } catch {
+  }
+  console.error("guard top-up: could not close a payment link after a failed or unpaid-credit settlement; it may reopen in 10 minutes");
+}
+async function handleTopup(db2, req, res, p, url3) {
+  const pack = TOPUP_PATHS[p];
+  const t = url3.searchParams.get("t") ?? "";
+  const paying = Boolean(req.headers["payment-signature"]);
+  if (paying && !TOPUP_TOKEN.test(t)) return send(res, 400, err5("BAD_LINK", "this top-up needs its one-time payment link (?t=gtu_\u2026); nothing was charged", "POST /v1/guard/credits/topup with your Guard key gives one"), void 0, "no-store");
+  const cfg2 = guardConfig();
+  if (!x402Configured() || !cfg2) return send(res, 503, err5("X402_NOT_CONFIGURED", "Guard top-ups are not switched on yet; nothing was charged"), void 0, "no-store");
+  const unavailable = () => send(res, 503, err5("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), void 0, "no-store");
+  let http3;
+  try {
+    http3 = await x402Server();
+  } catch {
+    return unavailable();
+  }
+  const ad = adapter2(req, p, url3);
+  const context = { adapter: ad, path: p, decodedPath: p, method: req.method ?? "GET", paymentHeader: ad.getHeader("payment-signature") };
+  let result;
+  try {
+    result = await http3.processHTTPRequest(context);
+  } catch {
+    return unavailable();
+  }
+  if (result.type === "no-payment-required") return send(res, 500, err5("X402_ROUTE_MISSING", "paid route is not configured"), void 0, "no-store");
+  if (result.type === "payment-error") return writePaymentError(res, result.response);
+  const h = keyHash(cfg2, t), claimId = randomBytes3(16).toString("hex");
+  const cancel = async (status, body) => {
+    const c = await result.cancellationDispatcher.cancel({ reason: "handler_failed", responseStatus: status }).catch(() => null);
+    const fail = c ? http3.createFailurePathSettlementHeaders(c, result.beforeHandlerSettlement, result.paymentPayload, "no-store") : null;
+    return writeOut(res, status, { "content-type": "application/json", ...Object.fromEntries(Object.entries(fail ?? {}).map(([k, v]) => [k, String(v)])), "cache-control": "no-store" }, JSON.stringify(body));
+  };
+  let claim2;
+  try {
+    claim2 = await guardOne(db2, GUARD_SQL.topup_claim, [h, pack, claimId]);
+  } catch {
+    return cancel(503, err5("UNAVAILABLE", "keldrin's database can't be reached; nothing was charged", "retry in a minute"));
+  }
+  if (!claim2 || claim2.error) return cancel(claim2?.error === "BUSY" ? 409 : 400, err5(String(claim2?.error ?? "BAD_LINK"), String(claim2?.detail ?? "this payment link is not valid") + "; nothing was charged"));
+  let settled;
+  const receiptBody = Buffer.from(JSON.stringify({ topup: true }));
+  try {
+    settled = await http3.processSettlement(
+      result.paymentPayload,
+      result.paymentRequirements,
+      result.declaredExtensions,
+      { request: context, responseBody: receiptBody, responseHeaders: { "content-type": "application/json" } },
+      void 0,
+      result.beforeHandlerSettlement
+    );
+  } catch {
+    await holdLink(db2, h, claimId);
+    return send(res, 402, err5("SETTLEMENT_FAILED", "the payment could not be confirmed as settled, and this link is now closed. Check the payment transaction before asking for a new link: if it settled, keldrin credits it by hand."), void 0, "no-store");
+  }
+  if (!settled.success) {
+    await holdLink(db2, h, claimId);
+    const r = settled.response;
+    return writeOut(res, r.status, { "content-type": "application/json", ...Object.fromEntries(Object.entries(r.headers).map(([k, v]) => [k, String(v)])), "cache-control": "no-store" }, typeof r.body === "string" ? r.body : JSON.stringify(r.body ?? {}));
+  }
+  const tx = String(settled.transaction ?? "").toLowerCase();
+  const settleHeaders = Object.fromEntries(Object.entries(settled.headers).map(([k, v]) => [k, String(v)]));
+  let credit = null;
+  try {
+    credit = await guardOne(db2, GUARD_SQL.topup_credit, [h, claimId, tx, String(settled.payer ?? ""), newId("gcl")]);
+  } catch {
+    credit = null;
+  }
+  if (!credit || credit.error) {
+    await holdLink(db2, h, claimId);
+    console.error(`guard top-up: paid but not credited (tx ${tx}, ${credit?.error ?? "database error"})`);
+    return writeOut(
+      res,
+      202,
+      { "content-type": "application/json", ...settleHeaders, "cache-control": "no-store" },
+      JSON.stringify(err5("PAID_NOT_CREDITED", `your payment settled (transaction ${tx}) but the credit could not be written yet; keldrin credits it by hand from the onchain payment`, "nothing else to do; GET /v1/guard/credits shows the balance once credited"))
+    );
+  }
+  return writeOut(res, 200, { "content-type": "application/json", ...settleHeaders, "cache-control": "private, no-store" }, JSON.stringify({ data: credit.ok, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), note: "Prepaid keldrin Guard credit; non-refundable, non-transferable." } }));
 }
 async function handlePaid(db2, req, res, p, url3) {
   const fp = freePath(p, url3);
@@ -76176,22 +76350,7 @@ async function handlePaid(db2, req, res, p, url3) {
     return unavailable();
   }
   if (result.type === "no-payment-required") return send(res, 500, err5("X402_ROUTE_MISSING", "paid route is not configured"), void 0, "no-store");
-  if (result.type === "payment-error") {
-    const r = result.response;
-    const hdrs = Object.fromEntries(Object.entries(r.headers).map(([k, v]) => [k, String(v)]));
-    let body = typeof r.body === "string" ? r.body : JSON.stringify(r.body ?? {});
-    const pr = hdrs["PAYMENT-REQUIRED"] ?? hdrs["payment-required"];
-    if (r.status === 402 && pr && !r.isHtml) {
-      try {
-        body = JSON.stringify(JSON.parse(Buffer.from(pr, "base64").toString("utf8")));
-        for (const k of Object.keys(hdrs)) if (k.toLowerCase() === "content-type") delete hdrs[k];
-        hdrs["content-type"] = "application/json";
-      } catch {
-      }
-    }
-    if (!Object.keys(hdrs).some((k) => k.toLowerCase() === "content-type")) hdrs["content-type"] = r.isHtml ? "text/html; charset=utf-8" : "application/json";
-    return writeOut(res, r.status, hdrs, body);
-  }
+  if (result.type === "payment-error") return writePaymentError(res, result.response);
   if ("error" in fp) return badToken();
   let answer;
   try {

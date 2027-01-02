@@ -17,6 +17,10 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   await db.exec(readFileSync(new URL("../src/db/migrations/supabase/050_guard_grants.sql", import.meta.url), "utf8"));
   await db.exec("SET search_path = keldrin, public;\n" + readFileSync(new URL("../src/db/migrations/045_guard_credits_codes.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../src/db/migrations/supabase/051_guard_credits_codes_grants.sql", import.meta.url), "utf8"));
+  // USDC top-ups (047/053, founder approved 2027-01-02); the reconcile reads the robot's x402_payments (owner only)
+  await db.exec("CREATE TABLE keldrin.x402_payments (chain_id int, tx_hash text, block_number bigint, payer text, amount_raw numeric, router text, payout text, found_at timestamptz DEFAULT now()); REVOKE ALL ON keldrin.x402_payments FROM PUBLIC;");
+  await db.exec("SET search_path = keldrin, public;\n" + readFileSync(new URL("../src/db/migrations/047_guard_topups.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../src/db/migrations/supabase/053_guard_topups_grants.sql", import.meta.url), "utf8"));
   
   // seed as owner
   
@@ -45,6 +49,18 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   await ok("reader cannot gift credits", "SELECT guard_admin_credit_gift('ga_aaaaaaaaaaaa','gcl_dddddddddddd',1000000,'x')", [], true);
   await ok("reader cannot make codes", "SELECT guard_admin_code_create('KELD-ABCD','" + "9".repeat(64) + "','T','pilot',0,null)", [], true);
   await ok("reader cannot charge", "SELECT guard_credit_charge(1, 1, 'x', null)", [], true);
+  await ok("reader cannot read top-up links", "SELECT * FROM guard_topup_links", [], true);
+  await ok("reader cannot write top-up links", "INSERT INTO guard_topup_links (token_hash, account_id, pack_micros) VALUES ('" + "7".repeat(64) + "', 1, 10000000)", [], true);
+  await ok("reader makes a top-up link", "SELECT guard_topup_link_create($1,$2,10000000)", ["a".repeat(64), "8".repeat(64)]);
+  await ok("reader claims a link", "SELECT guard_topup_claim($1,10000000,$2)", ["8".repeat(64), "c".repeat(32)]);
+  await ok("reader credits a claimed link", "SELECT guard_topup_credit($1,$2,$3,$4,'gcl_topupgrant001')", ["8".repeat(64), "c".repeat(32), "0x" + "9".repeat(64), "0x" + "1".repeat(40)]);
+  await ok("reader closes a link after an unknown outcome", "SELECT guard_topup_hold($1,$2)", ["8".repeat(64), "c".repeat(32)]);
+  await ok("reader cannot read dismissals", "SELECT * FROM guard_topup_dismissals", [], true);
+  await ok("reader cannot dismiss a payment", "SELECT guard_admin_topup_dismiss('0x" + "9".repeat(64) + "','test','0x0')", [], true);
+  await ok("reader reads top-up health counts", "SELECT guard_topup_health('0x0ac6f85c955c1658570e9d3d1cb3b3e72a1a9726')");
+  await ok("reader cannot run the reconcile helper", "SELECT * FROM guard_topup_reconcile('0x0')", [], true);
+  await ok("reader cannot list top-ups", "SELECT guard_admin_topups('0x0')", [], true);
+  await ok("reader cannot credit by hand", "SELECT guard_admin_credit_paid('ga_aaaaaaaaaaaa','gcl_handgrant0001','0x" + "9".repeat(64) + "','0x0')", [], true);
   await db.exec("RESET ROLE; SET ROLE keldrin_writer; SET search_path = keldrin, public;");
   await ok("writer cannot read keys", "SELECT * FROM guard_api_keys", [], true);
   await ok("writer reads watchlists", "SELECT account_id, assets FROM guard_watchlists");
@@ -117,6 +133,8 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   {
     const o = (await db.query<{ r: { test_hook: unknown[] } }>("SELECT guard_admin_overview() AS r")).rows[0].r;
     if (!Array.isArray(o.test_hook) || o.test_hook.length !== 1) bad.push("overview does not list the test delivery");
+    const tp = (await db.query<{ r: { status: string }[] }>("SELECT guard_admin_topups('0x0ac6f85c955c1658570e9d3d1cb3b3e72a1a9726') AS r")).rows[0].r;
+    if (!Array.isArray(tp) || tp.length !== 1 || tp[0].status !== "checking") bad.push("admin top-up list: " + JSON.stringify(tp));
   }
   await db.exec("RESET ROLE");
   // every callable function in the schema, per role: the admin login gets exactly the six admin functions, and a
@@ -125,9 +143,9 @@ test("guard grants: least privilege for the API login and the Guard job", async 
     `SELECT p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'keldrin' AND p.prorettype <> 'trigger'::regtype AND has_function_privilege($1, p.oid, 'EXECUTE') ORDER BY 1`, [role])).rows.map((r) => r.f);
   const admin = await callable("keldrin_guard_admin");
-  if (JSON.stringify(admin) !== JSON.stringify(["guard_admin_account_close", "guard_admin_account_create", "guard_admin_code_create", "guard_admin_code_revoke", "guard_admin_codes", "guard_admin_credit_gift", "guard_admin_credits", "guard_admin_key_create", "guard_admin_key_revoke", "guard_admin_overview", "guard_admin_test_setup"])) bad.push("admin login can call: " + admin.join(", "));
+  if (JSON.stringify(admin) !== JSON.stringify(["guard_admin_account_close", "guard_admin_account_create", "guard_admin_code_create", "guard_admin_code_revoke", "guard_admin_codes", "guard_admin_credit_gift", "guard_admin_credit_paid", "guard_admin_credits", "guard_admin_key_create", "guard_admin_key_revoke", "guard_admin_overview", "guard_admin_test_setup", "guard_admin_topup_dismiss", "guard_admin_topups"])) bad.push("admin login can call: " + admin.join(", "));
   const reader = await callable("keldrin_reader");
-  if (reader.some((f) => f.startsWith("guard_admin") || f === "guard_cleanup" || ["guard_account_of", "guard_limits", "guard_usd", "guard_credit_left", "guard_credits_json", "guard_credit_charge"].includes(f))) bad.push("reader can call: " + reader.join(", "));
+  if (reader.some((f) => f.startsWith("guard_admin") || f === "guard_cleanup" || ["guard_account_of", "guard_limits", "guard_usd", "guard_credit_left", "guard_credits_json", "guard_credit_charge", "guard_topup_reconcile"].includes(f))) bad.push("reader can call: " + reader.join(", "));
   // nobody may charge credits yet (the monthly charge job comes with the G3 prices), and the job reads no credit table
   for (const role of ["keldrin_reader", "keldrin_writer", "keldrin_verifier", "keldrin_guard_admin", "anon", "authenticated"]) {
     if ((await callable(role)).includes("guard_credit_charge")) bad.push(role + " can charge credits");

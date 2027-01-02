@@ -1,5 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { CHAIN_ID } from "../config.ts";
+import { TOPUP_PACKS_RAW } from "../guard/topup.ts";
 import { snapshot } from "./trial.ts";
 
 // Public product experience (approved 2026-11-28).
@@ -57,7 +58,10 @@ export async function stats(db: PGlite): Promise<Out> {
     const scan = (await db.query<{ to_block: string | null; at: string | null }>(`SELECT max(to_block)::text AS to_block, to_char(max(scanned_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at FROM x402_payment_scans WHERE chain_id = $1`, [CHAIN_ID])).rows[0];
     if (!scan?.to_block) payments_unavailable_reason = "not counted yet: the research robot has not completed its first payment scan";
     else {
-      const rows = (await db.query<{ tx_hash: string; payer: string; amount_raw: string; router: string; block_number: string }>("SELECT tx_hash, payer, amount_raw::text AS amount_raw, router, block_number::text AS block_number FROM x402_payments WHERE chain_id = $1 ORDER BY block_number", [CHAIN_ID])).rows;
+      const all = (await db.query<{ tx_hash: string; payer: string; amount_raw: string; router: string; block_number: string }>("SELECT tx_hash, payer, amount_raw::text AS amount_raw, router, block_number::text AS block_number FROM x402_payments WHERE chain_id = $1 ORDER BY block_number", [CHAIN_ID])).rows;
+      // Guard credit top-ups ($10 / $50 / $200, 2027-01-02) are counted apart, so API-call revenue stays readable
+      const isPack = (r: { amount_raw: string }) => TOPUP_PACKS_RAW.includes(BigInt(r.amount_raw));
+      const rows = all.filter((r) => !isPack(r)), packs = all.filter(isPack);
       const wallets = new Set(rows.map((r) => r.payer.toLowerCase()));
       const internal = internalWallets();
       const ext = rows.filter((r) => !internal.has(r.payer.toLowerCase()));
@@ -77,7 +81,7 @@ export async function stats(db: PGlite): Promise<Out> {
         const returning = (rs: typeof rows) => { const span = new Map<string, [bigint, bigint]>(); for (const r of rs) { const w = r.payer.toLowerCase(), b = BigInt(r.block_number), s = span.get(w); span.set(w, s ? [s[0] < b ? s[0] : b, s[1] > b ? s[1] : b] : [b, b]); } return [...span.values()].filter(([lo, hi]) => hi - lo >= 43_200n).length; };
         by_channel = Object.fromEntries([...groups].map(([ch, rs]) => [ch, { payments: rs.length, revenue_usdc: usdc(rs), paying_wallets: new Set(rs.map((r) => r.payer.toLowerCase())).size, returning_wallets: returning(rs) }]));
       } catch { /* table not created yet */ }
-      payments = { external_revenue_usdc: usdc(ext), internal_test_usdc: usdc(rows.filter((r) => internal.has(r.payer.toLowerCase()))), by_rail: { all: rail(rows), external: rail(ext) }, payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, ...(by_channel ? { external_by_channel: by_channel, channel_note: "Outside payments by the channel named in the builder codes on each settlement transaction (vapi = paid through vAPI). direct / bankr = no known channel code. Returning = first and last payment at least a day apart (by block). not_read_yet = builder codes not read yet (unknown)." } : {}), transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
+      payments = { external_revenue_usdc: usdc(ext), internal_test_usdc: usdc(rows.filter((r) => internal.has(r.payer.toLowerCase()))), by_rail: { all: rail(rows), external: rail(ext) }, payments: rows.length, paying_wallets: wallets.size, internal_test_payments: rows.filter((r) => internal.has(r.payer.toLowerCase())).length, external_payments: rows.filter((r) => !internal.has(r.payer.toLowerCase())).length, external_paying_wallets: [...wallets].filter((w) => !internal.has(w)).length, ...(by_channel ? { external_by_channel: by_channel, channel_note: "Outside payments by the channel named in the builder codes on each settlement transaction (vapi = paid through vAPI). direct / bankr = no known channel code. Returning = first and last payment at least a day apart (by block). not_read_yet = builder codes not read yet (unknown)." } : {}), credit_top_ups: { payments: packs.filter((r) => !internal.has(r.payer.toLowerCase())).length, usdc: usdc(packs.filter((r) => !internal.has(r.payer.toLowerCase()))), internal_test_payments: packs.filter((r) => internal.has(r.payer.toLowerCase())).length, note: "Guard credit bought with USDC ($10, $50 or $200 packs); payments and usdc count outside payers only, internal_test_payments counts keldrin's own test wallets. Prepaid credit, not included in the API-call figures above." }, transactions: rows.slice(-50).map((r) => r.tx_hash), transactions_shown: Math.min(rows.length, 50), to_block: scan.to_block, counted_at: scan.at };
     }
   } catch {
     payments_unavailable_reason = "payment records unavailable right now";

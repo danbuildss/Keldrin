@@ -68,6 +68,10 @@ if (process.env.GUARD_ENABLED === "true") await check("guard", async () => {
   const g = JSON.parse(r.text).data;
   must(g.state === "ok", `GUARD STOPPED: the Guard job last ran ${g.last_run_at ?? "never"}${g.age_min != null ? ` (${g.age_min} min ago)` : ""}; alerts are not being made or sent`);
   must(!g.test_hook || g.test_hook.failing === 0, `GUARD DELIVERY: ${g.test_hook?.failing} alerts to keldrin's own test receiver are failing (a bad signature shows as 401)`);
+  // USDC top-ups (2027-01-02): a paid credit with no matching onchain payment, or a pack payment with no credit
+  must(g.topups && !g.topups.error, `GUARD TOP-UP CHECK OFF: ${g.topups?.error ?? "no top-up check in the Guard health answer"}; payments are not being reconciled`);
+  must(g.topups.mismatch === 0, `GUARD TOP-UP MISMATCH: ${g.topups?.mismatch} paid credit(s) have no matching onchain payment after 36 h; check /admin → Guard → Top-ups`);
+  must(g.topups.paid_not_credited === 0, `GUARD TOP-UP NOT CREDITED: ${g.topups?.paid_not_credited} credit pack payment(s) arrived but no credit was written; credit them from /admin → Guard → Top-ups`);
   return `last run ${g.age_min} min ago${g.test_hook ? `, test receiver ${g.test_hook.received_6h} in 6 h` : ""}`;
 });
 await check("mcp", async () => {

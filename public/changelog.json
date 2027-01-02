@@ -1,9 +1,19 @@
 {
  "schema": "changelog-1",
- "api_version": "1.4.0",
+ "api_version": "1.5.0",
  "promise": "Within /v1 keldrin only adds: new fields, codes and endpoints. Nothing is removed, renamed or changed in type or meaning without at least 90 days' notice: an entry here, plus Deprecation and Sunset headers on every affected answer. A breaking change becomes /v2, and /v1 keeps working for at least 6 months after /v2 ships. 'unknown' stays a valid answer. Treat a reason code you don't know as 'review'.",
  "deprecations": [],
  "entries": [
+  {
+   "version": "1.5.0",
+   "date": "2027-01-02",
+   "type": "added",
+   "title": "Guard credit top-ups counted apart",
+   "details": "/v1/stats x402_payments adds credit_top_ups (payments, usdc, internal_test_payments, note): prepaid keldrin Guard credit bought with USDC in $10, $50 or $200 packs by outside payers. These payments are kept out of external_revenue_usdc, by_rail and the other API-call figures, so those keep meaning paid API calls. Nothing removed or changed.",
+   "endpoints": [
+    "/v1/stats"
+   ]
+  },
   {
    "version": "1.4.0",
    "date": "2027-01-01",

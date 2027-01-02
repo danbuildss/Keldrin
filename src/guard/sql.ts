@@ -23,6 +23,12 @@ export const GUARD_SQL = {
   credits_get: "SELECT guard_credits_get($1) AS r",
   code_redeem: "SELECT guard_code_redeem($1, $2, $3, $4, $5, $6) AS r",
   login_account: "SELECT guard_login_account($1) AS r",
+  // USDC top-ups (047; founder approved 2027-01-02)
+  topup_link_create: "SELECT guard_topup_link_create($1, $2, $3) AS r",
+  topup_claim: "SELECT guard_topup_claim($1, $2, $3) AS r",
+  topup_hold: "SELECT guard_topup_hold($1, $2) AS r",
+  topup_credit: "SELECT guard_topup_credit($1, $2, $3, $4, $5) AS r",
+  topup_health: "SELECT guard_topup_health($1) AS r",
 } as const;
 export const GUARD_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_SQL));
 
@@ -40,5 +46,8 @@ export const GUARD_ADMIN_SQL = {
   admin_codes: "SELECT guard_admin_codes() AS r",
   admin_credit_gift: "SELECT guard_admin_credit_gift($1, $2, $3, $4) AS r",
   admin_credits: "SELECT guard_admin_credits($1) AS r",
+  admin_topups: "SELECT guard_admin_topups($1) AS r",
+  admin_topup_dismiss: "SELECT guard_admin_topup_dismiss($1, $2, $3) AS r",
+  admin_credit_paid: "SELECT guard_admin_credit_paid($1, $2, $3, $4) AS r",
 } as const;
 export const GUARD_ADMIN_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_ADMIN_SQL));

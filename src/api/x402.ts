@@ -1,4 +1,5 @@
 import type { IncomingMessage } from "node:http";
+import { TOPUP_PATHS } from "../guard/topup.ts";
 
 // Output examples are real answers from 11 Dec 2026, trimmed.
 // Agentic Market listing (approved by the founder 2026-12-11): keldrin's own x402 routes on usekeldrin.co, settled by
@@ -146,6 +147,19 @@ export async function routeConfigs(): Promise<Json> {
       tags: ["keldrin", "tokenized-stocks", "base", "verification", "chainlink"],
       iconUrl: X402_ICON,
       extensions: { ...declareDiscoveryExtension({ ...query, output: { example: r.example, schema: schemaOf(r.example) } }), [BUILDER_CODE]: declareBuilderCodeExtension(KELDRIN_BUILDER_CODE) },
+    };
+  }
+  // Guard credit top-ups (2027-01-02): payable by any x402 wallet with a one-time link (?t=), but not a data product,
+  // so no Bazaar declaration (never listed on Agentic Market or other catalogs) and not in X402_ROUTES / well-known.
+  for (const [path, micros] of Object.entries(TOPUP_PATHS)) {
+    const usd = micros / 1_000_000;
+    out[`GET ${path}`] = {
+      accepts: { scheme: "exact", price: `$${usd}.00`, network: X402_NETWORK, payTo: X402_PAY_TO, maxTimeoutSeconds: 60 },
+      resource: X402_ORIGIN + path,
+      description: `keldrin Guard credit: $${usd} of prepaid credit for one Guard team, paid in USDC on Base. Needs a one-time payment link (?t=) from POST /v1/guard/credits/topup; without a valid link nothing is charged. Non-refundable; not advice.`,
+      mimeType: "application/json",
+      serviceName: "keldrin Guard credit",
+      extensions: { [BUILDER_CODE]: declareBuilderCodeExtension(KELDRIN_BUILDER_CODE) },
     };
   }
   return out;
