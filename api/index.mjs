@@ -143706,9 +143706,23 @@ var deps = { fetch: (u, i) => fetch(u, i) };
 var keyCache = null;
 var PRIVY_API = "https://auth.privy.io";
 var basic = (c) => ({ authorization: "Basic " + Buffer.from(`${c.appId}:${c.secret}`).toString("base64"), "privy-app-id": c.appId });
+function readPublicKey(pem) {
+  const m = /-----BEGIN PUBLIC KEY-----([A-Za-z0-9+/=\s]+)-----END PUBLIC KEY-----/.exec(pem);
+  if (!m) return null;
+  try {
+    const k = createPublicKey({ key: Buffer.from(m[1].replace(/\s+/g, ""), "base64"), format: "der", type: "spki" });
+    return k.asymmetricKeyType === "ec" ? k : null;
+  } catch {
+    return null;
+  }
+}
 async function privyKey(c, now = Date.now()) {
   if (c.verificationKey) {
-    if (!keyCache || keyCache.fetched || keyCache.pem !== c.verificationKey) keyCache = { pem: c.verificationKey, at: now, key: createPublicKey(c.verificationKey), fetched: false, appId: c.appId };
+    if (!keyCache || keyCache.fetched || keyCache.pem !== c.verificationKey) {
+      const key = readPublicKey(c.verificationKey);
+      if (!key) return null;
+      keyCache = { pem: c.verificationKey, at: now, key, fetched: false, appId: c.appId };
+    }
     return keyCache.key;
   }
   if (keyCache?.fetched && keyCache.appId === c.appId && now - keyCache.at < 36e5) return keyCache.key;
@@ -143717,8 +143731,9 @@ async function privyKey(c, now = Date.now()) {
     const r = await deps.fetch(`${PRIVY_API}/api/v1/apps/${encodeURIComponent(c.appId)}`, { headers: basic(c) });
     if (!r.ok) return null;
     const pem = (await r.json()).verification_key;
-    if (typeof pem !== "string" || !pem.includes("BEGIN PUBLIC KEY")) return null;
-    keyCache = { pem, at: now, key: createPublicKey(pem), fetched: true, appId: c.appId };
+    const key = typeof pem === "string" ? readPublicKey(pem) : null;
+    if (!key) return null;
+    keyCache = { pem, at: now, key, fetched: true, appId: c.appId };
     return keyCache.key;
   } catch {
     return null;

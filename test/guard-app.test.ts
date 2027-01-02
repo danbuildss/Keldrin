@@ -73,6 +73,20 @@ test("privy token check: good, wrong audience, expired, wrong key, wrong alg, ba
   assert.equal(await verifyPrivyToken(jwt({}), { ...c, verificationKey: null }), null); // no key, no secret: nobody signs in
 });
 
+test("privy key as Privy's app settings send it (one line, no line breaks) and from the settings endpoint", async () => {
+  const oneLine = PEM.replace(/\n/g, ""); // the exact shape auth.privy.io/api/v1/apps/{id} returns (seen live 2027-01-02)
+  assert.ok(!oneLine.includes("\n"));
+  useAppDeps({});
+  assert.equal(await verifyPrivyToken(jwt({}), { appId: APP_ID, secret: null, verificationKey: oneLine }), "did:privy:abcdefghij0123456789");
+  let asked = "";
+  useAppDeps({ fetch: async (url) => { asked = url; return { ok: true, status: 200, json: async () => ({ verification_key: oneLine }) }; } });
+  assert.equal(await verifyPrivyToken(jwt({}), { appId: APP_ID, secret: "s".repeat(32), verificationKey: null }), "did:privy:abcdefghij0123456789");
+  assert.match(asked, /\/api\/v1\/apps\//);
+  useAppDeps({ fetch: async () => ({ ok: true, status: 200, json: async () => ({ verification_key: "-----BEGIN PUBLIC KEY-----bm90IGEga2V5-----END PUBLIC KEY-----" }) }) });
+  assert.equal(await verifyPrivyToken(jwt({}), { appId: APP_ID, secret: "s".repeat(32), verificationKey: null }), null);
+  useAppDeps({});
+});
+
 test("session cookie: signed, expires, can't be forged; app key is stable per user and differs between users", () => {
   const cfg = guardConfig({ ...process.env, ...ENV })!;
   const s = makeSession(cfg, "did:privy:abcdefghij0123456789");
