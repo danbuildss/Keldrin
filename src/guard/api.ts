@@ -319,5 +319,15 @@ export async function guardAdmin(db: PGlite, method: string, body: string | null
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err(400, "BAD_PARAM", "account: ga_…");
     return sqlOut(await guardOne(db, GUARD_ADMIN_SQL.admin_credits, [o.account]), "no such account");
   }
-  return err(400, "BAD_PARAM", "action: create_account, create_key, revoke_key, close_account, test_setup, create_code, revoke_code, list_codes, gift_credits, credits, topups, credit_paid or dismiss_topup");
+  // credits per stock watched, per day (050, founder decision 2027-01-02); $0 until the G3 prices are approved
+  if (o.action === "billing") return sqlOut(await guardOne(db, GUARD_ADMIN_SQL.admin_billing, []));
+  if (o.action === "set_daily_price") {
+    // per stock per day can be below a cent (e.g. 0.005), so this takes up to 6 decimals, unlike usdMicros
+    const t = typeof o.usd === "number" ? String(o.usd) : typeof o.usd === "string" ? o.usd.trim() : "";
+    const micros = /^\d{1,3}(\.\d{1,6})?$/.test(t) ? Number(t.split(".")[0]) * 1_000_000 + Number(((t.split(".")[1] ?? "") + "000000").slice(0, 6)) : null;
+    if (micros !== null && micros > 100_000_000) return err(400, "BAD_PARAM", "usd: at most 100");
+    if (micros === null) return err(400, "BAD_PARAM", "usd: the amount per stock per day, 0 to 100, at most 6 decimals");
+    return sqlOut(await guardOne(db, GUARD_ADMIN_SQL.admin_daily_price_set, [micros]));
+  }
+  return err(400, "BAD_PARAM", "action: create_account, create_key, revoke_key, close_account, test_setup, create_code, revoke_code, list_codes, gift_credits, credits, topups, credit_paid, dismiss_topup, billing or set_daily_price");
 }

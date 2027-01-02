@@ -132434,7 +132434,9 @@ var GUARD_ADMIN_SQL = {
   admin_credits: "SELECT guard_admin_credits($1) AS r",
   admin_topups: "SELECT guard_admin_topups($1) AS r",
   admin_topup_dismiss: "SELECT guard_admin_topup_dismiss($1, $2, $3) AS r",
-  admin_credit_paid: "SELECT guard_admin_credit_paid($1, $2, $3, $4) AS r"
+  admin_credit_paid: "SELECT guard_admin_credit_paid($1, $2, $3, $4) AS r",
+  admin_billing: "SELECT guard_admin_billing() AS r",
+  admin_daily_price_set: "SELECT guard_admin_daily_price_set($1) AS r"
 };
 var GUARD_ADMIN_SQL_SET = new Set(Object.values(GUARD_ADMIN_SQL));
 
@@ -143489,7 +143491,15 @@ async function guardAdmin(db2, method, body, cfg2 = guardConfig()) {
     if (typeof o.account !== "string" || !PUB("ga").test(o.account)) return err4(400, "BAD_PARAM", "account: ga_\u2026");
     return sqlOut(await guardOne(db2, GUARD_ADMIN_SQL.admin_credits, [o.account]), "no such account");
   }
-  return err4(400, "BAD_PARAM", "action: create_account, create_key, revoke_key, close_account, test_setup, create_code, revoke_code, list_codes, gift_credits, credits, topups, credit_paid or dismiss_topup");
+  if (o.action === "billing") return sqlOut(await guardOne(db2, GUARD_ADMIN_SQL.admin_billing, []));
+  if (o.action === "set_daily_price") {
+    const t = typeof o.usd === "number" ? String(o.usd) : typeof o.usd === "string" ? o.usd.trim() : "";
+    const micros = /^\d{1,3}(\.\d{1,6})?$/.test(t) ? Number(t.split(".")[0]) * 1e6 + Number(((t.split(".")[1] ?? "") + "000000").slice(0, 6)) : null;
+    if (micros !== null && micros > 1e8) return err4(400, "BAD_PARAM", "usd: at most 100");
+    if (micros === null) return err4(400, "BAD_PARAM", "usd: the amount per stock per day, 0 to 100, at most 6 decimals");
+    return sqlOut(await guardOne(db2, GUARD_ADMIN_SQL.admin_daily_price_set, [micros]));
+  }
+  return err4(400, "BAD_PARAM", "action: create_account, create_key, revoke_key, close_account, test_setup, create_code, revoke_code, list_codes, gift_credits, credits, topups, credit_paid, dismiss_topup, billing or set_daily_price");
 }
 
 // src/guard/adminDb.ts
@@ -143603,9 +143613,10 @@ var TYPE_TEXT = {
   "issuance.changed": "Issuance changed",
   "source.degraded": "A data source is having problems",
   "source.restored": "The data source is back",
-  "guard.test": "Test alert"
+  "guard.test": "Test alert",
+  "guard.credits": "Credits"
 };
-var ALERT_KINDS = Object.keys(TYPE_TEXT).filter((t) => t !== "guard.test");
+var ALERT_KINDS = Object.keys(TYPE_TEXT).filter((t) => t !== "guard.test" && t !== "guard.credits");
 var TELEGRAM_API = "https://api.telegram.org";
 var telegramToken = (env = process.env) => env.TELEGRAM_BOT_TOKEN && /^[0-9]{5,15}:[A-Za-z0-9_-]{30,60}$/.test(env.TELEGRAM_BOT_TOKEN) ? env.TELEGRAM_BOT_TOKEN : null;
 var telegramBot = (env = process.env) => env.TELEGRAM_BOT_USERNAME && /^[A-Za-z0-9_]{5,32}$/.test(env.TELEGRAM_BOT_USERNAME) ? env.TELEGRAM_BOT_USERNAME : null;

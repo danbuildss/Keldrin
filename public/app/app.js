@@ -226,7 +226,7 @@
     const today = u.data?.days?.[0] ?? null;
     const lim = u.data?.limits ?? {};
     const events = Array.isArray(e.data) ? e.data : [];
-    $("#main").innerHTML = `<div class="crumbs">guard / overview</div><h1>Overview</h1><p class="sub">${esc(state.me.name)} · ${esc(cap(u.data?.plan ?? state.me.plan ?? ""))} plan</p>
+    $("#main").innerHTML = `<div class="crumbs">guard / overview</div><h1>Overview</h1><p class="sub">${esc(state.me.name)}</p>${creditBanner(c.data?.usage)}
       <div class="grid4">
         <div class="stat"><div class="n">${u.data?.stocks_watched ?? 0}<span class="dim"> / ${lim.assets ?? "?"}</span></div><div class="l">Stocks watched</div></div>
         <div class="stat"><div class="n">${u.data?.endpoints ?? 0}<span class="dim"> / ${lim.endpoints ?? "?"}</span></div><div class="l">Alert destinations</div></div>
@@ -245,6 +245,16 @@
       </div>`;
   }
   const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : "";
+  // credits are used per stock watched, per day (founder 2027-01-02); this banner shows when they run short
+  const creditBanner = (u) => {
+    if (!u || !["low", "grace", "paused"].includes(u.state)) return "";
+    const left = u.days_left === null || u.days_left === undefined ? "" : ` About ${u.days_left} day${u.days_left === 1 ? "" : "s"} left.`;
+    const text = u.state === "low" ? `Credits are running low.${left} Top up to keep alerts running.`
+      : u.state === "grace" ? `Out of credits. Alerts keep running until ${esc(when(u.grace_until))}; top up before then or alerts pause.`
+      : "Alerts are paused: no credits left. Guard still records your events. Top up to restart alerts.";
+    return `<div class="notice ${u.state === "low" ? "" : "bad"}" style="margin-bottom:14px">${text} ${state.page === "credits" ? "" : `<a href="${href("credits")}" data-page="credits">Add credit</a>`}</div>`;
+  };
+  const perStock = (v) => "$" + String(v ?? "0.00").replace(/(\.\d\d\d*?)0+$/, "$1");
   const step = (done, text, page, neutral) => `<div class="item"><span class="pill ${done ? "ok" : neutral ? "" : "warn"}">${done ? "Done" : neutral ? "Then" : "To do"}</span><div class="grow">${esc(text)}</div><a class="btn small" href="${href(page)}" data-page="${page}">Open</a></div>`;
   const eventRow = (x, list) => {
     const sym = x.asset ? (x.asset.symbol ?? symOf(x.asset.contract, list)) : "All stocks";
@@ -409,13 +419,19 @@
     if (state.page !== "credits") return;
     const d = c.data ?? {}, wallets = Array.isArray(w.data) ? w.data : [];
     const lines = Array.isArray(d.lines) ? d.lines.slice(0, 12) : [];
-    $("#main").innerHTML = `<div class="crumbs">guard / credits</div><h1>Credits</h1><p class="sub">Prepaid credit for Guard, paid in USDC on Base.</p>
+    $("#main").innerHTML = `<div class="crumbs">guard / credits</div><h1>Credits</h1><p class="sub">Prepaid credit for Guard, paid in USDC on Base.</p>${creditBanner(d.usage)}
       <div class="grid2">
         <div>
           <div class="card"><h3>Balance</h3><div style="font-size:32px;font-weight:650">${usd(d.balance_usd ?? 0)}</div>
             <div class="dim">${usd(d.gift_usd ?? 0)} from keldrin · ${usd(d.paid_usd ?? 0)} paid</div>
             ${(d.gifts_expiring ?? []).length ? `<div class="notice">${d.gifts_expiring.map((g) => `${usd(g.usd)} of credit from keldrin expires ${esc(day(g.expires_at))}`).join("<br>")}</div>` : ""}
             <p class="help">${esc(cap(d.rules ?? ""))}.</p></div>
+          ${d.usage ? `<div class="card"><h3>Usage</h3>
+            ${Number(d.usage.per_day_usd) > 0
+              ? `<div style="font-size:20px;font-weight:600">${esc(perStock(d.usage.per_day_usd))} a day</div>
+                 <div class="dim">${d.usage.stocks_watched} stock${d.usage.stocks_watched === 1 ? "" : "s"} watched × ${esc(perStock(d.usage.per_stock_per_day_usd))} per stock a day${d.usage.days_left !== null ? ` · about ${d.usage.days_left} day${d.usage.days_left === 1 ? "" : "s"} left` : ""}</div>`
+              : `<div style="font-size:20px;font-weight:600">No daily charge yet</div><div class="dim">${d.usage.stocks_watched} stock${d.usage.stocks_watched === 1 ? "" : "s"} watched. The daily amount per stock will show here before it starts.</div>`}
+            <p class="help">Credits are used per stock watched, once a day. Alerts are included; test alerts are never charged. Watch fewer stocks to use less.</p></div>` : ""}
           <div class="card"><h3>History</h3><div class="list">${lines.length ? lines.map((l) => `<div class="item"><div class="grow"><div>${esc(l.reason ?? l.kind)}</div><div class="dim">${esc(when(l.at))}</div></div><b style="color:${Number(l.usd) < 0 ? "var(--text-secondary)" : "var(--ok)"}">${Number(l.usd) < 0 ? "−" + usd(-l.usd) : "+" + usd(l.usd)}</b></div>`).join("") : `<div class="empty">Nothing yet.</div>`}</div></div>
         </div>
         <div>

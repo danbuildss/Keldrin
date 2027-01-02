@@ -62,5 +62,7 @@ export const GUARD_ADMIN_SQL = {
   admin_topups: "SELECT guard_admin_topups($1) AS r",
   admin_topup_dismiss: "SELECT guard_admin_topup_dismiss($1, $2, $3) AS r",
   admin_credit_paid: "SELECT guard_admin_credit_paid($1, $2, $3, $4) AS r",
+  admin_billing: "SELECT guard_admin_billing() AS r",
+  admin_daily_price_set: "SELECT guard_admin_daily_price_set($1) AS r",
 } as const;
 export const GUARD_ADMIN_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_ADMIN_SQL));

@@ -584,7 +584,7 @@ async function verifyFile() {
 // keldrin's own public answers, store events, fan out to each account's inbox and webhooks, then send due deliveries.
 // Runs every 5 minutes; skips the off-hours runs that are not on a quarter hour (G1 D4) unless --force.
 async function guardTickCmd() {
-  const { guardDue, guardPass, apiReader } = await import("./guard/tick.ts");
+  const { guardDue, guardPass, apiReader, creditsPass } = await import("./guard/tick.ts");
   const { deliverDue } = await import("./guard/deliver.ts");
   const { signingConfig } = await import("./guard/crypto.ts");
   const cfg = signingConfig(); // the job needs only the webhook-secret key, never the API-key pepper
@@ -593,6 +593,10 @@ async function guardTickCmd() {
   if (!args.includes("--force") && !guardDue(now)) { console.log(`guard: not due at ${now.toISOString()} (off hours, every 15 minutes)`); return; }
   const db = await openDb(DB_DIR);
   try {
+    // credits per stock watched, per day (050, founder 2027-01-02): charged before detection so a pause applies this run
+    // a credits failure must not stop alerts for everyone: log it and carry on with the last saved credit states
+    let cr = { charged: 0, changes: 0, queued: 0 };
+    try { cr = await creditsPass(db, now); } catch (e) { console.error(`guard credits: ${(e as Error).message}`); }
     const p = await guardPass(db, apiReader(), now);
     // the sending budget counts from the start of the run, so detection plus sending stay inside the job's 5-minute limit
     // and the run row below is always written (G2 review 2026-12-29)
@@ -609,7 +613,7 @@ async function guardTickCmd() {
     // one row per run (no account data), so /health and the status check can see the job is alive (G2 plan 2026-12-29)
     await db.query("INSERT INTO runs (run_id, kind, started_at, finished_at, outcome, summary) VALUES ($1,'guard',$2,now(),'ok',$3)",
       [`guard-${now.getTime()}`, now.toISOString(), JSON.stringify({ stocks: p.stocks })]);
-    console.log(`guard: ${p.stocks} stocks, ${p.events} new events, ${p.inbox} inbox rows, ${p.deliveries} queued; sent ${d.sent}, retry ${d.failed}, dead ${d.dead}, endpoints switched off ${d.disabled}${p.held.length ? `; held ${p.held.length} (${p.held.slice(0, 5).join(", ")})` : ""}`);
+    console.log(`guard: ${p.stocks} stocks, ${p.events} new events, ${p.inbox} inbox rows, ${p.deliveries} queued; sent ${d.sent}, retry ${d.failed}, dead ${d.dead}, endpoints switched off ${d.disabled}; credits: ${cr.charged} charged, ${cr.changes} state changes, ${cr.queued} notices${p.held.length ? `; held ${p.held.length} (${p.held.slice(0, 5).join(", ")})` : ""}`);
   } finally {
     await db.close();
   }

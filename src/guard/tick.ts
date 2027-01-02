@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 // The Guard job (G1 design §2, approved 2026-12-29). One pass:
 //   1. which stocks at least one active watchlist holds (union, so detection cost grows with stocks, not teams)
 //   2. read each stock once from keldrin's own public answers (the same verified data the API serves)
@@ -85,7 +86,7 @@ export async function detect(read: Reader, contracts: string[], state: StateMap,
 }
 
 // ---- fan-out rules ---------------------------------------------------------------------------------------------
-export type Watch = { account_id: number; watchlist_id: number; assets: string[]; types: string[]; thresholds: J };
+export type Watch = { account_id: number; watchlist_id: number; assets: string[]; types: string[]; thresholds: J; paused?: boolean };
 /** Does this event go to this watchlist? Thresholds can only make a watchlist stricter than detection's defaults. */
 export function matches(d: Detected, w: Watch): boolean {
   const e = d.event;
@@ -109,8 +110,8 @@ export function matches(d: Detected, w: Watch): boolean {
 // ---- one pass against the database (writer login) --------------------------------------------------------------
 export async function guardPass(db: PGlite, read: Reader, now = new Date()): Promise<{ stocks: number; events: number; inbox: number; deliveries: number; held: string[] }> {
   const iso = now.toISOString();
-  const watches = (await db.query<{ account_id: number; watchlist_id: number; assets: string[]; types: string[]; thresholds: J | string }>(
-    `SELECT w.account_id, w.id AS watchlist_id, w.assets, w.types, w.thresholds FROM guard_watchlists w JOIN guard_accounts a ON a.id = w.account_id
+  const watches = (await db.query<{ account_id: number; watchlist_id: number; assets: string[]; types: string[]; thresholds: J | string; paused: boolean }>(
+    `SELECT w.account_id, w.id AS watchlist_id, w.assets, w.types, w.thresholds, a.credit_state = 'paused' AS paused FROM guard_watchlists w JOIN guard_accounts a ON a.id = w.account_id
       WHERE w.active AND a.status = 'active'`)).rows.map((w) => ({ ...w, thresholds: typeof w.thresholds === "string" ? JSON.parse(w.thresholds) : w.thresholds }));
   const contracts = [...new Set(watches.flatMap((w) => w.assets.map((a) => a.toLowerCase())))].sort();
   // Baselines are kept however long ago the last run was, so a missed run never hides a change (re-review 2026-12-29).
@@ -142,7 +143,8 @@ export async function guardPass(db: PGlite, read: Reader, now = new Date()): Pro
         await db.query("INSERT INTO guard_inbox (account_id, event_id, watchlist_id, created_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [w.account_id, d.event.event_id, w.watchlist_id, iso]);
         inbox++;
         // each endpoint gets only the alert kinds it asked for (types null = all; 049, Telegram and Discord)
-        const eps = (await db.query<{ id: number }>("SELECT id FROM guard_endpoints WHERE account_id = $1 AND active AND deleted_at IS NULL AND (types IS NULL OR $2 = ANY(types))", [w.account_id, d.event.type])).rows;
+        // out of credits after the 3 days' grace (050, founder 2027-01-02): the event stays in the team's inbox, no alert is sent
+        const eps = w.paused ? [] : (await db.query<{ id: number }>("SELECT id FROM guard_endpoints WHERE account_id = $1 AND active AND deleted_at IS NULL AND (types IS NULL OR $2 = ANY(types))", [w.account_id, d.event.type])).rows;
         let queued = 0;
         for (const ep of eps) {
           const q = await db.query("INSERT INTO guard_deliveries (public_id, event_id, account_id, endpoint_id, body, next_attempt_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $6) ON CONFLICT DO NOTHING RETURNING id",
@@ -161,6 +163,46 @@ export async function guardPass(db: PGlite, read: Reader, now = new Date()): Pro
   }
   return { stocks: contracts.length, events, inbox, deliveries, held };
 }
+// ---- credits per stock watched, per day (050, founder decision 2027-01-02) ----------------------------------------
+export type CreditChange = { account_id: number; from: string; to: string; grace_until: string | null; at?: string; credits: J };
+/** The message a team gets when its credit state changes, or null when the change needs no message (low back to ok). */
+export function creditNotice(c: CreditChange): { severity: string; reason: string } | null {
+  const bal = String(c.credits.balance_usd ?? "0.00"), days = c.credits.days_left, perDay = String(c.credits.per_day_usd ?? "0.00");
+  const when = c.grace_until ? new Date(c.grace_until).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "in 3 days";
+  if (c.to === "low" && c.from === "ok") return { severity: "review", reason: `Credits are running low: $${bal} left, about ${days ?? 0} day(s) at $${perDay} a day. Top up in the keldrin app to keep alerts running.` };
+  if (c.to === "grace") return { severity: "review", reason: `Out of credits: today's $${perDay} could not be paid. Alerts keep running until ${when}; top up in the keldrin app before then or alerts pause.` };
+  if (c.to === "paused") return { severity: "review", reason: "Alerts are paused: no credits left. Guard still records your events (see Events in the keldrin app). Top up to restart alerts." };
+  if ((c.from === "grace" || c.from === "paused") && (c.to === "ok" || c.to === "low")) return { severity: "resolved", reason: `Alerts are running again. Credit balance $${bal}.` };
+  return null;
+}
+/** Charge today's credits (once per team per day; every run also picks up top-ups) and message teams whose credit
+ *  state changed, on all their active channels whatever alert kinds they chose. */
+export async function creditsPass(db: PGlite, now = new Date()): Promise<{ charged: number; changes: number; queued: number }> {
+  const day = now.toISOString().slice(0, 10);
+  const r = (await db.query<{ r: J | string }>("SELECT guard_credits_daily($1::date) AS r", [day])).rows[0]?.r;
+  const out = (typeof r === "string" ? JSON.parse(r) : r) as J;
+  if (!out?.ok) throw new Error("guard credits: " + JSON.stringify(out));
+  const ok = out.ok as J;
+  const changes = (ok.changes ?? []) as CreditChange[];
+  let queued = 0;
+  const iso = now.toISOString();
+  for (const c of changes) {
+    const n = creditNotice(c);
+    if (!n) continue;
+    const id = "gcn_" + createHash("sha256").update(`${c.account_id}|${c.from}|${c.to}|${c.at ?? iso}`).digest("hex").slice(0, 24);
+    const body = { event_id: id, type: "guard.credits", severity: n.severity, asset: null, detected_at: iso, observed_at: iso,
+      before: { state: c.from }, after: { state: c.to, balance_usd: c.credits.balance_usd ?? null, per_day_usd: c.credits.per_day_usd ?? null, days_left: c.credits.days_left ?? null, grace_until: c.grace_until },
+      reason: n.reason, evidence: [], dedupe_key: id, note: "About your keldrin credits, not about a stock." };
+    const eps = (await db.query<{ id: number }>("SELECT id FROM guard_endpoints WHERE account_id = $1 AND active AND deleted_at IS NULL", [c.account_id])).rows;
+    for (const ep of eps) {
+      const q = await db.query("INSERT INTO guard_deliveries (public_id, event_id, account_id, endpoint_id, body, next_attempt_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $6) ON CONFLICT DO NOTHING RETURNING id",
+        [deliveryId(id, ep.id), id, c.account_id, ep.id, JSON.stringify(body), iso]);
+      queued += q.rows.length;
+    }
+  }
+  return { charged: Number(ok.charged ?? 0), changes: changes.length, queued };
+}
+
 /** Stable delivery id for (event, endpoint), so a re-run never queues a second copy. */
 function deliveryId(eventId: string, endpointId: number): string {
   return "gd_" + eventId.slice(4, 28) + endpointId.toString(36).padStart(2, "0"); // 24 hex of the event + the endpoint
