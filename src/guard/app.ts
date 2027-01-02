@@ -47,10 +47,25 @@ let keyCache: { pem: string; at: number; key: KeyObject; fetched: boolean; appId
 const PRIVY_API = "https://auth.privy.io";
 const basic = (c: PrivyConfig) => ({ authorization: "Basic " + Buffer.from(`${c.appId}:${c.secret}`).toString("base64"), "privy-app-id": c.appId });
 
+/** A PEM public key, with or without line breaks (Privy's app settings send it on one line, which OpenSSL's PEM reader
+ *  refuses): read the base64 body as DER. Null if it isn't a valid EC public key. */
+export function readPublicKey(pem: string): KeyObject | null {
+  const m = /-----BEGIN PUBLIC KEY-----([A-Za-z0-9+/=\s]+)-----END PUBLIC KEY-----/.exec(pem);
+  if (!m) return null;
+  try {
+    const k = createPublicKey({ key: Buffer.from(m[1].replace(/\s+/g, ""), "base64"), format: "der", type: "spki" });
+    return k.asymmetricKeyType === "ec" ? k : null;
+  } catch { return null; }
+}
+
 /** Privy's public verification key: from PRIVY_VERIFICATION_KEY if set, else Privy's app settings (needs the secret). */
 export async function privyKey(c: PrivyConfig, now = Date.now()): Promise<KeyObject | null> {
   if (c.verificationKey) {
-    if (!keyCache || keyCache.fetched || keyCache.pem !== c.verificationKey) keyCache = { pem: c.verificationKey, at: now, key: createPublicKey(c.verificationKey), fetched: false, appId: c.appId };
+    if (!keyCache || keyCache.fetched || keyCache.pem !== c.verificationKey) {
+      const key = readPublicKey(c.verificationKey);
+      if (!key) return null;
+      keyCache = { pem: c.verificationKey, at: now, key, fetched: false, appId: c.appId };
+    }
     return keyCache.key;
   }
   if (keyCache?.fetched && keyCache.appId === c.appId && now - keyCache.at < 3600_000) return keyCache.key;
@@ -59,8 +74,9 @@ export async function privyKey(c: PrivyConfig, now = Date.now()): Promise<KeyObj
     const r = await deps.fetch(`${PRIVY_API}/api/v1/apps/${encodeURIComponent(c.appId)}`, { headers: basic(c) });
     if (!r.ok) return null;
     const pem = (await r.json() as { verification_key?: string }).verification_key;
-    if (typeof pem !== "string" || !pem.includes("BEGIN PUBLIC KEY")) return null;
-    keyCache = { pem, at: now, key: createPublicKey(pem), fetched: true, appId: c.appId };
+    const key = typeof pem === "string" ? readPublicKey(pem) : null;
+    if (!key) return null;
+    keyCache = { pem: pem as string, at: now, key, fetched: true, appId: c.appId };
     return keyCache.key;
   } catch { return null; }
 }
