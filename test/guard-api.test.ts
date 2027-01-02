@@ -7,6 +7,9 @@ import { handle } from "../src/api/server.ts";
 import { decryptSecret, guardConfig, keyHash, sign, verifySignature, encryptSecret } from "../src/guard/crypto.ts";
 import { webhookUrlProblem, isPrivateAddress, resolvesPublic } from "../src/guard/ssrf.ts";
 import { parseWatchlist } from "../src/guard/api.ts";
+import { setApiSender } from "../src/guard/deliver.ts";
+// instant test alerts (051): the API never reaches the network in tests; a test that wants a send swaps in its own fake
+setApiSender(async () => ({ ok: false, status: null, error: "offline in tests", ms: 0 }));
 
 // keldrin Guard API (G1 approved 2026-12-29): keys, isolation between accounts, limits, webhook secrets
 const ENV = { GUARD_KEY_PEPPER: "p".repeat(40), GUARD_SECRET_KEY: Buffer.alloc(32, 7).toString("base64") };
@@ -139,8 +142,30 @@ test("guard: webhook endpoints: https public hosts only, secret shown once and s
     assert.ok(!enc.includes(c.json.data.secret));
     assert.equal(decryptSecret(guardConfig(ENV)!, enc), c.json.data.secret);
     const test1 = await t.call("POST", `/v1/guard/endpoints/${c.json.data.id}/test`, a.key);
-    assert.equal(test1.status, 202);
-    assert.equal((await t.db.query<any>("SELECT count(*)::int n FROM guard_deliveries WHERE status = 'pending'")).rows[0].n, 1);
+    assert.equal(test1.status, 202, "the instant send failed: still queued for the Guard job");
+    assert.equal(test1.json.data.status, "pending");
+    assert.equal(test1.json.data.error, "offline in tests");
+    const q1 = (await t.db.query<any>("SELECT status, attempts, last_error, next_attempt_at <= now() AS due FROM guard_deliveries")).rows;
+    assert.deepEqual(q1.map((r) => [r.status, r.attempts, r.last_error, r.due]), [["pending", 0, "offline in tests", true]], "the job retries it with a fresh schedule");
+    // instant test alert (051): sent at once, signed like a real alert
+    const got: { url: string; h: Record<string, string>; body: string }[] = [];
+    setApiSender(async (url, h, body) => { got.push({ url, h, body }); return { ok: true, status: 200, error: null, ms: 3 }; });
+    try {
+      const test2 = await t.call("POST", `/v1/guard/endpoints/${c.json.data.id}/test`, a.key);
+      assert.equal(test2.status, 200);
+      assert.equal(test2.json.data.status, "delivered");
+      assert.equal(got.length, 1);
+      assert.equal(got[0].url, "https://hooks.example-a.com/keldrin");
+      assert.equal(JSON.parse(got[0].body).type, "guard.test");
+      assert.ok(verifySignature(c.json.data.secret, got[0].h["keldrin-signature"], Number(got[0].h["keldrin-timestamp"]), got[0].body), "signed with the endpoint's secret");
+      const row = (await t.db.query<any>("SELECT status, attempts, delivered_at IS NOT NULL AS at FROM guard_deliveries WHERE public_id = $1", [test2.json.data.delivery])).rows[0];
+      assert.deepEqual([row.status, row.attempts, row.at], ["delivered", 1, true]);
+      // another team can't claim or record this account's test
+      const b = await t.account("B");
+      assert.equal((await t.db.query<any>("SELECT guard_test_claim($1, $2) r", [keyHash(guardConfig(ENV)!, b.key), test2.json.data.delivery])).rows[0].r.error, "NOT_FOUND");
+      // a delivered test can't be claimed again
+      assert.equal((await t.db.query<any>("SELECT guard_test_claim($1, $2) r", [keyHash(guardConfig(ENV)!, a.key), test2.json.data.delivery])).rows[0].r.error, "NOT_FOUND");
+    } finally { setApiSender(async () => ({ ok: false, status: null, error: "offline in tests", ms: 0 })); }
     assert.equal((await t.call("DELETE", `/v1/guard/endpoints/${c.json.data.id}`, a.key)).status, 200);
     assert.equal((await t.db.query<any>("SELECT secret_enc FROM guard_endpoints")).rows[0].secret_enc, "deleted", "a deleted endpoint's secret is wiped");
   } finally { await t.done(); }

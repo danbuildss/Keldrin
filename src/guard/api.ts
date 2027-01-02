@@ -8,6 +8,7 @@ import { webhookUrlProblem } from "./ssrf.ts";
 import { GUARD_ADMIN_SQL, GUARD_SQL } from "./sql.ts";
 import { EVENT_NOTE } from "./detectors.ts";
 import { newTopupToken, packOf, TOPUP_PACKS } from "./topup.ts";
+import { currentApiSender, sendOne, type Sender } from "./deliver.ts";
 import { challengeText, challengeValid, isAddress, readTreasuryTransfer, TX_RE, verifyWalletSignature, walletRpc } from "./wallet.ts";
 import { DIRECT_PAY_TO } from "../pipeline/payments.ts";
 
@@ -77,7 +78,7 @@ export const guardOne = async (db: GuardDb, sql: string, args: unknown[]): Promi
 };
 
 /** The customer API. `path` is the URL path, `q` its query, `body` the raw request body (or null). */
-export async function guardApi(db: PGlite, method: string, path: string, q: URLSearchParams, auth: string | string[] | undefined, body: string | null, cfg: GuardConfig | null = guardConfig()): Promise<GuardOut> {
+export async function guardApi(db: PGlite, method: string, path: string, q: URLSearchParams, auth: string | string[] | undefined, body: string | null, cfg: GuardConfig | null = guardConfig(), send: Sender = currentApiSender()): Promise<GuardOut> {
   if (!cfg) return err(503, "NOT_CONFIGURED", "Guard is not switched on");
   const key = bearerKey(auth);
   if (!key) return err(401, "UNAUTHORIZED", "send Authorization: Bearer kg_live_… (or kg_test_…)");
@@ -217,8 +218,19 @@ export async function guardApi(db: PGlite, method: string, path: string, q: URLS
         const id = newId("gte"), now = new Date().toISOString();
         const ev = { event_id: id, type: "guard.test", severity: "info", asset: null, detected_at: now, observed_at: now, before: null, after: null,
           reason: "A test event sent from the API. Your endpoint received and verified it if you see it.", evidence: [], dedupe_key: id, note: EVENT_NOTE };
-        const r = sqlOut(await guardOne(db, GUARD_SQL.endpoint_test, [h, seg[1], newId("gd"), id, JSON.stringify(ev)]), "no such endpoint on this account");
-        return r.status === 200 ? { ...r, status: 202 } : r;
+        const did = newId("gd");
+        const r = sqlOut(await guardOne(db, GUARD_SQL.endpoint_test, [h, seg[1], did, id, JSON.stringify(ev)]), "no such endpoint on this account");
+        if (r.status !== 200) return r;
+        // instant test alert (051, founder 2027-01-02): send it now with the job's sender. If that fails, or the
+        // endpoint is switched off, the test stays queued and the Guard job sends or retries it as before.
+        const c = await guardOne(db, GUARD_SQL.test_claim, [h, did]);
+        const d = c?.ok as Json | undefined;
+        if (!d) return { ...r, status: 202 };
+        const sent = await sendOne(cfg, d as never, send);
+        // if recording fails, still answer with what happened; the claim lapses after 5 minutes and the job takes over
+        try { await guardOne(db, GUARD_SQL.test_result, [h, did, sent.ok, sent.status, sent.error, sent.ms]); } catch { /* see above */ }
+        const data = { delivery: did, event_id: id, status: sent.ok ? "delivered" : "pending", ...(sent.ok ? {} : { error: sent.error, retry: "the Guard job retries within a few minutes" }) };
+        return { status: sent.ok ? 200 : 202, body: { ...r.body, data } };
       }
       return err(405, "METHOD_NOT_ALLOWED", "PATCH or DELETE /endpoints/{id}; POST /endpoints/{id}/test");
     }

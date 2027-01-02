@@ -121511,10 +121511,10 @@ var require_abort = __commonJS({
   "node_modules/asynckit/lib/abort.js"(exports, module) {
     module.exports = abort;
     function abort(state) {
-      Object.keys(state.jobs).forEach(clean2.bind(state));
+      Object.keys(state.jobs).forEach(clean3.bind(state));
       state.jobs = {};
     }
-    function clean2(key) {
+    function clean3(key) {
       if (typeof this.jobs[key] == "function") {
         this.jobs[key]();
       }
@@ -132390,6 +132390,8 @@ var GUARD_SQL = {
   endpoint_delete: "SELECT guard_endpoint_delete($1, $2) AS r",
   endpoint_set_active: "SELECT guard_endpoint_set_active($1, $2, $3) AS r",
   endpoint_test: "SELECT guard_endpoint_test($1, $2, $3, $4, $5) AS r",
+  test_claim: "SELECT guard_test_claim($1, $2) AS r",
+  test_result: "SELECT guard_test_result($1, $2, $3, $4, $5, $6) AS r",
   delivery_replay: "SELECT guard_delivery_replay($1, $2) AS r",
   // keldrin's own test receiver (G2 plan, 2026-12-29)
   test_hook_secret: "SELECT guard_test_hook_secret($1) AS r",
@@ -133534,9 +133536,9 @@ async function submitInvestigation(db2, raw, client) {
   if (EMAIL_RE.test(description) || PHONE_RE.test(description)) return err2(400, "PERSONAL_INFO", "Please remove email addresses and phone numbers. Investigations are public once reviewed.");
   const links = Array.isArray(b.links) ? b.links : [b.link1, b.link2];
   if (links.length > 2) return err2(400, "TOO_MANY_LINKS", "Add at most 2 evidence links.");
-  const clean2 = links.map(cleanLink);
-  if (clean2.some((l) => l === false)) return err2(400, "BAD_LINK", "Evidence links must be full https:// addresses.");
-  const [link1, link2] = clean2.filter((l) => typeof l === "string");
+  const clean3 = links.map(cleanLink);
+  if (clean3.some((l) => l === false)) return err2(400, "BAD_LINK", "Evidence links must be full https:// addresses.");
+  const [link1, link2] = clean3.filter((l) => typeof l === "string");
   if ([link1, link2].some((l) => l && EMAIL_RE.test(decodeURIComponentSafe(l)))) return err2(400, "PERSONAL_INFO", "Please remove email addresses from the links. Investigations are public once reviewed.");
   const x = typeof b.x === "string" ? b.x.trim().replace(/^@/, "") : "";
   if (x && !/^[A-Za-z0-9_]{1,15}$/.test(x)) return err2(400, "BAD_X_HANDLE", "An X handle is up to 15 letters, numbers or underscores.");
@@ -143166,6 +143168,151 @@ async function resolvesPublic(host, resolve2 = (h) => lookup(h, { all: true })) 
 // src/guard/detectors.ts
 var EVENT_NOTE = "Facts with provenance from keldrin's verified records. Not investment advice or a trading signal.";
 
+// src/guard/deliver.ts
+import { request } from "node:https";
+
+// src/guard/channels.ts
+var TYPE_TEXT = {
+  "corporate_action.upcoming": "Corporate action coming up",
+  "corporate_action.applied": "Corporate action applied",
+  "nav.stale": "NAV update is late",
+  "nav.recovered": "NAV updates are back",
+  "price.gap_over": "DEX price is far from NAV",
+  "price.gap_back": "DEX price is back near NAV",
+  "liquidity.changed": "Liquidity changed",
+  "issuance.changed": "Issuance changed",
+  "source.degraded": "A data source is having problems",
+  "source.restored": "The data source is back",
+  "guard.test": "Test alert",
+  "guard.credits": "Credits"
+};
+var ALERT_KINDS = Object.keys(TYPE_TEXT).filter((t) => t !== "guard.test" && t !== "guard.credits");
+var clean2 = (v, n2) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>@`*_~|[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, n2);
+function alertText(body) {
+  let e2 = {};
+  try {
+    e2 = JSON.parse(body);
+  } catch {
+  }
+  const title = TYPE_TEXT[e2.type] ?? clean2(e2.type, 60);
+  const sym = e2.asset && typeof e2.asset === "object" ? clean2(e2.asset.symbol, 20) : "";
+  const lines = [
+    `keldrin Guard: ${title}${sym ? ` (${sym})` : ""}`,
+    clean2(e2.reason, 400),
+    e2.detected_at ? `Seen ${clean2(e2.detected_at, 30).replace("T", " ").replace(/\.\d+Z$|Z$/, " UTC")}` : "",
+    e2.event_id ? `Event ${clean2(e2.event_id, 40)}` : "",
+    e2.type === "guard.credits" ? "" : "Facts from keldrin's records. Not advice or a trading signal."
+  ];
+  return lines.filter(Boolean).join("\n");
+}
+var TELEGRAM_API = "https://api.telegram.org";
+var telegramToken = (env = process.env) => env.TELEGRAM_BOT_TOKEN && /^[0-9]{5,15}:[A-Za-z0-9_-]{30,60}$/.test(env.TELEGRAM_BOT_TOKEN) ? env.TELEGRAM_BOT_TOKEN : null;
+var telegramBot = (env = process.env) => env.TELEGRAM_BOT_USERNAME && /^[A-Za-z0-9_]{5,32}$/.test(env.TELEGRAM_BOT_USERNAME) ? env.TELEGRAM_BOT_USERNAME : null;
+async function sendChannel(kind, url3, chatId, body, send2, env = process.env) {
+  const text = alertText(body);
+  const h = { "content-type": "application/json", "user-agent": "keldrin-guard/1" };
+  if (kind === "discord") return send2(url3, h, JSON.stringify({ content: text, allowed_mentions: { parse: [] } }));
+  if (kind === "telegram") {
+    const token = telegramToken(env);
+    if (!token) return { ok: false, status: null, error: "Telegram alerts are not set up on keldrin's side yet", ms: 0 };
+    if (!chatId) return { ok: false, status: null, error: "no Telegram chat linked", ms: 0 };
+    const r = await send2(`${TELEGRAM_API}/bot${token}/sendMessage`, h, JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }));
+    return { ...r, error: r.error ? r.error.split(token).join("[bot]").slice(0, 200) : null };
+  }
+  return { ok: false, status: null, error: `unknown channel ${clean2(kind, 20)}`, ms: 0 };
+}
+async function telegramReply(chatId, text, send2, env = process.env) {
+  const token = telegramToken(env);
+  if (!token) return;
+  try {
+    await send2(`${TELEGRAM_API}/bot${token}/sendMessage`, { "content-type": "application/json", "user-agent": "keldrin-guard/1" }, JSON.stringify({ chat_id: chatId, text }));
+  } catch {
+  }
+}
+
+// src/guard/deliver.ts
+var DISABLE_AFTER_MS = 72 * 36e5;
+var SEND_DEADLINE_MS = 1e4;
+var CLAIM_MS = 5 * 6e4;
+var httpsSender = async (url3, headers2, body) => {
+  const t0 = Date.now();
+  const problem = webhookUrlProblem(url3);
+  if (problem) return { ok: false, status: null, error: problem, ms: 0 };
+  const u = new URL(url3);
+  let dnsTimer;
+  const pub = await Promise.race([
+    resolvesPublic(u.hostname),
+    new Promise((r) => {
+      dnsTimer = setTimeout(() => r({ ok: false, reason: "the host did not resolve within 10 s" }), SEND_DEADLINE_MS);
+    })
+  ]);
+  clearTimeout(dnsTimer);
+  if (!pub.ok) return { ok: false, status: null, error: pub.reason, ms: Date.now() - t0 };
+  return new Promise((resolve2) => {
+    let done = false;
+    let deadline;
+    const finish = (r) => {
+      if (!done) {
+        done = true;
+        clearTimeout(deadline);
+        resolve2({ ...r, ms: Date.now() - t0 });
+      }
+    };
+    const req = request({
+      host: u.hostname,
+      servername: u.hostname,
+      port: 443,
+      path: u.pathname + u.search,
+      method: "POST",
+      headers: { ...headers2, "content-length": Buffer.byteLength(body) },
+      // connect only to the address checked above (and re-check it, in case the resolver is consulted again)
+      lookup: (_h, opts, cb) => {
+        if (isPrivateAddress(pub.address)) return cb(new Error("private address"));
+        return opts && opts.all ? cb(null, [{ address: pub.address, family: pub.address.includes(":") ? 6 : 4 }]) : cb(null, pub.address, pub.address.includes(":") ? 6 : 4);
+      },
+      timeout: 1e4
+    }, (res) => {
+      let got = "";
+      res.setEncoding("utf8");
+      res.on("data", (c) => {
+        got += c.slice(0, 512 - got.length);
+        if (got.length >= 512) {
+          res.destroy();
+          finishFromStatus();
+        }
+      });
+      const finishFromStatus = () => {
+        const s = res.statusCode ?? 0;
+        finish(s >= 200 && s < 300 ? { ok: true, status: s, error: null } : { ok: false, status: s, error: s >= 300 && s < 400 ? "redirects are not followed" : got.replace(/\s+/g, " ").slice(0, 200) || `HTTP ${s}` });
+      };
+      res.on("end", finishFromStatus);
+      res.on("error", () => finish({ ok: false, status: res.statusCode ?? null, error: "the answer was cut off" }));
+    });
+    req.on("timeout", () => {
+      req.destroy();
+      finish({ ok: false, status: null, error: "no answer within 10 s" });
+    });
+    deadline = setTimeout(() => {
+      req.destroy();
+      finish({ ok: false, status: null, error: "not finished within 10 s" });
+    }, Math.max(0, SEND_DEADLINE_MS - (Date.now() - t0)));
+    req.on("error", (e2) => finish({ ok: false, status: null, error: e2.message.slice(0, 200) }));
+    req.end(body);
+  });
+};
+var apiSender = null;
+function currentApiSender() {
+  return apiSender ?? httpsSender;
+}
+async function sendOne(cfg2, d, send2 = httpsSender) {
+  const body = typeof d.body === "string" ? d.body : JSON.stringify(d.body);
+  if (d.kind === "discord" || d.kind === "telegram") return sendChannel(d.kind, d.url, d.chat_id, body, send2);
+  const secret = decryptSecret(cfg2, d.secret_enc);
+  if (secret === null) return { ok: false, status: null, error: "signing secret unreadable (key changed?)", ms: 0 };
+  const ts3 = Math.floor(Date.now() / 1e3);
+  return send2(d.url, { "content-type": "application/json", "user-agent": "keldrin-guard/1", "keldrin-event-id": d.event_id, "keldrin-timestamp": String(ts3), "keldrin-signature": sign3(secret, ts3, body) }, body);
+}
+
 // src/guard/api.ts
 var err4 = (status, code, message3, hint) => ({ status, body: { error: { code, message: message3, ...hint ? { hint } : {} } } });
 var ok = (data, extra = {}) => ({ status: 200, body: { data, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), note: EVENT_NOTE, ...extra } } });
@@ -143228,7 +143375,7 @@ var guardOne = async (db2, sql, args) => {
   const r = rows[0]?.r ?? null;
   return typeof r === "string" ? JSON.parse(r) : r;
 };
-async function guardApi(db2, method, path, q, auth, body, cfg2 = guardConfig()) {
+async function guardApi(db2, method, path, q, auth, body, cfg2 = guardConfig(), send2 = currentApiSender()) {
   if (!cfg2) return err4(503, "NOT_CONFIGURED", "Guard is not switched on");
   const key = bearerKey(auth);
   if (!key) return err4(401, "UNAUTHORIZED", "send Authorization: Bearer kg_live_\u2026 (or kg_test_\u2026)");
@@ -143387,8 +143534,19 @@ async function guardApi(db2, method, path, q, auth, body, cfg2 = guardConfig()) 
           dedupe_key: id,
           note: EVENT_NOTE
         };
-        const r = sqlOut(await guardOne(db2, GUARD_SQL.endpoint_test, [h, seg[1], newId("gd"), id, JSON.stringify(ev)]), "no such endpoint on this account");
-        return r.status === 200 ? { ...r, status: 202 } : r;
+        const did = newId("gd");
+        const r = sqlOut(await guardOne(db2, GUARD_SQL.endpoint_test, [h, seg[1], did, id, JSON.stringify(ev)]), "no such endpoint on this account");
+        if (r.status !== 200) return r;
+        const c = await guardOne(db2, GUARD_SQL.test_claim, [h, did]);
+        const d = c?.ok;
+        if (!d) return { ...r, status: 202 };
+        const sent = await sendOne(cfg2, d, send2);
+        try {
+          await guardOne(db2, GUARD_SQL.test_result, [h, did, sent.ok, sent.status, sent.error, sent.ms]);
+        } catch {
+        }
+        const data = { delivery: did, event_id: id, status: sent.ok ? "delivered" : "pending", ...sent.ok ? {} : { error: sent.error, retry: "the Guard job retries within a few minutes" } };
+        return { status: sent.ok ? 200 : 202, body: { ...r.body, data } };
       }
       return err4(405, "METHOD_NOT_ALLOWED", "PATCH or DELETE /endpoints/{id}; POST /endpoints/{id}/test");
     }
@@ -143600,108 +143758,6 @@ async function guardHealth(db2, now = /* @__PURE__ */ new Date()) {
 
 // src/guard/app.ts
 import { createHmac as createHmac5, createPublicKey, timingSafeEqual as timingSafeEqual5, verify as cryptoVerify } from "node:crypto";
-
-// src/guard/channels.ts
-var TYPE_TEXT = {
-  "corporate_action.upcoming": "Corporate action coming up",
-  "corporate_action.applied": "Corporate action applied",
-  "nav.stale": "NAV update is late",
-  "nav.recovered": "NAV updates are back",
-  "price.gap_over": "DEX price is far from NAV",
-  "price.gap_back": "DEX price is back near NAV",
-  "liquidity.changed": "Liquidity changed",
-  "issuance.changed": "Issuance changed",
-  "source.degraded": "A data source is having problems",
-  "source.restored": "The data source is back",
-  "guard.test": "Test alert",
-  "guard.credits": "Credits"
-};
-var ALERT_KINDS = Object.keys(TYPE_TEXT).filter((t) => t !== "guard.test" && t !== "guard.credits");
-var TELEGRAM_API = "https://api.telegram.org";
-var telegramToken = (env = process.env) => env.TELEGRAM_BOT_TOKEN && /^[0-9]{5,15}:[A-Za-z0-9_-]{30,60}$/.test(env.TELEGRAM_BOT_TOKEN) ? env.TELEGRAM_BOT_TOKEN : null;
-var telegramBot = (env = process.env) => env.TELEGRAM_BOT_USERNAME && /^[A-Za-z0-9_]{5,32}$/.test(env.TELEGRAM_BOT_USERNAME) ? env.TELEGRAM_BOT_USERNAME : null;
-async function telegramReply(chatId, text, send2, env = process.env) {
-  const token = telegramToken(env);
-  if (!token) return;
-  try {
-    await send2(`${TELEGRAM_API}/bot${token}/sendMessage`, { "content-type": "application/json", "user-agent": "keldrin-guard/1" }, JSON.stringify({ chat_id: chatId, text }));
-  } catch {
-  }
-}
-
-// src/guard/deliver.ts
-import { request } from "node:https";
-var DISABLE_AFTER_MS = 72 * 36e5;
-var SEND_DEADLINE_MS = 1e4;
-var CLAIM_MS = 5 * 6e4;
-var httpsSender = async (url3, headers2, body) => {
-  const t0 = Date.now();
-  const problem = webhookUrlProblem(url3);
-  if (problem) return { ok: false, status: null, error: problem, ms: 0 };
-  const u = new URL(url3);
-  let dnsTimer;
-  const pub = await Promise.race([
-    resolvesPublic(u.hostname),
-    new Promise((r) => {
-      dnsTimer = setTimeout(() => r({ ok: false, reason: "the host did not resolve within 10 s" }), SEND_DEADLINE_MS);
-    })
-  ]);
-  clearTimeout(dnsTimer);
-  if (!pub.ok) return { ok: false, status: null, error: pub.reason, ms: Date.now() - t0 };
-  return new Promise((resolve2) => {
-    let done = false;
-    let deadline;
-    const finish = (r) => {
-      if (!done) {
-        done = true;
-        clearTimeout(deadline);
-        resolve2({ ...r, ms: Date.now() - t0 });
-      }
-    };
-    const req = request({
-      host: u.hostname,
-      servername: u.hostname,
-      port: 443,
-      path: u.pathname + u.search,
-      method: "POST",
-      headers: { ...headers2, "content-length": Buffer.byteLength(body) },
-      // connect only to the address checked above (and re-check it, in case the resolver is consulted again)
-      lookup: (_h, opts, cb) => {
-        if (isPrivateAddress(pub.address)) return cb(new Error("private address"));
-        return opts && opts.all ? cb(null, [{ address: pub.address, family: pub.address.includes(":") ? 6 : 4 }]) : cb(null, pub.address, pub.address.includes(":") ? 6 : 4);
-      },
-      timeout: 1e4
-    }, (res) => {
-      let got = "";
-      res.setEncoding("utf8");
-      res.on("data", (c) => {
-        got += c.slice(0, 512 - got.length);
-        if (got.length >= 512) {
-          res.destroy();
-          finishFromStatus();
-        }
-      });
-      const finishFromStatus = () => {
-        const s = res.statusCode ?? 0;
-        finish(s >= 200 && s < 300 ? { ok: true, status: s, error: null } : { ok: false, status: s, error: s >= 300 && s < 400 ? "redirects are not followed" : got.replace(/\s+/g, " ").slice(0, 200) || `HTTP ${s}` });
-      };
-      res.on("end", finishFromStatus);
-      res.on("error", () => finish({ ok: false, status: res.statusCode ?? null, error: "the answer was cut off" }));
-    });
-    req.on("timeout", () => {
-      req.destroy();
-      finish({ ok: false, status: null, error: "no answer within 10 s" });
-    });
-    deadline = setTimeout(() => {
-      req.destroy();
-      finish({ ok: false, status: null, error: "not finished within 10 s" });
-    }, Math.max(0, SEND_DEADLINE_MS - (Date.now() - t0)));
-    req.on("error", (e2) => finish({ ok: false, status: null, error: e2.message.slice(0, 200) }));
-    req.end(body);
-  });
-};
-
-// src/guard/app.ts
 var err5 = (status, code, message3) => ({ status, body: { error: { code, message: message3 } } });
 var ok2 = (data) => ({ status: 200, body: { data, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } });
 var PRIVY_APP_ID_DEFAULT = "cmy6p3tjw026l0ggwk3dm1iuo";

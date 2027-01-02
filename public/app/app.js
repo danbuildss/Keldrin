@@ -349,7 +349,10 @@
       b.disabled = true;
       const x = await api("POST", `/guard/endpoints/${b.dataset.test}/test`, {});
       b.disabled = false;
-      x.ok ? say("Test alert queued. It arrives within about a minute.") : fail(x, "Test");
+      // instant test alerts (051): sent at once; if that fails, Guard retries within a few minutes
+      if (!x.ok) return fail(x, "Test");
+      x.data?.status === "delivered" ? say("Test alert sent. It should be there now.")
+        : say(`Couldn't send it just now${x.data?.error ? ` (${x.data.error})` : ""}. Guard will try again within a few minutes.`);
     }));
     $$("[data-resume]").forEach((b) => b.addEventListener("click", async () => { const x = await api("PATCH", `/guard/endpoints/${b.dataset.resume}`, { active: true }); x.ok ? alerts() : fail(x, "Not turned on"); }));
     $$("[data-del]").forEach((b) => b.addEventListener("click", async () => {
