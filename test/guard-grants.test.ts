@@ -27,6 +27,9 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   // keldrin app + Telegram/Discord alerts (049/055, founder approved 2027-01-02)
   await db.exec("SET search_path = keldrin, public;\n" + readFileSync(new URL("../src/db/migrations/049_guard_app.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../src/db/migrations/supabase/055_guard_app_grants.sql", import.meta.url), "utf8"));
+  // credits per stock watched, per day (050/056, founder decision 2027-01-02)
+  await db.exec("SET search_path = keldrin, public;\n" + readFileSync(new URL("../src/db/migrations/050_guard_daily_credits.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../src/db/migrations/supabase/056_guard_daily_credits_grants.sql", import.meta.url), "utf8"));
   
   // seed as owner
   
@@ -76,8 +79,16 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   await ok("reader cannot run the reconcile helper", "SELECT * FROM guard_topup_reconcile('0x0')", [], true);
   await ok("reader cannot list top-ups", "SELECT guard_admin_topups('0x0')", [], true);
   await ok("reader cannot credit by hand", "SELECT guard_admin_credit_paid('ga_aaaaaaaaaaaa','gcl_handgrant0001','0x" + "9".repeat(64) + "','0x0')", [], true);
+  await ok("reader cannot read the daily amount table", "SELECT * FROM guard_settings", [], true);
+  await ok("reader cannot run the daily charge", "SELECT guard_credits_daily(current_date)", [], true);
+  await ok("reader cannot set the daily amount", "SELECT guard_admin_daily_price_set(1)", [], true);
+  await ok("reader reads usage through its own credits call", "SELECT guard_credits_get('" + "a".repeat(64) + "')->'usage'");
   await db.exec("RESET ROLE; SET ROLE keldrin_writer; SET search_path = keldrin, public;");
   await ok("writer cannot read keys", "SELECT * FROM guard_api_keys", [], true);
+  await ok("writer runs the daily charge", "SELECT guard_credits_daily(current_date)");
+  await ok("writer cannot set the daily amount", "SELECT guard_admin_daily_price_set(1)", [], true);
+  await ok("writer cannot change the daily amount table", "UPDATE guard_settings SET value = 1", [], true);
+  await ok("writer cannot change a team's credit state by hand", "UPDATE guard_accounts SET credit_state = 'ok'", [], true);
   await ok("writer reads watchlists", "SELECT account_id, assets FROM guard_watchlists");
   await ok("writer state upsert", "INSERT INTO guard_state (asset, detector, value, observed_at) VALUES ('a','b','{}'::jsonb, now()) ON CONFLICT (asset, detector) DO UPDATE SET value = EXCLUDED.value, observed_at = EXCLUDED.observed_at");
   await ok("writer state upsert again", "INSERT INTO guard_state (asset, detector, value, observed_at) VALUES ('a','b','{}'::jsonb, now()) ON CONFLICT (asset, detector) DO UPDATE SET value = EXCLUDED.value, observed_at = EXCLUDED.observed_at");
@@ -151,6 +162,9 @@ test("guard grants: least privilege for the API login and the Guard job", async 
     if (r.error !== "NOT_FOUND") bad.push("a delivery for a non-test endpoint was recorded");
   }
   await db.exec("RESET ROLE; SET ROLE keldrin_guard_admin; SET search_path = keldrin, public;");
+  await ok("admin sets the daily amount", "SELECT guard_admin_daily_price_set(0)");
+  await ok("admin reads billing", "SELECT guard_admin_billing()");
+  await ok("admin cannot run the daily charge", "SELECT guard_credits_daily(current_date)", [], true);
   {
     const o = (await db.query<{ r: { test_hook: unknown[] } }>("SELECT guard_admin_overview() AS r")).rows[0].r;
     if (!Array.isArray(o.test_hook) || o.test_hook.length !== 1) bad.push("overview does not list the test delivery");
@@ -164,13 +178,16 @@ test("guard grants: least privilege for the API login and the Guard job", async 
     `SELECT p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'keldrin' AND p.prorettype <> 'trigger'::regtype AND has_function_privilege($1, p.oid, 'EXECUTE') ORDER BY 1`, [role])).rows.map((r) => r.f);
   const admin = await callable("keldrin_guard_admin");
-  if (JSON.stringify(admin) !== JSON.stringify(["guard_admin_account_close", "guard_admin_account_create", "guard_admin_code_create", "guard_admin_code_revoke", "guard_admin_codes", "guard_admin_credit_gift", "guard_admin_credit_paid", "guard_admin_credits", "guard_admin_key_create", "guard_admin_key_revoke", "guard_admin_overview", "guard_admin_test_setup", "guard_admin_topup_dismiss", "guard_admin_topups"])) bad.push("admin login can call: " + admin.join(", "));
+  if (JSON.stringify(admin) !== JSON.stringify(["guard_admin_account_close", "guard_admin_account_create", "guard_admin_billing", "guard_admin_code_create", "guard_admin_code_revoke", "guard_admin_codes", "guard_admin_credit_gift", "guard_admin_credit_paid", "guard_admin_credits", "guard_admin_daily_price_set", "guard_admin_key_create", "guard_admin_key_revoke", "guard_admin_overview", "guard_admin_test_setup", "guard_admin_topup_dismiss", "guard_admin_topups"])) bad.push("admin login can call: " + admin.join(", "));
   const reader = await callable("keldrin_reader");
-  if (reader.some((f) => f.startsWith("guard_admin") || f === "guard_cleanup" || ["guard_account_of", "guard_limits", "guard_usd", "guard_credit_left", "guard_credits_json", "guard_credit_charge", "guard_topup_reconcile"].includes(f)) || !["guard_wallet_add", "guard_wallet_list", "guard_wallet_remove", "guard_wallet_credit", "guard_topup_claim", "guard_topup_hold", "guard_topup_credit", "guard_topup_link_create", "guard_topup_health", "guard_app_session", "guard_keys_list", "guard_key_create", "guard_key_revoke", "guard_channel_discord", "guard_endpoint_types", "guard_telegram_link_create", "guard_telegram_link_use"].every((f) => reader.includes(f)) || reader.includes("guard_endpoint_json")) bad.push("reader can call: " + reader.join(", "));
-  // nobody may charge credits yet (the monthly charge job comes with the G3 prices), and the job reads no credit table
+  if (reader.some((f) => f.startsWith("guard_admin") || f === "guard_cleanup" || ["guard_account_of", "guard_limits", "guard_usd", "guard_credit_left", "guard_credits_json", "guard_credit_charge", "guard_topup_reconcile", "guard_credits_daily", "guard_daily_price", "guard_stocks_watched", "guard_credit_usage_json"].includes(f)) || !["guard_wallet_add", "guard_wallet_list", "guard_wallet_remove", "guard_wallet_credit", "guard_topup_claim", "guard_topup_hold", "guard_topup_credit", "guard_topup_link_create", "guard_topup_health", "guard_app_session", "guard_keys_list", "guard_key_create", "guard_key_revoke", "guard_channel_discord", "guard_endpoint_types", "guard_telegram_link_create", "guard_telegram_link_use"].every((f) => reader.includes(f)) || reader.includes("guard_endpoint_json")) bad.push("reader can call: " + reader.join(", "));
+  // no login calls the charge directly; the job charges only through guard_credits_daily (050, founder 2027-01-02)
   for (const role of ["keldrin_reader", "keldrin_writer", "keldrin_verifier", "keldrin_guard_admin", "anon", "authenticated"]) {
     if ((await callable(role)).includes("guard_credit_charge")) bad.push(role + " can charge credits");
+    if (role !== "keldrin_writer" && (await callable(role)).includes("guard_credits_daily")) bad.push(role + " can run the daily charge");
   }
+  const writer = await callable("keldrin_writer");
+  if (!writer.includes("guard_credits_daily")) bad.push("the job cannot run the daily charge");
   await db.close();
   assert.deepEqual(bad, []);
 });

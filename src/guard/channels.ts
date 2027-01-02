@@ -17,10 +17,11 @@ const TYPE_TEXT: Record<string, string> = {
   "source.degraded": "A data source is having problems",
   "source.restored": "The data source is back",
   "guard.test": "Test alert",
+  "guard.credits": "Credits",
 };
 
 /** The alert kinds a team can switch on or off per channel (the app's "Alert me when" list). */
-export const ALERT_KINDS = Object.keys(TYPE_TEXT).filter((t) => t !== "guard.test");
+export const ALERT_KINDS = Object.keys(TYPE_TEXT).filter((t) => t !== "guard.test" && t !== "guard.credits");
 
 const clean = (v: unknown, n: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>@`*_~|[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 
@@ -35,7 +36,7 @@ export function alertText(body: string): string {
     clean(e.reason, 400),
     e.detected_at ? `Seen ${clean(e.detected_at, 30).replace("T", " ").replace(/\.\d+Z$|Z$/, " UTC")}` : "",
     e.event_id ? `Event ${clean(e.event_id, 40)}` : "",
-    "Facts from keldrin's records. Not advice or a trading signal.",
+    e.type === "guard.credits" ? "" : "Facts from keldrin's records. Not advice or a trading signal.",
   ];
   return lines.filter(Boolean).join("\n");
 }
