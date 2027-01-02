@@ -139,6 +139,16 @@
       "destination": "/app.html"
     },
     {
+      "source": "/:page(overview|stocks|alerts|events|keys|credits|account)",
+      "has": [
+        {
+          "type": "host",
+          "value": "app.usekeldrin.co"
+        }
+      ],
+      "destination": "/app.html"
+    },
+    {
       "source": "/",
       "destination": "/api/index?__path=/"
     },
@@ -157,7 +167,7 @@
           "value": "app.usekeldrin.co"
         }
       ],
-      "destination": "/app",
+      "destination": "/overview",
       "permanent": false
     },
     {

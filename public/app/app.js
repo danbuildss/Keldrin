@@ -56,8 +56,23 @@
     ["overview", "Overview"], ["stocks", "Stocks"], ["alerts", "Alerts"], ["events", "Events"],
     ["keys", "API keys"], ["credits", "Credits"], ["account", "Account"],
   ];
-  const fromHash = () => { const h = location.hash.replace(/^#\/?/, ""); return PAGES.some(([k]) => k === h) ? h : "overview"; };
-  window.addEventListener("hashchange", () => { state.page = fromHash(); state.open = false; render(); });
+  // On app.usekeldrin.co pages have clean addresses (/credits); elsewhere (previews, localhost) the page sits at /app with
+  // #/credits. Old /app#/credits links on the app host move to the clean address.
+  const CLEAN = location.hostname === "app.usekeldrin.co";
+  const isPage = (k) => PAGES.some(([p]) => p === k);
+  const href = (k) => (CLEAN ? "/" + k : "#/" + k);
+  const fromHash = () => { const h = CLEAN ? location.pathname.slice(1) : location.hash.replace(/^#\/?/, ""); return isPage(h) ? h : "overview"; };
+  if (CLEAN && !isPage(location.pathname.slice(1))) {
+    const h = location.hash.replace(/^#\/?/, "");
+    history.replaceState(null, "", "/" + (isPage(h) ? h : "overview") + location.search);
+  }
+  const go = (k) => { if (CLEAN) history.pushState(null, "", "/" + k); else location.hash = "/" + k; state.page = k; state.open = false; render(); window.scrollTo(0, 0); };
+  window.addEventListener(CLEAN ? "popstate" : "hashchange", () => { state.page = fromHash(); state.open = false; render(); });
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a[data-page]");
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); go(a.dataset.page);
+  });
 
   // ---- sign-in with Privy (X or Google) ----
   let privyP = null;
@@ -106,7 +121,7 @@
   async function signOut() {
     await api("DELETE", "/session");
     try { for (const k of Object.keys(localStorage)) if (k.startsWith("privy:")) localStorage.removeItem(k); } catch { /* ignore */ }
-    state.me = null; location.hash = ""; render();
+    state.me = null; if (CLEAN) history.replaceState(null, "", "/overview"); else location.hash = ""; state.page = "overview"; render();
   }
 
   // ---- screens outside the app ----
@@ -155,7 +170,7 @@
     root.innerHTML = `<div class="shell${state.collapsed ? " collapsed" : ""}${state.open ? " open" : ""}">
       <aside class="side">
         <div class="brand"><span class="mark"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 4h26l-5 24H8L3 4zm11 6v12h4V10h-4z"/></svg></span><span class="label">keldrin</span> <small>GUARD</small></div>
-        <nav class="nav">${PAGES.map(([k, t]) => `<a href="#/${k}" class="${state.page === k ? "on" : ""}" title="${t}">${ic(k)}<span class="label">${t}</span></a>`).join("")}</nav>
+        <nav class="nav">${PAGES.map(([k, t]) => `<a href="${href(k)}" data-page="${k}" class="${state.page === k ? "on" : ""}" title="${t}">${ic(k)}<span class="label">${t}</span></a>`).join("")}</nav>
         <button class="collapse" id="collapse">${ic(state.collapsed ? "right" : "left")}<span class="label">Collapse</span></button>
         <div class="grow"></div>
         <div class="me"><div class="avatar">${esc(initial)}</div><div class="who"><div>${esc(me.name ?? "")}</div><div class="dim">${esc(me.label ?? "")}</div></div></div>
@@ -219,18 +234,18 @@
         <div class="stat"><div class="n">${c.data ? usd(c.data.balance_usd) : "–"}</div><div class="l">Credit balance</div></div>
       </div>
       <div class="grid2">
-        <div class="card"><div class="head"><h2 class="grow">Latest alerts</h2><a class="btn small" href="#/events">All</a></div>
+        <div class="card"><div class="head"><h2 class="grow">Latest alerts</h2><a class="btn small" href="${href("events")}" data-page="events">All</a></div>
           <div class="list">${events.length ? events.map((x) => eventRow(x, list)).join("") : `<div class="empty">No alerts yet. They appear here when something changes on a stock you watch.</div>`}</div></div>
         <div class="card"><h2>Get set up</h2><p class="muted" style="margin:6px 0 14px">Three steps, about two minutes.</p>
           <div class="list">
-            ${step(u.data?.stocks_watched > 0, "Pick the stocks to watch", "#/stocks")}
-            ${step(u.data?.endpoints > 0, "Choose where alerts go: Telegram, Discord or a webhook", "#/alerts")}
-            ${step(false, "Send a test alert to check it arrives", "#/alerts", true)}
+            ${step(u.data?.stocks_watched > 0, "Pick the stocks to watch", "stocks")}
+            ${step(u.data?.endpoints > 0, "Choose where alerts go: Telegram, Discord or a webhook", "alerts")}
+            ${step(false, "Send a test alert to check it arrives", "alerts", true)}
           </div></div>
       </div>`;
   }
   const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : "";
-  const step = (done, text, href, neutral) => `<div class="item"><span class="pill ${done ? "ok" : neutral ? "" : "warn"}">${done ? "Done" : neutral ? "Then" : "To do"}</span><div class="grow">${esc(text)}</div><a class="btn small" href="${href}">Open</a></div>`;
+  const step = (done, text, page, neutral) => `<div class="item"><span class="pill ${done ? "ok" : neutral ? "" : "warn"}">${done ? "Done" : neutral ? "Then" : "To do"}</span><div class="grow">${esc(text)}</div><a class="btn small" href="${href(page)}" data-page="${page}">Open</a></div>`;
   const eventRow = (x, list) => {
     const sym = x.asset ? (x.asset.symbol ?? symOf(x.asset.contract, list)) : "All stocks";
     const sev = x.severity === "review" ? "warn" : x.severity === "resolved" ? "ok" : "";
