@@ -11,12 +11,12 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
   if (typeof require !== "undefined") return require.apply(this, arguments);
   throw Error('Dynamic require of "' + x + '" is not supported');
 });
-var __esm = (fn, res, err6) => function __init() {
-  if (err6) throw err6[0];
+var __esm = (fn, res, err7) => function __init() {
+  if (err7) throw err7[0];
   try {
     return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
   } catch (e2) {
-    throw err6 = [e2], e2;
+    throw err7 = [e2], e2;
   }
 };
 var __commonJS = (cb, mod2) => function __require2() {
@@ -1618,9 +1618,9 @@ var require_pg_connection_string = __commonJS({
           result = new URL(str.replace("@/", "@___DUMMY___/"), "postgres://base");
           dummyHost = true;
         }
-      } catch (err6) {
-        err6.input && (err6.input = "*****REDACTED*****");
-        throw err6;
+      } catch (err7) {
+        err7.input && (err7.input = "*****REDACTED*****");
+        throw err7;
       }
       for (const entry of result.searchParams.entries()) {
         config2[entry[0]] = entry[1];
@@ -1924,8 +1924,8 @@ var require_connection_parameters = __commonJS({
         if (this.client_encoding) {
           params.push("client_encoding=" + quoteParamValue(this.client_encoding));
         }
-        dns.lookup(this.host, function(err6, address2) {
-          if (err6) return cb(err6, null);
+        dns.lookup(this.host, function(err7, address2) {
+          if (err7) return cb(err7, null);
           params.push("hostaddr=" + quoteParamValue(address2));
           return cb(null, params.join(" "));
         });
@@ -2096,8 +2096,8 @@ var require_query = __commonJS({
         }
         try {
           row = this._result.parseRow(msg.fields);
-        } catch (err6) {
-          this._canceledDueToError = err6;
+        } catch (err7) {
+          this._canceledDueToError = err7;
           return;
         }
         this.emit("row", row, this._result);
@@ -2121,15 +2121,15 @@ var require_query = __commonJS({
           connection.sync();
         }
       }
-      handleError(err6, connection) {
+      handleError(err7, connection) {
         if (this._canceledDueToError) {
-          err6 = this._canceledDueToError;
+          err7 = this._canceledDueToError;
           this._canceledDueToError = false;
         }
         if (this.callback) {
-          return this.callback(err6);
+          return this.callback(err7);
         }
-        this.emit("error", err6);
+        this.emit("error", err7);
       }
       handleReadyForQuery(con) {
         if (this._canceledDueToError) {
@@ -2138,9 +2138,9 @@ var require_query = __commonJS({
         if (this.callback) {
           try {
             this.callback(null, this._results);
-          } catch (err6) {
+          } catch (err7) {
             process.nextTick(() => {
-              throw err6;
+              throw err7;
             });
           }
         }
@@ -2206,10 +2206,10 @@ var require_query = __commonJS({
             binary: this.binary,
             valueMapper: utils.prepareValue
           });
-        } catch (err6) {
+        } catch (err7) {
           connection.close({ type: "S", name: this.name });
           connection.sync();
-          this.handleError(err6, connection);
+          this.handleError(err7, connection);
           return;
         }
         connection.describe({
@@ -2605,9 +2605,9 @@ var require_serializer = __commonJS({
       writer.addInt16(len);
       try {
         writeValues(values, config2.valueMapper, formatsOffset);
-      } catch (err6) {
+      } catch (err7) {
         writer.clear();
-        throw err6;
+        throw err7;
       }
       writer.addInt16(1);
       writer.addInt16(
@@ -3288,8 +3288,8 @@ var require_connection = __commonJS({
         }
         try {
           self2.stream = stream4.getSecureStream(options);
-        } catch (err6) {
-          return self2.emit("error", err6);
+        } catch (err7) {
+          return self2.emit("error", err7);
         }
         self2.attachListeners(self2.stream);
         self2.stream.on("error", reportStreamError);
@@ -3478,9 +3478,9 @@ var require_split2 = __commonJS({
       stream4.maxLength = options.maxLength;
       stream4.skipOverflow = options.skipOverflow || false;
       stream4.overflow = false;
-      stream4._destroy = function(err6, cb) {
+      stream4._destroy = function(err7, cb) {
         this._writableState.errorEmitted = false;
-        cb(err6);
+        cb(err7);
       };
       return stream4;
     }
@@ -3576,9 +3576,9 @@ var require_helper = __commonJS({
         stream4.destroy();
         cb(pass);
       };
-      var onErr = function(err6) {
+      var onErr = function(err7) {
         stream4.destroy();
-        warn("WARNING: error on reading file: %s", err6);
+        warn("WARNING: error on reading file: %s", err7);
         cb(void 0);
       };
       stream4.on("error", onErr);
@@ -3668,8 +3668,8 @@ var require_lib = __commonJS({
     var helper = require_helper();
     module.exports = function(connInfo, cb) {
       var file2 = helper.getFileName();
-      fs.stat(file2, function(err6, stat) {
-        if (err6 || !helper.usePgPass(stat, file2)) {
+      fs.stat(file2, function(err7, stat) {
+        if (err7 || !helper.usePgPass(stat, file2)) {
           return cb(void 0);
         }
         var st = fs.createReadStream(file2);
@@ -3793,10 +3793,10 @@ var require_client = __commonJS({
       _getActiveQuery() {
         return this._activeQuery;
       }
-      _errorAllQueries(err6) {
+      _errorAllQueries(err7) {
         const enqueueError = (query) => {
           process.nextTick(() => {
-            query.handleError(err6, this.connection);
+            query.handleError(err7, this.connection);
           });
         };
         const activeQuery = this._getActiveQuery();
@@ -3814,9 +3814,9 @@ var require_client = __commonJS({
         const con = this.connection;
         this._connectionCallback = callback;
         if (this._connecting || this._connected) {
-          const err6 = new Error("Client has already been connected. You cannot reuse a client.");
+          const err7 = new Error("Client has already been connected. You cannot reuse a client.");
           process.nextTick(() => {
-            callback(err6);
+            callback(err7);
           });
           return;
         }
@@ -3919,8 +3919,8 @@ var require_client = __commonJS({
               this.connectionParameters.password = this.password = null;
             }
             cb();
-          }).catch((err6) => {
-            con.emit("error", err6);
+          }).catch((err7) => {
+            con.emit("error", err7);
           });
         } else if (this.password !== null) {
           cb();
@@ -3963,8 +3963,8 @@ var require_client = __commonJS({
               this.scramMaxIterations
             );
             this.connection.sendSASLInitialResponseMessage(this.saslSession.mechanism, this.saslSession.response);
-          } catch (err6) {
-            this.connection.emit("error", err6);
+          } catch (err7) {
+            this.connection.emit("error", err7);
           }
         });
       }
@@ -3977,16 +3977,16 @@ var require_client = __commonJS({
             this.enableChannelBinding && this.connection.stream
           );
           this.connection.sendSCRAMClientFinalMessage(this.saslSession.response);
-        } catch (err6) {
-          this.connection.emit("error", err6);
+        } catch (err7) {
+          this.connection.emit("error", err7);
         }
       }
       _handleAuthSASLFinal(msg) {
         try {
           sasl.finalizeSession(this.saslSession, msg.data);
           this.saslSession = null;
-        } catch (err6) {
-          this.connection.emit("error", err6);
+        } catch (err7) {
+          this.connection.emit("error", err7);
         }
       }
       _handleBackendKeyData(msg) {
@@ -4015,27 +4015,27 @@ var require_client = __commonJS({
       }
       // if we receive an error event or error message
       // during the connection process we handle it here
-      _handleErrorWhileConnecting(err6) {
+      _handleErrorWhileConnecting(err7) {
         if (this._connectionError) {
           return;
         }
         this._connectionError = true;
         clearTimeout(this.connectionTimeoutHandle);
         if (this._connectionCallback) {
-          return this._connectionCallback(err6);
+          return this._connectionCallback(err7);
         }
-        this.emit("error", err6);
+        this.emit("error", err7);
       }
       // if we're connected and we receive an error event from the connection
       // this means the socket is dead - do a hard abort of all queries and emit
       // the socket error on the client as well
-      _handleErrorEvent(err6) {
+      _handleErrorEvent(err7) {
         if (this._connecting) {
-          return this._handleErrorWhileConnecting(err6);
+          return this._handleErrorWhileConnecting(err7);
         }
         this._queryable = false;
-        this._errorAllQueries(err6);
-        this.emit("error", err6);
+        this._errorAllQueries(err7);
+        this.emit("error", err7);
       }
       // handle error messages from the postgres backend
       _handleErrorMessage(msg) {
@@ -4262,10 +4262,10 @@ var require_client = __commonJS({
           query = new Query2(config2, values, callback);
           if (!query.callback) {
             result = new this._Promise((resolve2, reject) => {
-              query.callback = (err6, res) => err6 ? reject(err6) : resolve2(res);
-            }).catch((err6) => {
-              Error.captureStackTrace(err6);
-              throw err6;
+              query.callback = (err7, res) => err7 ? reject(err7) : resolve2(res);
+            }).catch((err7) => {
+              Error.captureStackTrace(err7);
+              throw err7;
             });
           } else if (typeof query.callback !== "function") {
             throw new TypeError("callback is not a function");
@@ -4292,9 +4292,9 @@ var require_client = __commonJS({
             }
             this._pulseQueryQueue();
           }, readTimeout);
-          query.callback = (err6, res) => {
+          query.callback = (err7, res) => {
             clearTimeout(readTimeoutTimer);
-            queryCallback(err6, res);
+            queryCallback(err7, res);
           };
         }
         if (this.binary && !query.binary) {
@@ -4409,27 +4409,27 @@ var require_pg_pool = __commonJS({
       }
       let rej;
       let res;
-      const cb = function(err6, client) {
-        err6 ? rej(err6) : res(client);
+      const cb = function(err7, client) {
+        err7 ? rej(err7) : res(client);
       };
       const result = new Promise2(function(resolve2, reject) {
         res = resolve2;
         rej = reject;
-      }).catch((err6) => {
-        Error.captureStackTrace(err6);
-        throw err6;
+      }).catch((err7) => {
+        Error.captureStackTrace(err7);
+        throw err7;
       });
       return { callback: cb, result };
     }
     function makeIdleListener(pool, client) {
-      return function idleListener(err6) {
-        err6.client = client;
+      return function idleListener(err7) {
+        err7.client = client;
         client.removeListener("error", idleListener);
         client.on("error", () => {
-          pool.log("additional client error after disconnection due to error", err6);
+          pool.log("additional client error after disconnection due to error", err7);
         });
         pool._remove(client);
-        pool.emit("error", err6, client);
+        pool.emit("error", err7, client);
       };
     }
     var Pool2 = class extends EventEmitter2 {
@@ -4538,8 +4538,8 @@ var require_pg_pool = __commonJS({
       }
       connect(cb) {
         if (this.ending) {
-          const err6 = new Error("Cannot use a pool after calling end on the pool");
-          return cb ? cb(err6) : this.Promise.reject(err6);
+          const err7 = new Error("Cannot use a pool after calling end on the pool");
+          return cb ? cb(err7) : this.Promise.reject(err7);
         }
         const response = promisify(this.Promise, cb);
         const result = response.result;
@@ -4551,9 +4551,9 @@ var require_pg_pool = __commonJS({
             this._pendingQueue.push(new PendingItem(response.callback));
             return result;
           }
-          const queueCallback = (err6, res, done) => {
+          const queueCallback = (err7, res, done) => {
             clearTimeout(tid);
-            response.callback(err6, res, done);
+            response.callback(err7, res, done);
           };
           const pendingItem = new PendingItem(queueCallback);
           const tid = setTimeout(() => {
@@ -4591,20 +4591,20 @@ var require_pg_pool = __commonJS({
           }, this.options.connectionTimeoutMillis);
         }
         this.log("connecting new client");
-        client.connect((err6) => {
+        client.connect((err7) => {
           if (tid) {
             clearTimeout(tid);
           }
           client.on("error", idleListener);
-          if (err6) {
-            this.log("client failed to connect", err6);
+          if (err7) {
+            this.log("client failed to connect", err7);
             this._clients = this._clients.filter((c) => c !== client);
             if (timeoutHit) {
-              err6 = new Error("Connection terminated due to connection timeout", { cause: err6 });
+              err7 = new Error("Connection terminated due to connection timeout", { cause: err7 });
             }
             this._pulseQueue();
             if (!pendingItem.timedOut) {
-              pendingItem.callback(err6, void 0, NOOP);
+              pendingItem.callback(err7, void 0, NOOP);
             }
           } else {
             this.log("new client connected");
@@ -4638,7 +4638,7 @@ var require_pg_pool = __commonJS({
             if (idleIndex !== -1) {
               this._acquireClient(
                 client,
-                new PendingItem((err6, client2, clientRelease) => clientRelease()),
+                new PendingItem((err7, client2, clientRelease) => clientRelease()),
                 idleListener,
                 false
               );
@@ -4659,10 +4659,10 @@ var require_pg_pool = __commonJS({
         client.removeListener("error", idleListener);
         if (!pendingItem.timedOut) {
           if (isNew && this.options.verify) {
-            this.options.verify(client, (err6) => {
-              if (err6) {
-                client.release(err6);
-                return pendingItem.callback(err6, void 0, NOOP);
+            this.options.verify(client, (err7) => {
+              if (err7) {
+                client.release(err7);
+                return pendingItem.callback(err7, void 0, NOOP);
               }
               pendingItem.callback(void 0, client, client.release);
             });
@@ -4680,21 +4680,21 @@ var require_pg_pool = __commonJS({
       // returns a function that wraps _release and throws if called more than once
       _releaseOnce(client, idleListener) {
         let released = false;
-        return (err6) => {
+        return (err7) => {
           if (released) {
             throwOnDoubleRelease();
           }
           released = true;
-          this._release(client, idleListener, err6);
+          this._release(client, idleListener, err7);
         };
       }
       // release a client back to the poll, include an error
       // to remove it from the pool
-      _release(client, idleListener, err6) {
+      _release(client, idleListener, err7) {
         client.on("error", idleListener);
         client._poolUseCount = (client._poolUseCount || 0) + 1;
-        this.emit("release", err6, client);
-        if (err6 || this.ending || !client._queryable || client._ending || client._poolUseCount >= this.options.maxUses) {
+        this.emit("release", err7, client);
+        if (err7 || this.ending || !client._queryable || client._ending || client._poolUseCount >= this.options.maxUses) {
           if (client._poolUseCount >= this.options.maxUses) {
             this.log("remove expended client");
           }
@@ -4738,38 +4738,38 @@ var require_pg_pool = __commonJS({
         }
         const response = promisify(this.Promise, cb);
         cb = response.callback;
-        this.connect((err6, client) => {
-          if (err6) {
-            return cb(err6);
+        this.connect((err7, client) => {
+          if (err7) {
+            return cb(err7);
           }
           let clientReleased = false;
-          const onError = (err7) => {
+          const onError = (err8) => {
             if (clientReleased) {
               return;
             }
             clientReleased = true;
-            client.release(err7);
-            cb(err7);
+            client.release(err8);
+            cb(err8);
           };
           client.once("error", onError);
           this.log("dispatching query");
           try {
-            client.query(text, values, (err7, res) => {
+            client.query(text, values, (err8, res) => {
               this.log("query dispatched");
               client.removeListener("error", onError);
               if (clientReleased) {
                 return;
               }
               clientReleased = true;
-              client.release(err7);
-              if (err7) {
-                return cb(err7);
+              client.release(err8);
+              if (err8) {
+                return cb(err8);
               }
               return cb(void 0, res);
             });
-          } catch (err7) {
-            client.release(err7);
-            return cb(err7);
+          } catch (err8) {
+            client.release(err8);
+            return cb(err8);
           }
         });
         return response.result;
@@ -4777,8 +4777,8 @@ var require_pg_pool = __commonJS({
       end(cb) {
         this.log("ending");
         if (this.ending) {
-          const err6 = new Error("Called end on pool more than once");
-          return cb ? cb(err6) : this.Promise.reject(err6);
+          const err7 = new Error("Called end on pool more than once");
+          return cb ? cb(err7) : this.Promise.reject(err7);
         }
         this.ending = true;
         const promised = promisify(this.Promise, cb);
@@ -4845,18 +4845,18 @@ var require_query2 = __commonJS({
       sourceLine: "line",
       sourceFunction: "routine"
     };
-    NativeQuery.prototype.handleError = function(err6) {
+    NativeQuery.prototype.handleError = function(err7) {
       const fields = this.native && this.native.pq.resultErrorFields();
       if (fields) {
         for (const key in fields) {
           const normalizedFieldName = errorFieldMap[key] || key;
-          err6[normalizedFieldName] = fields[key];
+          err7[normalizedFieldName] = fields[key];
         }
       }
       if (this.callback) {
-        this.callback(err6);
+        this.callback(err7);
       } else {
-        this.emit("error", err6);
+        this.emit("error", err7);
       }
       this.state = "error";
     };
@@ -4881,13 +4881,13 @@ var require_query2 = __commonJS({
       const self2 = this;
       this.native = client.native;
       client.native.arrayMode = this._arrayMode;
-      let after = function(err6, rows, results) {
+      let after = function(err7, rows, results) {
         client.native.arrayMode = false;
         setImmediate(function() {
           self2.emit("_done");
         });
-        if (err6) {
-          return self2.handleError(err6);
+        if (err7) {
+          return self2.handleError(err7);
         }
         if (self2._emitRowEvents) {
           if (results.length > 1) {
@@ -4920,20 +4920,20 @@ var require_query2 = __commonJS({
         const values = (this.values || []).map(utils.prepareValue);
         if (client.namedQueries[this.name] !== void 0) {
           if (this.text && client.namedQueries[this.name] !== this.text) {
-            const err6 = new Error(`Prepared statements must be unique - '${this.name}' was used for a different statement`);
-            return after(err6);
+            const err7 = new Error(`Prepared statements must be unique - '${this.name}' was used for a different statement`);
+            return after(err7);
           }
           return client.native.execute(this.name, values, after);
         }
-        return client.native.prepare(this.name, this.text, values.length, function(err6) {
-          if (err6) return after(err6);
+        return client.native.prepare(this.name, this.text, values.length, function(err7) {
+          if (err7) return after(err7);
           client.namedQueries[self2.name] = self2.text;
           return self2.native.execute(self2.name, values, after);
         });
       } else if (this.values) {
         if (!Array.isArray(this.values)) {
-          const err6 = new Error("Query values must be an array");
-          return after(err6);
+          const err7 = new Error("Query values must be an array");
+          return after(err7);
         }
         const vals = this.values.map(utils.prepareValue);
         client.native.query(this.text, vals, after);
@@ -4997,11 +4997,11 @@ var require_client2 = __commonJS({
     };
     Client2.Query = NativeQuery;
     util4.inherits(Client2, EventEmitter2);
-    Client2.prototype._errorAllQueries = function(err6) {
+    Client2.prototype._errorAllQueries = function(err7) {
       const enqueueError = (query) => {
         process.nextTick(() => {
           query.native = this.native;
-          query.handleError(err6);
+          query.handleError(err7);
         });
       };
       if (this._hasActiveQuery()) {
@@ -5018,19 +5018,19 @@ var require_client2 = __commonJS({
         return;
       }
       this._connecting = true;
-      this.connectionParameters.getLibpqConnectionString(function(err6, conString) {
+      this.connectionParameters.getLibpqConnectionString(function(err7, conString) {
         if (self2.connectionParameters.nativeConnectionString) conString = self2.connectionParameters.nativeConnectionString;
-        if (err6) return cb(err6);
-        self2.native.connect(conString, function(err7) {
-          if (err7) {
+        if (err7) return cb(err7);
+        self2.native.connect(conString, function(err8) {
+          if (err8) {
             self2.native.end();
-            return cb(err7);
+            return cb(err8);
           }
           self2._connected = true;
-          self2.native.on("error", function(err8) {
+          self2.native.on("error", function(err9) {
             self2._queryable = false;
-            self2._errorAllQueries(err8);
-            self2.emit("error", err8);
+            self2._errorAllQueries(err9);
+            self2.emit("error", err9);
           });
           self2.native.on("notification", function(msg) {
             self2.emit("notification", {
@@ -5081,11 +5081,11 @@ var require_client2 = __commonJS({
           result = new this._Promise((resolve2, reject) => {
             resolveOut = resolve2;
             rejectOut = reject;
-          }).catch((err6) => {
-            Error.captureStackTrace(err6);
-            throw err6;
+          }).catch((err7) => {
+            Error.captureStackTrace(err7);
+            throw err7;
           });
-          query.callback = (err6, res) => err6 ? rejectOut(err6) : resolveOut(res);
+          query.callback = (err7, res) => err7 ? rejectOut(err7) : resolveOut(res);
         }
       }
       if (readTimeout) {
@@ -5105,9 +5105,9 @@ var require_client2 = __commonJS({
           }
           this._pulseQueryQueue();
         }, readTimeout);
-        query.callback = (err6, res) => {
+        query.callback = (err7, res) => {
           clearTimeout(readTimeoutTimer);
-          queryCallback(err6, res);
+          queryCallback(err7, res);
         };
       }
       if (!this._queryable) {
@@ -5143,7 +5143,7 @@ var require_client2 = __commonJS({
       let result;
       if (!cb) {
         result = new this._Promise(function(resolve2, reject) {
-          cb = (err6) => err6 ? reject(err6) : resolve2();
+          cb = (err7) => err7 ? reject(err7) : resolve2();
         });
       }
       const doEnd = function() {
@@ -5219,18 +5219,18 @@ var require_client2 = __commonJS({
         }
         queries.push(pipelineEntry);
       }
-      this.native.pipeline(queries, function(err6, results) {
+      this.native.pipeline(queries, function(err7, results) {
         self2._pipelineInFlight = false;
-        if (err6) {
+        if (err7) {
           self2._connected = false;
           self2._queryable = false;
           for (let i = 0; i < nativeQueries.length; i++) {
             const q = nativeQueries[i];
             q.native = self2.native;
-            q.handleError(err6);
+            q.handleError(err7);
           }
-          self2._errorAllQueries(err6);
-          self2.emit("error", err6);
+          self2._errorAllQueries(err7);
+          self2.emit("error", err7);
           self2.emit("end");
           return;
         }
@@ -5344,9 +5344,9 @@ var require_lib2 = __commonJS({
         let native = null;
         try {
           native = new PG(require_native());
-        } catch (err6) {
-          if (err6.code !== "MODULE_NOT_FOUND") {
-            throw err6;
+        } catch (err7) {
+          if (err7.code !== "MODULE_NOT_FOUND") {
+            throw err7;
           }
         }
         Object.defineProperty(module.exports, "native", {
@@ -6458,12 +6458,12 @@ var init_version2 = __esm({
 function setErrorConfig(config2) {
   errorConfig = config2;
 }
-function walk(err6, fn) {
-  if (fn?.(err6))
-    return err6;
-  if (err6 && typeof err6 === "object" && "cause" in err6 && err6.cause !== void 0)
-    return walk(err6.cause, fn);
-  return fn ? null : err6;
+function walk(err7, fn) {
+  if (fn?.(err7))
+    return err7;
+  if (err7 && typeof err7 === "object" && "cause" in err7 && err7.cause !== void 0)
+    return walk(err7.cause, fn);
+  return fn ? null : err7;
 }
 var errorConfig, BaseError2;
 var init_base = __esm({
@@ -9925,8 +9925,8 @@ ${prettyStateOverride(stateOverride)}`;
                 formattedArgs && formattedArgs !== "()" ? `       ${[...Array(errorName?.length ?? 0).keys()].map(() => " ").join("")}${formattedArgs}` : ""
               ];
             }
-          } catch (err6) {
-            cause = err6;
+          } catch (err7) {
+            cause = err7;
           }
         } else if (message3)
           reason = message3;
@@ -10649,22 +10649,22 @@ var init_rpc = __esm({
 });
 
 // node_modules/viem/_esm/utils/errors/getContractError.js
-function getContractError(err6, { abi: abi2, address: address2, args, docsPath: docsPath9, functionName, sender }) {
-  const error62 = err6 instanceof RawContractError ? err6 : err6 instanceof BaseError2 ? err6.walk((err7) => typeof err7 === "object" && err7 !== null && "data" in err7) || err6.walk() : {};
+function getContractError(err7, { abi: abi2, address: address2, args, docsPath: docsPath9, functionName, sender }) {
+  const error62 = err7 instanceof RawContractError ? err7 : err7 instanceof BaseError2 ? err7.walk((err8) => typeof err8 === "object" && err8 !== null && "data" in err8) || err7.walk() : {};
   const { code, data, details, message: message3, shortMessage } = error62;
   const cause = (() => {
-    if (err6 instanceof AbiDecodingZeroDataError)
-      return new ContractFunctionZeroDataError({ functionName, cause: err6 });
+    if (err7 instanceof AbiDecodingZeroDataError)
+      return new ContractFunctionZeroDataError({ functionName, cause: err7 });
     if ([EXECUTION_REVERTED_ERROR_CODE, InternalRpcError.code].includes(code) && (data || details || message3 || shortMessage) || code === InvalidInputRpcError.code && details === "execution reverted" && data) {
       return new ContractFunctionRevertedError({
         abi: abi2,
         data: typeof data === "object" ? data.data : data,
         functionName,
         message: error62 instanceof RpcRequestError ? details : shortMessage ?? message3,
-        cause: err6
+        cause: err7
       });
     }
-    return err6;
+    return err7;
   })();
   return new ContractFunctionExecutionError(cause, {
     abi: abi2,
@@ -13943,51 +13943,51 @@ var init_node = __esm({
 });
 
 // node_modules/viem/_esm/utils/errors/getNodeError.js
-function getNodeError(err6, args) {
-  const message3 = (err6.details || "").toLowerCase();
-  const executionRevertedError = err6 instanceof BaseError2 ? err6.walk((e2) => e2?.code === ExecutionRevertedError.code) : err6;
+function getNodeError(err7, args) {
+  const message3 = (err7.details || "").toLowerCase();
+  const executionRevertedError = err7 instanceof BaseError2 ? err7.walk((e2) => e2?.code === ExecutionRevertedError.code) : err7;
   if (executionRevertedError instanceof BaseError2)
     return new ExecutionRevertedError({
-      cause: err6,
+      cause: err7,
       message: executionRevertedError.details
     });
   if (ExecutionRevertedError.nodeMessage.test(message3))
     return new ExecutionRevertedError({
-      cause: err6,
-      message: err6.details
+      cause: err7,
+      message: err7.details
     });
   if (FeeCapTooHighError.nodeMessage.test(message3))
     return new FeeCapTooHighError({
-      cause: err6,
+      cause: err7,
       maxFeePerGas: args?.maxFeePerGas
     });
   if (FeeCapTooLowError.nodeMessage.test(message3))
     return new FeeCapTooLowError({
-      cause: err6,
+      cause: err7,
       maxFeePerGas: args?.maxFeePerGas
     });
   if (NonceTooHighError.nodeMessage.test(message3))
-    return new NonceTooHighError({ cause: err6, nonce: args?.nonce });
+    return new NonceTooHighError({ cause: err7, nonce: args?.nonce });
   if (NonceTooLowError.nodeMessage.test(message3))
-    return new NonceTooLowError({ cause: err6, nonce: args?.nonce });
+    return new NonceTooLowError({ cause: err7, nonce: args?.nonce });
   if (NonceMaxValueError.nodeMessage.test(message3))
-    return new NonceMaxValueError({ cause: err6, nonce: args?.nonce });
+    return new NonceMaxValueError({ cause: err7, nonce: args?.nonce });
   if (InsufficientFundsError.nodeMessage.test(message3))
-    return new InsufficientFundsError({ cause: err6 });
+    return new InsufficientFundsError({ cause: err7 });
   if (IntrinsicGasTooHighError.nodeMessage.test(message3))
-    return new IntrinsicGasTooHighError({ cause: err6, gas: args?.gas });
+    return new IntrinsicGasTooHighError({ cause: err7, gas: args?.gas });
   if (IntrinsicGasTooLowError.nodeMessage.test(message3))
-    return new IntrinsicGasTooLowError({ cause: err6, gas: args?.gas });
+    return new IntrinsicGasTooLowError({ cause: err7, gas: args?.gas });
   if (TransactionTypeNotSupportedError.nodeMessage.test(message3))
-    return new TransactionTypeNotSupportedError({ cause: err6 });
+    return new TransactionTypeNotSupportedError({ cause: err7 });
   if (TipAboveFeeCapError.nodeMessage.test(message3))
     return new TipAboveFeeCapError({
-      cause: err6,
+      cause: err7,
       maxFeePerGas: args?.maxFeePerGas,
       maxPriorityFeePerGas: args?.maxPriorityFeePerGas
     });
   return new UnknownNodeError({
-    cause: err6
+    cause: err7
   });
 }
 var init_getNodeError = __esm({
@@ -13998,11 +13998,11 @@ var init_getNodeError = __esm({
 });
 
 // node_modules/viem/_esm/utils/errors/getEstimateGasError.js
-function getEstimateGasError(err6, { docsPath: docsPath9, ...args }) {
+function getEstimateGasError(err7, { docsPath: docsPath9, ...args }) {
   const cause = (() => {
-    const cause2 = getNodeError(err6, args);
+    const cause2 = getNodeError(err7, args);
     if (cause2 instanceof UnknownNodeError)
-      return err6;
+      return err7;
     return cause2;
   })();
   return new EstimateGasExecutionError(cause, {
@@ -14068,44 +14068,44 @@ var init_formatter = __esm({
 });
 
 // node_modules/viem/_esm/utils/formatters/transactionRequest.js
-function formatTransactionRequest(request, _) {
+function formatTransactionRequest(request2, _) {
   const rpcRequest = {};
-  if (typeof request.authorizationList !== "undefined")
-    rpcRequest.authorizationList = formatAuthorizationList(request.authorizationList);
-  if (typeof request.accessList !== "undefined")
-    rpcRequest.accessList = request.accessList;
-  if (typeof request.blobVersionedHashes !== "undefined")
-    rpcRequest.blobVersionedHashes = request.blobVersionedHashes;
-  if (typeof request.blobs !== "undefined") {
-    if (typeof request.blobs[0] !== "string")
-      rpcRequest.blobs = request.blobs.map((x) => bytesToHex(x));
+  if (typeof request2.authorizationList !== "undefined")
+    rpcRequest.authorizationList = formatAuthorizationList(request2.authorizationList);
+  if (typeof request2.accessList !== "undefined")
+    rpcRequest.accessList = request2.accessList;
+  if (typeof request2.blobVersionedHashes !== "undefined")
+    rpcRequest.blobVersionedHashes = request2.blobVersionedHashes;
+  if (typeof request2.blobs !== "undefined") {
+    if (typeof request2.blobs[0] !== "string")
+      rpcRequest.blobs = request2.blobs.map((x) => bytesToHex(x));
     else
-      rpcRequest.blobs = request.blobs;
+      rpcRequest.blobs = request2.blobs;
   }
-  if (typeof request.data !== "undefined")
-    rpcRequest.data = request.data;
-  if (request.account)
-    rpcRequest.from = request.account.address;
-  if (typeof request.from !== "undefined")
-    rpcRequest.from = request.from;
-  if (typeof request.gas !== "undefined")
-    rpcRequest.gas = numberToHex(request.gas);
-  if (typeof request.gasPrice !== "undefined")
-    rpcRequest.gasPrice = numberToHex(request.gasPrice);
-  if (typeof request.maxFeePerBlobGas !== "undefined")
-    rpcRequest.maxFeePerBlobGas = numberToHex(request.maxFeePerBlobGas);
-  if (typeof request.maxFeePerGas !== "undefined")
-    rpcRequest.maxFeePerGas = numberToHex(request.maxFeePerGas);
-  if (typeof request.maxPriorityFeePerGas !== "undefined")
-    rpcRequest.maxPriorityFeePerGas = numberToHex(request.maxPriorityFeePerGas);
-  if (typeof request.nonce !== "undefined")
-    rpcRequest.nonce = numberToHex(request.nonce);
-  if (typeof request.to !== "undefined")
-    rpcRequest.to = request.to;
-  if (typeof request.type !== "undefined")
-    rpcRequest.type = rpcTransactionType[request.type];
-  if (typeof request.value !== "undefined")
-    rpcRequest.value = numberToHex(request.value);
+  if (typeof request2.data !== "undefined")
+    rpcRequest.data = request2.data;
+  if (request2.account)
+    rpcRequest.from = request2.account.address;
+  if (typeof request2.from !== "undefined")
+    rpcRequest.from = request2.from;
+  if (typeof request2.gas !== "undefined")
+    rpcRequest.gas = numberToHex(request2.gas);
+  if (typeof request2.gasPrice !== "undefined")
+    rpcRequest.gasPrice = numberToHex(request2.gasPrice);
+  if (typeof request2.maxFeePerBlobGas !== "undefined")
+    rpcRequest.maxFeePerBlobGas = numberToHex(request2.maxFeePerBlobGas);
+  if (typeof request2.maxFeePerGas !== "undefined")
+    rpcRequest.maxFeePerGas = numberToHex(request2.maxFeePerGas);
+  if (typeof request2.maxPriorityFeePerGas !== "undefined")
+    rpcRequest.maxPriorityFeePerGas = numberToHex(request2.maxPriorityFeePerGas);
+  if (typeof request2.nonce !== "undefined")
+    rpcRequest.nonce = numberToHex(request2.nonce);
+  if (typeof request2.to !== "undefined")
+    rpcRequest.to = request2.to;
+  if (typeof request2.type !== "undefined")
+    rpcRequest.type = rpcTransactionType[request2.type];
+  if (typeof request2.value !== "undefined")
+    rpcRequest.value = numberToHex(request2.value);
   return rpcRequest;
 }
 function formatAuthorizationList(authorizationList) {
@@ -14541,7 +14541,7 @@ async function estimateMaxPriorityFeePerGas(client, args) {
   return internal_estimateMaxPriorityFeePerGas(client, args);
 }
 async function internal_estimateMaxPriorityFeePerGas(client, args) {
-  const { block: block_, chain = client.chain, request } = args || {};
+  const { block: block_, chain = client.chain, request: request2 } = args || {};
   try {
     const maxPriorityFeePerGas = chain?.fees?.maxPriorityFeePerGas ?? chain?.fees?.defaultPriorityFee;
     if (typeof maxPriorityFeePerGas === "function") {
@@ -14549,7 +14549,7 @@ async function internal_estimateMaxPriorityFeePerGas(client, args) {
       const maxPriorityFeePerGas_ = await maxPriorityFeePerGas({
         block: block4,
         client,
-        request
+        request: request2
       });
       if (maxPriorityFeePerGas_ === null)
         throw new Error();
@@ -14589,13 +14589,13 @@ async function estimateFeesPerGas(client, args) {
   return internal_estimateFeesPerGas(client, args);
 }
 async function internal_estimateFeesPerGas(client, args) {
-  const { block: block_, chain = client.chain, request, type: type2 = "eip1559" } = args || {};
+  const { block: block_, chain = client.chain, request: request2, type: type2 = "eip1559" } = args || {};
   const baseFeeMultiplier = await (async () => {
     if (typeof chain?.fees?.baseFeeMultiplier === "function")
       return chain.fees.baseFeeMultiplier({
         block: block_,
         client,
-        request
+        request: request2
       });
     return chain?.fees?.baseFeeMultiplier ?? 1.2;
   })();
@@ -14608,10 +14608,10 @@ async function internal_estimateFeesPerGas(client, args) {
   const blockPromise = block_ || type2 === "legacy" && !hasFeeHooks ? void 0 : getAction(client, getBlock, "getBlock")({});
   blockPromise?.catch(() => {
   });
-  const priorityFeePromise = blockPromise && type2 === "eip1559" && !hasFeeHooks && typeof request?.maxPriorityFeePerGas !== "bigint" && eip1559NetworkCache.get(client.uid) !== false ? internal_estimateMaxPriorityFeePerGas(client, {
+  const priorityFeePromise = blockPromise && type2 === "eip1559" && !hasFeeHooks && typeof request2?.maxPriorityFeePerGas !== "bigint" && eip1559NetworkCache.get(client.uid) !== false ? internal_estimateMaxPriorityFeePerGas(client, {
     block: blockPromise,
     chain,
-    request
+    request: request2
   }) : void 0;
   priorityFeePromise?.catch(() => {
   });
@@ -14623,7 +14623,7 @@ async function internal_estimateFeesPerGas(client, args) {
       block: block_,
       client,
       multiply,
-      request,
+      request: request2,
       type: type2
     });
     if (fees2 !== null)
@@ -14632,19 +14632,19 @@ async function internal_estimateFeesPerGas(client, args) {
   if (type2 === "eip1559") {
     if (typeof block4?.baseFeePerGas !== "bigint")
       throw new Eip1559FeesNotSupportedError();
-    const maxPriorityFeePerGas = typeof request?.maxPriorityFeePerGas === "bigint" ? request.maxPriorityFeePerGas : await (priorityFeePromise ?? internal_estimateMaxPriorityFeePerGas(client, {
+    const maxPriorityFeePerGas = typeof request2?.maxPriorityFeePerGas === "bigint" ? request2.maxPriorityFeePerGas : await (priorityFeePromise ?? internal_estimateMaxPriorityFeePerGas(client, {
       block: block4,
       chain,
-      request
+      request: request2
     }));
     const baseFeePerGas = multiply(block4.baseFeePerGas);
-    const maxFeePerGas = request?.maxFeePerGas ?? baseFeePerGas + maxPriorityFeePerGas;
+    const maxFeePerGas = request2?.maxFeePerGas ?? baseFeePerGas + maxPriorityFeePerGas;
     return {
       maxFeePerGas,
       maxPriorityFeePerGas
     };
   }
-  const gasPrice = request?.gasPrice ?? multiply(await getAction(client, getGasPrice, "getGasPrice")({}));
+  const gasPrice = request2?.gasPrice ?? multiply(await getAction(client, getGasPrice, "getGasPrice")({}));
   return {
     gasPrice
   };
@@ -15014,11 +15014,11 @@ var init_getTransactionType = __esm({
 });
 
 // node_modules/viem/_esm/utils/errors/getTransactionError.js
-function getTransactionError(err6, { docsPath: docsPath9, ...args }) {
+function getTransactionError(err7, { docsPath: docsPath9, ...args }) {
   const cause = (() => {
-    const cause2 = getNodeError(err6, args);
+    const cause2 = getNodeError(err7, args);
     if (cause2 instanceof UnknownNodeError)
-      return err6;
+      return err7;
     return cause2;
   })();
   return new TransactionExecutionError(cause, {
@@ -15068,7 +15068,7 @@ async function fillTransaction(client, parameters) {
   assertRequest(parameters);
   const chainFormat = chain?.formatters?.transactionRequest?.format;
   const format3 = chainFormat || formatTransactionRequest;
-  const request = format3({
+  const request2 = format3({
     // Pick out extra data that might exist on the chain's transaction request type.
     ...extract(rest, { format: chainFormat }),
     account: account ? parseAccount(account) : void 0,
@@ -15090,7 +15090,7 @@ async function fillTransaction(client, parameters) {
   try {
     const response = await client.request({
       method: "eth_fillTransaction",
-      params: [request]
+      params: [request2]
     });
     const format4 = chain?.formatters?.transaction?.format || formatTransaction;
     const transaction = format4(response.tx);
@@ -15148,13 +15148,13 @@ async function fillTransaction(client, parameters) {
     return {
       raw: response.raw,
       transaction: {
-        from: request.from,
+        from: request2.from,
         ...transaction
       },
       ...response.capabilities ? { capabilities: response.capabilities } : {}
     };
-  } catch (err6) {
-    throw getTransactionError(err6, {
+  } catch (err7) {
+    throw getTransactionError(err7, {
       ...parameters,
       chain: client.chain
     });
@@ -15178,11 +15178,11 @@ var init_fillTransaction = __esm({
 
 // node_modules/viem/_esm/actions/wallet/prepareTransactionRequest.js
 async function prepareTransactionRequest(client, args) {
-  let request = { ...args };
-  if (typeof request.account === "undefined")
-    request.account = client.account;
-  request.parameters ??= defaultParameters;
-  const { account: account_, chain = client.chain, nonceManager: nonceManager3, parameters } = request;
+  let request2 = { ...args };
+  if (typeof request2.account === "undefined")
+    request2.account = client.account;
+  request2.parameters ??= defaultParameters;
+  const { account: account_, chain = client.chain, nonceManager: nonceManager3, parameters } = request2;
   const prepareTransactionRequest2 = (() => {
     if (typeof chain?.prepareTransactionRequest === "function")
       return {
@@ -15200,8 +15200,8 @@ async function prepareTransactionRequest(client, args) {
   async function getChainId2() {
     if (chainId)
       return chainId;
-    if (typeof request.chainId !== "undefined")
-      return request.chainId;
+    if (typeof request2.chainId !== "undefined")
+      return request2.chainId;
     if (chain)
       return chain.id;
     const chainId_ = await getAction(client, getChainId, "getChainId")({});
@@ -15209,14 +15209,14 @@ async function prepareTransactionRequest(client, args) {
     return chainId;
   }
   let account = account_ ? parseAccount(account_) : account_;
-  let nonce3 = request.nonce;
+  let nonce3 = request2.nonce;
   if (prepareTransactionRequest2?.fn && prepareTransactionRequest2.runAt?.includes("beforeFillTransaction")) {
-    request = await prepareTransactionRequest2.fn({ ...request, chain }, {
+    request2 = await prepareTransactionRequest2.fn({ ...request2, chain }, {
       client,
       phase: "beforeFillTransaction"
-    }) ?? request;
-    nonce3 ??= request.nonce;
-    const sender = request.account ?? request.from;
+    }) ?? request2;
+    nonce3 ??= request2.nonce;
+    const sender = request2.account ?? request2.from;
     account = sender ? parseAccount(sender) : void 0;
   }
   let consumedNonce;
@@ -15231,60 +15231,60 @@ async function prepareTransactionRequest(client, args) {
     });
   }
   const attemptFill = (() => {
-    if ((parameters.includes("blobVersionedHashes") || parameters.includes("sidecars")) && request.kzg && request.blobs)
+    if ((parameters.includes("blobVersionedHashes") || parameters.includes("sidecars")) && request2.kzg && request2.blobs)
       return false;
-    if (parameters.length > 0 && "feePayer" in request && request.feePayer && !("feePayerSignature" in request && request.feePayerSignature))
+    if (parameters.length > 0 && "feePayer" in request2 && request2.feePayer && !("feePayerSignature" in request2 && request2.feePayerSignature))
       return true;
     if (supportsFillTransaction.get(client.uid) === false)
       return false;
     const shouldAttempt = ["fees", "gas"].some((parameter) => parameters.includes(parameter));
     if (!shouldAttempt)
       return false;
-    if (parameters.includes("chainId") && typeof request.chainId !== "number")
+    if (parameters.includes("chainId") && typeof request2.chainId !== "number")
       return true;
     if (parameters.includes("nonce") && typeof nonce3 !== "number" && !consumedNonce)
       return true;
-    if (parameters.includes("fees") && typeof request.gasPrice !== "bigint" && (typeof request.maxFeePerGas !== "bigint" || typeof request.maxPriorityFeePerGas !== "bigint"))
+    if (parameters.includes("fees") && typeof request2.gasPrice !== "bigint" && (typeof request2.maxFeePerGas !== "bigint" || typeof request2.maxPriorityFeePerGas !== "bigint"))
       return true;
-    if (parameters.includes("gas") && typeof request.gas !== "bigint")
+    if (parameters.includes("gas") && typeof request2.gas !== "bigint")
       return true;
     return false;
   })();
   if (consumedNonce && (attemptFill || prepareTransactionRequest2))
     nonce3 = await consumedNonce;
   let filledChainId;
-  const fill = (request2) => getAction(client, fillTransaction, "fillTransaction")({ ...request2, nonce: nonce3 }).then((result) => {
+  const fill = (request3) => getAction(client, fillTransaction, "fillTransaction")({ ...request3, nonce: nonce3 }).then((result) => {
     const { chainId: chainId2, from: from29, gas: gas2, gasPrice, nonce: nonce4, maxFeePerBlobGas, maxFeePerGas, maxPriorityFeePerGas, type: type3, ...rest } = result.transaction;
     const feeToken = "feeToken" in rest ? rest.feeToken : void 0;
     const hasFilledFeePayerSignature = "feePayerSignature" in rest && rest.feePayerSignature !== null && typeof rest.feePayerSignature !== "undefined";
-    const shouldUseFilledFeeToken = typeof feeToken !== "undefined" && feeToken !== null && (!("feeToken" in request2) || hasFilledFeePayerSignature);
+    const shouldUseFilledFeeToken = typeof feeToken !== "undefined" && feeToken !== null && (!("feeToken" in request3) || hasFilledFeePayerSignature);
     supportsFillTransaction.set(client.uid, true);
     filledChainId = chainId2;
-    const { feeToken: _feeToken, ...unsponsored } = request2;
+    const { feeToken: _feeToken, ...unsponsored } = request3;
     return {
-      ...hasFilledFeePayerSignature ? unsponsored : request2,
+      ...hasFilledFeePayerSignature ? unsponsored : request3,
       ...from29 ? { from: from29 } : {},
-      ...type3 && !request2.type ? { type: type3 } : {},
+      ...type3 && !request3.type ? { type: type3 } : {},
       ...typeof gas2 !== "undefined" ? { gas: gas2 } : {},
       ...typeof gasPrice !== "undefined" ? { gasPrice } : {},
       ...typeof nonce4 !== "undefined" ? { nonce: nonce4 } : {},
-      ...typeof maxFeePerBlobGas !== "undefined" && request2.type !== "legacy" && request2.type !== "eip2930" ? { maxFeePerBlobGas } : {},
-      ...typeof maxFeePerGas !== "undefined" && request2.type !== "legacy" && request2.type !== "eip2930" ? { maxFeePerGas } : {},
-      ...typeof maxPriorityFeePerGas !== "undefined" && request2.type !== "legacy" && request2.type !== "eip2930" ? { maxPriorityFeePerGas } : {},
+      ...typeof maxFeePerBlobGas !== "undefined" && request3.type !== "legacy" && request3.type !== "eip2930" ? { maxFeePerBlobGas } : {},
+      ...typeof maxFeePerGas !== "undefined" && request3.type !== "legacy" && request3.type !== "eip2930" ? { maxFeePerGas } : {},
+      ...typeof maxPriorityFeePerGas !== "undefined" && request3.type !== "legacy" && request3.type !== "eip2930" ? { maxPriorityFeePerGas } : {},
       ..."nonceKey" in rest && typeof rest.nonceKey !== "undefined" ? { nonceKey: rest.nonceKey } : {},
       // Validity bounds are part of the fee-payer signing payload.
       ..."validBefore" in rest && rest.validBefore !== null && typeof rest.validBefore !== "undefined" ? { validBefore: rest.validBefore } : {},
       ..."validAfter" in rest && rest.validAfter !== null && typeof rest.validAfter !== "undefined" ? { validAfter: rest.validAfter } : {},
-      ..."keyAuthorization" in rest && typeof rest.keyAuthorization !== "undefined" && rest.keyAuthorization !== null && !("keyAuthorization" in request2) ? { keyAuthorization: rest.keyAuthorization } : {},
+      ..."keyAuthorization" in rest && typeof rest.keyAuthorization !== "undefined" && rest.keyAuthorization !== null && !("keyAuthorization" in request3) ? { keyAuthorization: rest.keyAuthorization } : {},
       ..."feePayerSignature" in rest && typeof rest.feePayerSignature !== "undefined" && rest.feePayerSignature !== null ? { feePayerSignature: rest.feePayerSignature } : {},
       ...shouldUseFilledFeeToken ? { feeToken } : {},
       ...result.capabilities ? { _capabilities: result.capabilities } : {}
     };
   });
-  const recover = (e2, request2) => {
+  const recover = (e2, request3) => {
     const error62 = e2;
     if (error62.name !== "TransactionExecutionError")
-      return request2;
+      return request3;
     const nonceMismatch = error62.walk?.((error63) => error63 instanceof FeePayerNonceMismatchError);
     if (nonceMismatch)
       throw e2;
@@ -15300,34 +15300,34 @@ async function prepareTransactionRequest(client, args) {
     });
     if (unsupported)
       supportsFillTransaction.set(client.uid, false);
-    return request2;
+    return request3;
   };
-  const fillResult = attemptFill ? await fill(request).catch(async (error62) => {
-    const retry = prepareTransactionRequest2?.fn && prepareTransactionRequest2.runAt?.includes("afterFillTransactionError") ? await prepareTransactionRequest2.fn({ ...request, chain }, { client, error: error62, phase: "afterFillTransactionError" }) : void 0;
+  const fillResult = attemptFill ? await fill(request2).catch(async (error62) => {
+    const retry = prepareTransactionRequest2?.fn && prepareTransactionRequest2.runAt?.includes("afterFillTransactionError") ? await prepareTransactionRequest2.fn({ ...request2, chain }, { client, error: error62, phase: "afterFillTransactionError" }) : void 0;
     if (!retry)
-      return recover(error62, request);
+      return recover(error62, request2);
     return fill(retry).catch((error63) => recover(error63, retry));
-  }) : request;
+  }) : request2;
   nonce3 ??= fillResult.nonce;
-  request = {
+  request2 = {
     ...fillResult,
     ...account ? { from: account?.address } : {},
     ...typeof nonce3 !== "undefined" ? { nonce: nonce3 } : {}
   };
   if (typeof filledChainId !== "undefined") {
-    request.chainId ??= chain?.id ?? filledChainId;
-    if (request.chainId !== filledChainId)
+    request2.chainId ??= chain?.id ?? filledChainId;
+    if (request2.chainId !== filledChainId)
       throw new ChainMismatchError({
-        chain: chain?.id === request.chainId ? chain : { id: request.chainId, name: "Unknown" },
+        chain: chain?.id === request2.chainId ? chain : { id: request2.chainId, name: "Unknown" },
         currentChainId: filledChainId
       });
   }
-  const { blobs, gas, kzg, type: type2 } = request;
+  const { blobs, gas, kzg, type: type2 } = request2;
   if (prepareTransactionRequest2?.fn && prepareTransactionRequest2.runAt?.includes("beforeFillParameters")) {
-    request = await prepareTransactionRequest2.fn({ ...request, chain }, {
+    request2 = await prepareTransactionRequest2.fn({ ...request2, chain }, {
       client,
       phase: "beforeFillParameters"
-    }) ?? request;
+    }) ?? request2;
   }
   let block4;
   function getBlock2() {
@@ -15342,7 +15342,7 @@ async function prepareTransactionRequest(client, args) {
   noncePromise?.catch(() => {
   });
   if (noncePromise && hasFeeHooks)
-    request.nonce = await noncePromise;
+    request2.nonce = await noncePromise;
   try {
     if ((parameters.includes("blobVersionedHashes") || parameters.includes("sidecars")) && blobs && kzg) {
       const commitments = blobsToCommitments({ blobs, kzg });
@@ -15351,7 +15351,7 @@ async function prepareTransactionRequest(client, args) {
           commitments,
           to: "hex"
         });
-        request.blobVersionedHashes = versionedHashes;
+        request2.blobVersionedHashes = versionedHashes;
       }
       if (parameters.includes("sidecars")) {
         const proofs = blobsToProofs({ blobs, commitments, kzg });
@@ -15361,15 +15361,15 @@ async function prepareTransactionRequest(client, args) {
           proofs,
           to: "hex"
         });
-        request.sidecars = sidecars;
+        request2.sidecars = sidecars;
       }
     }
     if (parameters.includes("chainId"))
-      request.chainId = await getChainId2();
+      request2.chainId = await getChainId2();
     let priorityFeePromise;
     if ((parameters.includes("fees") || parameters.includes("type")) && typeof type2 === "undefined") {
       try {
-        request.type = getTransactionType(request);
+        request2.type = getTransactionType(request2);
       } catch {
         let isEip1559Network = eip1559NetworkCache.get(client.uid);
         if (typeof isEip1559Network === "undefined") {
@@ -15377,7 +15377,7 @@ async function prepareTransactionRequest(client, args) {
             priorityFeePromise = internal_estimateMaxPriorityFeePerGas(client, {
               block: getBlock2(),
               chain,
-              request
+              request: request2
             });
             priorityFeePromise.catch(() => {
             });
@@ -15386,44 +15386,44 @@ async function prepareTransactionRequest(client, args) {
           isEip1559Network = typeof block5?.baseFeePerGas === "bigint";
           eip1559NetworkCache.set(client.uid, isEip1559Network);
         }
-        request.type = isEip1559Network ? "eip1559" : "legacy";
+        request2.type = isEip1559Network ? "eip1559" : "legacy";
       }
     }
     if (parameters.includes("fees")) {
-      if (request.type !== "legacy" && request.type !== "eip2930") {
-        if (typeof request.maxFeePerGas === "undefined" || typeof request.maxPriorityFeePerGas === "undefined") {
+      if (request2.type !== "legacy" && request2.type !== "eip2930") {
+        if (typeof request2.maxFeePerGas === "undefined" || typeof request2.maxPriorityFeePerGas === "undefined") {
           const [block5, priorityFee] = await Promise.all([
             getBlock2(),
-            hasFeeHooks || typeof request.maxPriorityFeePerGas === "bigint" ? void 0 : priorityFeePromise ?? internal_estimateMaxPriorityFeePerGas(client, {
+            hasFeeHooks || typeof request2.maxPriorityFeePerGas === "bigint" ? void 0 : priorityFeePromise ?? internal_estimateMaxPriorityFeePerGas(client, {
               block: getBlock2(),
               chain,
-              request
+              request: request2
             })
           ]);
           const { maxFeePerGas, maxPriorityFeePerGas } = await internal_estimateFeesPerGas(client, {
             block: block5,
             chain,
-            request: typeof priorityFee === "bigint" ? { ...request, maxPriorityFeePerGas: priorityFee } : request
+            request: typeof priorityFee === "bigint" ? { ...request2, maxPriorityFeePerGas: priorityFee } : request2
           });
-          if (typeof request.maxPriorityFeePerGas === "undefined" && typeof request.maxFeePerGas === "bigint" && request.maxFeePerGas < maxPriorityFeePerGas)
+          if (typeof request2.maxPriorityFeePerGas === "undefined" && typeof request2.maxFeePerGas === "bigint" && request2.maxFeePerGas < maxPriorityFeePerGas)
             throw new MaxFeePerGasTooLowError({
               maxPriorityFeePerGas
             });
-          request.maxPriorityFeePerGas = maxPriorityFeePerGas;
-          request.maxFeePerGas = maxFeePerGas;
+          request2.maxPriorityFeePerGas = maxPriorityFeePerGas;
+          request2.maxFeePerGas = maxFeePerGas;
         }
       } else {
-        if (typeof request.maxFeePerGas !== "undefined" || typeof request.maxPriorityFeePerGas !== "undefined")
+        if (typeof request2.maxFeePerGas !== "undefined" || typeof request2.maxPriorityFeePerGas !== "undefined")
           throw new Eip1559FeesNotSupportedError();
-        if (typeof request.gasPrice === "undefined") {
+        if (typeof request2.gasPrice === "undefined") {
           const { gasPrice: gasPrice_ } = await internal_estimateFeesPerGas(client, {
             // Only chain fee hooks read the block for legacy fees.
             block: hasFeeHooks ? await getBlock2() : void 0,
             chain,
-            request,
+            request: request2,
             type: "legacy"
           });
-          request.gasPrice = gasPrice_;
+          request2.gasPrice = gasPrice_;
         }
       }
     }
@@ -15432,21 +15432,21 @@ async function prepareTransactionRequest(client, args) {
     throw error62;
   }
   if (noncePromise)
-    request.nonce = await noncePromise;
+    request2.nonce = await noncePromise;
   if (parameters.includes("gas") && typeof gas === "undefined")
-    request.gas = await getAction(client, estimateGas, "estimateGas")({
-      ...request,
+    request2.gas = await getAction(client, estimateGas, "estimateGas")({
+      ...request2,
       account,
       prepare: account?.type === "local" ? [] : ["blobVersionedHashes"]
     });
   if (prepareTransactionRequest2?.fn && prepareTransactionRequest2.runAt?.includes("afterFillParameters"))
-    request = await prepareTransactionRequest2.fn({ ...request, chain }, {
+    request2 = await prepareTransactionRequest2.fn({ ...request2, chain }, {
       client,
       phase: "afterFillParameters"
-    }) ?? request;
-  assertRequest(request);
-  delete request.parameters;
-  return request;
+    }) ?? request2;
+  assertRequest(request2);
+  delete request2.parameters;
+  return request2;
 }
 var defaultParameters, supportsFillTransaction;
 var init_prepareTransactionRequest = __esm({
@@ -15519,7 +15519,7 @@ async function estimateGas(client, args) {
     assertRequest(args);
     const chainFormat = client.chain?.formatters?.transactionRequest?.format;
     const format3 = chainFormat || formatTransactionRequest;
-    const request = format3({
+    const request2 = format3({
       // Pick out extra data that might exist on the chain's transaction request type.
       ...extract(rest, { format: chainFormat }),
       account,
@@ -15539,13 +15539,13 @@ async function estimateGas(client, args) {
     return BigInt(await client.request({
       method: "eth_estimateGas",
       params: rpcStateOverride ? [
-        request,
+        request2,
         block4 ?? client.experimental_blockTag ?? "latest",
         rpcStateOverride
-      ] : block4 ? [request, block4] : [request]
+      ] : block4 ? [request2, block4] : [request2]
     }));
-  } catch (err6) {
-    throw getEstimateGasError(err6, {
+  } catch (err7) {
+    throw getEstimateGasError(err7, {
       ...args,
       account,
       chain: client.chain
@@ -15569,7 +15569,7 @@ var init_estimateGas2 = __esm({
 
 // node_modules/viem/_esm/actions/public/estimateContractGas.js
 async function estimateContractGas(client, parameters) {
-  const { abi: abi2, address: address2, args, functionName, dataSuffix = typeof client.dataSuffix === "string" ? client.dataSuffix : client.dataSuffix?.value, ...request } = parameters;
+  const { abi: abi2, address: address2, args, functionName, dataSuffix = typeof client.dataSuffix === "string" ? client.dataSuffix : client.dataSuffix?.value, ...request2 } = parameters;
   const data = encodeFunctionData({
     abi: abi2,
     args,
@@ -15579,11 +15579,11 @@ async function estimateContractGas(client, parameters) {
     const gas = await getAction(client, estimateGas, "estimateGas")({
       data: `${data}${dataSuffix ? dataSuffix.replace("0x", "") : ""}`,
       to: address2,
-      ...request
+      ...request2
     });
     return gas;
   } catch (error62) {
-    const account = request.account ? parseAccount(request.account) : void 0;
+    const account = request2.account ? parseAccount(request2.account) : void 0;
     throw getContractError(error62, {
       abi: abi2,
       address: address2,
@@ -15748,16 +15748,16 @@ function decodeMatchedEventLog({ argTopics, data, plan, strict }) {
             for (let i = 0; i < nonIndexedInputs.length; i++)
               args[nonIndexedInputs[i].name] = decodedData[dataIndex++];
         }
-      } catch (err6) {
+      } catch (err7) {
         if (strict) {
-          if (err6 instanceof AbiDecodingDataSizeTooSmallError || err6 instanceof PositionOutOfBoundsError)
+          if (err7 instanceof AbiDecodingDataSizeTooSmallError || err7 instanceof PositionOutOfBoundsError)
             throw new DecodeLogDataMismatch({
               abiItem,
               data,
               params: inputsToDecode,
               size: size(data)
             });
-          throw err6;
+          throw err7;
         }
       }
     } else if (strict) {
@@ -15997,7 +15997,7 @@ var init_parseEventLogs = __esm({
 function isRangeError(error62) {
   if (!(error62 instanceof BaseError2))
     return true;
-  const cause = error62.walk((err6) => err6 instanceof HttpRequestError || err6 instanceof RpcRequestError);
+  const cause = error62.walk((err7) => err7 instanceof HttpRequestError || err7 instanceof RpcRequestError);
   if (!cause)
     return true;
   if (cause instanceof RpcRequestError && cause.code === 429)
@@ -16204,12 +16204,12 @@ var init_errors2 = __esm({
 });
 
 // node_modules/ox/_esm/core/Errors.js
-function walk2(err6, fn) {
-  if (fn?.(err6))
-    return err6;
-  if (err6 && typeof err6 === "object" && "cause" in err6 && err6.cause)
-    return walk2(err6.cause, fn);
-  return fn ? null : err6;
+function walk2(err7, fn) {
+  if (fn?.(err7))
+    return err7;
+  if (err7 && typeof err7 === "object" && "cause" in err7 && err7.cause)
+    return walk2(err7.cause, fn);
+  return fn ? null : err7;
 }
 var BaseError3;
 var init_Errors = __esm({
@@ -19023,11 +19023,11 @@ var init_getChainContractAddress = __esm({
 });
 
 // node_modules/viem/_esm/utils/errors/getCallError.js
-function getCallError(err6, { docsPath: docsPath9, ...args }) {
+function getCallError(err7, { docsPath: docsPath9, ...args }) {
   const cause = (() => {
-    const cause2 = getNodeError(err6, args);
+    const cause2 = getNodeError(err7, args);
     if (cause2 instanceof UnknownNodeError)
-      return err6;
+      return err7;
     return cause2;
   })();
   return new CallExecutionError(cause, {
@@ -19073,10 +19073,10 @@ function createBatchScheduler({ fn, getSize = () => 1, id, shouldSplitBatch, wai
         const { resolve: resolve2 } = scheduler[i];
         resolve2?.([data[i], data]);
       }
-    }).catch((err6) => {
+    }).catch((err7) => {
       for (let i = 0; i < scheduler.length; i++) {
         const { reject } = scheduler[i];
-        reject?.(err6);
+        reject?.(err7);
       }
     });
   };
@@ -19323,11 +19323,11 @@ async function localBatchGatewayRequest(parameters) {
         responses[i] = response;
       }
       failures[i] = false;
-    } catch (err6) {
+    } catch (err7) {
       if (budget.bytes < 0)
-        throw err6;
+        throw err7;
       failures[i] = true;
-      responses[i] = encodeError(err6);
+      responses[i] = encodeError(err7);
     }
   }));
   return encodeFunctionResult({
@@ -19467,12 +19467,12 @@ function withTimeout(fn, { errorInstance = new Error("timed out"), timeout, sign
           }, timeout);
         }
         resolve2(await fn({ signal: controller?.signal || null }));
-      } catch (err6) {
-        if (controller?.signal.aborted && isAbortError(err6)) {
+      } catch (err7) {
+        if (controller?.signal.aborted && isAbortError(err7)) {
           reject(errorInstance);
           return;
         }
-        reject(err6);
+        reject(err7);
       } finally {
         clearTimeout(timeoutId);
       }
@@ -19551,10 +19551,10 @@ async function offchainLookup(client, { blockHash, blockNumber, blockTag, budget
         to: to2
       });
       return data_;
-    } catch (err6) {
-      const revertData = getRevertErrorData(err6);
+    } catch (err7) {
+      const revertData = getRevertErrorData(err7);
       if (revertData?.slice(0, 10) !== offchainLookupSignature)
-        throw err6;
+        throw err7;
       return await offchainLookup(client, {
         blockHash,
         blockNumber,
@@ -19567,14 +19567,14 @@ async function offchainLookup(client, { blockHash, blockNumber, blockTag, budget
         to: to2
       });
     }
-  } catch (err6) {
+  } catch (err7) {
     if (requestOptions?.signal?.aborted)
       throw getAbortError(requestOptions.signal);
-    if (isAbortError(err6))
-      throw err6;
+    if (isAbortError(err7))
+      throw err7;
     throw new OffchainLookupError({
       callbackSelector,
-      cause: err6,
+      cause: err7,
       data,
       extraData,
       sender,
@@ -19644,18 +19644,18 @@ async function ccipRequest({ data, requestOptions, sender, timeout = ccipTimeout
         continue;
       }
       return result;
-    } catch (err6) {
+    } catch (err7) {
       if (requestOptions?.signal?.aborted)
         throw getAbortError(requestOptions.signal);
-      if (isAbortError(err6))
-        throw err6;
-      if (err6 instanceof HttpRequestError || err6 instanceof TimeoutError || err6 instanceof ResponseBodyTooLargeError) {
-        error62 = err6;
+      if (isAbortError(err7))
+        throw err7;
+      if (err7 instanceof HttpRequestError || err7 instanceof TimeoutError || err7 instanceof ResponseBodyTooLargeError) {
+        error62 = err7;
         continue;
       }
       error62 = new HttpRequestError({
         body,
-        cause: err6,
+        cause: err7,
         url: url3
       });
     }
@@ -19773,7 +19773,7 @@ async function call(client, args) {
     const rpcStateOverride = serializeStateOverride(stateOverride);
     const chainFormat = client.chain?.formatters?.transactionRequest?.format;
     const format3 = chainFormat || formatTransactionRequest;
-    const request = format3({
+    const request2 = format3({
       // Pick out extra data that might exist on the chain's transaction request type.
       ...extract(rest, { format: chainFormat }),
       accessList,
@@ -19790,7 +19790,7 @@ async function call(client, args) {
       to: deploylessCall ? void 0 : to2,
       value
     }, "call");
-    if (batch && shouldPerformMulticall({ request }) && !rpcBlockOverrides && blockHash === void 0) {
+    if (batch && shouldPerformMulticall({ request: request2 }) && !rpcBlockOverrides && blockHash === void 0) {
       try {
         const { deployless = false } = typeof client.batch?.multicall === "object" ? client.batch.multicall : {};
         const multicallAddress = getMulticallAddress(client, {
@@ -19799,7 +19799,7 @@ async function call(client, args) {
         });
         if (!multicallAddress || !hasStateOverrideForAddress(rpcStateOverride, multicallAddress))
           return await scheduleMulticall(client, {
-            ...request,
+            ...request2,
             blockHash,
             blockNumber,
             blockTag,
@@ -19808,14 +19808,14 @@ async function call(client, args) {
             requireCanonical,
             rpcStateOverride
           });
-      } catch (err6) {
-        if (!(err6 instanceof ClientChainNotConfiguredError) && !(err6 instanceof ChainDoesNotSupportContract))
-          throw err6;
+      } catch (err7) {
+        if (!(err7 instanceof ClientChainNotConfiguredError) && !(err7 instanceof ChainDoesNotSupportContract))
+          throw err7;
       }
     }
     const params = (() => {
       const base2 = [
-        request,
+        request2,
         block4
       ];
       if (rpcStateOverride && rpcBlockOverrides)
@@ -19833,12 +19833,12 @@ async function call(client, args) {
     if (response === "0x")
       return { data: void 0 };
     return { data: response };
-  } catch (err6) {
+  } catch (err7) {
     if (requestOptions?.signal?.aborted)
       throw getAbortError(requestOptions.signal);
-    if (isAbortError(err6))
-      throw err6;
-    const data2 = getRevertErrorData(err6);
+    if (isAbortError(err7))
+      throw err7;
+    const data2 = getRevertErrorData(err7);
     const { offchainLookup: offchainLookup2, offchainLookupSignature: offchainLookupSignature2 } = await Promise.resolve().then(() => (init_ccip2(), ccip_exports));
     if (client.ccipRead !== false && data2?.slice(0, 10) === offchainLookupSignature2 && to2)
       return {
@@ -19854,15 +19854,15 @@ async function call(client, args) {
       };
     if (deploylessCall && data2?.slice(0, 10) === "0x101bb98d")
       throw new CounterfactualDeploymentFailedError({ factory: factory2 });
-    throw getCallError(err6, {
+    throw getCallError(err7, {
       ...args,
       account,
       chain: client.chain
     });
   }
 }
-function shouldPerformMulticall({ request }) {
-  const { data, to: to2, ...request_ } = request;
+function shouldPerformMulticall({ request: request2 }) {
+  const { data, to: to2, ...request_ } = request2;
   if (!data)
     return false;
   if (data.startsWith(aggregate3Signature))
@@ -19904,10 +19904,10 @@ async function scheduleMulticall(client, args) {
     getSize: ({ data: data2 }) => data2.length - 2,
     shouldSplitBatch: (size5) => size5 > batchSize * 2,
     fn: async (requests) => {
-      const calls = requests.map((request) => ({
+      const calls = requests.map((request2) => ({
         allowFailure: true,
-        callData: request.data,
-        target: request.to
+        callData: request2.data,
+        target: request2.to
       }));
       const calldata = encodeFunctionData({
         abi: multicall3Abi,
@@ -19994,10 +19994,10 @@ function toDeploylessCallViaFactoryData(parameters) {
     args: [to2, data, factory2, factoryData]
   });
 }
-function getRevertErrorData(err6) {
-  if (!(err6 instanceof BaseError2))
+function getRevertErrorData(err7) {
+  if (!(err7 instanceof BaseError2))
     return void 0;
-  const error62 = err6.walk();
+  const error62 = err7.walk();
   return typeof error62?.data === "object" ? error62.data?.data : error62.data;
 }
 var requestOptionsId, requestOptionsIds;
@@ -20448,10 +20448,10 @@ function watchContractEvent(client, parameters) {
             previousBlockNumber = to2;
             emitLogs(logs);
           }
-        } catch (err6) {
-          if (filter2 && err6 instanceof InvalidInputRpcError)
+        } catch (err7) {
+          if (filter2 && err7 instanceof InvalidInputRpcError)
             initialized2 = false;
-          emit.onError?.(err6);
+          emit.onError?.(err7);
         }
       }, {
         emitOnBegin: true,
@@ -20509,16 +20509,16 @@ function watchContractEvent(client, parameters) {
                   eventName: decoded.eventName
                 });
                 emit.onLogs([formatted]);
-              } catch (err6) {
-                if (skipUnmatched && (err6 instanceof AbiEventAmbiguityError || err6 instanceof AbiEventSignatureEmptyTopicsError || err6 instanceof AbiEventSignatureNotFoundError))
+              } catch (err7) {
+                if (skipUnmatched && (err7 instanceof AbiEventAmbiguityError || err7 instanceof AbiEventSignatureEmptyTopicsError || err7 instanceof AbiEventSignatureNotFoundError))
                   return;
                 let eventName2;
                 let isUnnamed;
-                if (err6 instanceof DecodeLogDataMismatch || err6 instanceof DecodeLogTopicsMismatch) {
+                if (err7 instanceof DecodeLogDataMismatch || err7 instanceof DecodeLogTopicsMismatch) {
                   if (strict_)
                     return;
-                  eventName2 = err6.abiItem.name;
-                  isUnnamed = err6.abiItem.inputs?.some((x) => !("name" in x && x.name));
+                  eventName2 = err7.abiItem.name;
+                  isUnnamed = err7.abiItem.inputs?.some((x) => !("name" in x && x.name));
                 }
                 const formatted = formatLog(log, {
                   args: isUnnamed ? [] : {},
@@ -20534,8 +20534,8 @@ function watchContractEvent(client, parameters) {
           unsubscribe = unsubscribe_;
           if (!active)
             unsubscribe();
-        } catch (err6) {
-          onError?.(err6);
+        } catch (err7) {
+          onError?.(err7);
         }
       })();
       return () => unsubscribe();
@@ -20654,7 +20654,7 @@ async function sendTransaction(client, parameters) {
       }
       const chainFormat = client.chain?.formatters?.transactionRequest?.format;
       const format3 = chainFormat || formatTransactionRequest;
-      const request = format3({
+      const request2 = format3({
         // Pick out extra data that might exist on the chain's transaction request type.
         ...extract(rest, { format: chainFormat }),
         accessList,
@@ -20678,7 +20678,7 @@ async function sendTransaction(client, parameters) {
       try {
         return await client.request({
           method,
-          params: [request]
+          params: [request2]
         }, { retryCount: 0 });
       } catch (e2) {
         if (isWalletNamespaceSupported === false)
@@ -20687,7 +20687,7 @@ async function sendTransaction(client, parameters) {
         if (error62.name === "InvalidInputRpcError" || error62.name === "InvalidParamsRpcError" || error62.name === "MethodNotFoundRpcError" || error62.name === "MethodNotSupportedRpcError") {
           return await client.request({
             method: "wallet_sendTransaction",
-            params: [request]
+            params: [request2]
           }, { retryCount: 0 }).then((hash6) => {
             supportsWalletNamespace.set(client.uid, true);
             return hash6;
@@ -20729,7 +20729,7 @@ async function sendTransaction(client, parameters) {
           }
         };
       })();
-      const request = await getAction(client, prepareTransactionRequest, "prepareTransactionRequest")({
+      const request2 = await getAction(client, prepareTransactionRequest, "prepareTransactionRequest")({
         account,
         accessList,
         authorizationList,
@@ -20750,13 +20750,13 @@ async function sendTransaction(client, parameters) {
         to: to2
       });
       const serializer = chain?.serializers?.transaction;
-      const signedTransaction = await account.signTransaction(request, {
+      const signedTransaction = await account.signTransaction(request2, {
         serializer
       });
       const transactionEnvelope = (chain ?? client.chain)?.serializers?.transactionEnvelope;
       const serializedTransaction = transactionEnvelope ? await transactionEnvelope({
         serializedTransaction: signedTransaction,
-        transaction: request
+        transaction: request2
       }) : signedTransaction;
       return await getAction(client, sendRawTransaction, "sendRawTransaction")({
         serializedTransaction
@@ -20774,12 +20774,12 @@ async function sendTransaction(client, parameters) {
       docsPath: "/docs/actions/wallet/sendTransaction",
       type: account?.type
     });
-  } catch (err6) {
-    if (err6 instanceof AccountTypeNotSupportedError)
-      throw err6;
+  } catch (err7) {
+    if (err7 instanceof AccountTypeNotSupportedError)
+      throw err7;
     if (nonceManagerParameters)
       account?.nonceManager?.reset(nonceManagerParameters);
-    throw getTransactionError(err6, {
+    throw getTransactionError(err7, {
       ...parameters,
       account,
       chain: parameters.chain || void 0
@@ -20822,7 +20822,7 @@ var init_writeContract = __esm({
     init_sendTransaction();
     (function(writeContract2) {
       async function internal(client, actionFn, name, parameters) {
-        const { abi: abi2, account: account_ = client.account, address: address2, args, functionName, ...request } = parameters;
+        const { abi: abi2, account: account_ = client.account, address: address2, args, functionName, ...request2 } = parameters;
         if (typeof account_ === "undefined")
           throw new AccountNotFoundError({
             docsPath: "/docs/contract/writeContract"
@@ -20838,7 +20838,7 @@ var init_writeContract = __esm({
             data,
             to: address2,
             account,
-            ...request
+            ...request2
           });
         } catch (error62) {
           throw getContractError(error62, {
@@ -21075,8 +21075,8 @@ function withRetry(fn, { delay: delay_ = 100, retryCount = 2, shouldRetry: shoul
         if (delay) {
           try {
             await wait(delay, { signal });
-          } catch (err6) {
-            reject(err6);
+          } catch (err7) {
+            reject(err7);
             return;
           }
         }
@@ -21085,18 +21085,18 @@ function withRetry(fn, { delay: delay_ = 100, retryCount = 2, shouldRetry: shoul
       try {
         const data = await fn();
         resolve2(data);
-      } catch (err6) {
+      } catch (err7) {
         if (signal?.aborted) {
           reject(getAbortError(signal));
           return;
         }
-        if (isAbortError(err6)) {
-          reject(err6);
+        if (isAbortError(err7)) {
+          reject(err7);
           return;
         }
-        if (count < retryCount && await shouldRetry2({ count, error: err6 }))
-          return retry({ error: err6 });
-        reject(err6);
+        if (count < retryCount && await shouldRetry2({ count, error: err7 }))
+          return retry({ error: err7 });
+        reject(err7);
       }
     };
     void attemptRetry().catch(reject).finally(() => signal?.removeEventListener("abort", onAbort));
@@ -21196,8 +21196,8 @@ async function sendCalls(client, parameters) {
     if (typeof response === "string")
       return { id: response };
     return response;
-  } catch (err6) {
-    const error62 = err6;
+  } catch (err7) {
+    const error62 = err7;
     if (experimental_fallback && (error62.name === "MethodNotFoundRpcError" || error62.name === "MethodNotSupportedRpcError" || error62.name === "UnknownRpcError" || error62.details.toLowerCase() === "this request method is not supported" || error62.details.toLowerCase().includes("does not exist / is not available") || error62.details.toLowerCase().includes("missing or invalid. request()") || error62.details.toLowerCase().includes("did not match any variant of untagged enum") || error62.details.toLowerCase().includes("account upgraded to unsupported contract") || error62.details.toLowerCase().includes("eip-7702 not supported") || error62.details.toLowerCase().includes("unsupported wc_ method") || // magic.link
     error62.details.toLowerCase().includes("feature toggled misconfigured") || // Trust Wallet
     error62.details.toLowerCase().includes("jsonrpcengine: response has no error or result for request"))) {
@@ -21248,7 +21248,7 @@ async function sendCalls(client, parameters) {
         ])
       };
     }
-    throw getTransactionError(err6, {
+    throw getTransactionError(err7, {
       ...parameters,
       account,
       chain: parameters.chain
@@ -21480,7 +21480,7 @@ function createClient(parameters) {
   const pollingInterval = parameters.pollingInterval ?? defaultPollingInterval;
   const cacheTime = parameters.cacheTime ?? Math.min(pollingInterval, Math.floor(blockTime / 2));
   const account = parameters.account ? parseAccount(parameters.account) : void 0;
-  const { config: config2, request, value } = parameters.transport({
+  const { config: config2, request: request2, value } = parameters.transport({
     account,
     chain,
     pollingInterval
@@ -21496,7 +21496,7 @@ function createClient(parameters) {
     key,
     name,
     pollingInterval,
-    request,
+    request: request2,
     tokens,
     transport,
     type: type2,
@@ -21542,13 +21542,13 @@ function decorate(client) {
         signal?.addEventListener("abort", () => controller.abort(signal.reason), {
           once: true
         });
-      const request = (args, options_request) => client.request(args, {
+      const request2 = (args, options_request) => client.request(args, {
         ...options_request,
         signal: options_request?.signal ?? controller.signal,
         // The request `uid` keys in-flight request deduplication.
         uid: options_request?.uid ?? id
       });
-      const scoped = extensions.reduce((base2, extendFn) => base2.extend(extendFn), decorate({ ...client, request, uid: id }));
+      const scoped = extensions.reduce((base2, extendFn) => base2.extend(extendFn), decorate({ ...client, request: request2, uid: id }));
       if (signal)
         scopes.set(signal, scoped);
       return scoped;
@@ -21649,10 +21649,10 @@ var init_createClientResolver = __esm({
 });
 
 // node_modules/viem/_esm/utils/ens/errors.js
-function isNullUniversalResolverError(err6) {
-  if (!(err6 instanceof BaseError2))
+function isNullUniversalResolverError(err7) {
+  if (!(err7 instanceof BaseError2))
     return false;
-  const cause = err6.walk((e2) => e2 instanceof ContractFunctionRevertedError);
+  const cause = err7.walk((e2) => e2 instanceof ContractFunctionRevertedError);
   if (!(cause instanceof ContractFunctionRevertedError))
     return false;
   if (cause.data?.errorName === "HttpError")
@@ -21822,12 +21822,12 @@ async function getEnsAddress(client, parameters) {
     if (trim(address2) === "0x00")
       return null;
     return address2;
-  } catch (err6) {
+  } catch (err7) {
     if (strict)
-      throw err6;
-    if (isNullUniversalResolverError(err6))
+      throw err7;
+    if (isNullUniversalResolverError(err7))
       return null;
-    throw err6;
+    throw err7;
   }
 }
 function decodeAddress2({ coinType, data, args }) {
@@ -21838,9 +21838,9 @@ function decodeAddress2({ coinType, data, args }) {
       functionName: "addr",
       data
     });
-  } catch (err6) {
+  } catch (err7) {
     if (coinType == null)
-      throw err6;
+      throw err7;
     const addressSize = 20;
     const abiWordSize = 32;
     const address2 = trim(data);
@@ -21850,7 +21850,7 @@ function decodeAddress2({ coinType, data, args }) {
       return getAddress(pad(address2, { size: addressSize }));
     if (addressLength === addressSize)
       return getAddress(address2);
-    throw err6;
+    throw err7;
   }
 }
 var init_getEnsAddress = __esm({
@@ -22257,12 +22257,12 @@ async function getEnsText(client, parameters) {
       data: res[0]
     });
     return record2 === "" ? null : record2;
-  } catch (err6) {
+  } catch (err7) {
     if (strict)
-      throw err6;
-    if (isNullUniversalResolverError(err6))
+      throw err7;
+    if (isNullUniversalResolverError(err7))
       return null;
-    throw err6;
+    throw err7;
   }
 }
 var init_getEnsText = __esm({
@@ -22338,12 +22338,12 @@ async function getEnsName(client, parameters) {
     const readContractAction = getAction(client, readContract, "readContract");
     const [name] = await readContractAction(readContractParameters);
     return name || null;
-  } catch (err6) {
+  } catch (err7) {
     if (strict)
-      throw err6;
-    if (isNullUniversalResolverError(err6))
+      throw err7;
+    if (isNullUniversalResolverError(err7))
       return null;
-    throw err6;
+    throw err7;
   }
 }
 var init_getEnsName = __esm({
@@ -22417,7 +22417,7 @@ async function createAccessList(client, args) {
     const block4 = blockNumberHex || blockTag;
     const chainFormat = client.chain?.formatters?.transactionRequest?.format;
     const format3 = chainFormat || formatTransactionRequest;
-    const request = format3({
+    const request2 = format3({
       // Pick out extra data that might exist on the chain's transaction request type.
       ...extract(rest, { format: chainFormat }),
       account,
@@ -22433,7 +22433,7 @@ async function createAccessList(client, args) {
     }, "createAccessList");
     const response = await client.request({
       method: "eth_createAccessList",
-      params: [request, block4]
+      params: [request2, block4]
     });
     if (response.error)
       throw new BaseError2(response.error, { details: response.error });
@@ -22441,8 +22441,8 @@ async function createAccessList(client, args) {
       accessList: response.accessList,
       gasUsed: BigInt(response.gasUsed)
     };
-  } catch (err6) {
-    throw getCallError(err6, {
+  } catch (err7) {
+    throw getCallError(err7, {
       ...args,
       account,
       chain: client.chain
@@ -23357,7 +23357,7 @@ var init_withDedupe = __esm({
 });
 
 // node_modules/viem/_esm/utils/buildRequest.js
-function buildRequest(request, options = {}) {
+function buildRequest(request2, options = {}) {
   return async (args, overrideOptions = {}) => {
     const { dedupe = false, methods, retryDelay = 150, retryCount = 3, signal, uid: uid2 } = {
       ...options,
@@ -23377,103 +23377,103 @@ function buildRequest(request, options = {}) {
     const requestId = dedupe ? hashString(`${uid2}.${stringify(args)}`) : void 0;
     return withDedupe(() => withRetry(async () => {
       try {
-        return await request(args, signal ? { signal } : void 0);
+        return await request2(args, signal ? { signal } : void 0);
       } catch (err_) {
         if (signal?.aborted)
           throw getAbortError(signal);
         if (isAbortError(err_))
           throw err_;
-        const err6 = err_;
-        switch (err6.code) {
+        const err7 = err_;
+        switch (err7.code) {
           // -32700
           case ParseRpcError.code:
-            throw new ParseRpcError(err6);
+            throw new ParseRpcError(err7);
           // -32600
           case InvalidRequestRpcError.code:
-            throw new InvalidRequestRpcError(err6);
+            throw new InvalidRequestRpcError(err7);
           // -32601
           case MethodNotFoundRpcError.code:
-            throw new MethodNotFoundRpcError(err6, { method: args.method });
+            throw new MethodNotFoundRpcError(err7, { method: args.method });
           // -32602
           case InvalidParamsRpcError.code:
-            throw new InvalidParamsRpcError(err6);
+            throw new InvalidParamsRpcError(err7);
           // -32603
           case InternalRpcError.code:
-            throw new InternalRpcError(err6);
+            throw new InternalRpcError(err7);
           // -32000
           case InvalidInputRpcError.code:
-            throw new InvalidInputRpcError(err6);
+            throw new InvalidInputRpcError(err7);
           // -32001
           case ResourceNotFoundRpcError.code:
-            throw new ResourceNotFoundRpcError(err6);
+            throw new ResourceNotFoundRpcError(err7);
           // -32002
           case ResourceUnavailableRpcError.code:
-            throw new ResourceUnavailableRpcError(err6);
+            throw new ResourceUnavailableRpcError(err7);
           // -32003
           case TransactionRejectedRpcError.code:
-            throw new TransactionRejectedRpcError(err6);
+            throw new TransactionRejectedRpcError(err7);
           // -32004
           case MethodNotSupportedRpcError.code:
-            throw new MethodNotSupportedRpcError(err6, {
+            throw new MethodNotSupportedRpcError(err7, {
               method: args.method
             });
           // -32005
           case LimitExceededRpcError.code:
-            throw new LimitExceededRpcError(err6);
+            throw new LimitExceededRpcError(err7);
           // -32006
           case JsonRpcVersionUnsupportedError.code:
-            throw new JsonRpcVersionUnsupportedError(err6);
+            throw new JsonRpcVersionUnsupportedError(err7);
           // 4001
           case UserRejectedRequestError.code:
-            throw new UserRejectedRequestError(err6);
+            throw new UserRejectedRequestError(err7);
           // 4100
           case UnauthorizedProviderError.code:
-            throw new UnauthorizedProviderError(err6);
+            throw new UnauthorizedProviderError(err7);
           // 4200
           case UnsupportedProviderMethodError.code:
-            throw new UnsupportedProviderMethodError(err6);
+            throw new UnsupportedProviderMethodError(err7);
           // 4900
           case ProviderDisconnectedError.code:
-            throw new ProviderDisconnectedError(err6);
+            throw new ProviderDisconnectedError(err7);
           // 4901
           case ChainDisconnectedError.code:
-            throw new ChainDisconnectedError(err6);
+            throw new ChainDisconnectedError(err7);
           // 4902
           case SwitchChainError.code:
-            throw new SwitchChainError(err6);
+            throw new SwitchChainError(err7);
           // 5700
           case UnsupportedNonOptionalCapabilityError.code:
-            throw new UnsupportedNonOptionalCapabilityError(err6);
+            throw new UnsupportedNonOptionalCapabilityError(err7);
           // 5710
           case UnsupportedChainIdError.code:
-            throw new UnsupportedChainIdError(err6);
+            throw new UnsupportedChainIdError(err7);
           // 5720
           case DuplicateIdError.code:
-            throw new DuplicateIdError(err6);
+            throw new DuplicateIdError(err7);
           // 5730
           case UnknownBundleIdError.code:
-            throw new UnknownBundleIdError(err6);
+            throw new UnknownBundleIdError(err7);
           // 5740
           case BundleTooLargeError.code:
-            throw new BundleTooLargeError(err6);
+            throw new BundleTooLargeError(err7);
           // 5750
           case AtomicReadyWalletRejectedUpgradeError.code:
-            throw new AtomicReadyWalletRejectedUpgradeError(err6);
+            throw new AtomicReadyWalletRejectedUpgradeError(err7);
           // 5760
           case AtomicityNotSupportedError.code:
-            throw new AtomicityNotSupportedError(err6);
+            throw new AtomicityNotSupportedError(err7);
           // CAIP-25: User Rejected Error
           // https://docs.walletconnect.com/2.0/specs/clients/sign/error-codes#rejected-caip-25
           case 5e3:
-            throw new UserRejectedRequestError(err6);
+            throw new UserRejectedRequestError(err7);
           // WalletConnect: Session Settlement Failed
           // https://docs.walletconnect.com/2.0/specs/clients/sign/error-codes
           case WalletConnectSessionSettlementError.code:
-            throw new WalletConnectSessionSettlementError(err6);
+            throw new WalletConnectSessionSettlementError(err7);
           default:
             if (err_ instanceof BaseError2)
               throw err_;
-            throw new UnknownRpcError(err6);
+            throw new UnknownRpcError(err7);
         }
       }
     }, {
@@ -23541,7 +23541,7 @@ function shouldRetry(error62) {
 function getHttpError(error62) {
   if (!(error62 instanceof BaseError2))
     return void 0;
-  return error62.walk((err6) => err6 instanceof HttpRequestError || err6 instanceof RpcRequestError);
+  return error62.walk((err7) => err7 instanceof HttpRequestError || err7 instanceof RpcRequestError);
 }
 function hashString(str, seed = 0) {
   let h1 = 3735928559 ^ seed;
@@ -24198,9 +24198,9 @@ function getHttpRpcClient(url_, options = {}) {
           data = responseBody;
           try {
             data = JSON.parse(data || "{}");
-          } catch (err6) {
+          } catch (err7) {
             if (response.ok)
-              throw err6;
+              throw err7;
             data = { error: data };
           }
         }
@@ -24232,24 +24232,24 @@ function getHttpRpcClient(url_, options = {}) {
         if (!isRpcError(error62))
           throw new Error(`Expected ${body.length} responses to batch request.`);
         return body.map(({ id }) => ({ ...error62, id: id ?? error62.id }));
-      } catch (err6) {
+      } catch (err7) {
         if (signal_?.aborted)
           throw getAbortError(signal_);
-        if (err6 === timedOut)
+        if (err7 === timedOut)
           throw new TimeoutError({ body, url: url3 });
-        if (isAbortError(err6))
-          throw err6;
-        if (err6 instanceof HttpRequestError)
-          throw err6;
-        if (err6 instanceof ResponseBodyTooLargeError)
-          throw err6;
-        if (err6 instanceof RpcRequestError)
-          throw err6;
-        if (err6 instanceof TimeoutError)
-          throw err6;
+        if (isAbortError(err7))
+          throw err7;
+        if (err7 instanceof HttpRequestError)
+          throw err7;
+        if (err7 instanceof ResponseBodyTooLargeError)
+          throw err7;
+        if (err7 instanceof RpcRequestError)
+          throw err7;
+        if (err7 instanceof TimeoutError)
+          throw err7;
         throw new HttpRequestError({
           body,
-          cause: err6,
+          cause: err7,
           url: url3
         });
       }
@@ -24356,8 +24356,8 @@ async function getSocketRpcClient(parameters) {
       async function setup() {
         const result = await getSocket2({
           onClose() {
-            for (const request of requests.values())
-              request.onError?.(new SocketClosedError({ url: url3 }));
+            for (const request2 of requests.values())
+              request2.onError?.(new SocketClosedError({ url: url3 }));
             requests.clear();
             for (const subscription of subscriptions.values())
               subscription.onError?.(new SocketClosedError({ url: url3 }));
@@ -24365,8 +24365,8 @@ async function getSocketRpcClient(parameters) {
           },
           onError(error_) {
             error62 = error_;
-            for (const request of requests.values())
-              request.onError?.(error62);
+            for (const request2 of requests.values())
+              request2.onError?.(error62);
             requests.clear();
             for (const subscription of subscriptions.values())
               subscription.onError?.(error62);
@@ -24935,9 +24935,9 @@ var require_permessage_deflate = __commonJS({
        */
       decompress(data, fin, callback) {
         zlibLimiter.add((done) => {
-          this._decompress(data, fin, (err6, result) => {
+          this._decompress(data, fin, (err7, result) => {
             done();
-            callback(err6, result);
+            callback(err7, result);
           });
         });
       }
@@ -24951,9 +24951,9 @@ var require_permessage_deflate = __commonJS({
        */
       compress(data, fin, callback) {
         zlibLimiter.add((done) => {
-          this._compress(data, fin, (err6, result) => {
+          this._compress(data, fin, (err7, result) => {
             done();
-            callback(err6, result);
+            callback(err7, result);
           });
         });
       }
@@ -25062,15 +25062,15 @@ var require_permessage_deflate = __commonJS({
       this.on("error", NOOP);
       this.close();
       this[kPerMessageDeflate]._inflate = null;
-      const err6 = new RangeError("Max payload size exceeded");
-      err6.code = "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH";
-      err6[kStatusCode] = 1009;
-      this[kCallback](err6);
+      const err7 = new RangeError("Max payload size exceeded");
+      err7.code = "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH";
+      err7[kStatusCode] = 1009;
+      this[kCallback](err7);
     }
-    function inflateOnError(err6) {
+    function inflateOnError(err7) {
       this[kPerMessageDeflate]._inflate = null;
-      err6[kStatusCode] = 1007;
-      this[kCallback](err6);
+      err7[kStatusCode] = 1007;
+      this[kCallback](err7);
     }
   }
 });
@@ -25769,8 +25769,8 @@ var require_receiver = __commonJS({
        */
       decompress(data, cb) {
         const perMessageDeflate = this._extensions[PerMessageDeflate2.extensionName];
-        perMessageDeflate.decompress(data, this._fin, (err6, buf) => {
-          if (err6) return cb(err6);
+        perMessageDeflate.decompress(data, this._fin, (err7, buf) => {
+          if (err7) return cb(err7);
           if (buf.length) {
             this._messageLength += buf.length;
             if (this._messageLength > this._maxPayload && this._maxPayload > 0) {
@@ -25932,13 +25932,13 @@ var require_receiver = __commonJS({
       createError(ErrorCtor, message3, prefix, statusCode, errorCode) {
         this._loop = false;
         this._errored = true;
-        const err6 = new ErrorCtor(
+        const err7 = new ErrorCtor(
           prefix ? `Invalid WebSocket frame: ${message3}` : message3
         );
-        Error.captureStackTrace(err6, this.createError);
-        err6.code = errorCode;
-        err6[kStatusCode] = statusCode;
-        return err6;
+        Error.captureStackTrace(err7, this.createError);
+        err7.code = errorCode;
+        err7[kStatusCode] = statusCode;
+        return err7;
       }
     };
     module.exports = Receiver2;
@@ -26320,10 +26320,10 @@ var require_sender = __commonJS({
         this._state = GET_BLOB_DATA;
         blob.arrayBuffer().then((arrayBuffer) => {
           if (this._socket.destroyed) {
-            const err6 = new Error(
+            const err7 = new Error(
               "The socket was closed while the blob was being read"
             );
-            process.nextTick(callCallbacks, this, err6, cb);
+            process.nextTick(callCallbacks, this, err7, cb);
             return;
           }
           this._bufferedBytes -= options[kByteLength];
@@ -26335,8 +26335,8 @@ var require_sender = __commonJS({
           } else {
             this.dispatch(data, compress2, options, cb);
           }
-        }).catch((err6) => {
-          process.nextTick(onError, this, err6, cb);
+        }).catch((err7) => {
+          process.nextTick(onError, this, err7, cb);
         });
       }
       /**
@@ -26372,10 +26372,10 @@ var require_sender = __commonJS({
         this._state = DEFLATING;
         perMessageDeflate.compress(data, options.fin, (_, buf) => {
           if (this._socket.destroyed) {
-            const err6 = new Error(
+            const err7 = new Error(
               "The socket was closed while data was being compressed"
             );
-            callCallbacks(this, err6, cb);
+            callCallbacks(this, err7, cb);
             return;
           }
           this._bufferedBytes -= options[kByteLength];
@@ -26426,17 +26426,17 @@ var require_sender = __commonJS({
       }
     };
     module.exports = Sender2;
-    function callCallbacks(sender, err6, cb) {
-      if (typeof cb === "function") cb(err6);
+    function callCallbacks(sender, err7, cb) {
+      if (typeof cb === "function") cb(err7);
       for (let i = 0; i < sender._queue.length; i++) {
         const params = sender._queue[i];
         const callback = params[params.length - 1];
-        if (typeof callback === "function") callback(err6);
+        if (typeof callback === "function") callback(err7);
       }
     }
-    function onError(sender, err6, cb) {
-      callCallbacks(sender, err6, cb);
-      sender.onerror(err6);
+    function onError(sender, err7, cb) {
+      callCallbacks(sender, err7, cb);
+      sender.onerror(err7);
     }
   }
 });
@@ -27107,8 +27107,8 @@ var require_websocket = __commonJS({
           }
           return;
         }
-        this._sender.close(code, data, !this._isServer, (err6) => {
-          if (err6) return;
+        this._sender.close(code, data, !this._isServer, (err7) => {
+          if (err7) return;
           this._closeFrameSent = true;
           if (this._closeFrameReceived || this._receiver._writableState.errorEmitted) {
             this._socket.end();
@@ -27378,17 +27378,17 @@ var require_websocket = __commonJS({
         invalidUrlMessage = "The URL contains a fragment identifier";
       }
       if (invalidUrlMessage) {
-        const err6 = new SyntaxError(invalidUrlMessage);
+        const err7 = new SyntaxError(invalidUrlMessage);
         if (websocket._redirects === 0) {
-          throw err6;
+          throw err7;
         } else {
-          emitErrorAndClose(websocket, err6);
+          emitErrorAndClose(websocket, err7);
           return;
         }
       }
       const defaultPort = isSecure ? 443 : 80;
       const key = randomBytes5(16).toString("base64");
-      const request = isSecure ? https2.request : http4.request;
+      const request2 = isSecure ? https2.request : http4.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
       opts.createConnection = opts.createConnection || (isSecure ? tlsConnect : netConnect);
@@ -27473,27 +27473,27 @@ var require_websocket = __commonJS({
           options.headers.authorization = "Basic " + Buffer.from(opts.auth).toString("base64");
         }
         try {
-          req = websocket._req = request(opts);
-        } catch (err6) {
-          if (websocket._redirects === 0) throw err6;
-          emitErrorAndClose(websocket, err6);
+          req = websocket._req = request2(opts);
+        } catch (err7) {
+          if (websocket._redirects === 0) throw err7;
+          emitErrorAndClose(websocket, err7);
           return;
         }
         if (websocket._redirects) {
           websocket.emit("redirect", websocket.url, req);
         }
       } else {
-        req = websocket._req = request(opts);
+        req = websocket._req = request2(opts);
       }
       if (opts.timeout) {
         req.on("timeout", () => {
           abortHandshake(websocket, req, "Opening handshake has timed out");
         });
       }
-      req.on("error", (err6) => {
+      req.on("error", (err7) => {
         if (req === null || req[kAborted]) return;
         req = websocket._req = null;
-        emitErrorAndClose(websocket, err6);
+        emitErrorAndClose(websocket, err7);
       });
       req.on("information", (info) => {
         if (req[kAborted]) return;
@@ -27517,8 +27517,8 @@ var require_websocket = __commonJS({
           try {
             addr = new URL2(location, address2);
           } catch (e2) {
-            const err6 = new SyntaxError(`Invalid URL: ${location}`);
-            emitErrorAndClose(websocket, err6);
+            const err7 = new SyntaxError(`Invalid URL: ${location}`);
+            emitErrorAndClose(websocket, err7);
             return;
           }
           initAsClient(websocket, addr, protocols, options);
@@ -27571,7 +27571,7 @@ var require_websocket = __commonJS({
           let extensions;
           try {
             extensions = parse5(secWebSocketExtensions);
-          } catch (err6) {
+          } catch (err7) {
             const message3 = "Invalid Sec-WebSocket-Extensions header";
             abortHandshake(websocket, socket, message3);
             return;
@@ -27584,7 +27584,7 @@ var require_websocket = __commonJS({
           }
           try {
             perMessageDeflate.accept(extensions[PerMessageDeflate2.extensionName]);
-          } catch (err6) {
+          } catch (err7) {
             const message3 = "Invalid Sec-WebSocket-Extensions header";
             abortHandshake(websocket, socket, message3);
             return;
@@ -27607,10 +27607,10 @@ var require_websocket = __commonJS({
       }
       return opts;
     }
-    function emitErrorAndClose(websocket, err6) {
+    function emitErrorAndClose(websocket, err7) {
       websocket._readyState = WebSocket4.CLOSING;
       websocket._errorEmitted = true;
-      websocket.emit("error", err6);
+      websocket.emit("error", err7);
       websocket.emitClose();
     }
     function netConnect(options) {
@@ -27626,17 +27626,17 @@ var require_websocket = __commonJS({
     }
     function abortHandshake(websocket, stream4, message3) {
       websocket._readyState = WebSocket4.CLOSING;
-      const err6 = new Error(message3);
-      Error.captureStackTrace(err6, abortHandshake);
+      const err7 = new Error(message3);
+      Error.captureStackTrace(err7, abortHandshake);
       if (stream4.setHeader) {
         stream4[kAborted] = true;
         stream4.abort();
         if (stream4.socket && !stream4.socket.destroyed) {
           stream4.socket.destroy();
         }
-        process.nextTick(emitErrorAndClose, websocket, err6);
+        process.nextTick(emitErrorAndClose, websocket, err7);
       } else {
-        stream4.destroy(err6);
+        stream4.destroy(err7);
         stream4.once("error", websocket.emit.bind(websocket, "error"));
         stream4.once("close", websocket.emitClose.bind(websocket));
       }
@@ -27648,10 +27648,10 @@ var require_websocket = __commonJS({
         else websocket._bufferedAmount += length;
       }
       if (cb) {
-        const err6 = new Error(
+        const err7 = new Error(
           `WebSocket is not open: readyState ${websocket.readyState} (${readyStates[websocket.readyState]})`
         );
-        process.nextTick(cb, err6);
+        process.nextTick(cb, err7);
       }
     }
     function receiverOnConclude(code, reason) {
@@ -27674,16 +27674,16 @@ var require_websocket = __commonJS({
       const websocket = this[kWebSocket];
       if (!websocket.isPaused) websocket._socket.resume();
     }
-    function receiverOnError(err6) {
+    function receiverOnError(err7) {
       const websocket = this[kWebSocket];
       if (websocket._socket[kWebSocket] !== void 0) {
         websocket._socket.removeListener("data", socketOnData);
         process.nextTick(resume, websocket._socket);
-        websocket.close(err6[kStatusCode]);
+        websocket.close(err7[kStatusCode]);
       }
       if (!websocket._errorEmitted) {
         websocket._errorEmitted = true;
-        websocket.emit("error", err6);
+        websocket.emit("error", err7);
       }
     }
     function receiverOnFinish() {
@@ -27713,7 +27713,7 @@ var require_websocket = __commonJS({
     function resume(stream4) {
       stream4.resume();
     }
-    function senderOnError(err6) {
+    function senderOnError(err7) {
       const websocket = this[kWebSocket];
       if (websocket.readyState === WebSocket4.CLOSED) return;
       if (websocket.readyState === WebSocket4.OPEN) {
@@ -27723,7 +27723,7 @@ var require_websocket = __commonJS({
       this._socket.end();
       if (!websocket._errorEmitted) {
         websocket._errorEmitted = true;
-        websocket.emit("error", err6);
+        websocket.emit("error", err7);
       }
     }
     function setCloseTimer(websocket) {
@@ -27789,11 +27789,11 @@ var require_stream2 = __commonJS({
         this.destroy();
       }
     }
-    function duplexOnError(err6) {
+    function duplexOnError(err7) {
       this.removeListener("error", duplexOnError);
       this.destroy();
       if (this.listenerCount("error") === 0) {
-        this.emit("error", err6);
+        this.emit("error", err7);
       }
     }
     function createWebSocketStream2(ws, options) {
@@ -27809,28 +27809,28 @@ var require_stream2 = __commonJS({
         const data = !isBinary && duplex._readableState.objectMode ? msg.toString() : msg;
         if (!duplex.push(data)) ws.pause();
       });
-      ws.once("error", function error62(err6) {
+      ws.once("error", function error62(err7) {
         if (duplex.destroyed) return;
         terminateOnDestroy = false;
-        duplex.destroy(err6);
+        duplex.destroy(err7);
       });
       ws.once("close", function close2() {
         if (duplex.destroyed) return;
         duplex.push(null);
       });
-      duplex._destroy = function(err6, callback) {
+      duplex._destroy = function(err7, callback) {
         if (ws.readyState === ws.CLOSED) {
-          callback(err6);
+          callback(err7);
           process.nextTick(emitClose, duplex);
           return;
         }
         let called = false;
-        ws.once("error", function error62(err7) {
+        ws.once("error", function error62(err8) {
           called = true;
-          callback(err7);
+          callback(err8);
         });
         ws.once("close", function close2() {
-          if (!called) callback(err6);
+          if (!called) callback(err7);
           process.nextTick(emitClose, duplex);
         });
         if (terminateOnDestroy) ws.terminate();
@@ -28165,7 +28165,7 @@ var require_websocket_server = __commonJS({
         if (secWebSocketProtocol !== void 0) {
           try {
             protocols = subprotocol2.parse(secWebSocketProtocol);
-          } catch (err6) {
+          } catch (err7) {
             const message3 = "Invalid Sec-WebSocket-Protocol header";
             abortHandshakeOrEmitwsClientError(this, req, socket, 400, message3);
             return;
@@ -28185,7 +28185,7 @@ var require_websocket_server = __commonJS({
               perMessageDeflate.accept(offers[PerMessageDeflate2.extensionName]);
               extensions[PerMessageDeflate2.extensionName] = perMessageDeflate;
             }
-          } catch (err6) {
+          } catch (err7) {
             const message3 = "Invalid or unacceptable Sec-WebSocket-Extensions header";
             abortHandshakeOrEmitwsClientError(this, req, socket, 400, message3);
             return;
@@ -28316,9 +28316,9 @@ var require_websocket_server = __commonJS({
     }
     function abortHandshakeOrEmitwsClientError(server, req, socket, code, message3, headers2) {
       if (server.listenerCount("wsClientError")) {
-        const err6 = new Error(message3);
-        Error.captureStackTrace(err6, abortHandshakeOrEmitwsClientError);
-        server.emit("wsClientError", err6, socket, req);
+        const err7 = new Error(message3);
+        Error.captureStackTrace(err7, abortHandshakeOrEmitwsClientError);
+        server.emit("wsClientError", err7, socket, req);
       } else {
         abortHandshake(socket, code, message3, headers2);
       }
@@ -28787,8 +28787,8 @@ function encodeType({ primaryType, types: types3 }) {
   let result = "";
   const unsortedDeps = findTypeDependencies({ primaryType, types: types3 });
   unsortedDeps.delete(primaryType);
-  const deps = [primaryType, ...Array.from(unsortedDeps).sort()];
-  for (const type2 of deps) {
+  const deps2 = [primaryType, ...Array.from(unsortedDeps).sort()];
+  for (const type2 of deps2) {
     result += `${type2}(${types3[type2].map(({ name, type: t }) => `${t} ${name}`).join(",")})`;
   }
   return result;
@@ -31667,8 +31667,8 @@ async function multicall(client, parameters) {
         callData,
         target: address2
       });
-    } catch (err6) {
-      const error62 = getContractError(err6, {
+    } catch (err7) {
+      const error62 = getContractError(err7, {
         abi: abi2,
         address: address2,
         args,
@@ -31749,8 +31749,8 @@ async function multicall(client, parameters) {
           functionName
         });
         results.push(allowFailure ? { result: result2, status: "success" } : result2);
-      } catch (err6) {
-        const error62 = getContractError(err6, {
+      } catch (err7) {
+        const error62 = getContractError(err7, {
           abi: abi2,
           address: address2,
           args,
@@ -31815,14 +31815,14 @@ async function simulateBlocks(client, parameters) {
         const call2 = call_;
         const account = call2.account ? parseAccount(call2.account) : void 0;
         const data = call2.abi ? encodeFunctionData(call2) : call2.data;
-        const request = {
+        const request2 = {
           ...call2,
           account,
           data: call2.dataSuffix ? concat([data || "0x", call2.dataSuffix]) : data,
           from: call2.from ?? account?.address
         };
-        assertRequest(request);
-        return formatTransactionRequest(request);
+        assertRequest(request2);
+        return formatTransactionRequest(request2);
       });
       const stateOverrides = block5.stateOverrides ? serializeStateOverride(block5.stateOverrides) : void 0;
       blockStateCalls.push({
@@ -33072,8 +33072,8 @@ function watchBlockNumber(client, { emitOnBegin = false, emitMissed: emitMissed_
           emit.onBlockNumber(blockNumber, prevBlockNumber);
           prevBlockNumber = blockNumber;
         }
-      } catch (err6) {
-        emit.onError?.(err6);
+      } catch (err7) {
+        emit.onError?.(err7);
       }
     }, {
       emitOnBegin,
@@ -33109,8 +33109,8 @@ function watchBlockNumber(client, { emitOnBegin = false, emitMissed: emitMissed_
           unsubscribe = unsubscribe_;
           if (!active)
             unsubscribe();
-        } catch (err6) {
-          onError?.(err6);
+        } catch (err7) {
+          onError?.(err7);
         }
       })();
       return () => unsubscribe();
@@ -33269,8 +33269,8 @@ async function waitForTransactionReceipt(client, parameters) {
         if (confirmations > 1 && (!receipt.blockNumber || blockNumber - receipt.blockNumber + 1n < confirmations))
           return;
         done(() => emit.resolve(receipt));
-      } catch (err6) {
-        if (err6 instanceof TransactionNotFoundError || err6 instanceof TransactionReceiptNotFoundError) {
+      } catch (err7) {
+        if (err7 instanceof TransactionNotFoundError || err7 instanceof TransactionReceiptNotFoundError) {
           retrying = false;
           const replaced = transaction ?? (checkReplacement && replacement ? {
             ...replacement,
@@ -33360,7 +33360,7 @@ async function waitForTransactionReceipt(client, parameters) {
             done(() => emit.reject(err_));
           }
         } else {
-          done(() => emit.reject(err6));
+          done(() => emit.reject(err7));
         }
       }
     };
@@ -33454,8 +33454,8 @@ function watchBlockHeaders(client, { onBlockHeader, onError }) {
         unsubscribe = unsubscribe_;
         if (!active)
           unsubscribe();
-      } catch (err6) {
-        emit.onError?.(err6);
+      } catch (err7) {
+        emit.onError?.(err7);
       }
     })();
     return () => unsubscribe();
@@ -33536,8 +33536,8 @@ function watchBlocks(client, { blockTag = client.experimental_blockTag ?? "lates
           emit.onBlock(block4, prevBlock);
           prevBlock = block4;
         }
-      } catch (err6) {
-        emit.onError?.(err6);
+      } catch (err7) {
+        emit.onError?.(err7);
       }
     }, {
       emitOnBegin,
@@ -33587,8 +33587,8 @@ function watchBlocks(client, { blockTag = client.experimental_blockTag ?? "lates
         unsubscribe = unsubscribe_;
         if (!active)
           unsubscribe();
-      } catch (err6) {
-        onError?.(err6);
+      } catch (err7) {
+        onError?.(err7);
       }
     })();
     return () => unsubscribe();
@@ -33695,10 +33695,10 @@ function watchEvent(client, { address: address2, args, batch = true, event, even
             previousBlockNumber = to2;
             emitLogs(logs);
           }
-        } catch (err6) {
-          if (filter2 && err6 instanceof InvalidInputRpcError)
+        } catch (err7) {
+          if (filter2 && err7 instanceof InvalidInputRpcError)
             initialized2 = false;
-          emit.onError?.(err6);
+          emit.onError?.(err7);
         }
       }, {
         emitOnBegin: true,
@@ -33745,16 +33745,16 @@ function watchEvent(client, { address: address2, args, batch = true, event, even
               });
               const formatted = formatLog(log, { args: args2, eventName });
               onLogs([formatted]);
-            } catch (err6) {
-              if ((events_ || strict_) && (err6 instanceof AbiEventAmbiguityError || err6 instanceof AbiEventSignatureEmptyTopicsError || err6 instanceof AbiEventSignatureNotFoundError))
+            } catch (err7) {
+              if ((events_ || strict_) && (err7 instanceof AbiEventAmbiguityError || err7 instanceof AbiEventSignatureEmptyTopicsError || err7 instanceof AbiEventSignatureNotFoundError))
                 return;
               let eventName;
               let isUnnamed;
-              if (err6 instanceof DecodeLogDataMismatch || err6 instanceof DecodeLogTopicsMismatch) {
+              if (err7 instanceof DecodeLogDataMismatch || err7 instanceof DecodeLogTopicsMismatch) {
                 if (strict_)
                   return;
-                eventName = err6.abiItem.name;
-                isUnnamed = err6.abiItem.inputs?.some((x) => !("name" in x && x.name));
+                eventName = err7.abiItem.name;
+                isUnnamed = err7.abiItem.inputs?.some((x) => !("name" in x && x.name));
               }
               const formatted = formatLog(log, {
                 args: isUnnamed ? [] : {},
@@ -33770,8 +33770,8 @@ function watchEvent(client, { address: address2, args, batch = true, event, even
         unsubscribe = unsubscribe_;
         if (!active)
           unsubscribe();
-      } catch (err6) {
-        onError?.(err6);
+      } catch (err7) {
+        onError?.(err7);
       }
     })();
     return () => unsubscribe();
@@ -33817,9 +33817,9 @@ function watchPendingTransactions(client, { batch = true, onError, onTransaction
             try {
               filter2 = await getAction(client, createPendingTransactionFilter, "createPendingTransactionFilter")({});
               return;
-            } catch (err6) {
+            } catch (err7) {
               unwatch();
-              throw err6;
+              throw err7;
             }
           }
           const hashes = await getAction(client, getFilterChanges, "getFilterChanges")({ filter: filter2 });
@@ -33830,8 +33830,8 @@ function watchPendingTransactions(client, { batch = true, onError, onTransaction
           else
             for (const hash6 of hashes)
               emit.onTransactions([hash6]);
-        } catch (err6) {
-          emit.onError?.(err6);
+        } catch (err7) {
+          emit.onError?.(err7);
         }
       }, {
         emitOnBegin: true,
@@ -33864,8 +33864,8 @@ function watchPendingTransactions(client, { batch = true, onError, onTransaction
         unsubscribe = unsubscribe_;
         if (!active)
           unsubscribe();
-      } catch (err6) {
-        onError?.(err6);
+      } catch (err7) {
+        onError?.(err7);
       }
     })();
     return () => unsubscribe();
@@ -34240,7 +34240,7 @@ async function sendTransactionSync(client, parameters) {
       }
       const chainFormat = client.chain?.formatters?.transactionRequest?.format;
       const format3 = chainFormat || formatTransactionRequest;
-      const request = format3({
+      const request2 = format3({
         // Pick out extra data that might exist on the chain's transaction request type.
         ...extract(rest, { format: chainFormat }),
         accessList,
@@ -34265,7 +34265,7 @@ async function sendTransactionSync(client, parameters) {
         try {
           return await client.request({
             method,
-            params: [request]
+            params: [request2]
           }, { retryCount: 0 });
         } catch (e2) {
           if (isWalletNamespaceSupported === false)
@@ -34274,7 +34274,7 @@ async function sendTransactionSync(client, parameters) {
           if (error62.name === "InvalidInputRpcError" || error62.name === "InvalidParamsRpcError" || error62.name === "MethodNotFoundRpcError" || error62.name === "MethodNotSupportedRpcError") {
             return await client.request({
               method: "wallet_sendTransaction",
-              params: [request]
+              params: [request2]
             }, { retryCount: 0 }).then((hash7) => {
               supportsWalletNamespace2.set(client.uid, true);
               return hash7;
@@ -34326,7 +34326,7 @@ async function sendTransactionSync(client, parameters) {
           }
         };
       })();
-      const request = await getAction(client, prepareTransactionRequest, "prepareTransactionRequest")({
+      const request2 = await getAction(client, prepareTransactionRequest, "prepareTransactionRequest")({
         account,
         accessList,
         authorizationList,
@@ -34347,13 +34347,13 @@ async function sendTransactionSync(client, parameters) {
         to: to2
       });
       const serializer = chain?.serializers?.transaction;
-      const signedTransaction = await account.signTransaction(request, {
+      const signedTransaction = await account.signTransaction(request2, {
         serializer
       });
       const transactionEnvelope = (chain ?? client.chain)?.serializers?.transactionEnvelope;
       const serializedTransaction = transactionEnvelope ? await transactionEnvelope({
         serializedTransaction: signedTransaction,
-        transaction: request
+        transaction: request2
       }) : signedTransaction;
       const start = Date.now();
       try {
@@ -34362,10 +34362,10 @@ async function sendTransactionSync(client, parameters) {
           throwOnReceiptRevert,
           timeout: parameters.timeout
         });
-      } catch (err6) {
-        const timeoutError = err6 instanceof BaseError2 ? err6.walk((e2) => e2?.code === 4) : null;
+      } catch (err7) {
+        const timeoutError = err7 instanceof BaseError2 ? err7.walk((e2) => e2?.code === 4) : null;
         if (!timeoutError)
-          throw err6;
+          throw err7;
         nonceManagerParameters = void 0;
         const hash6 = (() => {
           const { data: data2 } = timeoutError;
@@ -34404,12 +34404,12 @@ async function sendTransactionSync(client, parameters) {
       docsPath: "/docs/actions/wallet/sendTransactionSync",
       type: account?.type
     });
-  } catch (err6) {
-    if (err6 instanceof AccountTypeNotSupportedError)
-      throw err6;
-    if (nonceManagerParameters && !(err6 instanceof TransactionReceiptRevertedError))
+  } catch (err7) {
+    if (err7 instanceof AccountTypeNotSupportedError)
+      throw err7;
+    if (nonceManagerParameters && !(err7 instanceof TransactionReceiptRevertedError))
       account?.nonceManager?.reset(nonceManagerParameters);
-    throw getTransactionError(err6, {
+    throw getTransactionError(err7, {
       ...parameters,
       account,
       chain: parameters.chain || void 0
@@ -35077,7 +35077,7 @@ async function sendUnsignedTransaction(client, args) {
   const { accessList, data, from: from29, gas, gasPrice, maxFeePerGas, maxPriorityFeePerGas, nonce: nonce3, to: to2, value, ...rest } = args;
   const chainFormat = client.chain?.formatters?.transactionRequest?.format;
   const format3 = chainFormat || formatTransactionRequest;
-  const request = format3({
+  const request2 = format3({
     // Pick out extra data that might exist on the chain's transaction request type.
     ...extract(rest, { format: chainFormat }),
     accessList,
@@ -35093,7 +35093,7 @@ async function sendUnsignedTransaction(client, args) {
   }, "sendUnsignedTransaction");
   const hash6 = await client.request({
     method: "eth_sendUnsignedTransaction",
-    params: [request]
+    params: [request2]
   });
   return hash6;
 }
@@ -35454,11 +35454,11 @@ var init_addChain = __esm({
 
 // node_modules/viem/_esm/actions/wallet/deployContract.js
 function deployContract(walletClient, parameters) {
-  const { abi: abi2, args, bytecode, ...request } = parameters;
+  const { abi: abi2, args, bytecode, ...request2 } = parameters;
   const calldata = encodeDeployData({ abi: abi2, args, bytecode });
   return getAction(walletClient, sendTransaction, "sendTransaction")({
-    ...request,
-    ...request.authorizationList ? { to: null } : {},
+    ...request2,
+    ...request2.authorizationList ? { to: null } : {},
     data: calldata
   });
 }
@@ -35883,20 +35883,20 @@ var init_createWalletClient = __esm({
 });
 
 // node_modules/viem/_esm/clients/transports/createTransport.js
-function createTransport({ key, methods, name, request, retryCount = 3, retryDelay = 150, timeout, type: type2 }, value) {
+function createTransport({ key, methods, name, request: request2, retryCount = 3, retryDelay = 150, timeout, type: type2 }, value) {
   const uid2 = uid();
   return {
     config: {
       key,
       methods,
       name,
-      request,
+      request: request2,
       retryCount,
       retryDelay,
       timeout,
       type: type2
     },
-    request: buildRequest(request, { methods, retryCount, retryDelay, uid: uid2 }),
+    request: buildRequest(request2, { methods, retryCount, retryDelay, uid: uid2 }),
     value
   };
 }
@@ -35958,20 +35958,20 @@ function fallback(transports_, config2 = {}) {
               status: "success"
             });
             return response;
-          } catch (err6) {
+          } catch (err7) {
             onResponse({
-              error: err6,
+              error: err7,
               method,
               params,
               transport: transport2,
               status: "error"
             });
-            if (shouldThrow_(err6))
-              throw err6;
-            if (method === "eth_sendRawTransactionSync" && err6 instanceof BaseError2 && err6.walk((e2) => e2?.code === 4))
-              throw err6;
+            if (shouldThrow_(err7))
+              throw err7;
+            if (method === "eth_sendRawTransactionSync" && err7 instanceof BaseError2 && err7.walk((e2) => e2?.code === 4))
+              throw err7;
             if (i === transports.length - 1)
-              throw err6;
+              throw err7;
             includes ??= transports.slice(i + 1).some((transport3) => {
               const { include, exclude } = transport3({ chain }).config.methods || {};
               if (include)
@@ -35981,7 +35981,7 @@ function fallback(transports_, config2 = {}) {
               return true;
             });
             if (!includes)
-              throw err6;
+              throw err7;
             return fetch2(i + 1);
           }
         };
@@ -36132,8 +36132,8 @@ function http(url3, config2 = {}) {
           // server could not read a request, fill the requests left without
           // a reply in order. A request still without a reply gets an error.
           fn: async (requests) => {
-            const body2 = requests.map((request) => ({
-              ...request,
+            const body2 = requests.map((request2) => ({
+              ...request2,
               id: idCache.take()
             }));
             const replies = await rpcClient.request({ body: body2, fetchOptions: fetchOptions2 });
@@ -36162,10 +36162,10 @@ function http(url3, config2 = {}) {
             fetchOptions: fetchOptions2
           })
         ];
-        const [{ error: error62, result }] = await fn(body).catch((err6) => {
-          if (raw && err6 instanceof RpcRequestError)
-            return [{ error: err6.cause, result: void 0 }];
-          throw err6;
+        const [{ error: error62, result }] = await fn(body).catch((err7) => {
+          if (raw && err7 instanceof RpcRequestError)
+            return [{ error: err7.cause, result: void 0 }];
+          throw err7;
         });
         if (raw)
           return { error: error62, result };
@@ -37401,12 +37401,12 @@ function selectMain(out) {
   const refPrices = (capped.length ? capped : eligible).map((x) => Number(x.price_usd)).sort((a, b) => a - b);
   const median = refPrices.length ? refPrices[Math.floor(refPrices.length / 2)] : null;
   for (const x of eligible) if (median !== null && Math.abs(Number(x.price_usd) / median - 1) * 100 > BAND_PCT) x.status = "outlier";
-  const ok3 = out.filter((x) => x.status === "ok");
-  const corroborated = (x) => ok3.some((y) => corroborates(y, x));
-  const candidates = ok3.filter((x) => x.balance_checked || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
+  const ok4 = out.filter((x) => x.status === "ok");
+  const corroborated = (x) => ok4.some((y) => corroborates(y, x));
+  const candidates = ok4.filter((x) => x.balance_checked || corroborated(x)).sort((a, b) => (b.depth_2pct_usd ?? 0) - (a.depth_2pct_usd ?? 0));
   const m = candidates[0];
-  if (!m) return { main: null, reason: ok3.length ? "uncorroborated_uncapped_pools_only" : "no_pool_with_usable_depth" };
-  return { main: { ...m, corroborated: corroborated(m), single_pool: ok3.length === 1 } };
+  if (!m) return { main: null, reason: ok4.length ? "uncorroborated_uncapped_pools_only" : "no_pool_with_usable_depth" };
+  return { main: { ...m, corroborated: corroborated(m), single_pool: ok4.length === 1 } };
 }
 function sumMainEligible(out) {
   const okAll = out.filter((x) => x.status === "ok");
@@ -42407,12 +42407,12 @@ var init_formatters3 = __esm({
       }),
       transactionRequest: /* @__PURE__ */ defineTransactionRequest({
         format(args) {
-          const request = {};
+          const request2 = {};
           if (args.feeCurrency)
-            request.feeCurrency = args.feeCurrency;
+            request2.feeCurrency = args.feeCurrency;
           if (isCIP64(args))
-            request.type = "0x7b";
-          return request;
+            request2.type = "0x7b";
+          return request2;
         }
       })
     };
@@ -50532,7 +50532,7 @@ async function estimateGas2(client, args) {
     assertRequest(args);
     const chainFormat = client.chain?.formatters?.transactionRequest?.format;
     const format3 = chainFormat || formatTransactionRequest;
-    const request = format3({
+    const request2 = format3({
       // Pick out extra data that might exist on the chain's transaction request type.
       ...extract(rest, { format: chainFormat }),
       account,
@@ -50549,15 +50549,15 @@ async function estimateGas2(client, args) {
     const rpcStateOverride = serializeStateOverride(stateOverride);
     const { baseFeePerGas, gasLimit, priorityFeePerGas } = await client.request({
       method: "linea_estimateGas",
-      params: rpcStateOverride ? block4 ? [request, block4, rpcStateOverride] : [request, rpcStateOverride] : block4 ? [request, block4] : [request]
+      params: rpcStateOverride ? block4 ? [request2, block4, rpcStateOverride] : [request2, rpcStateOverride] : block4 ? [request2, block4] : [request2]
     });
     return {
       baseFeePerGas: BigInt(baseFeePerGas),
       gasLimit: BigInt(gasLimit),
       priorityFeePerGas: BigInt(priorityFeePerGas)
     };
-  } catch (err6) {
-    throw getCallError(err6, {
+  } catch (err7) {
+    throw getCallError(err7, {
       ...args,
       account,
       chain: client.chain
@@ -50578,11 +50578,11 @@ var init_estimateGas3 = __esm({
 });
 
 // node_modules/viem/_esm/linea/chainConfig.js
-async function estimateFeesPerGas2({ client, multiply, request, type: type2 }) {
+async function estimateFeesPerGas2({ client, multiply, request: request2, type: type2 }) {
   try {
     const response = await estimateGas2(client, {
-      ...request,
-      account: request?.account
+      ...request2,
+      account: request2?.account
     });
     const { priorityFeePerGas: maxPriorityFeePerGas } = response;
     const baseFeePerGas = multiply(BigInt(response.baseFeePerGas));
@@ -50604,12 +50604,12 @@ var init_chainConfig4 = __esm({
     chainConfig4 = {
       fees: {
         estimateFeesPerGas: estimateFeesPerGas2,
-        async maxPriorityFeePerGas({ block: block4, client, request }) {
+        async maxPriorityFeePerGas({ block: block4, client, request: request2 }) {
           const response = await estimateFeesPerGas2({
             block: block4,
             client,
             multiply: (x) => x,
-            request,
+            request: request2,
             type: "eip1559"
           });
           if (!response?.maxPriorityFeePerGas)
@@ -63486,83 +63486,83 @@ var init_FrameRequest = __esm({
 });
 
 // node_modules/ox/_esm/core/TransactionRequest.js
-function fromRpc17(request) {
-  const request_ = { ...request };
-  if (typeof request.authorizationList !== "undefined")
-    request_.authorizationList = fromRpcList(request.authorizationList);
-  if (typeof request.chainId !== "undefined")
-    request_.chainId = toNumber(request.chainId);
-  if (request.frames)
-    request_.frames = request.frames.map(fromRpc16);
-  if (request.signatures)
-    request_.signatures = request.signatures.map(fromRpc11);
-  if (typeof request.gas !== "undefined")
-    request_.gas = toBigInt(request.gas);
-  if (typeof request.gasPrice !== "undefined")
-    request_.gasPrice = toBigInt(request.gasPrice);
-  if (typeof request.maxFeePerBlobGas !== "undefined")
-    request_.maxFeePerBlobGas = toBigInt(request.maxFeePerBlobGas);
-  if (typeof request.maxFeePerGas !== "undefined")
-    request_.maxFeePerGas = toBigInt(request.maxFeePerGas);
-  if (typeof request.maxPriorityFeePerGas !== "undefined")
-    request_.maxPriorityFeePerGas = toBigInt(request.maxPriorityFeePerGas);
-  if (typeof request.nonce !== "undefined")
-    request_.nonce = toBigInt(request.nonce);
-  if (request.nonceKeys !== void 0)
-    request_.nonceKeys = fromRpc12(request.nonceKeys, request.nonce);
-  if (typeof request.type !== "undefined")
-    request_.type = fromRpcType[request.type] || request.type;
-  if (typeof request.value !== "undefined")
-    request_.value = toBigInt(request.value);
+function fromRpc17(request2) {
+  const request_ = { ...request2 };
+  if (typeof request2.authorizationList !== "undefined")
+    request_.authorizationList = fromRpcList(request2.authorizationList);
+  if (typeof request2.chainId !== "undefined")
+    request_.chainId = toNumber(request2.chainId);
+  if (request2.frames)
+    request_.frames = request2.frames.map(fromRpc16);
+  if (request2.signatures)
+    request_.signatures = request2.signatures.map(fromRpc11);
+  if (typeof request2.gas !== "undefined")
+    request_.gas = toBigInt(request2.gas);
+  if (typeof request2.gasPrice !== "undefined")
+    request_.gasPrice = toBigInt(request2.gasPrice);
+  if (typeof request2.maxFeePerBlobGas !== "undefined")
+    request_.maxFeePerBlobGas = toBigInt(request2.maxFeePerBlobGas);
+  if (typeof request2.maxFeePerGas !== "undefined")
+    request_.maxFeePerGas = toBigInt(request2.maxFeePerGas);
+  if (typeof request2.maxPriorityFeePerGas !== "undefined")
+    request_.maxPriorityFeePerGas = toBigInt(request2.maxPriorityFeePerGas);
+  if (typeof request2.nonce !== "undefined")
+    request_.nonce = toBigInt(request2.nonce);
+  if (request2.nonceKeys !== void 0)
+    request_.nonceKeys = fromRpc12(request2.nonceKeys, request2.nonce);
+  if (typeof request2.type !== "undefined")
+    request_.type = fromRpcType[request2.type] || request2.type;
+  if (typeof request2.value !== "undefined")
+    request_.value = toBigInt(request2.value);
   return request_;
 }
-function toRpc18(request) {
+function toRpc18(request2) {
   const request_rpc = {};
-  if (typeof request.accessList !== "undefined")
-    request_rpc.accessList = request.accessList;
-  if (typeof request.authorizationList !== "undefined")
-    request_rpc.authorizationList = toRpcList(request.authorizationList);
-  if (typeof request.blobVersionedHashes !== "undefined")
-    request_rpc.blobVersionedHashes = request.blobVersionedHashes;
-  if (typeof request.blobs !== "undefined")
-    request_rpc.blobs = request.blobs;
-  if (typeof request.chainId !== "undefined")
-    request_rpc.chainId = fromNumber(request.chainId);
-  if (typeof request.data !== "undefined") {
-    request_rpc.data = request.data;
-    request_rpc.input = request.data;
-  } else if (typeof request.input !== "undefined") {
-    request_rpc.data = request.input;
-    request_rpc.input = request.input;
+  if (typeof request2.accessList !== "undefined")
+    request_rpc.accessList = request2.accessList;
+  if (typeof request2.authorizationList !== "undefined")
+    request_rpc.authorizationList = toRpcList(request2.authorizationList);
+  if (typeof request2.blobVersionedHashes !== "undefined")
+    request_rpc.blobVersionedHashes = request2.blobVersionedHashes;
+  if (typeof request2.blobs !== "undefined")
+    request_rpc.blobs = request2.blobs;
+  if (typeof request2.chainId !== "undefined")
+    request_rpc.chainId = fromNumber(request2.chainId);
+  if (typeof request2.data !== "undefined") {
+    request_rpc.data = request2.data;
+    request_rpc.input = request2.data;
+  } else if (typeof request2.input !== "undefined") {
+    request_rpc.data = request2.input;
+    request_rpc.input = request2.input;
   }
-  if (typeof request.from !== "undefined")
-    request_rpc.from = request.from;
-  if (request.frames)
-    request_rpc.frames = request.frames.map(toRpc17);
-  if (request.signatures)
-    request_rpc.signatures = request.signatures.map(toRpc12);
-  if (typeof request.gas !== "undefined")
-    request_rpc.gas = fromNumber(request.gas);
-  if (typeof request.gasPrice !== "undefined")
-    request_rpc.gasPrice = fromNumber(request.gasPrice);
-  if (typeof request.maxFeePerBlobGas !== "undefined")
-    request_rpc.maxFeePerBlobGas = fromNumber(request.maxFeePerBlobGas);
-  if (typeof request.maxFeePerGas !== "undefined")
-    request_rpc.maxFeePerGas = fromNumber(request.maxFeePerGas);
-  if (typeof request.maxPriorityFeePerGas !== "undefined")
-    request_rpc.maxPriorityFeePerGas = fromNumber(request.maxPriorityFeePerGas);
-  if (typeof request.maxPriorityFeePerGas !== "undefined")
-    request_rpc.maxPriorityFeePerGas = fromNumber(request.maxPriorityFeePerGas);
-  if (typeof request.nonce !== "undefined")
-    request_rpc.nonce = fromNumber(request.nonce);
-  if (request.nonceKeys !== void 0)
-    request_rpc.nonceKeys = toRpc13(request.nonceKeys, request.nonce);
-  if (typeof request.to !== "undefined")
-    request_rpc.to = request.to;
-  if (typeof request.type !== "undefined")
-    request_rpc.type = toRpcType[request.type] || request.type;
-  if (typeof request.value !== "undefined")
-    request_rpc.value = fromNumber(request.value);
+  if (typeof request2.from !== "undefined")
+    request_rpc.from = request2.from;
+  if (request2.frames)
+    request_rpc.frames = request2.frames.map(toRpc17);
+  if (request2.signatures)
+    request_rpc.signatures = request2.signatures.map(toRpc12);
+  if (typeof request2.gas !== "undefined")
+    request_rpc.gas = fromNumber(request2.gas);
+  if (typeof request2.gasPrice !== "undefined")
+    request_rpc.gasPrice = fromNumber(request2.gasPrice);
+  if (typeof request2.maxFeePerBlobGas !== "undefined")
+    request_rpc.maxFeePerBlobGas = fromNumber(request2.maxFeePerBlobGas);
+  if (typeof request2.maxFeePerGas !== "undefined")
+    request_rpc.maxFeePerGas = fromNumber(request2.maxFeePerGas);
+  if (typeof request2.maxPriorityFeePerGas !== "undefined")
+    request_rpc.maxPriorityFeePerGas = fromNumber(request2.maxPriorityFeePerGas);
+  if (typeof request2.maxPriorityFeePerGas !== "undefined")
+    request_rpc.maxPriorityFeePerGas = fromNumber(request2.maxPriorityFeePerGas);
+  if (typeof request2.nonce !== "undefined")
+    request_rpc.nonce = fromNumber(request2.nonce);
+  if (request2.nonceKeys !== void 0)
+    request_rpc.nonceKeys = toRpc13(request2.nonceKeys, request2.nonce);
+  if (typeof request2.to !== "undefined")
+    request_rpc.to = request2.to;
+  if (typeof request2.type !== "undefined")
+    request_rpc.type = toRpcType[request2.type] || request2.type;
+  if (typeof request2.value !== "undefined")
+    request_rpc.value = fromNumber(request2.value);
   return request_rpc;
 }
 var init_TransactionRequest = __esm({
@@ -63582,15 +63582,15 @@ __export(TransactionRequest_exports, {
   fromRpc: () => fromRpc18,
   toRpc: () => toRpc19
 });
-function fromRpc18(request) {
-  const { authorizationList: _, keyAuthorizationSimulation: __, keyType: ___, configurableAccountSimulation: ____, ...rest } = request;
+function fromRpc18(request2) {
+  const { authorizationList: _, keyAuthorizationSimulation: __, keyType: ___, configurableAccountSimulation: ____, ...rest } = request2;
   const request_ = fromRpc17(rest);
-  if (typeof request.type !== "undefined")
-    request_.type = fromRpcType2[request.type] || request_.type;
-  if (request.authorizationList)
-    request_.authorizationList = fromRpcList2(request.authorizationList);
-  if (request.calls)
-    request_.calls = request.calls.map((call2) => {
+  if (typeof request2.type !== "undefined")
+    request_.type = fromRpcType2[request2.type] || request_.type;
+  if (request2.authorizationList)
+    request_.authorizationList = fromRpcList2(request2.authorizationList);
+  if (request2.calls)
+    request_.calls = request2.calls.map((call2) => {
       const mapped = {
         to: call2.to,
         data: call2.data
@@ -63599,67 +63599,67 @@ function fromRpc18(request) {
         mapped.value = toBigInt(call2.value);
       return mapped;
     });
-  if (typeof request.feeToken !== "undefined")
-    request_.feeToken = request.feeToken;
-  if (request.keyAuthorization)
-    request_.keyAuthorization = fromRpc6(request.keyAuthorization);
-  if (request.keyAuthorizationSimulation)
-    request_.keyAuthorizationSimulation = fromRpc9(request.keyAuthorizationSimulation);
-  if (typeof request.keyType !== "undefined")
-    request_.keyType = request.keyType === "configurableAccount" ? "configurable" : request.keyType;
-  if (request.configurableAccountSimulation)
-    request_.accountSimulation = fromRpc9(request.configurableAccountSimulation);
-  if (typeof request.validBefore !== "undefined")
-    request_.validBefore = toNumber(request.validBefore);
-  if (typeof request.validAfter !== "undefined")
-    request_.validAfter = toNumber(request.validAfter);
-  if (typeof request.nonceKey !== "undefined")
-    request_.nonceKey = toBigInt(request.nonceKey);
+  if (typeof request2.feeToken !== "undefined")
+    request_.feeToken = request2.feeToken;
+  if (request2.keyAuthorization)
+    request_.keyAuthorization = fromRpc6(request2.keyAuthorization);
+  if (request2.keyAuthorizationSimulation)
+    request_.keyAuthorizationSimulation = fromRpc9(request2.keyAuthorizationSimulation);
+  if (typeof request2.keyType !== "undefined")
+    request_.keyType = request2.keyType === "configurableAccount" ? "configurable" : request2.keyType;
+  if (request2.configurableAccountSimulation)
+    request_.accountSimulation = fromRpc9(request2.configurableAccountSimulation);
+  if (typeof request2.validBefore !== "undefined")
+    request_.validBefore = toNumber(request2.validBefore);
+  if (typeof request2.validAfter !== "undefined")
+    request_.validAfter = toNumber(request2.validAfter);
+  if (typeof request2.nonceKey !== "undefined")
+    request_.nonceKey = toBigInt(request2.nonceKey);
   return request_;
 }
-function toRpc19(request) {
+function toRpc19(request2) {
   const request_rpc = toRpc18({
-    ...request,
+    ...request2,
     authorizationList: void 0
   });
-  if (request.authorizationList)
-    request_rpc.authorizationList = toRpcList2(request.authorizationList);
-  if (request.calls)
-    request_rpc.calls = request.calls.map((call2) => ({
+  if (request2.authorizationList)
+    request_rpc.authorizationList = toRpcList2(request2.authorizationList);
+  if (request2.calls)
+    request_rpc.calls = request2.calls.map((call2) => ({
       to: call2.to ? resolve(call2.to) : call2.to,
       value: call2.value ? fromNumber(call2.value) : "0x",
       data: call2.data ?? "0x"
     }));
-  else if (request.to || request.data || request.value)
+  else if (request2.to || request2.data || request2.value)
     request_rpc.calls = [
       {
-        to: request.to ? resolve(request.to) : void 0,
-        value: request.value ? fromNumber(request.value) : "0x",
-        data: request.data ?? "0x"
+        to: request2.to ? resolve(request2.to) : void 0,
+        value: request2.value ? fromNumber(request2.value) : "0x",
+        data: request2.data ?? "0x"
       }
     ];
-  if (typeof request.feeToken !== "undefined")
-    request_rpc.feeToken = toAddress(request.feeToken);
-  if (request.keyAuthorization)
-    request_rpc.keyAuthorization = toRpc7(request.keyAuthorization);
-  if (request.keyAuthorizationSimulation)
-    request_rpc.keyAuthorizationSimulation = toRpc10(request.keyAuthorizationSimulation);
-  if (request.accountSimulation)
-    request_rpc.configurableAccountSimulation = toRpc10(request.accountSimulation);
-  if (typeof request.validBefore !== "undefined")
-    request_rpc.validBefore = fromNumber(request.validBefore);
-  if (typeof request.validAfter !== "undefined")
-    request_rpc.validAfter = fromNumber(request.validAfter);
+  if (typeof request2.feeToken !== "undefined")
+    request_rpc.feeToken = toAddress(request2.feeToken);
+  if (request2.keyAuthorization)
+    request_rpc.keyAuthorization = toRpc7(request2.keyAuthorization);
+  if (request2.keyAuthorizationSimulation)
+    request_rpc.keyAuthorizationSimulation = toRpc10(request2.keyAuthorizationSimulation);
+  if (request2.accountSimulation)
+    request_rpc.configurableAccountSimulation = toRpc10(request2.accountSimulation);
+  if (typeof request2.validBefore !== "undefined")
+    request_rpc.validBefore = fromNumber(request2.validBefore);
+  if (typeof request2.validAfter !== "undefined")
+    request_rpc.validAfter = fromNumber(request2.validAfter);
   const nonceKey = (() => {
-    if (request.nonceKey === "random")
+    if (request2.nonceKey === "random")
       return random2(6);
-    if (typeof request.nonceKey === "bigint")
-      return fromNumber(request.nonceKey);
+    if (typeof request2.nonceKey === "bigint")
+      return fromNumber(request2.nonceKey);
     return void 0;
   })();
   if (nonceKey)
     request_rpc.nonceKey = nonceKey;
-  if (typeof request.accountSimulation !== "undefined" || typeof request.calls !== "undefined" || typeof request.feePayer !== "undefined" || typeof request.feeToken !== "undefined" || typeof request.keyAuthorization !== "undefined" || typeof request.nonceKey !== "undefined" || typeof request.validBefore !== "undefined" || typeof request.validAfter !== "undefined" || request.type === "tempo") {
+  if (typeof request2.accountSimulation !== "undefined" || typeof request2.calls !== "undefined" || typeof request2.feePayer !== "undefined" || typeof request2.feeToken !== "undefined" || typeof request2.keyAuthorization !== "undefined" || typeof request2.nonceKey !== "undefined" || typeof request2.validBefore !== "undefined" || typeof request2.validAfter !== "undefined" || request2.type === "tempo") {
     request_rpc.type = toRpcType2.tempo;
     delete request_rpc.data;
     delete request_rpc.input;
@@ -66917,31 +66917,31 @@ function fromConfig(value, options = {}) {
     },
     async signTransaction(transaction, options2) {
       const { serializer = serialize5 } = options2 ?? {};
-      const request = transaction;
-      if (request.owner) {
-        const owner = parseAccount(request.owner);
+      const request2 = transaction;
+      if (request2.owner) {
+        const owner = parseAccount(request2.owner);
         if (owner.type !== "local")
           throw new Error("A local owner account is required to approve a configurable account transaction.");
         if (owner.source !== "root")
           throw new Error("A Tempo owner account is required to approve a configurable account transaction.");
-        const { owner: _, ...ownerRequest } = request;
+        const { owner: _, ...ownerRequest } = request2;
         return await owner.signTransaction(ownerRequest, options2);
       }
       if (owners.length === 0)
         return await serializer(transaction);
       const presign = {
-        ...request,
+        ...request2,
         signatures: void 0,
-        ...request.feePayerSignature === void 0 ? {} : { feePayerSignature: null }
+        ...request2.feePayerSignature === void 0 ? {} : { feePayerSignature: null }
       };
       const payload = keccak256(await serializer(presign));
-      const simulation = request.accountSimulation;
-      if (request.from && !isEqual3(request.from, address2))
+      const simulation = request2.accountSimulation;
+      if (request2.from && !isEqual3(request2.from, address2))
         throw new Error("Configurable account does not match the transaction sender.");
       const signature = await signConfigurable(account, {
         config: simulation?.config,
         payload,
-        signatures: request.signatures?.map((signature2) => parseApproval(signature2))
+        signatures: request2.signatures?.map((signature2) => parseApproval(signature2))
       });
       return await serializer(transaction, signature);
     },
@@ -66992,30 +66992,30 @@ function toAccessKey(account, options) {
     },
     async signTransaction(transaction, options2) {
       const { serializer = serialize5 } = options2 ?? {};
-      const request = transaction;
-      if (request.owner) {
-        const owner = parseAccount(request.owner);
+      const request2 = transaction;
+      if (request2.owner) {
+        const owner = parseAccount(request2.owner);
         if (owner.type !== "local")
           throw new Error("A local owner account is required to approve a configurable account transaction.");
         if (owner.source !== "root")
           throw new Error("A Tempo owner account is required to approve a configurable account transaction.");
-        const { owner: _, ...ownerRequest } = request;
+        const { owner: _, ...ownerRequest } = request2;
         return await owner.signTransaction(ownerRequest, options2);
       }
-      if (request.from && !isEqual3(request.from, parentAddress))
+      if (request2.from && !isEqual3(request2.from, parentAddress))
         throw new Error("Access key account does not match the transaction sender.");
       if (account.owners.length === 0)
         return await serializer(transaction);
       const presign = {
-        ...request,
+        ...request2,
         signatures: void 0,
-        ...request.feePayerSignature === void 0 ? {} : { feePayerSignature: null }
+        ...request2.feePayerSignature === void 0 ? {} : { feePayerSignature: null }
       };
       const payload = keccak256(await serializer(presign));
       const inner = await signConfigurable(account, {
-        config: request.accountSimulation?.config,
+        config: request2.accountSimulation?.config,
         payload: keccak256(concat3("0x04", payload, parentAddress)),
-        signatures: request.signatures?.map((signature2) => parseApproval(signature2))
+        signatures: request2.signatures?.map((signature2) => parseApproval(signature2))
       });
       const signature = SignatureEnvelope_exports.from({
         inner,
@@ -72420,27 +72420,27 @@ function formatOperation(value) {
   return operation;
 }
 function formatTransactionRequest2(r, action) {
-  const request = r;
-  const account = request.account ? parseAccount(request.account) : void 0;
-  const owner = request.owner ? parseAccount(request.owner) : void 0;
+  const request2 = r;
+  const account = request2.account ? parseAccount(request2.account) : void 0;
+  const owner = request2.owner ? parseAccount(request2.owner) : void 0;
   if (owner?.type === "json-rpc")
     throw new Error("A local owner account is required to approve a configurable account transaction.");
-  if (!isTempo(request))
+  if (!isTempo(request2))
     return {
       ...formatTransactionRequest(r, action),
-      ...request.capabilities ? { capabilities: request.capabilities } : {}
+      ...request2.capabilities ? { capabilities: request2.capabilities } : {}
     };
   if (action)
-    request.calls = request.calls ?? [
+    request2.calls = request2.calls ?? [
       {
         to: r.to || (!r.data || r.data === "0x" ? "0x0000000000000000000000000000000000000000" : void 0),
         value: r.value,
         data: r.data
       }
     ];
-  if (request.feePayer === true && !request.feePayerSignature)
-    delete request.feeToken;
-  const { owner: _owner, signatures: _signatures, ...rpcRequest } = request;
+  if (request2.feePayer === true && !request2.feePayerSignature)
+    delete request2.feeToken;
+  const { owner: _owner, signatures: _signatures, ...rpcRequest } = request2;
   const rpc = TransactionRequest_exports.toRpc({
     ...rpcRequest,
     type: "tempo"
@@ -72459,35 +72459,35 @@ function formatTransactionRequest2(r, action) {
   const call2 = action === "call";
   const delegate = !call2 && account && "accessKeyAddress" in account && account.keyType === "configurable" ? account : void 0;
   const signer = call2 ? void 0 : delegate ?? owner ?? account;
-  const keyType_request = request.keyType === "configurable" ? "configurableAccount" : request.keyType;
+  const keyType_request = request2.keyType === "configurable" ? "configurableAccount" : request2.keyType;
   const [keyType, keyData] = (() => {
     if (delegate)
       return ["configurableAccount", void 0];
     const type2 = signer && "keyType" in signer ? signer.keyType : signer?.source;
     if (!type2)
-      return [keyType_request, shimKeyData2(request.keyData)];
+      return [keyType_request, shimKeyData2(request2.keyData)];
     if (type2 === "webAuthn")
       return ["webAuthn", "0x0578"];
     if (["p256", "secp256k1"].includes(type2))
       return [type2, void 0];
-    return [keyType_request, shimKeyData2(request.keyData)];
+    return [keyType_request, shimKeyData2(request2.keyData)];
   })();
-  const keyId = signer && "accessKeyAddress" in signer ? signer.accessKeyAddress : request.keyId;
+  const keyId = signer && "accessKeyAddress" in signer ? signer.accessKeyAddress : request2.keyId;
   if (account)
     rpc.from = account.address;
   return {
     ...rpc,
-    ...request.capabilities ? { capabilities: request.capabilities } : {},
+    ...request2.capabilities ? { capabilities: request2.capabilities } : {},
     ...keyData ? { keyData } : {},
     ...keyId ? { keyId } : {},
     ...keyType ? { keyType } : {},
     // Keep client-only keys visible to `extract`; undefined values never reach JSON-RPC.
-    ...request.accountSimulation ? { accountSimulation: void 0 } : {},
-    ...request.owner ? { owner: void 0 } : {},
-    ...typeof request.feePayer !== "undefined" ? {
-      feePayer: typeof request.feePayer === "object" ? parseAccount(request.feePayer) : request.feePayer
+    ...request2.accountSimulation ? { accountSimulation: void 0 } : {},
+    ...request2.owner ? { owner: void 0 } : {},
+    ...typeof request2.feePayer !== "undefined" ? {
+      feePayer: typeof request2.feePayer === "object" ? parseAccount(request2.feePayer) : request2.feePayer
     } : {},
-    ..."feePayerSignature" in request && request.feePayerSignature !== void 0 ? { feePayerSignature: request.feePayerSignature } : {}
+    ..."feePayerSignature" in request2 && request2.feePayerSignature !== void 0 ? { feePayerSignature: request2.feePayerSignature } : {}
   };
 }
 function shimKeyData2(data) {
@@ -72801,12 +72801,12 @@ var init_replacement = __esm({
 });
 
 // node_modules/viem/_esm/tempo/chainConfig.js
-async function getPending(request) {
-  const { account, keyAuthorization } = request;
+async function getPending(request2) {
+  const { account, keyAuthorization } = request2;
   if (!keyAuthorization || account?.source !== "accessKey")
     return void 0;
   const manager = account.keyAuthorizationManager;
-  const chainId = request.chainId ?? request.chain?.id;
+  const chainId = request2.chainId ?? request2.chain?.id;
   if (!manager || typeof chainId === "undefined")
     return void 0;
   const key = {
@@ -72823,8 +72823,8 @@ async function isRegistered(client, key) {
   const metadata = await getAction(client, getMetadata2, "getMetadata")({ account: key.address, accessKey: key.accessKey });
   return isAddressEqual(metadata.address, key.accessKey) && !metadata.isRevoked && metadata.expiry > BigInt(Math.floor(Date.now() / 1e3));
 }
-async function useExpiringNonce(request, configurable) {
-  const { account, feePayer, nonceKey } = request;
+async function useExpiringNonce(request2, configurable) {
+  const { account, feePayer, nonceKey } = request2;
   if (nonceKey === "expiring" || nonceKey === maxUint256)
     return true;
   if (typeof nonceKey !== "undefined" || configurable)
@@ -72961,29 +72961,29 @@ var init_chainConfig5 = __esm({
       },
       prepareTransactionRequest: [
         async (r, { client, error: error62, phase }) => {
-          const request = r;
+          const request2 = r;
           if (phase === "afterFillTransactionError") {
             const refused = error62 instanceof BaseError2 && error62.walk((cause) => cause.details?.includes("KeyAlreadyExists"));
-            const pending2 = refused ? await getPending(request) : void 0;
+            const pending2 = refused ? await getPending(request2) : void 0;
             if (!pending2)
               return void 0;
             await pending2.manager.remove(pending2.key);
-            const { keyAuthorization: _, ...retry } = request;
+            const { keyAuthorization: _, ...retry } = request2;
             return retry;
           }
           if (phase === "beforeFillParameters") {
-            if (typeof request.gas !== "undefined" || !request.parameters?.includes("gas"))
-              return request;
-            const pending2 = await getPending(request);
+            if (typeof request2.gas !== "undefined" || !request2.parameters?.includes("gas"))
+              return request2;
+            const pending2 = await getPending(request2);
             if (pending2 && await isRegistered(client, pending2.key)) {
               await pending2.manager.remove(pending2.key);
-              delete request.keyAuthorization;
+              delete request2.keyAuthorization;
             }
-            return request;
+            return request2;
           }
-          if (request.hash) {
+          if (request2.hash) {
             const local = (() => {
-              const account = request.account;
+              const account = request2.account;
               if (!account || typeof account === "string")
                 return void 0;
               if (account.source === "configurable")
@@ -72992,17 +72992,17 @@ var init_chainConfig5 = __esm({
                 return account.delegate;
               return void 0;
             })();
-            if (!request.account || typeof request.account === "string" || !local)
+            if (!request2.account || typeof request2.account === "string" || !local)
               throw new Error("A local configurable account is required to approve a stored configurable account transaction.");
-            if (!request.owner || typeof request.owner === "string")
+            if (!request2.owner || typeof request2.owner === "string")
               throw new Error("A local owner account is required to approve a stored configurable account transaction.");
-            if (request.owner.source !== "root")
+            if (request2.owner.source !== "root")
               throw new Error("A Tempo owner account is required to approve a stored configurable account transaction.");
-            const transaction = await getAction(client, getTransaction, "getTransaction")({ hash: request.hash });
+            const transaction = await getAction(client, getTransaction, "getTransaction")({ hash: request2.hash });
             const operation = "operation" in transaction ? transaction.operation : void 0;
             if (!operation)
               throw new Error("Expected an account operation transaction.");
-            const parent = local === request.account ? void 0 : request.account;
+            const parent = local === request2.account ? void 0 : request2.account;
             if (!isAddressEqual(operation.account, local.address) || (parent ? !operation.userAddress || !isAddressEqual(operation.userAddress, parent.address) : !!operation.userAddress))
               throw new Error("Account operation account does not match the requested account.");
             const storedTransaction = deserialize4(operation.transaction);
@@ -73013,7 +73013,7 @@ var init_chainConfig5 = __esm({
               type: "transaction",
               userAddress: operation.userAddress
             });
-            if (hash6.toLowerCase() !== request.hash.toLowerCase())
+            if (hash6.toLowerCase() !== request2.hash.toLowerCase())
               throw new Error("Account operation hash does not match transaction.");
             return {
               ...storedTransaction,
@@ -73021,43 +73021,43 @@ var init_chainConfig5 = __esm({
               gas: storedTransaction.gas ?? 0n,
               maxFeePerGas: storedTransaction.maxFeePerGas ?? 0n,
               maxPriorityFeePerGas: storedTransaction.maxPriorityFeePerGas ?? 0n,
-              account: request.account,
+              account: request2.account,
               from: operation.userAddress ?? operation.account,
               accountSimulation: {
                 ...getAccountSimulation({ config: operation.config, local }),
                 ...parent ? { signer: local.address } : {}
               },
-              owner: request.owner
+              owner: request2.owner
             };
           }
           if (phase === "afterFillParameters") {
-            const approved = Array.isArray(request.signatures) && request.signatures.length > 0;
-            if (typeof request.gas !== "undefined" && request.feePayer && !request.feePayerSignature && !approved) {
-              request.gas = (request.gas ?? 0n) + feePayerGas;
-              if (request.keyAuthorization?.signature.type === "webAuthn")
-                request.gas = (request.gas ?? 0n) + 20000n;
-              else if (request.account?.source === "accessKey")
-                request.gas = (request.gas ?? 0n) + 10000n;
+            const approved = Array.isArray(request2.signatures) && request2.signatures.length > 0;
+            if (typeof request2.gas !== "undefined" && request2.feePayer && !request2.feePayerSignature && !approved) {
+              request2.gas = (request2.gas ?? 0n) + feePayerGas;
+              if (request2.keyAuthorization?.signature.type === "webAuthn")
+                request2.gas = (request2.gas ?? 0n) + 20000n;
+              else if (request2.account?.source === "accessKey")
+                request2.gas = (request2.gas ?? 0n) + 10000n;
             }
-            return request;
+            return request2;
           }
           const configurableIdentity = (() => {
-            if (request.account?.source === "configurable")
+            if (request2.account?.source === "configurable")
               return {
-                account: request.account.address,
-                config: request.account.config,
-                local: request.account
+                account: request2.account.address,
+                config: request2.account.config,
+                local: request2.account
               };
             return void 0;
           })();
-          const delegate = request.account?.source === "accessKey" ? request.account.delegate : void 0;
-          if (request.owner && !configurableIdentity && !delegate)
+          const delegate = request2.account?.source === "accessKey" ? request2.account.delegate : void 0;
+          if (request2.owner && !configurableIdentity && !delegate)
             throw new Error("A configurable account is required when an owner is provided.");
-          if (request.owner && typeof request.owner === "string")
+          if (request2.owner && typeof request2.owner === "string")
             throw new Error("A local owner account is required to approve a configurable account transaction.");
-          if (request.owner && request.owner.source !== "root")
+          if (request2.owner && request2.owner.source !== "root")
             throw new Error("A Tempo owner account is required to approve a configurable account transaction.");
-          const coordinated = (!!configurableIdentity || !!delegate) && !!request.owner && client.transport.accounts === true;
+          const coordinated = (!!configurableIdentity || !!delegate) && !!request2.owner && client.transport.accounts === true;
           if (configurableIdentity) {
             const { account, local } = configurableIdentity;
             if (!configurableIdentity.config && !coordinated)
@@ -73065,8 +73065,8 @@ var init_chainConfig5 = __esm({
             const config2 = configurableIdentity.config ?? await getAction(client, getConfig, "getConfig")({ address: account });
             if (!config2)
               throw new Error(`No current account config is cached for account ${account}. Provide the current config.`);
-            request.from = account;
-            request.accountSimulation = getAccountSimulation({
+            request2.from = account;
+            request2.accountSimulation = getAccountSimulation({
               config: config2,
               local
             });
@@ -73075,30 +73075,30 @@ var init_chainConfig5 = __esm({
             const config2 = delegate.config ?? (client.transport.accounts === true ? await getAction(client, getConfig, "getConfig")({ address: delegate.address }) : void 0);
             if (!config2)
               throw new Error("An account config is required to prepare a transaction.");
-            request.accountSimulation = {
+            request2.accountSimulation = {
               ...getAccountSimulation({ config: config2, local: delegate }),
               signer: delegate.address
             };
           }
-          if (coordinated && typeof request.nonceKey === "undefined") {
-            request.nonceKey = toBigInt(random2(31)) + 1n;
-            request.nonce = 0;
-          } else if (await useExpiringNonce(request, !!configurableIdentity)) {
-            request.nonceKey = maxUint256;
-            request.nonce ??= toNumber(random2(6));
-            if (typeof request.validBefore === "undefined")
-              request.validBefore = Math.floor(Date.now() / 1e3) + expiringNonceExpiry;
-          } else if (typeof request.nonceKey !== "undefined" && // Nonce key 0 is the protocol nonce, so core fills it like an Ethereum nonce.
-          BigInt(request.nonceKey) !== 0n) {
-            request.nonce = typeof request.nonce === "number" ? request.nonce : 0;
+          if (coordinated && typeof request2.nonceKey === "undefined") {
+            request2.nonceKey = toBigInt(random2(31)) + 1n;
+            request2.nonce = 0;
+          } else if (await useExpiringNonce(request2, !!configurableIdentity)) {
+            request2.nonceKey = maxUint256;
+            request2.nonce ??= toNumber(random2(6));
+            if (typeof request2.validBefore === "undefined")
+              request2.validBefore = Math.floor(Date.now() / 1e3) + expiringNonceExpiry;
+          } else if (typeof request2.nonceKey !== "undefined" && // Nonce key 0 is the protocol nonce, so core fills it like an Ethereum nonce.
+          BigInt(request2.nonceKey) !== 0n) {
+            request2.nonce = typeof request2.nonce === "number" ? request2.nonce : 0;
           }
-          if (!request.keyAuthorization && request.account?.source === "accessKey") {
-            const keyAuthorizationManager = request.account.keyAuthorizationManager;
+          if (!request2.keyAuthorization && request2.account?.source === "accessKey") {
+            const keyAuthorizationManager = request2.account.keyAuthorizationManager;
             if (keyAuthorizationManager) {
-              const chainId = request.chainId ?? request.chain?.id;
+              const chainId = request2.chainId ?? request2.chain?.id;
               if (typeof chainId !== "undefined") {
-                const address2 = request.account.address;
-                const accessKey = request.account.accessKeyAddress;
+                const address2 = request2.account.address;
+                const accessKey = request2.account.accessKeyAddress;
                 const key = { address: address2, accessKey, chainId };
                 const keyAuthorization = await keyAuthorizationManager.get(key);
                 if (keyAuthorization) {
@@ -73107,21 +73107,21 @@ var init_chainConfig5 = __esm({
                     await keyAuthorizationManager.remove(key);
                   } else if (
                     // The fill checks the authorization, so it needs no separate read.
-                    request.parameters?.includes("gas") && typeof request.gas === "undefined" || !await isRegistered(client, key)
+                    request2.parameters?.includes("gas") && typeof request2.gas === "undefined" || !await isRegistered(client, key)
                   )
-                    request.keyAuthorization = keyAuthorization;
+                    request2.keyAuthorization = keyAuthorization;
                   else
                     await keyAuthorizationManager.remove(key);
                 }
               }
             }
           }
-          const keyAuthorizationSimulation = getKeyAuthorizationSimulation(request.keyAuthorization);
+          const keyAuthorizationSimulation = getKeyAuthorizationSimulation(request2.keyAuthorization);
           if (keyAuthorizationSimulation)
-            request.keyAuthorizationSimulation = keyAuthorizationSimulation;
-          if (!request.feeToken && request.chain?.feeToken)
-            request.feeToken = request.chain.feeToken;
-          return request;
+            request2.keyAuthorizationSimulation = keyAuthorizationSimulation;
+          if (!request2.feeToken && request2.chain?.feeToken)
+            request2.feeToken = request2.chain.feeToken;
+          return request2;
         },
         {
           runAt: [
@@ -73135,8 +73135,8 @@ var init_chainConfig5 = __esm({
       serializers: {
         transaction: serializeTransaction6,
         async transactionEnvelope({ serializedTransaction, transaction }) {
-          const request = transaction;
-          if (!request.accountSimulation)
+          const request2 = transaction;
+          if (!request2.accountSimulation)
             return serializedTransaction;
           try {
             SignatureEnvelope_exports.deserialize(serializedTransaction);
@@ -73147,8 +73147,8 @@ var init_chainConfig5 = __esm({
             throw new Error("A Tempo owner account is required to approve a configurable account transaction.");
           }
           return await serializeTransaction6({
-            ...request,
-            signatures: [...request.signatures ?? [], serializedTransaction]
+            ...request2,
+            signatures: [...request2.signatures ?? [], serializedTransaction]
           });
         }
       },
@@ -79522,21 +79522,21 @@ var require_errors = __commonJS({
     function extendErrors({ gen: gen2, keyword, schemaValue, data, errsCount, it }) {
       if (errsCount === void 0)
         throw new Error("ajv implementation error");
-      const err6 = gen2.name("err");
+      const err7 = gen2.name("err");
       gen2.forRange("i", errsCount, names_1.default.errors, (i) => {
-        gen2.const(err6, (0, codegen_1._)`${names_1.default.vErrors}[${i}]`);
-        gen2.if((0, codegen_1._)`${err6}.instancePath === undefined`, () => gen2.assign((0, codegen_1._)`${err6}.instancePath`, (0, codegen_1.strConcat)(names_1.default.instancePath, it.errorPath)));
-        gen2.assign((0, codegen_1._)`${err6}.schemaPath`, (0, codegen_1.str)`${it.errSchemaPath}/${keyword}`);
+        gen2.const(err7, (0, codegen_1._)`${names_1.default.vErrors}[${i}]`);
+        gen2.if((0, codegen_1._)`${err7}.instancePath === undefined`, () => gen2.assign((0, codegen_1._)`${err7}.instancePath`, (0, codegen_1.strConcat)(names_1.default.instancePath, it.errorPath)));
+        gen2.assign((0, codegen_1._)`${err7}.schemaPath`, (0, codegen_1.str)`${it.errSchemaPath}/${keyword}`);
         if (it.opts.verbose) {
-          gen2.assign((0, codegen_1._)`${err6}.schema`, schemaValue);
-          gen2.assign((0, codegen_1._)`${err6}.data`, data);
+          gen2.assign((0, codegen_1._)`${err7}.schema`, schemaValue);
+          gen2.assign((0, codegen_1._)`${err7}.data`, data);
         }
       });
     }
     exports.extendErrors = extendErrors;
     function addError(gen2, errObj) {
-      const err6 = gen2.const("err", errObj);
-      gen2.if((0, codegen_1._)`${names_1.default.vErrors} === null`, () => gen2.assign(names_1.default.vErrors, (0, codegen_1._)`[${err6}]`), (0, codegen_1._)`${names_1.default.vErrors}.push(${err6})`);
+      const err7 = gen2.const("err", errObj);
+      gen2.if((0, codegen_1._)`${names_1.default.vErrors} === null`, () => gen2.assign(names_1.default.vErrors, (0, codegen_1._)`[${err7}]`), (0, codegen_1._)`${names_1.default.vErrors}.push(${err7})`);
       gen2.code((0, codegen_1._)`${names_1.default.errors}++`);
     }
     function returnErrors(it, errs) {
@@ -80158,9 +80158,9 @@ var require_keyword = __commonJS({
       if (Array.isArray(def.keyword) ? !def.keyword.includes(keyword) : def.keyword !== keyword) {
         throw new Error("ajv implementation error");
       }
-      const deps = def.dependencies;
-      if (deps === null || deps === void 0 ? void 0 : deps.some((kwd) => !Object.prototype.hasOwnProperty.call(schema, kwd))) {
-        throw new Error(`parent schema must have dependencies of ${keyword}: ${deps.join(",")}`);
+      const deps2 = def.dependencies;
+      if (deps2 === null || deps2 === void 0 ? void 0 : deps2.some((kwd) => !Object.prototype.hasOwnProperty.call(schema, kwd))) {
+        throw new Error(`parent schema must have dependencies of ${keyword}: ${deps2.join(",")}`);
       }
       if (def.validateSchema) {
         const valid = def.validateSchema(schema[keyword]);
@@ -84033,14 +84033,14 @@ var require_dependencies = __commonJS({
     var util_1 = require_util();
     var code_1 = require_code2();
     exports.error = {
-      message: ({ params: { property, depsCount, deps } }) => {
+      message: ({ params: { property, depsCount, deps: deps2 } }) => {
         const property_ies = depsCount === 1 ? "property" : "properties";
-        return (0, codegen_1.str)`must have ${property_ies} ${deps} when property ${property} is present`;
+        return (0, codegen_1.str)`must have ${property_ies} ${deps2} when property ${property} is present`;
       },
-      params: ({ params: { property, depsCount, deps, missingProperty } }) => (0, codegen_1._)`{property: ${property},
+      params: ({ params: { property, depsCount, deps: deps2, missingProperty } }) => (0, codegen_1._)`{property: ${property},
     missingProperty: ${missingProperty},
     depsCount: ${depsCount},
-    deps: ${deps}}`
+    deps: ${deps2}}`
       // TODO change to reference
     };
     var def = {
@@ -84060,8 +84060,8 @@ var require_dependencies = __commonJS({
       for (const key in schema) {
         if (key === "__proto__")
           continue;
-        const deps = Array.isArray(schema[key]) ? propertyDeps : schemaDeps;
-        deps[key] = schema[key];
+        const deps2 = Array.isArray(schema[key]) ? propertyDeps : schemaDeps;
+        deps2[key] = schema[key];
       }
       return [propertyDeps, schemaDeps];
     }
@@ -84071,23 +84071,23 @@ var require_dependencies = __commonJS({
         return;
       const missing = gen2.let("missing");
       for (const prop in propertyDeps) {
-        const deps = propertyDeps[prop];
-        if (deps.length === 0)
+        const deps2 = propertyDeps[prop];
+        if (deps2.length === 0)
           continue;
         const hasProperty = (0, code_1.propertyInData)(gen2, data, prop, it.opts.ownProperties);
         cxt.setParams({
           property: prop,
-          depsCount: deps.length,
-          deps: deps.join(", ")
+          depsCount: deps2.length,
+          deps: deps2.join(", ")
         });
         if (it.allErrors) {
           gen2.if(hasProperty, () => {
-            for (const depProp of deps) {
+            for (const depProp of deps2) {
               (0, code_1.checkReportMissingProp)(cxt, depProp);
             }
           });
         } else {
-          gen2.if((0, codegen_1._)`${hasProperty} && (${(0, code_1.checkMissingProp)(cxt, deps, missing)})`);
+          gen2.if((0, codegen_1._)`${hasProperty} && (${(0, code_1.checkMissingProp)(cxt, deps2, missing)})`);
           (0, code_1.reportMissingProp)(cxt, missing);
           gen2.else();
         }
@@ -86443,10 +86443,10 @@ function defineLazyInternal(inst, key, compute2) {
           Object.defineProperty(this, key, { configurable: true, writable: true, value });
         broke = broke || outer;
         return value;
-      } catch (err6) {
+      } catch (err7) {
         delete this[key];
         broke = broke || outer;
-        throw err6;
+        throw err7;
       }
     },
     set(value) {
@@ -98623,9 +98623,9 @@ function compile3(schema, options) {
     const clone2 = withParser(schema, parser);
     clone2._zod.bag.validator = compileValidator(schema, parser);
     return clone2;
-  } catch (err6) {
+  } catch (err7) {
     if (options?.strict)
-      throw err6;
+      throw err7;
     return schema;
   }
 }
@@ -98715,8 +98715,8 @@ ${code}
   try {
     const factory2 = new F(...constantNames, factoryCode);
     fn = factory2(...constantValues);
-  } catch (err6) {
-    throw new ZodCompileUnsupportedError(`this schema (generated code failed to evaluate: ${err6.message})`);
+  } catch (err7) {
+    throw new ZodCompileUnsupportedError(`this schema (generated code failed to evaluate: ${err7.message})`);
   }
   if (options?.debug) {
     fn.code = fullCode;
@@ -98754,9 +98754,9 @@ function compileChild(doc, ctx, schema, accessor, needsValue = true) {
   const varCounter = ctx.varCounter;
   try {
     return generateCheck(doc, ctx, schema, accessor, needsValue);
-  } catch (err6) {
-    if (!(err6 instanceof ZodCompileUnsupportedError) || !err6.islandable)
-      throw err6;
+  } catch (err7) {
+    if (!(err7 instanceof ZodCompileUnsupportedError) || !err7.islandable)
+      throw err7;
     doc.content.length = contentLen;
     if (ctx.constants.size > constantCount) {
       const trailing = Array.from(ctx.constants.keys()).slice(constantCount);
@@ -110335,9 +110335,9 @@ function validateDiscoveryExtension(extension2) {
     if (valid) {
       return { valid: true };
     }
-    const errors = validate12.errors?.map((err6) => {
-      const path = err6.instancePath || "(root)";
-      return `${path}: ${err6.message}`;
+    const errors = validate12.errors?.map((err7) => {
+      const path = err7.instancePath || "(root)";
+      return `${path}: ${err7.message}`;
     }) || ["Unknown validation error"];
     return { valid: false, errors };
   } catch (error62) {
@@ -112448,7 +112448,7 @@ function redactConfig(config2, redactKeys) {
 function stringifySafely(value) {
   try {
     return String(value);
-  } catch (err6) {
+  } catch (err7) {
     return "";
   }
 }
@@ -112456,7 +112456,7 @@ function aggregateErrorMessage(error62) {
   const message3 = error62.errors.map((entry) => {
     try {
       return entry && entry.message ? stringifySafely(entry.message) : stringifySafely(entry);
-    } catch (err6) {
+    } catch (err7) {
       return "";
     }
   }).filter(Boolean).join("; ");
@@ -112492,12 +112492,12 @@ var init_AxiosError = __esm({
     CAUSED_BY_SEPARATOR = "\nCaused by: ";
     $causeStack = /* @__PURE__ */ Symbol("causeStack");
     AxiosError = class _AxiosError extends Error {
-      static from(error62, code, config2, request, response, customProps) {
+      static from(error62, code, config2, request2, response, customProps) {
         let message3 = error62.message;
         if (!message3 && utils_default.isArray(error62.errors) && error62.errors.length) {
           message3 = aggregateErrorMessage(error62);
         }
-        const axiosError = new _AxiosError(message3, code || error62.code, config2, request, response);
+        const axiosError = new _AxiosError(message3, code || error62.code, config2, request2, response);
         Object.defineProperty(axiosError, "cause", {
           __proto__: null,
           value: error62,
@@ -112524,7 +112524,7 @@ var init_AxiosError = __esm({
        *
        * @returns {Error} The created error.
        */
-      constructor(message3, code, config2, request, response) {
+      constructor(message3, code, config2, request2, response) {
         super(message3);
         Object.defineProperty(this, "message", {
           // Null-proto descriptor so a polluted Object.prototype.get cannot turn
@@ -112539,7 +112539,7 @@ var init_AxiosError = __esm({
         this.isAxiosError = true;
         code && (this.code = code);
         config2 && (this.config = config2);
-        request && (this.request = request);
+        request2 && (this.request = request2);
         if (response) {
           this.response = response;
           this.status = response.status;
@@ -112782,8 +112782,8 @@ var require_combined_stream = __commonJS({
     };
     CombinedStream.prototype._handleErrors = function(stream4) {
       var self2 = this;
-      stream4.on("error", function(err6) {
-        self2._emitError(err6);
+      stream4.on("error", function(err7) {
+        self2._emitError(err7);
       });
     };
     CombinedStream.prototype.write = function(data) {
@@ -112839,9 +112839,9 @@ var require_combined_stream = __commonJS({
         this.dataSize += this._currentStream.dataSize;
       }
     };
-    CombinedStream.prototype._emitError = function(err6) {
+    CombinedStream.prototype._emitError = function(err7) {
       this._reset();
-      this.emit("error", err6);
+      this.emit("error", err7);
     };
   }
 });
@@ -121391,7 +121391,7 @@ var require_mime_types = __commonJS({
     exports.contentType = contentType;
     exports.extension = extension2;
     exports.extensions = /* @__PURE__ */ Object.create(null);
-    exports.lookup = lookup;
+    exports.lookup = lookup2;
     exports.types = /* @__PURE__ */ Object.create(null);
     populateMaps(exports.extensions, exports.types);
     function charset(type2) {
@@ -121433,7 +121433,7 @@ var require_mime_types = __commonJS({
       }
       return exts[0];
     }
-    function lookup(path) {
+    function lookup2(path) {
       if (!path || typeof path !== "string") {
         return false;
       }
@@ -121493,12 +121493,12 @@ var require_async = __commonJS({
       defer(function() {
         isAsync = true;
       });
-      return function async_callback(err6, result) {
+      return function async_callback(err7, result) {
         if (isAsync) {
-          callback(err6, result);
+          callback(err7, result);
         } else {
           defer(function nextTick_callback() {
-            callback(err6, result);
+            callback(err7, result);
           });
         }
       };
@@ -122619,9 +122619,9 @@ var require_form_data = __commonJS({
         if (value.end != void 0 && value.end != Infinity && value.start != void 0) {
           callback(null, value.end + 1 - (value.start ? value.start : 0));
         } else {
-          fs.stat(value.path, function(err6, stat) {
-            if (err6) {
-              callback(err6);
+          fs.stat(value.path, function(err7, stat) {
+            if (err7) {
+              callback(err7);
               return;
             }
             var fileSize = stat.size - (value.start ? value.start : 0);
@@ -122788,9 +122788,9 @@ var require_form_data = __commonJS({
         process.nextTick(cb.bind(this, null, knownLength));
         return;
       }
-      asynckit.parallel(this._valuesToMeasure, this._lengthRetriever, function(err6, values) {
-        if (err6) {
-          cb(err6);
+      asynckit.parallel(this._valuesToMeasure, this._lengthRetriever, function(err7, values) {
+        if (err7) {
+          cb(err7);
           return;
         }
         values.forEach(function(length) {
@@ -122800,7 +122800,7 @@ var require_form_data = __commonJS({
       });
     };
     FormData3.prototype.submit = function(params, cb) {
-      var request;
+      var request2;
       var options;
       var defaults3 = { method: "post" };
       if (typeof params === "string") {
@@ -122819,38 +122819,38 @@ var require_form_data = __commonJS({
       }
       options.headers = this.getHeaders(params.headers);
       if (options.protocol === "https:") {
-        request = https2.request(options);
+        request2 = https2.request(options);
       } else {
-        request = http4.request(options);
+        request2 = http4.request(options);
       }
-      this.getLength(function(err6, length) {
-        if (err6 && err6 !== "Unknown stream") {
-          this._error(err6);
+      this.getLength(function(err7, length) {
+        if (err7 && err7 !== "Unknown stream") {
+          this._error(err7);
           return;
         }
         if (length) {
-          request.setHeader("Content-Length", length);
+          request2.setHeader("Content-Length", length);
         }
-        this.pipe(request);
+        this.pipe(request2);
         if (cb) {
           var onResponse;
           var callback = function(error62, responce) {
-            request.removeListener("error", callback);
-            request.removeListener("response", onResponse);
+            request2.removeListener("error", callback);
+            request2.removeListener("response", onResponse);
             return cb.call(this, error62, responce);
           };
           onResponse = callback.bind(this, null);
-          request.on("error", callback);
-          request.on("response", onResponse);
+          request2.on("error", callback);
+          request2.on("response", onResponse);
         }
       }.bind(this));
-      return request;
+      return request2;
     };
-    FormData3.prototype._error = function(err6) {
+    FormData3.prototype._error = function(err7) {
       if (!this.error) {
-        this.error = err6;
+        this.error = err7;
         this.pause();
-        this.emit("error", err6);
+        this.emit("error", err7);
       }
     };
     FormData3.prototype.toString = function() {
@@ -123690,8 +123690,8 @@ var init_CanceledError = __esm({
        *
        * @returns {CanceledError} The created error.
        */
-      constructor(message3, config2, request) {
-        super(message3 == null ? "canceled" : message3, AxiosError_default.ERR_CANCELED, config2, request);
+      constructor(message3, config2, request2) {
+        super(message3 == null ? "canceled" : message3, AxiosError_default.ERR_CANCELED, config2, request2);
         this.name = "CanceledError";
         this.__CANCEL__ = true;
       }
@@ -123833,7 +123833,7 @@ var init_buildFullPath = __esm({
 function parseUrl2(urlString) {
   try {
     return new URL(urlString);
-  } catch (err6) {
+  } catch (err7) {
     return null;
   }
 }
@@ -124566,9 +124566,9 @@ var require_promisify = __commonJS({
     function promisify(fn) {
       return function(req, opts) {
         return new Promise((resolve2, reject) => {
-          fn.call(this, req, opts, (err6, rtn) => {
-            if (err6) {
-              reject(err6);
+          fn.call(this, req, opts, (err7, rtn) => {
+            if (err7) {
+              reject(err7);
             } else {
               resolve2(rtn);
             }
@@ -124679,27 +124679,27 @@ var require_src2 = __commonJS({
           let timedOut3 = false;
           let timeoutId = null;
           const timeoutMs = opts.timeout || this.timeout;
-          const onerror = (err6) => {
+          const onerror = (err7) => {
             if (req._hadError)
               return;
-            req.emit("error", err6);
+            req.emit("error", err7);
             req._hadError = true;
           };
           const ontimeout = () => {
             timeoutId = null;
             timedOut3 = true;
-            const err6 = new Error(`A "socket" was not created for HTTP request before ${timeoutMs}ms`);
-            err6.code = "ETIMEOUT";
-            onerror(err6);
+            const err7 = new Error(`A "socket" was not created for HTTP request before ${timeoutMs}ms`);
+            err7.code = "ETIMEOUT";
+            onerror(err7);
           };
-          const callbackError = (err6) => {
+          const callbackError = (err7) => {
             if (timedOut3)
               return;
             if (timeoutId !== null) {
               clearTimeout(timeoutId);
               timeoutId = null;
             }
-            onerror(err6);
+            onerror(err7);
           };
           const onsocket = (socket) => {
             if (timedOut3)
@@ -124720,8 +124720,8 @@ var require_src2 = __commonJS({
               req.onSocket(socket);
               return;
             }
-            const err6 = new Error(`no Duplex stream was returned to agent-base for \`${req.method} ${req.path}\``);
-            onerror(err6);
+            const err7 = new Error(`no Duplex stream was returned to agent-base for \`${req.method} ${req.path}\``);
+            onerror(err7);
           };
           if (typeof this.callback !== "function") {
             onerror(new Error("`callback` is not defined"));
@@ -124744,8 +124744,8 @@ var require_src2 = __commonJS({
           try {
             debug("Resolving socket for %o request: %o", opts.protocol, `${req.method} ${req.path}`);
             Promise.resolve(this.promisifiedCallback(req, opts)).then(onsocket, callbackError);
-          } catch (err6) {
-            Promise.reject(err6).catch(callbackError);
+          } catch (err7) {
+            Promise.reject(err7).catch(callbackError);
           }
         }
         freeSocket(socket, opts) {
@@ -124790,16 +124790,16 @@ var require_parse_proxy_response = __commonJS({
           socket.removeListener("close", onclose);
           socket.removeListener("readable", read);
         }
-        function onclose(err6) {
-          debug("onclose had error %o", err6);
+        function onclose(err7) {
+          debug("onclose had error %o", err7);
         }
         function onend() {
           debug("onend");
         }
-        function onerror(err6) {
+        function onerror(err7) {
           cleanup();
-          debug("onerror %o", err6);
-          reject(err6);
+          debug("onerror %o", err7);
+          reject(err7);
         }
         function ondata(b) {
           buffers.push(b);
@@ -125294,10 +125294,10 @@ var require_follow_redirects = __commonJS({
         var scheme = protocol.slice(0, -1);
         this._options.agent = this._options.agents[scheme];
       }
-      var request = this._currentRequest = nativeProtocol.request(this._options, this._onNativeResponse);
-      request._redirectable = this;
+      var request2 = this._currentRequest = nativeProtocol.request(this._options, this._onNativeResponse);
+      request2._redirectable = this;
       for (var event of events) {
-        request.on(event, eventHandlers[event]);
+        request2.on(event, eventHandlers[event]);
       }
       this._currentUrl = /^\//.test(this._options.path) ? url3.format(this._options) : (
         // When making a request to a proxy, […]
@@ -125309,16 +125309,16 @@ var require_follow_redirects = __commonJS({
         var self2 = this;
         var buffers = this._requestBodyBuffers;
         (function writeNext(error62) {
-          if (request === self2._currentRequest) {
+          if (request2 === self2._currentRequest) {
             if (error62) {
               self2.emit("error", error62);
             } else if (i < buffers.length) {
               var buffer2 = buffers[i++];
-              if (!request.finished) {
-                request.write(buffer2.data, buffer2.encoding, writeNext);
+              if (!request2.finished) {
+                request2.write(buffer2.data, buffer2.encoding, writeNext);
               }
             } else if (self2._ended) {
-              request.end();
+              request2.end();
             }
           }
         })();
@@ -125400,7 +125400,7 @@ var require_follow_redirects = __commonJS({
         var protocol = scheme + ":";
         var nativeProtocol = nativeProtocols[protocol] = protocols[scheme];
         var wrappedProtocol = exports2[scheme] = Object.create(nativeProtocol);
-        function request(input2, options, callback) {
+        function request2(input2, options, callback) {
           if (isURL(input2)) {
             input2 = spreadUrlObject(input2);
           } else if (isString2(input2)) {
@@ -125432,7 +125432,7 @@ var require_follow_redirects = __commonJS({
           return wrappedRequest;
         }
         Object.defineProperties(wrappedProtocol, {
-          request: { value: request, configurable: true, enumerable: true, writable: true },
+          request: { value: request2, configurable: true, enumerable: true, writable: true },
           get: { value: get, configurable: true, enumerable: true, writable: true }
         });
       });
@@ -125510,12 +125510,12 @@ var require_follow_redirects = __commonJS({
       });
       return CustomError;
     }
-    function destroyRequest(request, error62) {
+    function destroyRequest(request2, error62) {
       for (var event of events) {
-        request.removeListener(event, eventHandlers[event]);
+        request2.removeListener(event, eventHandlers[event]);
       }
-      request.on("error", noop2);
-      request.destroy(error62);
+      request2.on("error", noop2);
+      request2.destroy(error62);
     }
     function isSubdomain(subdomain, domain2) {
       assert16(isString2(subdomain) && isString2(domain2));
@@ -125749,9 +125749,9 @@ var init_AxiosTransformStream = __esm({
             } : _callback
           );
         };
-        transformChunk(chunk, function transformNextChunk(err6, _chunk) {
-          if (err6) {
-            return callback(err6);
+        transformChunk(chunk, function transformNextChunk(err7, _chunk) {
+          if (err7) {
+            return callback(err7);
           }
           if (_chunk) {
             transformChunk(_chunk, transformNextChunk);
@@ -126009,8 +126009,8 @@ var init_callbackify = __esm({
         fn.apply(this, args).then((value) => {
           try {
             reducer ? cb(null, ...reducer(value)) : cb(null, value);
-          } catch (err6) {
-            cb(err6);
+          } catch (err7) {
+            cb(err7);
           }
         }, cb);
       } : fn;
@@ -126637,10 +126637,10 @@ import {
 import zlib from "zlib";
 import stream3 from "stream";
 import { EventEmitter } from "events";
-function handleSocketError(err6) {
+function handleSocketError(err7) {
   const current = this[kAxiosCurrentReq];
   if (current && !current.destroyed) {
-    current.destroy(err6);
+    current.destroy(err7);
   }
 }
 function isNodeNativeEnvProxySupported(nodeVersion = process.versions && process.versions.node) {
@@ -127047,16 +127047,16 @@ var init_http5 = __esm({
     };
     buildAddressEntry = (address2, family) => resolveFamily(utils_default.isObject(address2) ? address2 : { address: address2, family });
     normalizedLookupCache = /* @__PURE__ */ new WeakMap();
-    normalizeLookup = (lookup) => {
-      let normalized = normalizedLookupCache.get(lookup);
+    normalizeLookup = (lookup2) => {
+      let normalized = normalizedLookupCache.get(lookup2);
       if (normalized) {
         return normalized;
       }
-      const callbackLookup = callbackify_default(lookup, (value) => utils_default.isArray(value) ? value : [value]);
+      const callbackLookup = callbackify_default(lookup2, (value) => utils_default.isArray(value) ? value : [value]);
       normalized = (hostname3, opt, cb) => {
-        callbackLookup(hostname3, opt, (err6, arg0, arg1) => {
-          if (err6) {
-            return cb(err6);
+        callbackLookup(hostname3, opt, (err7, arg0, arg1) => {
+          if (err7) {
+            return cb(err7);
           }
           let addresses;
           try {
@@ -127064,10 +127064,10 @@ var init_http5 = __esm({
           } catch (error62) {
             return cb(error62);
           }
-          opt.all ? cb(err6, addresses) : cb(err6, addresses[0].address, addresses[0].family);
+          opt.all ? cb(err7, addresses) : cb(err7, addresses[0].address, addresses[0].family);
         });
       };
-      normalizedLookupCache.set(lookup, normalized);
+      normalizedLookupCache.set(lookup2, normalized);
       return normalized;
     };
     http2Transport = {
@@ -127102,7 +127102,7 @@ var init_http5 = __esm({
         const own3 = (key) => utils_default.getSafeProp(config2, key);
         const transitional2 = own3("transitional") || transitional_default;
         let data = own3("data");
-        let lookup = own3("lookup");
+        let lookup2 = own3("lookup");
         let family = own3("family");
         let httpVersion = own3("httpVersion");
         if (httpVersion === void 0) httpVersion = 1;
@@ -127125,7 +127125,7 @@ var init_http5 = __esm({
         let connectPhaseTimer;
         try {
           httpVersion = +httpVersion;
-        } catch (err6) {
+        } catch (err7) {
           throw new AxiosError_default(
             "Invalid protocol version: value is not a number",
             AxiosError_default.ERR_BAD_OPTION_VALUE,
@@ -127147,8 +127147,8 @@ var init_http5 = __esm({
           );
         }
         const isHttp2 = httpVersion === 2;
-        if (lookup) {
-          lookup = normalizeLookup(lookup);
+        if (lookup2) {
+          lookup2 = normalizeLookup(lookup2);
         }
         const abortEmitter = new EventEmitter();
         function abort(reason) {
@@ -127157,7 +127157,7 @@ var init_http5 = __esm({
               "abort",
               !reason || reason.type ? new CanceledError_default(null, config2, req) : reason
             );
-          } catch (err6) {
+          } catch (err7) {
           }
         }
         function clearConnectPhaseTimer() {
@@ -127245,8 +127245,8 @@ var init_http5 = __esm({
             convertedData = fromDataURI(own3("url"), responseType === "blob", {
               Blob: config2.env && config2.env.Blob
             });
-          } catch (err6) {
-            throw AxiosError_default.from(err6, AxiosError_default.ERR_BAD_REQUEST, config2);
+          } catch (err7) {
+            throw AxiosError_default.from(err7, AxiosError_default.ERR_BAD_REQUEST, config2);
           }
           if (maxContentLength > -1 && (responseType === "blob" ? convertedData.size : convertedData.length) > maxContentLength) {
             return reject(
@@ -127362,9 +127362,9 @@ var init_http5 = __esm({
             own3("params"),
             own3("paramsSerializer")
           ).replace(/^\?/, "");
-        } catch (err6) {
+        } catch (err7) {
           return reject(
-            AxiosError_default.from(err6, AxiosError_default.ERR_BAD_REQUEST, config2, null, null, {
+            AxiosError_default.from(err7, AxiosError_default.ERR_BAD_REQUEST, config2, null, null, {
               url: own3("url"),
               exists: true
             })
@@ -127375,8 +127375,8 @@ var init_http5 = __esm({
           utils_default.hasOwnProp(transitional2, "advertiseZstdAcceptEncoding") && transitional2.advertiseZstdAcceptEncoding === true ? ACCEPT_ENCODING_WITH_ZSTD : ACCEPT_ENCODING,
           false
         );
-        if (isHttp2 && lookup) {
-          http2Options = Object.assign(/* @__PURE__ */ Object.create(null), http2Options, { lookup });
+        if (isHttp2 && lookup2) {
+          http2Options = Object.assign(/* @__PURE__ */ Object.create(null), http2Options, { lookup: lookup2 });
         }
         const options = Object.assign(/* @__PURE__ */ Object.create(null), {
           path,
@@ -127391,7 +127391,7 @@ var init_http5 = __esm({
           http2Options,
           createConnection: void 0
         });
-        !utils_default.isUndefined(lookup) && (options.lookup = lookup);
+        !utils_default.isUndefined(lookup2) && (options.lookup = lookup2);
         let proxyApplied = false;
         if (socketPath) {
           if (typeof socketPath !== "string") {
@@ -127681,19 +127681,19 @@ var init_http5 = __esm({
               if (rejected) {
                 return;
               }
-              const err6 = new AxiosError_default(
+              const err7 = new AxiosError_default(
                 "stream has been aborted",
                 AxiosError_default.ERR_BAD_RESPONSE,
                 config2,
                 lastRequest,
                 response
               );
-              responseStream.destroy(err6);
-              reject(err6);
+              responseStream.destroy(err7);
+              reject(err7);
             });
-            responseStream.on("error", function handleStreamError(err6) {
+            responseStream.on("error", function handleStreamError(err7) {
               if (rejected) return;
-              reject(AxiosError_default.from(err6, null, config2, lastRequest, response));
+              reject(AxiosError_default.from(err7, null, config2, lastRequest, response));
             });
             responseStream.on("end", function handleStreamEnd() {
               try {
@@ -127705,28 +127705,28 @@ var init_http5 = __esm({
                   }
                 }
                 response.data = responseData;
-              } catch (err6) {
-                return reject(AxiosError_default.from(err6, null, config2, response.request, response));
+              } catch (err7) {
+                return reject(AxiosError_default.from(err7, null, config2, response.request, response));
               }
               settle3(resolve2, reject, response);
             });
           }
-          abortEmitter.once("abort", (err6) => {
+          abortEmitter.once("abort", (err7) => {
             if (!responseStream.destroyed) {
-              responseStream.emit("error", err6);
+              responseStream.emit("error", err7);
               responseStream.destroy();
             }
           });
         });
-        abortEmitter.once("abort", (err6) => {
+        abortEmitter.once("abort", (err7) => {
           if (req.close) {
             req.close();
           } else {
-            req.destroy(err6);
+            req.destroy(err7);
           }
         });
-        req.on("error", function handleRequestError(err6) {
-          reject(AxiosError_default.from(err6, null, config2, req));
+        req.on("error", function handleRequestError(err7) {
+          reject(AxiosError_default.from(err7, null, config2, req));
         });
         const boundSockets = /* @__PURE__ */ new Set();
         req.on("socket", function handleRequestSocket(socket) {
@@ -127779,9 +127779,9 @@ var init_http5 = __esm({
           data.on("end", () => {
             ended = true;
           });
-          data.once("error", (err6) => {
+          data.once("error", (err7) => {
             errored = true;
-            req.destroy(err6);
+            req.destroy(err7);
           });
           data.on("close", () => {
             if (!ended && !errored) {
@@ -127814,8 +127814,8 @@ var init_http5 = __esm({
               ],
               utils_default.noop
             );
-            uploadStream.on("error", (err6) => {
-              if (!req.destroyed) req.destroy(err6);
+            uploadStream.on("error", (err7) => {
+              if (!req.destroyed) req.destroy(err7);
             });
           }
           uploadStream.pipe(req);
@@ -128277,39 +128277,39 @@ var init_xhr = __esm({
           clearTimeout(timeoutId);
           try {
             flushUpload && flushUpload();
-          } catch (err6) {
+          } catch (err7) {
             setTimeout(() => {
-              throw err6;
+              throw err7;
             });
           }
           try {
             flushDownload && flushDownload();
-          } catch (err6) {
+          } catch (err7) {
             setTimeout(() => {
-              throw err6;
+              throw err7;
             });
           }
-          if (request) {
-            downloadThrottled && request.removeEventListener("progress", downloadThrottled);
-            if (request.upload) {
-              uploadThrottled && request.upload.removeEventListener("progress", uploadThrottled);
-              flushUpload && request.upload.removeEventListener("loadend", flushUpload);
+          if (request2) {
+            downloadThrottled && request2.removeEventListener("progress", downloadThrottled);
+            if (request2.upload) {
+              uploadThrottled && request2.upload.removeEventListener("progress", uploadThrottled);
+              flushUpload && request2.upload.removeEventListener("loadend", flushUpload);
             }
           }
           _config.cancelToken && _config.cancelToken.unsubscribe(onCanceled);
           _config.signal && _config.signal.removeEventListener("abort", onCanceled);
         }
-        let request = new XMLHttpRequest();
-        request.open(_config.method.toUpperCase(), _config.url, true);
-        request.timeout = _config.timeout;
+        let request2 = new XMLHttpRequest();
+        request2.open(_config.method.toUpperCase(), _config.url, true);
+        request2.timeout = _config.timeout;
         function onloadend(event) {
-          if (!request) {
+          if (!request2) {
             return;
           }
-          if (request.status === 0 && (parseProtocol(normalizeURLForProtocolCheck(_config.url)) || parseProtocol(platform_default.origin)) !== "file" && !(request.responseURL && request.responseURL.startsWith("file:"))) {
-            reject(new AxiosError_default("Request aborted", AxiosError_default.ECONNABORTED, config2, request));
+          if (request2.status === 0 && (parseProtocol(normalizeURLForProtocolCheck(_config.url)) || parseProtocol(platform_default.origin)) !== "file" && !(request2.responseURL && request2.responseURL.startsWith("file:"))) {
+            reject(new AxiosError_default("Request aborted", AxiosError_default.ECONNABORTED, config2, request2));
             done();
-            request = null;
+            request2 = null;
             return;
           }
           try {
@@ -128318,70 +128318,70 @@ var init_xhr = __esm({
             } else {
               flushDownload && flushDownload();
             }
-          } catch (err6) {
+          } catch (err7) {
             setTimeout(() => {
-              throw err6;
+              throw err7;
             });
           }
-          if (!request) {
+          if (!request2) {
             return;
           }
           const responseHeaders = AxiosHeaders_default.from(
-            "getAllResponseHeaders" in request && request.getAllResponseHeaders()
+            "getAllResponseHeaders" in request2 && request2.getAllResponseHeaders()
           );
-          const responseData = !responseType || responseType === "text" || responseType === "json" ? request.responseText : request.response;
+          const responseData = !responseType || responseType === "text" || responseType === "json" ? request2.responseText : request2.response;
           const response = {
             data: responseData,
-            status: request.status,
-            statusText: request.statusText,
+            status: request2.status,
+            statusText: request2.statusText,
             headers: responseHeaders,
             config: config2,
-            request
+            request: request2
           };
           settle3(
             function _resolve(value) {
               resolve2(value);
               done();
             },
-            function _reject(err6) {
-              reject(err6);
+            function _reject(err7) {
+              reject(err7);
               done();
             },
             response
           );
-          request = null;
+          request2 = null;
         }
-        if ("onloadend" in request) {
-          request.onloadend = onloadend;
+        if ("onloadend" in request2) {
+          request2.onloadend = onloadend;
         } else {
-          request.onreadystatechange = function handleLoad() {
-            if (!request || request.readyState !== 4) {
+          request2.onreadystatechange = function handleLoad() {
+            if (!request2 || request2.readyState !== 4) {
               return;
             }
-            if (request.status === 0 && !(request.responseURL && request.responseURL.startsWith("file:"))) {
+            if (request2.status === 0 && !(request2.responseURL && request2.responseURL.startsWith("file:"))) {
               return;
             }
             setTimeout(onloadend);
           };
         }
-        request.onabort = function handleAbort() {
-          if (!request) {
+        request2.onabort = function handleAbort() {
+          if (!request2) {
             return;
           }
-          reject(new AxiosError_default("Request aborted", AxiosError_default.ECONNABORTED, config2, request));
+          reject(new AxiosError_default("Request aborted", AxiosError_default.ECONNABORTED, config2, request2));
           done();
-          request = null;
+          request2 = null;
         };
-        request.onerror = function handleError2(event) {
+        request2.onerror = function handleError2(event) {
           const msg = event && event.message ? event.message : "Network Error";
-          const err6 = new AxiosError_default(msg, AxiosError_default.ERR_NETWORK, config2, request);
-          err6.event = event || null;
-          reject(err6);
+          const err7 = new AxiosError_default(msg, AxiosError_default.ERR_NETWORK, config2, request2);
+          err7.event = event || null;
+          reject(err7);
           done();
-          request = null;
+          request2 = null;
         };
-        request.ontimeout = function handleTimeout() {
-          if (!request) return;
+        request2.ontimeout = function handleTimeout() {
+          if (!request2) return;
           let timeoutErrorMessage = _config.timeout ? "timeout of " + _config.timeout + "ms exceeded" : "timeout exceeded";
           const transitional2 = _config.transitional || transitional_default;
           if (_config.timeoutErrorMessage) {
@@ -128392,49 +128392,49 @@ var init_xhr = __esm({
               timeoutErrorMessage,
               transitional2.clarifyTimeoutError ? AxiosError_default.ETIMEDOUT : AxiosError_default.ECONNABORTED,
               config2,
-              request
+              request2
             )
           );
           done();
-          request = null;
+          request2 = null;
         };
         requestData === void 0 && requestHeaders.setContentType(null);
         if (!utils_default.isUndefined(_config.withCredentials)) {
-          request.withCredentials = !!_config.withCredentials;
+          request2.withCredentials = !!_config.withCredentials;
         }
         if (responseType && responseType !== "json") {
-          request.responseType = _config.responseType;
+          request2.responseType = _config.responseType;
         }
         if (onDownloadProgress) {
           [downloadThrottled, flushDownload, flushDownloadWithEvent] = progressEventReducer(
             onDownloadProgress,
             true
           );
-          request.addEventListener("progress", downloadThrottled);
+          request2.addEventListener("progress", downloadThrottled);
         }
-        if (onUploadProgress && request.upload) {
+        if (onUploadProgress && request2.upload) {
           [uploadThrottled, flushUpload] = progressEventReducer(onUploadProgress);
-          request.upload.addEventListener("progress", uploadThrottled);
-          request.upload.addEventListener("loadend", flushUpload);
+          request2.upload.addEventListener("progress", uploadThrottled);
+          request2.upload.addEventListener("loadend", flushUpload);
         }
         if (_config.cancelToken || _config.signal) {
           onCanceled = (cancel2) => {
-            if (!request) {
+            if (!request2) {
               return;
             }
-            reject(!cancel2 || cancel2.type ? new CanceledError_default(null, config2, request) : cancel2);
-            const xhr = request;
+            reject(!cancel2 || cancel2.type ? new CanceledError_default(null, config2, request2) : cancel2);
+            const xhr = request2;
             done();
-            request = null;
+            request2 = null;
             xhr.abort();
           };
           _config.cancelToken && _config.cancelToken.subscribe(onCanceled);
-          if (!request) return;
+          if (!request2) return;
           if (_config.signal) {
             _config.signal.aborted ? onCanceled() : _config.signal.addEventListener("abort", onCanceled);
           }
         }
-        if (!request) return;
+        if (!request2) return;
         const protocol = parseProtocol(_config.url);
         if (protocol && !platform_default.protocols.includes(protocol)) {
           reject(
@@ -128448,23 +128448,23 @@ var init_xhr = __esm({
           return;
         }
         const sendRequest = () => {
-          if (!request) return;
-          if ("setRequestHeader" in request) {
+          if (!request2) return;
+          if ("setRequestHeader" in request2) {
             utils_default.forEach(
               toByteStringHeaderObject(requestHeaders),
               function setRequestHeader(val, key) {
-                request.setRequestHeader(key, val);
+                request2.setRequestHeader(key, val);
               }
             );
           }
-          request.send(requestData || null);
+          request2.send(requestData || null);
         };
         if (xsrfCookieName) {
           const now = typeof performance !== "undefined" && utils_default.isFunction(performance.now) ? () => performance.now() : Date.now;
-          const deadline = request.timeout > 0 ? now() + Number(request.timeout) : void 0;
+          const deadline = request2.timeout > 0 ? now() + Number(request2.timeout) : void 0;
           const abortOnTimeout = () => {
-            if (!request) return;
-            const xhr = request;
+            if (!request2) return;
+            const xhr = request2;
             xhr.ontimeout();
             xhr.abort();
           };
@@ -128480,7 +128480,7 @@ var init_xhr = __esm({
             scheduleTimeout();
           }
           cookies_default.readAsync(xsrfCookieName).then((value) => {
-            if (!request) return;
+            if (!request2) return;
             if (deadline !== void 0 && now() >= deadline) {
               abortOnTimeout();
               return;
@@ -128491,10 +128491,10 @@ var init_xhr = __esm({
             }
             sendRequest();
           }).catch((error62) => {
-            if (!request) return;
-            reject(AxiosError_default.from(error62, null, config2, request));
+            if (!request2) return;
+            reject(AxiosError_default.from(error62, null, config2, request2));
             done();
-            request = null;
+            request2 = null;
           });
         } else {
           sendRequest();
@@ -128522,9 +128522,9 @@ var init_composeSignals = __esm({
         if (!aborted2) {
           aborted2 = true;
           unsubscribe();
-          const err6 = reason instanceof Error ? reason : this.reason;
+          const err7 = reason instanceof Error ? reason : this.reason;
           controller.abort(
-            err6 instanceof AxiosError_default ? err6 : new CanceledError_default(err6 instanceof Error ? err6.message : err6)
+            err7 instanceof AxiosError_default ? err7 : new CanceledError_default(err7 instanceof Error ? err7.message : err7)
           );
         }
       };
@@ -128629,11 +128629,11 @@ var init_trackStream = __esm({
                 onProgress(loadedBytes);
               }
               controller.enqueue(new Uint8Array(value));
-            } catch (err6) {
+            } catch (err7) {
               iterator2.return().catch(() => {
               });
-              _onFinish(err6);
-              throw err6;
+              _onFinish(err7);
+              throw err7;
             }
           },
           cancel(reason) {
@@ -128875,7 +128875,7 @@ var init_fetch = __esm({
       const encodeText = isFetchSupported && (typeof TextEncoder2 === "function" ? /* @__PURE__ */ ((encoder6) => (str) => encoder6.encode(str))(new TextEncoder2()) : async (str) => new Uint8Array(await new Request2(str).arrayBuffer()));
       const supportsRequestStream = isRequestSupported && isReadableStreamSupported && test(() => {
         let duplexAccessed = false;
-        const request = new Request2(platform_default.origin, {
+        const request2 = new Request2(platform_default.origin, {
           body: new ReadableStream2(),
           method: "POST",
           get duplex() {
@@ -128883,9 +128883,9 @@ var init_fetch = __esm({
             return "half";
           }
         });
-        const hasContentType = request.headers.has("Content-Type");
-        if (request.body != null) {
-          ignoreRejection(request.body.cancel());
+        const hasContentType = request2.headers.has("Content-Type");
+        if (request2.body != null) {
+          ignoreRejection(request2.body.cancel());
         }
         return duplexAccessed && !hasContentType;
       });
@@ -128970,7 +128970,7 @@ var init_fetch = __esm({
           [signal, cancelToken && cancelToken.toAbortSignal()],
           timeout
         );
-        let request = null;
+        let request2 = null;
         const unsubscribe = composedSignal && composedSignal.unsubscribe && (() => {
           composedSignal.unsubscribe();
         });
@@ -128981,7 +128981,7 @@ var init_fetch = __esm({
           "Request body larger than maxBodyLength limit",
           AxiosError_default.ERR_BAD_REQUEST,
           config2,
-          request
+          request2
         );
         try {
           let auth = void 0;
@@ -129025,7 +129025,7 @@ var init_fetch = __esm({
                 "maxContentLength size of " + maxContentLength + " exceeded",
                 AxiosError_default.ERR_BAD_RESPONSE,
                 config2,
-                request
+                request2
               );
             }
           }
@@ -129094,7 +129094,7 @@ var init_fetch = __esm({
               "Stream request bodies are not supported by the current fetch implementation",
               AxiosError_default.ERR_NOT_SUPPORT,
               config2,
-              request
+              request2
             );
           }
           if (!utils_default.isString(withCredentials)) {
@@ -129144,8 +129144,8 @@ var init_fetch = __esm({
               safeFetchOptions.redirect = "manual";
             }
           }
-          request = isRequestSupported && new Request2(url3, resolvedOptions);
-          let response = await (isRequestSupported ? _fetch(request, safeFetchOptions) : _fetch(url3, resolvedOptions));
+          request2 = isRequestSupported && new Request2(url3, resolvedOptions);
+          let response = await (isRequestSupported ? _fetch(request2, safeFetchOptions) : _fetch(url3, resolvedOptions));
           const responseHeaders = AxiosHeaders_default.from(response.headers);
           if (hasMaxContentLength) {
             const declaredLength = utils_default.toFiniteNumber(responseHeaders.getContentLength());
@@ -129154,7 +129154,7 @@ var init_fetch = __esm({
                 "maxContentLength size of " + maxContentLength + " exceeded",
                 AxiosError_default.ERR_BAD_RESPONSE,
                 config2,
-                request
+                request2
               );
             }
           }
@@ -129178,7 +129178,7 @@ var init_fetch = __esm({
                     "maxContentLength size of " + maxContentLength + " exceeded",
                     AxiosError_default.ERR_BAD_RESPONSE,
                     config2,
-                    request
+                    request2
                   );
                 }
               }
@@ -129213,7 +129213,7 @@ var init_fetch = __esm({
                 "maxContentLength size of " + maxContentLength + " exceeded",
                 AxiosError_default.ERR_BAD_RESPONSE,
                 config2,
-                request
+                request2
               );
             }
           }
@@ -129225,19 +129225,19 @@ var init_fetch = __esm({
               status: response.status,
               statusText: response.statusText,
               config: config2,
-              request
+              request: request2
             });
           });
-        } catch (err6) {
+        } catch (err7) {
           unsubscribe && unsubscribe();
           if (composedSignal && composedSignal.aborted && composedSignal.reason instanceof AxiosError_default) {
             const canceledError = composedSignal.reason;
             canceledError.config = config2;
-            request && (canceledError.request = request);
-            if (err6 !== canceledError) {
+            request2 && (canceledError.request = request2);
+            if (err7 !== canceledError) {
               Object.defineProperty(canceledError, "cause", {
                 __proto__: null,
-                value: err6,
+                value: err7,
                 writable: true,
                 enumerable: false,
                 configurable: true
@@ -129246,34 +129246,34 @@ var init_fetch = __esm({
             throw canceledError;
           }
           if (pendingBodyError) {
-            request && !pendingBodyError.request && (pendingBodyError.request = request);
+            request2 && !pendingBodyError.request && (pendingBodyError.request = request2);
             throw pendingBodyError;
           }
           if (pendingResponseError) {
             throw pendingResponseError;
           }
-          if (err6 instanceof AxiosError_default) {
-            request && !err6.request && (err6.request = request);
-            throw err6;
+          if (err7 instanceof AxiosError_default) {
+            request2 && !err7.request && (err7.request = request2);
+            throw err7;
           }
-          if (err6 && err6.name === "TypeError" && /Load failed|fetch/i.test(err6.message)) {
+          if (err7 && err7.name === "TypeError" && /Load failed|fetch/i.test(err7.message)) {
             const networkError = new AxiosError_default(
               "Network Error",
               AxiosError_default.ERR_NETWORK,
               config2,
-              request,
-              err6 && err6.response
+              request2,
+              err7 && err7.response
             );
             Object.defineProperty(networkError, "cause", {
               __proto__: null,
-              value: err6.cause || err6,
+              value: err7.cause || err7,
               writable: true,
               enumerable: false,
               configurable: true
             });
             throw networkError;
           }
-          throw AxiosError_default.from(err6, err6 && err6.code, config2, request, err6 && err6.response);
+          throw AxiosError_default.from(err7, err7 && err7.code, config2, request2, err7 && err7.response);
         }
       };
     };
@@ -129634,8 +129634,8 @@ var init_Axios = __esm({
       async request(configOrUrl, config2) {
         try {
           return await this._request(configOrUrl, config2);
-        } catch (err6) {
-          if (err6 instanceof Error) {
+        } catch (err7) {
+          if (err7 instanceof Error) {
             try {
               let dummy = {};
               Error.captureStackTrace ? Error.captureStackTrace(dummy) : dummy = new Error();
@@ -129645,24 +129645,24 @@ var init_Axios = __esm({
                 const firstNewlineIndex = dummyStack.indexOf("\n");
                 stack = firstNewlineIndex === -1 ? "" : dummyStack.slice(firstNewlineIndex + 1);
               }
-              if (!err6.stack) {
-                err6.stack = stack;
+              if (!err7.stack) {
+                err7.stack = stack;
               } else if (stack) {
                 const firstNewlineIndex = stack.indexOf("\n");
                 const secondNewlineIndex = firstNewlineIndex === -1 ? -1 : stack.indexOf("\n", firstNewlineIndex + 1);
                 const duplicateCheckSuffix = secondNewlineIndex === -1 ? stack : stack.slice(secondNewlineIndex + 1);
-                const currentStack = String(err6.stack);
-                const causeIndex = getCauseStackIndex(err6, currentStack);
+                const currentStack = String(err7.stack);
+                const causeIndex = getCauseStackIndex(err7, currentStack);
                 const stackHead = causeIndex === -1 ? currentStack : currentStack.slice(0, causeIndex);
                 const causeSection = causeIndex === -1 ? "" : currentStack.slice(causeIndex);
                 if (!stackHead.endsWith(duplicateCheckSuffix)) {
-                  err6.stack = stackHead + "\n" + stack + causeSection;
+                  err7.stack = stackHead + "\n" + stack + causeSection;
                 }
               }
             } catch (e2) {
             }
           }
-          throw err6;
+          throw err7;
         }
       }
       _request(configOrUrl, config2) {
@@ -129884,11 +129884,11 @@ var init_CancelToken = __esm({
           };
           return promise2;
         };
-        executor(function cancel2(message3, config2, request) {
+        executor(function cancel2(message3, config2, request2) {
           if (token.reason) {
             return;
           }
-          token.reason = new CanceledError_default(message3, config2, request);
+          token.reason = new CanceledError_default(message3, config2, request2);
           resolvePromise(token.reason);
         });
       }
@@ -129928,8 +129928,8 @@ var init_CancelToken = __esm({
       }
       toAbortSignal() {
         const controller = new AbortController();
-        const abort = (err6) => {
-          controller.abort(err6);
+        const abort = (err7) => {
+          controller.abort(err7);
         };
         this.subscribe(abort);
         controller.signal.unsubscribe = () => this.unsubscribe(abort);
@@ -132214,7 +132214,7 @@ var init_server2 = __esm({
 });
 
 // src/api/server.ts
-import { randomBytes as randomBytes4, timingSafeEqual as timingSafeEqual5 } from "node:crypto";
+import { randomBytes as randomBytes4, timingSafeEqual as timingSafeEqual6 } from "node:crypto";
 
 // src/api/guardPreview.ts
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -132408,7 +132408,16 @@ var GUARD_SQL = {
   wallet_add: "SELECT guard_wallet_add($1, $2) AS r",
   wallet_list: "SELECT guard_wallet_list($1) AS r",
   wallet_remove: "SELECT guard_wallet_remove($1, $2) AS r",
-  wallet_credit: "SELECT guard_wallet_credit($1, $2, $3, $4, $5, $6) AS r"
+  wallet_credit: "SELECT guard_wallet_credit($1, $2, $3, $4, $5, $6) AS r",
+  // the keldrin app (049; founder approved 2027-01-02)
+  app_session: "SELECT guard_app_session($1, $2, $3) AS r",
+  keys_list: "SELECT guard_keys_list($1) AS r",
+  key_create: "SELECT guard_key_create($1, $2, $3, $4) AS r",
+  key_revoke: "SELECT guard_key_revoke($1, $2) AS r",
+  channel_discord: "SELECT guard_channel_discord($1, $2, $3, $4) AS r",
+  endpoint_types: "SELECT guard_endpoint_types($1, $2, $3::text[]) AS r",
+  telegram_link_create: "SELECT guard_telegram_link_create($1, $2) AS r",
+  telegram_link_use: "SELECT guard_telegram_link_use($1, $2, $3, $4, $5) AS r"
 };
 var GUARD_SQL_SET = new Set(Object.values(GUARD_SQL));
 var GUARD_ADMIN_SQL = {
@@ -134307,11 +134316,13 @@ var KNOWN_RE = [
   /^\/research\/(latest|index|\{date\})\.(json|md|png)$/,
   /^\/v1\/guard(\/(usage|watchlists|events|endpoints)(\/\{id\}(\/test)?)?|\/deliveries\/\{id\}\/replay|\/test-hook\/\{id\})?$/,
   /^\/v1\/internal\/guard(-health)?$/,
+  /^\/v1\/app\/(session|me|redeem|keys(\/\{id\})?|channels\/(discord|telegram|\{id\}\/types)|guard(\/[a-z/{}-]+)?)$|^\/v1\/telegram\/webhook$/,
+  // the keldrin app (2027-01-02)
   /^\/v1\/guard\/(credits(\/(topup|claim))?|wallets(\/(challenge|\{contract\}))?)$/
   // credits and wallet top-ups (2027-01-02)
 ];
 function routeTemplate(path, status) {
-  const t = path.replace(ADDR3, "{contract}").replace(/^(\/v1\/guard\/(?:watchlists|events|endpoints|deliveries|test-hook)\/)(?:g[wed]|gev|gd)_[0-9a-z]+/, "$1{id}").replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg) => seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`).replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}").replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png) => `/stocks/{symbol}${png ?? ""}`).replace(/^\/research\/preview\/[^/]+$/, "/research/preview/{token}").replace(/^\/research\/\d{4}-\d{2}-\d{2}/, "/research/{date}");
+  const t = path.replace(ADDR3, "{contract}").replace(/^(\/v1\/guard\/(?:watchlists|events|endpoints|deliveries|test-hook)\/)(?:g[wed]|gev|gd)_[0-9a-z]+/, "$1{id}").replace(/^(\/v1\/app\/(?:guard\/(?:watchlists|events|endpoints|deliveries)|channels)\/)(?:g[wed]|gev|gd)_[0-9a-z]+/, "$1{id}").replace(/^\/v1\/app\/keys\/kg_(live|test)_[0-9A-Za-z]+$/, "/v1/app/keys/{id}").replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg) => seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`).replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}").replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png) => `/stocks/{symbol}${png ?? ""}`).replace(/^\/research\/preview\/[^/]+$/, "/research/preview/{token}").replace(/^\/research\/\d{4}-\d{2}-\d{2}/, "/research/{date}");
   if (KNOWN.has(t) || KNOWN_RE.some((r) => r.test(t))) return t;
   return status >= 400 ? notFoundKind(path) : "(other)";
 }
@@ -134840,7 +134851,7 @@ ${SITE}/v1/events`
   }
   return out;
 }
-async function buildDesk(db2, deps, now = /* @__PURE__ */ new Date()) {
+async function buildDesk(db2, deps2, now = /* @__PURE__ */ new Date()) {
   const asOf = iso3(now), today = ymd(now), wk = deskWeek(now), gaps = [];
   const safe = async (name, f, fallback2) => {
     try {
@@ -134866,7 +134877,7 @@ async function buildDesk(db2, deps, now = /* @__PURE__ */ new Date()) {
     }, null),
     usageSummary(db2, 90, false),
     safe("market overview", async () => {
-      const o = await deps.overview();
+      const o = await deps2.overview();
       if (o.status !== 200 || !Number.isFinite(o.at)) throw new Error("overview " + o.status);
       return { ...o.body, read_at: iso3(new Date(o.at)) };
     }, null)
@@ -134896,8 +134907,8 @@ async function buildDesk(db2, deps, now = /* @__PURE__ */ new Date()) {
   ];
   return { week: wk, items: drafts.map(item), gaps, as_of: asOf };
 }
-async function contentDesk(db2, deps, now = /* @__PURE__ */ new Date()) {
-  const desk = await buildDesk(db2, deps, now);
+async function contentDesk(db2, deps2, now = /* @__PURE__ */ new Date()) {
+  const desk = await buildDesk(db2, deps2, now);
   let marks = null, marksReason = null, summary = null;
   try {
     marks = (await db2.query(`SELECT DISTINCT ON (item_id) item_id, action, reason, text_sha, text, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at
@@ -134966,7 +134977,7 @@ async function contentDesk(db2, deps, now = /* @__PURE__ */ new Date()) {
   };
 }
 var bad = (status, code, message3, extra = {}) => ({ status, body: { error: { code, message: message3, ...extra } } });
-async function markItem(db2, deps, raw, now = /* @__PURE__ */ new Date()) {
+async function markItem(db2, deps2, raw, now = /* @__PURE__ */ new Date()) {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return bad(400, "BAD_REQUEST", "send a JSON object");
   const b = raw;
   const action = String(b.action ?? ""), id = String(b.item_id ?? ""), reason = b.reason == null ? "" : String(b.reason);
@@ -134985,7 +134996,7 @@ async function markItem(db2, deps, raw, now = /* @__PURE__ */ new Date()) {
     if (action === "reopened" && (!last || last.action === "reopened")) return bad(409, "NOTHING_TO_UNDO", "There is no choice to undo.");
     rec = { pillar: last.pillar, text: last.text, text_sha: last.text_sha };
   } else {
-    const desk = await buildDesk(db2, deps, now);
+    const desk = await buildDesk(db2, deps2, now);
     const it = desk.items.find((i) => i.id === id);
     if (!it) return bad(409, "GONE", "This post is no longer in the live data (the numbers moved on). Reload the Desk.");
     if (action === "approved" && b.text_sha !== it.text_sha) return bad(409, "CHANGED", "The numbers changed since you opened this. Read the new text, then approve again.", { item: it });
@@ -140739,8 +140750,8 @@ async function assetEarnings(db2, contract) {
      WHERE e.chain_id = $1 AND lower(e.contract_address) = lower($2) ORDER BY e.accepted_at DESC`,
     [CHAIN_ID, contract]
   )).rows;
-  const ok3 = rows.filter((r) => r.verdict === "CONFIRMED");
-  const data = ok3.map((r) => ({
+  const ok4 = rows.filter((r) => r.verdict === "CONFIRMED");
+  const data = ok4.map((r) => ({
     event_type: "earnings_release",
     form: r.form,
     is_amendment: r.form === "8-K/A",
@@ -142237,9 +142248,9 @@ async function handleMcp(db2, raw, client = "mcp") {
         if (!isRequest2) return { status: 202, body: null };
         return error62(-32601, `Method not found: ${String(msg.method).slice(0, 80)}`);
     }
-  } catch (err6) {
-    const code = err6.rpc ?? -32603;
-    return isRequest2 ? error62(code, code === -32603 ? "Internal error" : err6.message) : { status: 202, body: null };
+  } catch (err7) {
+    const code = err7.rpc ?? -32603;
+    return isRequest2 ? error62(code, code === -32603 ? "Internal error" : err7.message) : { status: 202, body: null };
   }
 }
 
@@ -142493,7 +142504,7 @@ var ADDR6 = /^0x[0-9a-f]{40}$/;
 async function write(db2, sql, args, ms) {
   let t;
   try {
-    const r = await Promise.race([db2.writeOne ? db2.writeOne(sql, args) : db2.query(sql, args), new Promise((ok3) => t = setTimeout(() => ok3(null), ms))]);
+    const r = await Promise.race([db2.writeOne ? db2.writeOne(sql, args) : db2.query(sql, args), new Promise((ok4) => t = setTimeout(() => ok4(null), ms))]);
     return !!r && Number(r.rows[0]?.n ?? 0) > 0;
   } catch {
     return false;
@@ -143066,6 +143077,12 @@ function newBetaCode() {
   const code = `KELD-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`;
   return { code, prefix: code.slice(0, 9) };
 }
+function normaliseBetaCode(input2) {
+  if (typeof input2 !== "string" || input2.length > 40) return null;
+  const s = input2.toUpperCase().replace(/[\s-]/g, "");
+  const m = /^KELD([23456789ABCDEFGHJKMNPQRSTUVWXYZ]{12})$/.exec(s);
+  return m ? `KELD-${m[1].slice(0, 4)}-${m[1].slice(4, 8)}-${m[1].slice(8)}` : null;
+}
 function newWebhookSecret() {
   return `whsec_${randomBase62(32)}`;
 }
@@ -143098,6 +143115,7 @@ function verifySignature(secret, header, timestamp, body, nowSec = Math.floor(Da
 }
 
 // src/guard/ssrf.ts
+import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 function webhookUrlProblem(raw) {
   if (typeof raw !== "string" || raw.length > 500) return "the URL must be at most 500 characters";
@@ -143114,6 +143132,33 @@ function webhookUrlProblem(raw) {
   if (isIP(host)) return "use a host name, not an IP address";
   if (!host.includes(".") || /\.(local|localhost|internal|lan|home|corp|invalid|test|example)$/i.test(host) || /^localhost$/i.test(host)) return "the host must be a public domain name";
   return null;
+}
+function isPrivateAddress(ip) {
+  const v = isIP(ip);
+  if (v === 4) {
+    const [a, b] = ip.split(".").map(Number);
+    return a === 0 || a === 10 || a === 127 || a === 100 && b >= 64 && b <= 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 192 && b === 0 || a === 198 && (b === 18 || b === 19) || a >= 224 || ip === "168.63.129.16";
+  }
+  if (v === 6) {
+    const s = ip.toLowerCase();
+    if (s === "::" || s === "::1") return true;
+    const m = s.match(/^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/);
+    if (m) return isPrivateAddress(m[1]);
+    if (/^::[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(s) || s.startsWith("2002:")) return true;
+    return /^(fc|fd|fe8|fe9|fea|feb|fec|fed|fee|fef|ff)/.test(s) || s.startsWith("64:ff9b:") || s.startsWith("2001:db8");
+  }
+  return true;
+}
+async function resolvesPublic(host, resolve2 = (h) => lookup(h, { all: true })) {
+  try {
+    const answers = await resolve2(host);
+    if (!answers.length) return { ok: false, reason: "the host did not resolve" };
+    const bad2 = answers.find((a) => isPrivateAddress(a.address));
+    if (bad2) return { ok: false, reason: "the host resolves to a private or reserved address" };
+    return { ok: true, address: answers[0].address };
+  } catch {
+    return { ok: false, reason: "the host did not resolve" };
+  }
 }
 
 // src/guard/detectors.ts
@@ -143507,13 +143552,13 @@ async function testHook(db2, cfg2, endpoint, headers2, body, nowSec = Math.floor
   else if (Math.abs(nowSec - ts3) > 300) reason = "timestamp more than 5 minutes off";
   else if (!verifySignature(secret, h("keldrin-signature"), ts3, body, nowSec)) reason = "signature does not match";
   else if (h("keldrin-event-id") !== (eventId ?? "")) reason = "keldrin-event-id header does not match the body";
-  const ok3 = reason === null;
-  if (ok3) {
+  const ok4 = reason === null;
+  if (ok4) {
     const sql = GUARD_SQL.test_hook_record, args = [endpoint, eventId, type2, true, null];
     if (db2.writeOne) await db2.writeOne(sql, args);
     else await db2.query(sql, args);
   }
-  return ok3 ? { status: 200, body: { data: { received: true, signature_ok: true } } } : { status: 401, body: { error: { code: "BAD_SIGNATURE", message: reason } } };
+  return ok4 ? { status: 200, body: { data: { received: true, signature_ok: true } } } : { status: 401, body: { error: { code: "BAD_SIGNATURE", message: reason } } };
 }
 
 // src/guard/health.ts
@@ -143541,6 +143586,352 @@ async function guardHealth(db2, now = /* @__PURE__ */ new Date()) {
     test_hook: hook ? { received_6h: Number(hook.received_6h) || 0, failing: Number(hook.test_failing) || 0 } : null,
     topups
   };
+}
+
+// src/guard/app.ts
+import { createHmac as createHmac5, createPublicKey, timingSafeEqual as timingSafeEqual5, verify as cryptoVerify } from "node:crypto";
+
+// src/guard/channels.ts
+var TYPE_TEXT = {
+  "corporate_action.upcoming": "Corporate action coming up",
+  "corporate_action.applied": "Corporate action applied",
+  "nav.stale": "NAV update is late",
+  "nav.recovered": "NAV updates are back",
+  "price.gap_over": "DEX price is far from NAV",
+  "price.gap_back": "DEX price is back near NAV",
+  "liquidity.changed": "Liquidity changed",
+  "issuance.changed": "Issuance changed",
+  "source.degraded": "A data source is having problems",
+  "source.restored": "The data source is back",
+  "guard.test": "Test alert"
+};
+var ALERT_KINDS = Object.keys(TYPE_TEXT).filter((t) => t !== "guard.test");
+var TELEGRAM_API = "https://api.telegram.org";
+var telegramToken = (env = process.env) => env.TELEGRAM_BOT_TOKEN && /^[0-9]{5,15}:[A-Za-z0-9_-]{30,60}$/.test(env.TELEGRAM_BOT_TOKEN) ? env.TELEGRAM_BOT_TOKEN : null;
+var telegramBot = (env = process.env) => env.TELEGRAM_BOT_USERNAME && /^[A-Za-z0-9_]{5,32}$/.test(env.TELEGRAM_BOT_USERNAME) ? env.TELEGRAM_BOT_USERNAME : null;
+async function telegramReply(chatId, text, send2, env = process.env) {
+  const token = telegramToken(env);
+  if (!token) return;
+  try {
+    await send2(`${TELEGRAM_API}/bot${token}/sendMessage`, { "content-type": "application/json", "user-agent": "keldrin-guard/1" }, JSON.stringify({ chat_id: chatId, text }));
+  } catch {
+  }
+}
+
+// src/guard/deliver.ts
+import { request } from "node:https";
+var DISABLE_AFTER_MS = 72 * 36e5;
+var SEND_DEADLINE_MS = 1e4;
+var CLAIM_MS = 5 * 6e4;
+var httpsSender = async (url3, headers2, body) => {
+  const t0 = Date.now();
+  const problem = webhookUrlProblem(url3);
+  if (problem) return { ok: false, status: null, error: problem, ms: 0 };
+  const u = new URL(url3);
+  let dnsTimer;
+  const pub = await Promise.race([
+    resolvesPublic(u.hostname),
+    new Promise((r) => {
+      dnsTimer = setTimeout(() => r({ ok: false, reason: "the host did not resolve within 10 s" }), SEND_DEADLINE_MS);
+    })
+  ]);
+  clearTimeout(dnsTimer);
+  if (!pub.ok) return { ok: false, status: null, error: pub.reason, ms: Date.now() - t0 };
+  return new Promise((resolve2) => {
+    let done = false;
+    let deadline;
+    const finish = (r) => {
+      if (!done) {
+        done = true;
+        clearTimeout(deadline);
+        resolve2({ ...r, ms: Date.now() - t0 });
+      }
+    };
+    const req = request({
+      host: u.hostname,
+      servername: u.hostname,
+      port: 443,
+      path: u.pathname + u.search,
+      method: "POST",
+      headers: { ...headers2, "content-length": Buffer.byteLength(body) },
+      // connect only to the address checked above (and re-check it, in case the resolver is consulted again)
+      lookup: (_h, opts, cb) => {
+        if (isPrivateAddress(pub.address)) return cb(new Error("private address"));
+        return opts && opts.all ? cb(null, [{ address: pub.address, family: pub.address.includes(":") ? 6 : 4 }]) : cb(null, pub.address, pub.address.includes(":") ? 6 : 4);
+      },
+      timeout: 1e4
+    }, (res) => {
+      let got = "";
+      res.setEncoding("utf8");
+      res.on("data", (c) => {
+        got += c.slice(0, 512 - got.length);
+        if (got.length >= 512) {
+          res.destroy();
+          finishFromStatus();
+        }
+      });
+      const finishFromStatus = () => {
+        const s = res.statusCode ?? 0;
+        finish(s >= 200 && s < 300 ? { ok: true, status: s, error: null } : { ok: false, status: s, error: s >= 300 && s < 400 ? "redirects are not followed" : got.replace(/\s+/g, " ").slice(0, 200) || `HTTP ${s}` });
+      };
+      res.on("end", finishFromStatus);
+      res.on("error", () => finish({ ok: false, status: res.statusCode ?? null, error: "the answer was cut off" }));
+    });
+    req.on("timeout", () => {
+      req.destroy();
+      finish({ ok: false, status: null, error: "no answer within 10 s" });
+    });
+    deadline = setTimeout(() => {
+      req.destroy();
+      finish({ ok: false, status: null, error: "not finished within 10 s" });
+    }, Math.max(0, SEND_DEADLINE_MS - (Date.now() - t0)));
+    req.on("error", (e2) => finish({ ok: false, status: null, error: e2.message.slice(0, 200) }));
+    req.end(body);
+  });
+};
+
+// src/guard/app.ts
+var err5 = (status, code, message3) => ({ status, body: { error: { code, message: message3 } } });
+var ok2 = (data) => ({ status: 200, body: { data, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } });
+var PRIVY_APP_ID_DEFAULT = "cmy6p3tjw026l0ggwk3dm1iuo";
+var COOKIE2 = "__Host-kg_app";
+var SESSION_TTL_S = 12 * 3600;
+function privyConfig(env = process.env) {
+  const appId = (env.PRIVY_APP_ID ?? PRIVY_APP_ID_DEFAULT).trim();
+  const secret = env.PRIVY_APP_SECRET && env.PRIVY_APP_SECRET.length >= 20 ? env.PRIVY_APP_SECRET : null;
+  const vk = env.PRIVY_VERIFICATION_KEY?.includes("BEGIN PUBLIC KEY") ? env.PRIVY_VERIFICATION_KEY.replace(/\\n/g, "\n") : null;
+  return { appId, secret, verificationKey: vk };
+}
+var deps = { fetch: (u, i) => fetch(u, i) };
+var keyCache = null;
+var PRIVY_API = "https://auth.privy.io";
+var basic = (c) => ({ authorization: "Basic " + Buffer.from(`${c.appId}:${c.secret}`).toString("base64"), "privy-app-id": c.appId });
+async function privyKey(c, now = Date.now()) {
+  if (c.verificationKey) {
+    if (!keyCache || keyCache.fetched || keyCache.pem !== c.verificationKey) keyCache = { pem: c.verificationKey, at: now, key: createPublicKey(c.verificationKey), fetched: false, appId: c.appId };
+    return keyCache.key;
+  }
+  if (keyCache?.fetched && keyCache.appId === c.appId && now - keyCache.at < 36e5) return keyCache.key;
+  if (!c.secret) return null;
+  try {
+    const r = await deps.fetch(`${PRIVY_API}/api/v1/apps/${encodeURIComponent(c.appId)}`, { headers: basic(c) });
+    if (!r.ok) return null;
+    const pem = (await r.json()).verification_key;
+    if (typeof pem !== "string" || !pem.includes("BEGIN PUBLIC KEY")) return null;
+    keyCache = { pem, at: now, key: createPublicKey(pem), fetched: true, appId: c.appId };
+    return keyCache.key;
+  } catch {
+    return null;
+  }
+}
+var b64json = (s) => {
+  try {
+    const v = JSON.parse(Buffer.from(s, "base64url").toString("utf8"));
+    return v && typeof v === "object" ? v : null;
+  } catch {
+    return null;
+  }
+};
+async function verifyPrivyToken(token, c, now = Date.now()) {
+  if (typeof token !== "string" || token.length > 4096) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts.every((p) => /^[A-Za-z0-9_-]+$/.test(p))) return null;
+  const head = b64json(parts[0]), body = b64json(parts[1]);
+  if (!head || !body || head.alg !== "ES256" || head.typ !== void 0 && head.typ !== "JWT") return null;
+  const key = await privyKey(c, now);
+  if (!key) return null;
+  const sig2 = Buffer.from(parts[2], "base64url");
+  if (sig2.length !== 64) return null;
+  let good = false;
+  try {
+    good = cryptoVerify("sha256", Buffer.from(`${parts[0]}.${parts[1]}`), { key, dsaEncoding: "ieee-p1363" }, sig2);
+  } catch {
+    good = false;
+  }
+  if (!good) return null;
+  const t = Math.floor(now / 1e3);
+  if (body.iss !== "privy.io" || body.aud !== c.appId) return null;
+  if (typeof body.exp !== "number" || body.exp <= t) return null;
+  if (typeof body.iat === "number" && body.iat > t + 60) return null;
+  const sub = body.sub;
+  return typeof sub === "string" && /^did:privy:[A-Za-z0-9]{10,64}$/.test(sub) ? sub : null;
+}
+async function privyLabel(c, user) {
+  if (!c.secret) return null;
+  try {
+    const r = await deps.fetch(`${PRIVY_API}/api/v1/users/${encodeURIComponent(user)}`, { headers: basic(c) });
+    if (!r.ok) return null;
+    const acc = (await r.json()).linked_accounts ?? [];
+    const x = acc.find((a) => a.type === "twitter_oauth" && typeof a.username === "string");
+    if (x) return ("@" + String(x.username)).slice(0, 120);
+    const g = acc.find((a) => a.type === "google_oauth" && typeof a.email === "string");
+    return g ? String(g.email).slice(0, 120) : null;
+  } catch {
+    return null;
+  }
+}
+var sessKey = (cfg2) => createHmac5("sha256", cfg2.secretKey).update("keldrin-app-session-v1").digest();
+function makeSession(cfg2, user, now = Date.now()) {
+  const p = Buffer.from(JSON.stringify({ u: user, exp: Math.floor(now / 1e3) + SESSION_TTL_S })).toString("base64url");
+  return `${p}.${createHmac5("sha256", sessKey(cfg2)).update(p).digest("base64url")}`;
+}
+function readSession(cfg2, v, now = Date.now()) {
+  const m = /^([A-Za-z0-9_-]{10,400})\.([A-Za-z0-9_-]{43})$/.exec(v ?? "");
+  if (!m) return null;
+  const a = Buffer.from(m[2]), b = Buffer.from(createHmac5("sha256", sessKey(cfg2)).update(m[1]).digest("base64url"));
+  if (a.length !== b.length || !timingSafeEqual5(a, b)) return null;
+  const s = b64json(m[1]);
+  if (!s || typeof s.u !== "string" || typeof s.exp !== "number" || s.exp * 1e3 <= now) return null;
+  return s.u;
+}
+function cookieOf(header) {
+  for (const part2 of String(Array.isArray(header) ? header.join(";") : header ?? "").split(";")) {
+    const i = part2.indexOf("=");
+    if (i > 0 && part2.slice(0, i).trim() === COOKIE2) return part2.slice(i + 1).trim();
+  }
+  return void 0;
+}
+var setCookie = (v) => `${COOKIE2}=${v}; Path=/; Max-Age=${SESSION_TTL_S}; HttpOnly; Secure; SameSite=Strict`;
+var clearCookie = () => `${COOKIE2}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`;
+function appKey(cfg2, user) {
+  const B622 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+  let s = "";
+  for (let n2 = 0; s.length < 32; n2++) {
+    for (const b of createHmac5("sha256", cfg2.secretKey).update(`keldrin-app-key-v1|${n2}|${user}`).digest()) if (b < 248 && s.length < 32) s += B622[b % 62];
+  }
+  return "kg_live_" + s;
+}
+function appHost(h) {
+  const host = String(h["x-forwarded-host"] ?? h.host ?? "").toLowerCase();
+  return host === "app.usekeldrin.co" || /^(localhost|127\.0\.0\.1):\d{1,5}$/.test(host) || /^keldrin-[a-z0-9-]+\.vercel\.app$/.test(host);
+}
+function sameOrigin(h) {
+  const origin2 = String(h.origin ?? ""), host = String(h["x-forwarded-host"] ?? h.host ?? "");
+  return !!host && (origin2 === `https://${host}` || host.startsWith("localhost:") && origin2 === `http://${host}`);
+}
+async function appApi(db2, r, cfg2 = guardConfig(), pc = privyConfig()) {
+  if (!cfg2) return err5(503, "NOT_CONFIGURED", "Guard is not switched on");
+  if (!appHost(r.headers)) return err5(404, "NOT_FOUND", "the keldrin app lives at https://app.usekeldrin.co");
+  const seg = r.path.replace(/\/+$/, "").split("/").slice(3);
+  const write2 = r.method !== "GET" && r.method !== "HEAD";
+  if (write2) {
+    if (!sameOrigin(r.headers)) return err5(403, "BAD_ORIGIN", "this call only works from the keldrin app");
+    if (r.body !== null && r.body.length && !String(r.headers["content-type"] ?? "").startsWith("application/json")) return err5(415, "JSON_ONLY", "send JSON");
+  }
+  let json2 = {};
+  if (r.body) {
+    try {
+      const v = JSON.parse(r.body);
+      json2 = v && typeof v === "object" && !Array.isArray(v) ? v : {};
+    } catch {
+      return err5(400, "BAD_JSON", "the body is not valid JSON");
+    }
+  }
+  if (seg[0] === "session" && seg.length === 1) {
+    if (r.method === "DELETE") return { ...ok2({ signed_out: true }), setCookie: clearCookie() };
+    if (r.method !== "POST") return err5(405, "METHOD_NOT_ALLOWED", "POST to sign in, DELETE to sign out");
+    const user2 = await verifyPrivyToken(json2.token, pc);
+    if (!user2) return err5(401, "BAD_SIGN_IN", "the sign-in could not be checked; please sign in again");
+    const label = await privyLabel(pc, user2);
+    const s = await guardOne(db2, GUARD_SQL.app_session, [user2, keyHash(cfg2, appKey(cfg2, user2)), label]);
+    if (!s || s.error) return err5(s?.error === "LOGIN_OFF" ? 403 : 400, String(s?.error ?? "BAD_SIGN_IN"), String(s?.detail ?? "sign-in failed"));
+    return { ...ok2({ ...s.ok, label: s.ok.label ?? label }), setCookie: setCookie(makeSession(cfg2, user2)) };
+  }
+  const user = readSession(cfg2, cookieOf(r.headers.cookie));
+  if (!user) return err5(401, "SIGNED_OUT", "please sign in");
+  const h = keyHash(cfg2, appKey(cfg2, user));
+  if (seg[0] === "me" && seg.length === 1) {
+    if (r.method !== "GET") return err5(405, "METHOD_NOT_ALLOWED", "GET only");
+    const s = await guardOne(db2, GUARD_SQL.app_session, [user, h, null]);
+    if (!s || s.error) return err5(s?.error === "LOGIN_OFF" ? 403 : 400, String(s?.error ?? "BAD_SIGN_IN"), String(s?.detail ?? ""));
+    return ok2(s.ok);
+  }
+  if (seg[0] === "redeem" && seg.length === 1) {
+    if (r.method !== "POST") return err5(405, "METHOD_NOT_ALLOWED", "POST only");
+    const code = normaliseBetaCode(json2.code);
+    const who = keyHash(cfg2, "app-redeem|" + user);
+    const label = await privyLabel(pc, user);
+    const res = await guardOne(db2, GUARD_SQL.code_redeem, [code ? keyHash(cfg2, code) : "0".repeat(64), who, user, label, newId("ga"), newId("gcl")]);
+    if (!res) return err5(500, "FAILED", "try again");
+    if (res.error) return err5(res.error === "RATE_LIMITED" ? 429 : 400, String(res.error), String(res.detail ?? ""));
+    const s = await guardOne(db2, GUARD_SQL.app_session, [user, h, label]);
+    return ok2({ ...res.ok, ...s?.ok ?? {} });
+  }
+  if (seg[0] === "keys") {
+    if (seg.length === 1 && r.method === "GET") return viaSql(await guardOne(db2, GUARD_SQL.keys_list, [h]));
+    if (seg.length === 1 && r.method === "POST") {
+      const label = json2.label === void 0 || json2.label === null ? null : typeof json2.label === "string" ? json2.label : void 0;
+      if (label === void 0 || label && label.length > 60) return err5(400, "BAD_PARAM", "label: text, at most 60 characters");
+      const k = newApiKey(false);
+      const out = await guardOne(db2, GUARD_SQL.key_create, [h, k.prefix, keyHash(cfg2, k.key), label]);
+      if (out?.ok) return ok2({ ...out.ok, key: k.key, note: "shown once: copy it now; keldrin keeps only a fingerprint" });
+      return viaSql(out);
+    }
+    if (seg.length === 2 && r.method === "DELETE" && /^kg_(live|test)_[0-9A-Za-z]{8}$/.test(seg[1])) return viaSql(await guardOne(db2, GUARD_SQL.key_revoke, [h, seg[1]]), "no such live key on this team");
+    return err5(405, "METHOD_NOT_ALLOWED", "GET /keys, POST /keys {label}, DELETE /keys/{prefix}");
+  }
+  if (seg[0] === "channels") {
+    if (seg[1] === "discord" && seg.length === 2 && r.method === "POST") {
+      const url3 = typeof json2.url === "string" ? json2.url.trim() : "";
+      return viaSql(await guardOne(db2, GUARD_SQL.channel_discord, [h, newId("ge"), url3, encryptSecret(cfg2, newWebhookSecret())]));
+    }
+    if (seg[1] === "telegram" && seg.length === 2 && r.method === "POST") {
+      const bot = telegramBot();
+      if (!bot) return err5(503, "NOT_CONFIGURED", "Telegram alerts are not switched on yet");
+      const token = randomBase62(32);
+      const out = await guardOne(db2, GUARD_SQL.telegram_link_create, [h, keyHash(cfg2, "tg-link|" + token)]);
+      if (!out?.ok) return viaSql(out);
+      return ok2({ url: `https://t.me/${bot}?start=${token}`, expires_in_minutes: 10 });
+    }
+    if (/^ge_[0-9a-z]{12,32}$/.test(seg[1] ?? "") && seg[2] === "types" && seg.length === 3 && r.method === "PUT") {
+      const t = json2.types;
+      if (t !== null && (!Array.isArray(t) || t.length === 0 || t.some((x) => typeof x !== "string" || !ALERT_KINDS.includes(x)))) return err5(400, "BAD_PARAM", "types: null (all) or a non-empty list of alert kinds");
+      const all3 = t === null || ALERT_KINDS.every((k) => t.includes(k));
+      return viaSql(await guardOne(db2, GUARD_SQL.endpoint_types, [h, seg[1], all3 ? null : `{${[...new Set(t)].join(",")}}`]), "no such alert destination on this team");
+    }
+    return err5(405, "METHOD_NOT_ALLOWED", "POST /channels/discord {url}, POST /channels/telegram, PUT /channels/{id}/types {types}");
+  }
+  if (seg[0] === "guard") {
+    const path = "/v1/guard" + (seg.length > 1 ? "/" + seg.slice(1).join("/") : "");
+    return guardApi(db2, r.method, path, r.query, `Bearer ${appKey(cfg2, user)}`, r.body, cfg2);
+  }
+  return err5(404, "NOT_FOUND", "no such app route");
+}
+function viaSql(r, notFound3 = "not found") {
+  if (!r) return err5(401, "SIGNED_OUT", "this sign-in is not on a team yet");
+  if (r.error === "NOT_FOUND") return err5(404, "NOT_FOUND", notFound3);
+  if (r.error === "PLAN_LIMIT") return err5(403, "PLAN_LIMIT", String(r.detail ?? ""));
+  if (r.error) return err5(400, String(r.error), String(r.detail ?? ""));
+  return ok2(r.ok ?? r);
+}
+async function telegramWebhook(db2, headers2, body, cfg2 = guardConfig(), send2 = deps.send ?? httpsSender, env = process.env) {
+  const want = env.TELEGRAM_WEBHOOK_SECRET ?? "";
+  const got = String(headers2["x-telegram-bot-api-secret-token"] ?? "");
+  if (!cfg2 || want.length < 24) return err5(503, "NOT_CONFIGURED", "not switched on");
+  const a = Buffer.from(got), b = Buffer.from(want);
+  if (a.length !== b.length || !timingSafeEqual5(a, b)) return err5(401, "UNAUTHORIZED", "wrong secret");
+  let u = null;
+  try {
+    u = JSON.parse(body ?? "");
+  } catch {
+    return ok2({ ignored: true });
+  }
+  const m = u?.message;
+  const chat = m?.chat?.id, text = typeof m?.text === "string" ? m.text : "";
+  if (typeof chat !== "number" && typeof chat !== "string" || !/^-?[0-9]{1,20}$/.test(String(chat))) return ok2({ ignored: true });
+  const start = /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+([A-Za-z0-9]{32}))?\s*$/.exec(text.trim());
+  if (!start) {
+    if (m?.chat?.type === "private") await telegramReply(String(chat), "This is keldrin Guard's alert bot. To get alerts here, press Connect under Telegram in the keldrin app.", send2, env);
+    return ok2({ ignored: true });
+  }
+  if (!start[1]) {
+    await telegramReply(String(chat), "Open the keldrin app, go to Alerts and press Connect under Telegram to link this chat.", send2, env);
+    return ok2({ ignored: true });
+  }
+  const who = m.chat.username ? "@" + String(m.chat.username) : m.chat.title ? String(m.chat.title) : null;
+  const res = await guardOne(db2, GUARD_SQL.telegram_link_use, [keyHash(cfg2, "tg-link|" + start[1]), String(chat), who ? who.replace(/[\u0000-\u001f]/g, "").slice(0, 120) : null, newId("ge"), encryptSecret(cfg2, newWebhookSecret())]);
+  await telegramReply(String(chat), res?.ok ? "Connected. keldrin Guard alerts for your team will arrive in this chat. You can change or stop them under Alerts in the keldrin app." : String(res?.detail ?? "This link did not work; press Connect in the keldrin app again."), send2, env);
+  return ok2({ linked: Boolean(res?.ok) });
 }
 
 // src/api/stockCard.ts
@@ -143938,7 +144329,7 @@ var escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;",
 function adminOk(req) {
   const want = process.env.KELDRIN_ADMIN_TOKEN ?? "";
   const got = String(req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "");
-  return want.length >= 24 && got.length === want.length && timingSafeEqual5(Buffer.from(got), Buffer.from(want));
+  return want.length >= 24 && got.length === want.length && timingSafeEqual6(Buffer.from(got), Buffer.from(want));
 }
 function send(res, status, body, type2 = "application/json", cacheOverride) {
   if (typeof body === "object" && body !== null && typeof body.meta === "object" && body.meta !== null && !Array.isArray(body.meta)) body = { ...body, meta: { ...body.meta, api_version: API_VERSION } };
@@ -143959,7 +144350,7 @@ function internalOk(v, key = process.env.KELDRIN_INTERNAL_KEY ?? "") {
   if (typeof v !== "string") return false;
   if (key.length < 24) return v === "1";
   const a = Buffer.from(v), b = Buffer.from(key);
-  return a.length === b.length && timingSafeEqual5(a, b);
+  return a.length === b.length && timingSafeEqual6(a, b);
 }
 var HEAVY_LIMIT = Number(process.env.RATE_LIMIT_HEAVY_PER_MIN ?? 30);
 var isHeavyPath = (p) => /^\/stocks\/[^/]+$/.test(p) || /^\/stockid\/0x[0-9a-fA-F]{40}(\.png)?$/.test(p) || /^\/newyear\/card\/0x[0-9a-fA-F]{40}\.png$/.test(p) || /^\/research\/[^/]+\.png$/.test(p);
@@ -143978,9 +144369,9 @@ function rateLimited(client, now = Date.now(), limit = RATE.limit) {
   h.n++;
   return h.n > limit ? Math.ceil((h.reset - now) / 1e3) : null;
 }
-var ok2 = (data, extra = {}) => ({ data, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, served: "independently_confirmed_records_only", ...extra } });
+var ok3 = (data, extra = {}) => ({ data, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, served: "independently_confirmed_records_only", ...extra } });
 var withMeta = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...body.meta ?? {} } });
-var err5 = (code, message3, hint) => ({ error: { code, message: message3, ...hint ? { hint } : {} } });
+var err6 = (code, message3, hint) => ({ error: { code, message: message3, ...hint ? { hint } : {} } });
 var OPENAPI = keldrin_v1_default;
 var CAMPAIGN_CHECK_PATH = "/v1/stockid/campaign-check";
 var REVEAL_PATH = "/v1/stockid/reveal";
@@ -144211,9 +144602,9 @@ async function handleRoute(db2, req, res) {
         const t = await toContract(s, true);
         if (!t) {
           const amb = await lookupTicker(db2, s, true) === "ambiguous";
-          return { error: amb ? [409, err5("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "query by contract address")] : [404, err5("UNKNOWN_SYMBOL", "no identity-verified token has that ticker", "GET /v1/assets lists every tracked token (symbol such as NVDAc, or NVDA)")] };
+          return { error: amb ? [409, err6("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "query by contract address")] : [404, err6("UNKNOWN_SYMBOL", "no identity-verified token has that ticker", "GET /v1/assets lists every tracked token (symbol such as NVDAc, or NVDA)")] };
         }
-        if (out && out.toLowerCase() !== t.toLowerCase()) return { error: [400, err5("CONFLICTING_TOKEN", "contract and symbol name different tokens", "send one of them")] };
+        if (out && out.toLowerCase() !== t.toLowerCase()) return { error: [400, err6("CONFLICTING_TOKEN", "contract and symbol name different tokens", "send one of them")] };
         out = t;
       }
       return { contract: out };
@@ -144229,44 +144620,63 @@ async function handleRoute(db2, req, res) {
     const isAgentCheck = p === SPECIALIST_PATH && req.method === "POST";
     const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
     if (p === CAMPAIGN_CHECK_PATH) {
-      if (req.method !== "POST") return send(res, 405, err5("METHOD_NOT_ALLOWED", "partner campaign check", "POST, signed by the partner"), void 0, "no-store");
+      if (req.method !== "POST") return send(res, 405, err6("METHOD_NOT_ALLOWED", "partner campaign check", "POST, signed by the partner"), void 0, "no-store");
       const key = process.env.STOCKID_CAMPAIGN_KEY ?? "";
       const rpcUrl = process.env.CAMPAIGN_RPC_URL ?? "";
-      if (key.length < 24 || !rpcUrl) return send(res, 503, err5("NOT_CONFIGURED", "campaign checks are not switched on"), void 0, "no-store");
+      if (key.length < 24 || !rpcUrl) return send(res, 503, err6("NOT_CONFIGURED", "campaign checks are not switched on"), void 0, "no-store");
       const raw = await readRawBody(req, 16 * 1024);
-      if (raw === null) return send(res, 413, err5("TOO_LARGE", "request body over 16 KB"), void 0, "no-store");
-      if (!signedByPartner(req.headers, raw, key)) return send(res, 401, err5("UNSIGNED", "missing or invalid partner signature"), void 0, "no-store");
+      if (raw === null) return send(res, 413, err6("TOO_LARGE", "request body over 16 KB"), void 0, "no-store");
+      if (!signedByPartner(req.headers, raw, key)) return send(res, 401, err6("UNSIGNED", "missing or invalid partner signature"), void 0, "no-store");
       const wait2 = rateLimited("campaign:" + (fwd || req.socket?.remoteAddress || "unknown"));
       if (wait2 !== null) {
         res.setHeader("retry-after", String(wait2));
-        return send(res, 429, err5("RATE_LIMITED", "too many campaign checks", `retry after ${wait2} s`), void 0, "no-store");
+        return send(res, 429, err6("RATE_LIMITED", "too many campaign checks", `retry after ${wait2} s`), void 0, "no-store");
       }
       const out = await campaignCheck(db2, rpcAt(rpcUrl), raw);
       return send(res, out.status, out.body, void 0, "no-store");
+    }
+    if (p === "/v1/app" || p.startsWith("/v1/app/") || p === "/v1/telegram/webhook") {
+      const bot = p === "/v1/telegram/webhook";
+      const wait2 = rateLimited((bot ? "tgbot:" : "app:") + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), bot ? 1200 : RATE.limit);
+      if (wait2 !== null) {
+        res.setHeader("retry-after", String(wait2));
+        return send(res, 429, err6("RATE_LIMITED", "too many requests", `retry after ${wait2} s`), void 0, "no-store");
+      }
+      const body = req.method === "GET" || req.method === "HEAD" ? null : await readRawBody(req, 64 * 1024);
+      if (req.method !== "GET" && req.method !== "HEAD" && body === null) return send(res, 413, err6("TOO_LARGE", "request body over 64 KB"), void 0, "no-store");
+      if (p === "/v1/telegram/webhook") {
+        if (req.method !== "POST") return send(res, 405, err6("METHOD_NOT_ALLOWED", "POST only"), void 0, "no-store");
+        const out2 = await telegramWebhook(db2, req.headers, body);
+        return send(res, out2.status, out2.body, void 0, "no-store");
+      }
+      const out = await appApi(db2, { method: req.method ?? "GET", path: p, query: url3.searchParams, headers: req.headers, body });
+      if (out.setCookie) res.setHeader("set-cookie", out.setCookie);
+      res.setHeader("vary", "cookie");
+      return send(res, out.status, out.body, void 0, "private, no-store");
     }
     if (p === "/v1/guard" || p.startsWith("/v1/guard/") || p === "/v1/internal/guard" || p === "/v1/internal/guard-health") {
       const wait2 = rateLimited("guard:" + (fwd || req.socket?.remoteAddress || "unknown"));
       if (wait2 !== null) {
         res.setHeader("retry-after", String(wait2));
-        return send(res, 429, err5("RATE_LIMITED", "too many Guard requests", `retry after ${wait2} s`), void 0, "no-store");
+        return send(res, 429, err6("RATE_LIMITED", "too many Guard requests", `retry after ${wait2} s`), void 0, "no-store");
       }
       const body = req.method === "GET" || req.method === "HEAD" ? null : await readRawBody(req, 64 * 1024);
-      if (req.method !== "GET" && req.method !== "HEAD" && body === null) return send(res, 413, err5("TOO_LARGE", "request body over 64 KB"), void 0, "no-store");
+      if (req.method !== "GET" && req.method !== "HEAD" && body === null) return send(res, 413, err6("TOO_LARGE", "request body over 64 KB"), void 0, "no-store");
       if (p === "/v1/internal/guard-health") {
         const k = process.env.KELDRIN_INTERNAL_KEY ?? "";
-        if (k.length < 24 || !internalOk(req.headers["x-keldrin-internal"], k)) return send(res, 401, err5("UNAUTHORIZED", "keldrin's internal key required"), void 0, "no-store");
-        return send(res, 200, ok2(await guardHealth(db2)), void 0, "no-store");
+        if (k.length < 24 || !internalOk(req.headers["x-keldrin-internal"], k)) return send(res, 401, err6("UNAUTHORIZED", "keldrin's internal key required"), void 0, "no-store");
+        return send(res, 200, ok3(await guardHealth(db2)), void 0, "no-store");
       }
       const th = /^\/v1\/guard\/test-hook\/(ge_[0-9a-z]{12,32})$/.exec(p);
       if (th) {
-        if (req.method !== "POST") return send(res, 405, err5("METHOD_NOT_ALLOWED", "POST only"), void 0, "no-store");
+        if (req.method !== "POST") return send(res, 405, err6("METHOD_NOT_ALLOWED", "POST only"), void 0, "no-store");
         const out2 = await testHook(db2, signingConfig(), th[1], req.headers, body ?? "");
         return send(res, out2.status, out2.body, void 0, "no-store");
       }
       if (p === "/v1/internal/guard") {
-        if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "admin token required"), void 0, "no-store");
+        if (!adminOk(req)) return send(res, 401, err6("UNAUTHORIZED", "admin token required"), void 0, "no-store");
         const adb = guardAdminDb(db2);
-        if (!adb) return send(res, 503, err5("NOT_CONFIGURED", "the Guard admin database login is not set", "GUARD_ADMIN_DATABASE_URL (OPERATIONS.md)"), void 0, "no-store");
+        if (!adb) return send(res, 503, err6("NOT_CONFIGURED", "the Guard admin database login is not set", "GUARD_ADMIN_DATABASE_URL (OPERATIONS.md)"), void 0, "no-store");
         const out2 = await guardAdmin(adb, req.method ?? "GET", body);
         return send(res, out2.status, out2.body, void 0, "no-store");
       }
@@ -144276,7 +144686,7 @@ async function handleRoute(db2, req, res) {
     const retry = paidInner.has(req) ? null : rateLimited(fwd || req.socket?.remoteAddress || "unknown");
     if (retry !== null) {
       res.setHeader("retry-after", String(retry));
-      return send(res, 429, err5("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
+      return send(res, 429, err6("RATE_LIMITED", `more than ${RATE.limit} requests per minute`, `retry after ${retry} s; cached responses are served by the CDN`));
     }
     if (isHeavyPath(p) && (req.method === "GET" || req.method === "HEAD")) {
       if (url3.search) {
@@ -144286,34 +144696,34 @@ async function handleRoute(db2, req, res) {
       const wait2 = rateLimited("heavy:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), HEAVY_LIMIT);
       if (wait2 !== null) {
         res.setHeader("retry-after", String(wait2));
-        return send(res, 429, err5("RATE_LIMITED", `more than ${HEAVY_LIMIT} image or share-page requests per minute`, `retry after ${wait2} s`));
+        return send(res, 429, err6("RATE_LIMITED", `more than ${HEAVY_LIMIT} image or share-page requests per minute`, `retry after ${wait2} s`));
       }
     }
     if (isMcpGuess(p)) return send(res, 404, mcpWrongPath(), void 0, "no-store");
-    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isNewyear && !isDeskMark && !isInvSubmit && !isInvModerate && !isAgentCheck) return send(res, 405, err5("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
+    if (req.method !== "GET" && req.method !== "HEAD" && !isMcp && !isFeedback && !isStockEvent && !isReveal && !isNewyear && !isDeskMark && !isInvSubmit && !isInvModerate && !isAgentCheck) return send(res, 405, err6("METHOD_NOT_ALLOWED", "read-only API", p === "/mcp" ? "MCP: POST one JSON-RPC message (Streamable HTTP, stateless)" : "use GET"));
     if (isX402Path(p)) return handlePaid(db2, req, res, p, url3);
     if (isTopupPath(p)) return handleTopup(db2, req, res, p, url3);
     if (p === SPECIALIST_PATH) {
       let token = url3.searchParams.get("token"), amountRaw = url3.searchParams.get("amount_usd");
       if (isAgentCheck) {
         const raw = await readBody(req, 4 * 1024);
-        if (raw === null) return send(res, 413, err5("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
+        if (raw === null) return send(res, 413, err6("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
         let b;
         try {
           b = JSON.parse(raw);
         } catch {
-          return send(res, 400, err5("BAD_REQUEST", 'send a JSON object such as {"token":"NVDAc","amount_usd":250}'), void 0, "no-store");
+          return send(res, 400, err6("BAD_REQUEST", 'send a JSON object such as {"token":"NVDAc","amount_usd":250}'), void 0, "no-store");
         }
-        if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, err5("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+        if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, err6("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
         token = b.token;
         amountRaw = b.amount_usd;
       }
-      if (typeof token !== "string" || !token.trim()) return send(res, 400, err5("BAD_REQUEST", "token is required (symbol such as NVDAc, ticker NVDA, or contract address)", "GET /v1/assets lists every tracked token"), void 0, "no-store");
+      if (typeof token !== "string" || !token.trim()) return send(res, 400, err6("BAD_REQUEST", "token is required (symbol such as NVDAc, ticker NVDA, or contract address)", "GET /v1/assets lists every tracked token"), void 0, "no-store");
       const amt = parseAmount(amountRaw);
-      if (!amt.ok) return send(res, 400, err5("BAD_REQUEST", amt.error), void 0, "no-store");
+      if (!amt.ok) return send(res, 400, err6("BAD_REQUEST", amt.error), void 0, "no-store");
       const sc = await toContract(token.trim(), true);
       if (!sc) {
-        if (await lookupTicker(db2, token.trim(), true) === "ambiguous") return send(res, 409, err5("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "send the contract address"), void 0, "no-store");
+        if (await lookupTicker(db2, token.trim(), true) === "ambiguous") return send(res, 409, err6("AMBIGUOUS_SYMBOL", "more than one tracked token has that ticker", "send the contract address"), void 0, "no-store");
         return send(res, 400, await badAddress(db2, token.trim(), p));
       }
       const out = await specialistAssetCheck(db2, sc, amt.value);
@@ -144323,12 +144733,12 @@ async function handleRoute(db2, req, res) {
     if (isFeedback) {
       const max = p === "/v1/contact" ? 24 * 1024 : 4 * 1024;
       const raw = await readBody(req, max);
-      if (raw === null) return send(res, 413, err5("TOO_LARGE", `request body over ${max / 1024} KB`), void 0, "no-store");
+      if (raw === null) return send(res, 413, err6("TOO_LARGE", `request body over ${max / 1024} KB`), void 0, "no-store");
       let body;
       try {
         body = JSON.parse(raw);
       } catch {
-        return send(res, 400, err5("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+        return send(res, 400, err6("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
       }
       const who = fwd || req.socket?.remoteAddress || "unknown";
       const out = p === "/v1/contact" ? await submitContact(db2, body, who) : await submitFeedback(db2, body, who);
@@ -144336,12 +144746,12 @@ async function handleRoute(db2, req, res) {
     }
     if (isInvSubmit) {
       const raw = await readBody(req, 8 * 1024);
-      if (raw === null) return send(res, 413, err5("TOO_LARGE", "request body over 8 KB"), void 0, "no-store");
+      if (raw === null) return send(res, 413, err6("TOO_LARGE", "request body over 8 KB"), void 0, "no-store");
       let body;
       try {
         body = JSON.parse(raw);
       } catch {
-        return send(res, 400, err5("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+        return send(res, 400, err6("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
       }
       const out = await submitInvestigation(db2, body, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, out.status, out.body, void 0, "no-store");
@@ -144362,34 +144772,34 @@ async function handleRoute(db2, req, res) {
       if (out.body === null) return send(res, 202, "", "text/plain", "no-store");
       return send(res, out.status, JSON.stringify(out.body), "application/json", "no-store");
     }
-    if (p === "/mcp") return send(res, 405, err5("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
-    if (p === "/" || p === "/v1") return send(res, 200, ok2({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/v1/comparisons", "/v1/reason-codes", "/v1/investigations", "/v1/investigations/{id}", "POST /v1/investigations", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
+    if (p === "/mcp") return send(res, 405, err6("METHOD_NOT_ALLOWED", "MCP endpoint", "POST one JSON-RPC message (Streamable HTTP, stateless JSON responses; no SSE)"), void 0, "no-store");
+    if (p === "/" || p === "/v1") return send(res, 200, ok3({ name: "keldrin API", tagline: "Know a tokenized stock is real before you act on it.", site: "/ (HTML, served statically on Vercel)", docs: "/llms.txt", openapi: "/openapi.json", endpoints: ["/v1/events", "/v1/changes", "/v1/calendar", "/v1/actions", "/v1/assets", "/v1/assets/{contract}/nav/history", "/v1/assets/{contract}/risk", "/v1/assets/{contract}/earnings", "/v1/assets/{contract}/adoption", "/v1/assets/{contract}/check", "/v1/pairs", "/v1/pairs/overview", "/v1/adoption/leaderboard", "/v1/assets/{contract}/market-context", "/v1/assets/{contract}/corporate-actions", "/v1/assets/{contract}/dex", "/v1/market/session", "/v1/overview", "/v1/stats", "/v1/analytics", "/v1/status/history", "/v1/issuance/events", "/v1/comparisons", "/v1/reason-codes", "/v1/investigations", "/v1/investigations/{id}", "POST /v1/investigations", "/roadmap.json", "/v1/snapshot", "/v1/report?token=", "POST /v1/contact", "POST /v1/feedback", "/mcp", "/health"] }));
     if (p === "/v1/events" || p === "/v1/changes") {
       const cp = await contractParam();
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
       const contract = cp.contract;
       const status = url3.searchParams.get("status");
-      if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err5("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
+      if (status && !["predicted", "confirmed_onchain", "verified_matched", "late", "unknown"].includes(status)) return send(res, 400, err6("BAD_STATUS", "status must be predicted, confirmed_onchain, verified_matched, late or unknown"));
       let since = null;
       if (p === "/v1/changes") {
         const s = url3.searchParams.get("since");
         since = s ? Date.parse(s) : NaN;
-        if (!s || Number.isNaN(since)) return send(res, 400, err5("BAD_SINCE", "since must be an ISO 8601 timestamp", "use meta.as_of from your previous call"));
+        if (!s || Number.isNaN(since)) return send(res, 400, err6("BAD_SINCE", "since must be an ISO 8601 timestamp", "use meta.as_of from your previous call"));
       }
       const wd = url3.searchParams.get("within_days");
       const within = wd === null ? null : Number(wd);
-      if (within !== null && !(Number.isInteger(within) && within >= 0 && within <= 365)) return send(res, 400, err5("BAD_WITHIN_DAYS", "within_days must be an integer 0..365"));
+      if (within !== null && !(Number.isInteger(within) && within >= 0 && within <= 365)) return send(res, 400, err6("BAD_WITHIN_DAYS", "within_days must be an integer 0..365"));
       const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
       const until = within === null ? null : new Date(Date.now() + within * 864e5).toISOString().slice(0, 10);
       const events = (await listEvents(db2, { contract, status })).filter((e2) => since === null || Date.parse(e2.updated_at) > since).filter((e2) => until === null || !e2.adjusted_at && (e2.status === "late" || e2.expected_adjustment_date !== null && e2.expected_adjustment_date <= until));
-      return send(res, 200, ok2(events, { count: events.length, ...since !== null ? { since: new Date(since).toISOString() } : {}, ...until !== null ? { within_days: within, window: { from: today, to: until }, note: "Not yet applied onchain: expected by the end of the window, including any whose expected date has passed (overdue)." } : {} }));
+      return send(res, 200, ok3(events, { count: events.length, ...since !== null ? { since: new Date(since).toISOString() } : {}, ...until !== null ? { within_days: within, window: { from: today, to: until }, note: "Not yet applied onchain: expected by the end of the window, including any whose expected date has passed (overdue)." } : {} }));
     }
     if (p === "/llms.txt") return send(res, 200, LLMS_TXT, "text/plain; charset=utf-8");
     if (p === "/openapi.json") return send(res, 200, OPENAPI);
     if (p === "/.well-known/x402") return send(res, 200, X402_WELL_KNOWN);
     if (p === "/.well-known/vapi.json") return send(res, 200, VAPI_ORIGIN_CLAIM, void 0, "public, max-age=300");
     if (p === "/.well-known/agent.json" || p === "/.well-known/agent-card.json") return send(res, 200, AGENT_CARD, void 0, "public, max-age=300, s-maxage=3600");
-    if (p === REVEAL_PATH && !isReveal) return send(res, 405, err5("METHOD_NOT_ALLOWED", "Stock ID reveal report", "POST { address }"), void 0, "no-store");
+    if (p === REVEAL_PATH && !isReveal) return send(res, 405, err6("METHOD_NOT_ALLOWED", "Stock ID reveal report", "POST { address }"), void 0, "no-store");
     if (isReveal) {
       const raw = await readBody(req, 512);
       let b = {};
@@ -144398,11 +144808,11 @@ async function handleRoute(db2, req, res) {
       } catch {
       }
       const a = typeof b.address === "string" ? b.address.toLowerCase() : "";
-      if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err5("BAD_ADDRESS", "address must be a Base address"), void 0, "no-store");
+      if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err6("BAD_ADDRESS", "address must be a Base address"), void 0, "no-store");
       if (rateLimited("reveal:" + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), 10) === null) await recordReveal(db2, a);
       return send(res, 200, { data: { ok: true } }, void 0, "no-store");
     }
-    if (NEWYEAR_POSTS.has(p) && !isNewyear) return send(res, 405, err5("METHOD_NOT_ALLOWED", "New Year campaign step", "POST JSON"), void 0, "no-store");
+    if (NEWYEAR_POSTS.has(p) && !isNewyear) return send(res, 405, err6("METHOD_NOT_ALLOWED", "New Year campaign step", "POST JSON"), void 0, "no-store");
     if (isNewyear) {
       const who = fwd || req.socket?.remoteAddress || "unknown";
       const raw = await readBody(req, 1024);
@@ -144414,19 +144824,19 @@ async function handleRoute(db2, req, res) {
       const a = typeof b.address === "string" ? b.address.trim().toLowerCase() : "";
       if (p === "/v1/newyear/event") {
         const kind = typeof b.kind === "string" && PAGE_KINDS.has(b.kind) ? b.kind : null;
-        if (!kind) return send(res, 400, err5("BAD_EVENT", "kind must be one of " + [...PAGE_KINDS].join(", ")), void 0, "no-store");
+        if (!kind) return send(res, 400, err6("BAD_EVENT", "kind must be one of " + [...PAGE_KINDS].join(", ")), void 0, "no-store");
         if (rateLimited("nyev:" + who, Date.now(), 30) === null) await campaignEvent(db2, kind, /^0x[0-9a-f]{40}$/.test(a) ? a : null, typeof b.label === "string" ? b.label : "", who);
         return send(res, 200, { data: { ok: true } }, void 0, "no-store");
       }
-      if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err5("BAD_ADDRESS", "address must be a Base wallet address (0x + 40 hex)"), void 0, "no-store");
+      if (!/^0x[0-9a-f]{40}$/.test(a)) return send(res, 400, err6("BAD_ADDRESS", "address must be a Base wallet address (0x + 40 hex)"), void 0, "no-store");
       const wait2 = rateLimited("ny:" + who, Date.now(), 12);
       if (wait2 !== null) {
         res.setHeader("retry-after", String(wait2));
-        return send(res, 429, err5("RATE_LIMITED", "too many tries", `retry after ${wait2} s`), void 0, "no-store");
+        return send(res, 429, err6("RATE_LIMITED", "too many tries", `retry after ${wait2} s`), void 0, "no-store");
       }
       const tok = typeof b.token === "string" ? b.token.trim() : "";
       const ckc = tok ? await toContract(tok) : null;
-      if (!ckc) return send(res, 400, err5("UNKNOWN_TOKEN", "pick a tokenized stock from the list"), void 0, "no-store");
+      if (!ckc) return send(res, 400, err6("UNKNOWN_TOKEN", "pick a tokenized stock from the list"), void 0, "no-store");
       const out = await assetCheck(db2, ckc);
       if (out.status !== 200) return send(res, out.status, out.body, void 0, "no-store");
       const body = out.body;
@@ -144444,7 +144854,7 @@ async function handleRoute(db2, req, res) {
       } catch {
       }
       const kind = typeof b.kind === "string" && ["downloaded", "share_clicked", "page_view", "failed"].includes(b.kind) ? b.kind : null;
-      if (!kind) return send(res, 400, err5("BAD_EVENT", "kind must be downloaded, share_clicked, page_view or failed"), void 0, "no-store");
+      if (!kind) return send(res, 400, err6("BAD_EVENT", "kind must be downloaded, share_clicked, page_view or failed"), void 0, "no-store");
       await stockIdEvent(db2, kind, typeof b.label === "string" ? b.label : null, fwd || req.socket?.remoteAddress || "unknown");
       return send(res, 200, { data: { ok: true } }, void 0, "no-store");
     }
@@ -144460,14 +144870,14 @@ async function handleRoute(db2, req, res) {
       const a = nyc[1].toLowerCase();
       const raw = (await db2.query("SELECT campaign_last_check($1) AS c", [a]).catch(() => ({ rows: [] }))).rows[0]?.c;
       const chk = typeof raw === "string" ? JSON.parse(raw) : raw;
-      if (!chk) return send(res, 404, err5("NO_CHECK", "no check for this address in an open campaign", "run your first check at usekeldrin.co/newyear"), void 0, "no-store");
+      if (!chk) return send(res, 404, err6("NO_CHECK", "no check for this address in an open campaign", "run your first check at usekeldrin.co/newyear"), void 0, "no-store");
       const sid = await stockId(db2, a).catch(() => null);
       const png = await newyearCardPng(sid?.status === 200 ? sid.body.data ?? {} : {}, chk);
       res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store", "access-control-allow-origin": "*" });
       return res.end(png);
     }
     if (p === "/v1/internal/newyear") {
-      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err6("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const iso5 = (v, d) => v && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : d;
       const win = (await db2.query(`SELECT min(starts_at)::text f, max(ends_at)::text t FROM stockid_campaigns WHERE rule_version IN ('checked_new_v1', 'checked_holder_v1')`).catch(() => ({ rows: [] }))).rows[0];
       const from29 = iso5(url3.searchParams.get("from"), win?.f ? new Date(win.f).toISOString() : new Date(Date.now() - 7 * 864e5).toISOString());
@@ -144541,7 +144951,7 @@ async function handleRoute(db2, req, res) {
     if (sk) {
       const card = await stockCardData(db2, decodeURIComponent(sk[1]));
       if (!card) {
-        if (sk[2]) return send(res, 404, err5("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), void 0, "no-store");
+        if (sk[2]) return send(res, 404, err6("UNKNOWN_ASSET", `no tracked stock ${sk[1].slice(0, 42)}`, "GET /v1/assets lists tracked tokens (exact symbol or contract address)"), void 0, "no-store");
         return send(res, 404, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stock not found \xB7 keldrin</title></head><body style="font-family:system-ui;max-width:560px;margin:60px auto;padding:0 20px"><h1>No tracked stock "${escHtml(sk[1].slice(0, 42))}"</h1><p>keldrin tracks the tokenized stocks in Coinbase's registry on Base. <a href="/explorer">Search the Explorer</a>.</p></body></html>`, "text/html; charset=utf-8", "no-store");
       }
       if (sk[2]) {
@@ -144583,7 +144993,7 @@ async function handleRoute(db2, req, res) {
     const rp = p.match(/^\/research\/(latest|index|\d{4}-\d{2}-\d{2})\.(json|md|png)$/);
     if (rp) {
       if (rp[1] === "index") {
-        if (rp[2] !== "json") return send(res, 404, err5("NOT_FOUND", "the index is JSON only", "GET /research/index.json"));
+        if (rp[2] !== "json") return send(res, 404, err6("NOT_FOUND", "the index is JSON only", "GET /research/index.json"));
         const list = (await db2.query(PUB2 + " ORDER BY w.report_id DESC")).rows;
         return send(res, 200, { data: list.map((r) => {
           const pl = parsed(r);
@@ -144591,7 +145001,7 @@ async function handleRoute(db2, req, res) {
         }), meta: { title: "State of Tokenized Equities on Base", count: list.length, note: "Published editions only: each is approved by the founder before it goes out." } }, void 0, "public, max-age=120, s-maxage=300");
       }
       const row = (await db2.query(PUB2 + (rp[1] === "latest" ? " ORDER BY w.report_id DESC LIMIT 1" : " WHERE w.report_id = $1"), rp[1] === "latest" ? [] : [rp[1]])).rows[0];
-      if (!row) return send(res, 404, err5("NOT_FOUND", rp[1] === "latest" ? "no published edition yet" : `no published edition ${rp[1]}`, "GET /research/index.json lists published editions"));
+      if (!row) return send(res, 404, err6("NOT_FOUND", rp[1] === "latest" ? "no published edition yet" : `no published edition ${rp[1]}`, "GET /research/index.json lists published editions"));
       if (rp[2] === "md") return send(res, 200, row.markdown, "text/markdown; charset=utf-8", "public, max-age=300, s-maxage=600");
       const payload = parsed(row);
       if (rp[2] === "png") {
@@ -144614,28 +145024,28 @@ async function handleRoute(db2, req, res) {
       return send(res, 200, renderEdition(parsed(row), { edition: row.report_id, sha: row.payload_sha256, title: row.title, note: row.founder_note, draft: !row.published }), "text/html; charset=utf-8", "private, no-store");
     }
     if (p === "/v1/internal/usage") {
-      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err6("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const days = Math.min(90, Math.max(1, Number(url3.searchParams.get("days")) || 7));
       const u0 = await usageSummary(db2, days, true);
       const u = u0 ? { ...u0, all_time: await usageAllTime(db2), weekly: await usageWeekly(db2, 8) } : null;
-      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } : err5("UNAVAILABLE", "usage log unavailable"), void 0, "no-store");
+      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString() } } : err6("UNAVAILABLE", "usage log unavailable"), void 0, "no-store");
     }
     if (p === "/v1/internal/usage-truth") {
-      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err6("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const weeks = Math.min(12, Math.max(1, Number(url3.searchParams.get("weeks")) || 8));
       const u = await usageTeams(db2, weeks, confirmedClientNames());
-      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), confirmed_names: confirmedClientNames() } } : err5("UNAVAILABLE", "usage teams unavailable (SQL step 043 not run yet)"), void 0, "no-store");
+      return send(res, u ? 200 : 503, u ? { data: u, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), confirmed_names: confirmedClientNames() } } : err6("UNAVAILABLE", "usage teams unavailable (SQL step 043 not run yet)"), void 0, "no-store");
     }
     if (p === "/v1/internal/investigations") {
-      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err6("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       if (isInvModerate) {
         const raw = await readBody(req, 4 * 1024);
-        if (raw === null) return send(res, 413, err5("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
+        if (raw === null) return send(res, 413, err6("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
         let body;
         try {
           body = JSON.parse(raw);
         } catch {
-          return send(res, 400, err5("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+          return send(res, 400, err6("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
         }
         const out2 = await moderateInvestigation(db2, body);
         return send(res, out2.status, out2.body, void 0, "no-store");
@@ -144656,12 +145066,12 @@ async function handleRoute(db2, req, res) {
       return res.end();
     }
     if (p === "/v1/internal/inbox") {
-      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err6("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const out = await inbox(db2);
       return send(res, out.status, out.body, void 0, "no-store");
     }
     if (p === "/v1/internal/content-desk") {
-      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err6("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const deskOverview = async () => {
         if (lastOverview && Date.now() - lastOverview.at < 10 * 6e4) return { status: 200, body: lastOverview.body, at: lastOverview.at };
         const o = await overview(db2);
@@ -144671,12 +145081,12 @@ async function handleRoute(db2, req, res) {
       };
       if (isDeskMark) {
         const raw = await readBody(req, 4 * 1024);
-        if (raw === null) return send(res, 413, err5("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
+        if (raw === null) return send(res, 413, err6("TOO_LARGE", "request body over 4 KB"), void 0, "no-store");
         let body;
         try {
           body = JSON.parse(raw);
         } catch {
-          return send(res, 400, err5("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
+          return send(res, 400, err6("BAD_REQUEST", "send a JSON object"), void 0, "no-store");
         }
         const out2 = await markItem(db2, { overview: deskOverview }, body);
         return send(res, out2.status, out2.body, void 0, "no-store");
@@ -144685,7 +145095,7 @@ async function handleRoute(db2, req, res) {
       return send(res, out.status, out.body, void 0, "no-store");
     }
     if (p === "/v1/internal/notes" || p === "/v1/internal/notes/file") {
-      if (!adminOk(req)) return send(res, 401, err5("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
+      if (!adminOk(req)) return send(res, 401, err6("UNAUTHORIZED", "private endpoint"), void 0, "no-store");
       const out = p === "/v1/internal/notes" ? await listNotes() : await readNote(url3.searchParams.get("path") ?? "");
       return send(res, out.status, out.body, void 0, "no-store");
     }
@@ -144742,7 +145152,7 @@ async function handleRoute(db2, req, res) {
         await db2.query("SELECT 1");
       } catch (e2) {
         console.error("keldrin health: database unavailable:", e2.stack ?? e2);
-        return send(res, 503, { ...err5("DB_UNAVAILABLE", "database unavailable", "see reason"), reason: dbFailureReason(e2) });
+        return send(res, 503, { ...err6("DB_UNAVAILABLE", "database unavailable", "see reason"), reason: dbFailureReason(e2) });
       }
       const [a, r, c, run] = await Promise.all([
         db2.query("SELECT count(*)::int n, count(*) FILTER (WHERE identity_state='verified')::int verified FROM assets"),
@@ -144754,7 +145164,7 @@ async function handleRoute(db2, req, res) {
         )
       ]);
       const fr = await freshness(db2);
-      return send(res, 200, ok2({
+      return send(res, 200, ok3({
         status: fr.status,
         degraded_reasons: fr.degraded_reasons,
         chain_id: CHAIN_ID,
@@ -144772,19 +145182,19 @@ async function handleRoute(db2, req, res) {
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
       const contract = cp.contract;
       const state = url3.searchParams.get("state");
-      if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err5("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
+      if (state && !["upcoming", "applied", "not_observed", "announced"].includes(state)) return send(res, 400, err6("BAD_STATE", "state must be upcoming, applied, not_observed or announced"));
       const snap = (await db2.query("SELECT snapshot_id, max(as_of) AS as_of FROM calendar_entries GROUP BY snapshot_id ORDER BY 2 DESC LIMIT 1")).rows[0];
-      if (!snap) return send(res, 200, ok2([], { count: 0, snapshot_as_of: null }));
+      if (!snap) return send(res, 200, ok3([], { count: 0, snapshot_as_of: null }));
       const rows = (await db2.query(
         `SELECT payload, review FROM calendar_entries WHERE snapshot_id=$1 AND review_verdict='CONFIRMED'
          AND ($2::text IS NULL OR lower(contract_address)=lower($2)) AND ($3::text IS NULL OR state=$3) ORDER BY payable_date NULLS LAST, entry_id`,
         [snap.snapshot_id, contract, state]
       )).rows;
-      return send(res, 200, ok2(rows.map((r) => ({ ...r.payload, review: r.review })), { count: rows.length, snapshot_as_of: snap.as_of }));
+      return send(res, 200, ok3(rows.map((r) => ({ ...r.payload, review: r.review })), { count: rows.length, snapshot_as_of: snap.as_of }));
     }
     if (p === "/v1/assets") {
       const type2 = url3.searchParams.get("type");
-      if (type2 !== null && !/^[a-z_]{1,32}$/.test(type2)) return send(res, 400, err5("BAD_PARAM", "type must be a Coinbase instrument type", "for example type=etf, type=common_stock, type=adr or type=unknown"));
+      if (type2 !== null && !/^[a-z_]{1,32}$/.test(type2)) return send(res, 400, err6("BAD_PARAM", "type must be a Coinbase instrument type", "for example type=etf, type=common_stock, type=adr or type=unknown"));
       const all3 = await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity->>'total_supply_raw' AS total_supply_raw, COALESCE(identity->>'instrument_type', 'unknown') AS instrument_type FROM assets ORDER BY symbol");
       const types3 = {};
       for (const r of all3.rows) types3[r.instrument_type] = (types3[r.instrument_type] ?? 0) + 1;
@@ -144803,7 +145213,7 @@ async function handleRoute(db2, req, res) {
       for (const d of data) supply[d.supply_state] = (supply[d.supply_state] ?? 0) + 1;
       const scan = await latestDexScan(db2);
       const usableCount = scan && cov ? data.filter((d) => d.capabilities.dex_price_usable === true).length : null;
-      return send(res, 200, ok2(url3.searchParams.get("summary") === "1" ? [] : data, { count: data.length, ...type2 !== null ? { type: type2 } : {}, instrument_types: types3, instrument_type_note: "Coinbase's own label for what each token represents: common_stock, etf (exchange-traded fund) or adr (a foreign company's US depositary receipt); unknown = not read yet (it is stored with the next nightly registry run). instrument_types counts every tracked token, before any type filter.", supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }, coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where a verified pool is usable); market = verified DEX pools without a verified NAV: the pools are real, but a DEX price is served only when one has at least $100 of 2% depth at a fee of 1% or less (capabilities.dex_price_usable, from the latest 15-minute check; capabilities.dex_price is the same value); identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read", dex_price_usable: usableCount, dex_scan: scan ? { checked_at: scan.checked_at, block: scan.block, max_age_hours: DEX_SCAN_MAX_AGE_MS / 36e5 } : { unavailable_reason: "no DEX price check in the last 2 hours; dex_price_usable is null (unknown) per token" } }));
+      return send(res, 200, ok3(url3.searchParams.get("summary") === "1" ? [] : data, { count: data.length, ...type2 !== null ? { type: type2 } : {}, instrument_types: types3, instrument_type_note: "Coinbase's own label for what each token represents: common_stock, etf (exchange-traded fund) or adr (a foreign company's US depositary receipt); unknown = not read yet (it is stored with the next nightly registry run). instrument_types counts every tracked token, before any type filter.", supply_states: supply, supply_note: "issued = tokens exist onchain (totalSupply > 0 at observed_block); registered_not_issued = Coinbase lists the contract but no tokens have been issued yet, so nothing can be held or traded; unknown = not read yet.", coverage_levels: levels, missing_reasons: MISSING_REASONS, ...cov ? {} : { coverage_unavailable_reason: "coverage records unavailable right now" }, coverage_note: "full = verified identity + independently CONFIRMED Chainlink NAV feed (NAV history, risk, market context, corporate actions; DEX price where a verified pool is usable); market = verified DEX pools without a verified NAV: the pools are real, but a DEX price is served only when one has at least $100 of 2% depth at a fee of 1% or less (capabilities.dex_price_usable, from the latest 15-minute check; capabilities.dex_price is the same value); identity = identity and corporate actions only; unverified = identity check not passed; unknown = coverage could not be read", dex_price_usable: usableCount, dex_scan: scan ? { checked_at: scan.checked_at, block: scan.block, max_age_hours: DEX_SCAN_MAX_AGE_MS / 36e5 } : { unavailable_reason: "no DEX price check in the last 2 hours; dex_price_usable is null (unknown) per token" } }));
     }
     const meta3 = (body) => ({ ...body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...body.meta ?? {} } });
     if (p === "/v1/reason-codes") return send(res, 200, reasonCodes());
@@ -144839,7 +145249,7 @@ async function handleRoute(db2, req, res) {
     if (cm) {
       const cmc = await toContract(cm[1]);
       if (!cmc) return send(res, 400, await badAddress(db2, cm[1], p));
-      if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err5("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
+      if (cm[2] === "market-context" && process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err6("NAV_NOT_ENABLED", "market context with live NAV is not publicly enabled yet", "GET /v1/market/session gives the session alone"));
       const out = cm[2] === "market-context" ? await marketContext(db2, cmc) : await assetCorporateActions(db2, cmc);
       return send(res, out.status, out.status === 200 ? meta3(out.body) : out.body, void 0, cm[2] === "market-context" ? "no-store" : void 0);
     }
@@ -144860,7 +145270,7 @@ async function handleRoute(db2, req, res) {
     if (p === "/v1/pairs" || p === "/v1/pairs/overview" || p === "/v1/adoption/leaderboard") {
       const qs = new URLSearchParams(url3.searchParams);
       if (p === "/v1/adoption/leaderboard" && !qs.get("sort")) qs.set("sort", "7d");
-      if (qs.get("sort") && !(p === "/v1/pairs" ? ["launch", "swaps"] : ["7d", "all"]).includes(qs.get("sort"))) return send(res, 400, err5("BAD_SORT", "sort must be 7d or all (overview), launch or swaps (pairs)"));
+      if (qs.get("sort") && !(p === "/v1/pairs" ? ["launch", "swaps"] : ["7d", "all"]).includes(qs.get("sort"))) return send(res, 400, err6("BAD_SORT", "sort must be 7d or all (overview), launch or swaps (pairs)"));
       const out = p === "/v1/pairs" ? await pairs(db2, qs) : await pairsOverview(db2, qs);
       return send(res, out.status, out.status === 200 ? meta3(out.body) : out.body);
     }
@@ -144868,7 +145278,7 @@ async function handleRoute(db2, req, res) {
     if (rm) {
       const rmc = await toContract(rm[1]);
       if (!rmc) return send(res, 400, await badAddress(db2, rm[1], p));
-      if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err5("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
+      if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err6("NAV_NOT_ENABLED", "NAV-based risk is not publicly enabled yet"));
       const out = await assetRisk(db2, rmc);
       return send(res, out.status, out.status === 200 ? meta3(out.body) : out.body);
     }
@@ -144876,7 +145286,7 @@ async function handleRoute(db2, req, res) {
     if (nm) {
       const nmc = await toContract(nm[1]);
       if (!nmc) return send(res, 400, await badAddress(db2, nm[1], p));
-      if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err5("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
+      if (process.env.NAV_HISTORY_PUBLIC !== "true") return send(res, 503, err6("NAV_NOT_ENABLED", "NAV history is not publicly enabled yet", "read the Chainlink feed onchain meanwhile; GET /llms.txt lists what is live"));
       const out = await navHistory(db2, nmc, url3.searchParams);
       const body = out.status === 200 ? { ...out.body, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), schema_version: SCHEMA_VERSION, ...out.body.meta } } : out.body;
       return send(res, out.status, body);
@@ -144886,15 +145296,15 @@ async function handleRoute(db2, req, res) {
       const amc = await toContract(am[1]);
       if (!amc) return send(res, 400, await badAddress(db2, am[1], p));
       const row = (await db2.query("SELECT chain_id, contract_address, symbol, name, isin, identity_state, multiplier_wad::text, observed_block::text, identity FROM assets WHERE lower(contract_address)=lower($1)", [amc])).rows[0];
-      if (!row) return send(res, 404, err5("UNKNOWN_ASSET", `no tracked asset ${amc}`, "GET /v1/assets lists tracked tokens"));
-      return send(res, 200, ok2(row));
+      if (!row) return send(res, 404, err6("UNKNOWN_ASSET", `no tracked asset ${amc}`, "GET /v1/assets lists tracked tokens"));
+      return send(res, 200, ok3(row));
     }
     if (p === "/v1/actions") {
       const cp = await contractParam();
       if (cp.error) return send(res, cp.error[0], cp.error[1]);
       const contract = cp.contract;
       const limit = Number(url3.searchParams.get("limit") ?? 50);
-      if (!Number.isInteger(limit) || limit < 1 || limit > 200) return send(res, 400, err5("BAD_LIMIT", "limit must be an integer 1-200"));
+      if (!Number.isInteger(limit) || limit < 1 || limit > 200) return send(res, 400, err6("BAD_LIMIT", "limit must be an integer 1-200"));
       const rawCursor = url3.searchParams.get("cursor");
       let cur = null;
       if (rawCursor) {
@@ -144903,7 +145313,7 @@ async function handleRoute(db2, req, res) {
           if (!Array.isArray(c) || c.length !== 2 || !(c[0] === null || /^\d+$/.test(c[0])) || typeof c[1] !== "string") throw new Error("shape");
           cur = c;
         } catch {
-          return send(res, 400, err5("BAD_CURSOR", "cursor is opaque; pass meta.next_cursor back unchanged"));
+          return send(res, 400, err6("BAD_CURSOR", "cursor is opaque; pass meta.next_cursor back unchanged"));
         }
       }
       const rows = (await db2.query(
@@ -144918,7 +145328,7 @@ async function handleRoute(db2, req, res) {
       const page = rows.slice(0, limit);
       const last = page.at(-1);
       const next = rows.length > limit && last ? Buffer.from(JSON.stringify([last.effective_block, last.record_id])).toString("base64url") : null;
-      return send(res, 200, ok2(page.map((r) => ({ ...r.payload, verification: { ...r.payload.verification, state: "confirmed", review_id: r.review_id } })), { count: page.length, next_cursor: next }));
+      return send(res, 200, ok3(page.map((r) => ({ ...r.payload, verification: { ...r.payload.verification, state: "confirmed", review_id: r.review_id } })), { count: page.length, next_cursor: next }));
     }
     const xm = p.match(/^\/v1\/actions\/(.+)$/);
     if (xm) {
@@ -144926,10 +145336,10 @@ async function handleRoute(db2, req, res) {
       try {
         id = decodeURIComponent(xm[1]);
       } catch {
-        return send(res, 400, err5("BAD_RECORD_ID", "record id is not valid percent-encoding"));
+        return send(res, 400, err6("BAD_RECORD_ID", "record id is not valid percent-encoding"));
       }
       const rec = (await db2.query("SELECT payload, review_id, reviewed_at, revision FROM confirmed_records WHERE record_id=$1", [id])).rows[0];
-      if (!rec) return send(res, 404, err5("UNKNOWN_RECORD", `no confirmed record ${id}`, "unreviewed, unsure and rejected records are never served"));
+      if (!rec) return send(res, 404, err6("UNKNOWN_RECORD", `no confirmed record ${id}`, "unreviewed, unsure and rejected records are never served"));
       const review = (await db2.query("SELECT review_id, verdict, reviewer, claims, checked_at, payload_sha256 FROM reviews WHERE review_id=$1", [rec.review_id])).rows[0];
       const revisions = (await db2.query("SELECT revision, payload_sha256, created_at FROM records WHERE record_id=$1 ORDER BY revision", [id])).rows;
       const recon = (await db2.query(
@@ -144937,13 +145347,13 @@ async function handleRoute(db2, req, res) {
          WHERE x.record_id = $1 AND x.review_verdict = 'CONFIRMED' AND x.record_payload_sha256 = r.payload_sha256 ORDER BY x.created_at DESC LIMIT 1`,
         [id, rec.revision]
       )).rows[0];
-      return send(res, 200, ok2({ company_context: recon ? { ...recon.payload, review: recon.review, reconciled_at: recon.created_at } : null, record: { ...rec.payload, verification: { ...rec.payload.verification, state: "confirmed", review_id: rec.review_id, reviewed_at: rec.reviewed_at } }, review, revisions }));
+      return send(res, 200, ok3({ company_context: recon ? { ...recon.payload, review: recon.review, reconciled_at: recon.created_at } : null, record: { ...rec.payload, verification: { ...rec.payload.verification, state: "confirmed", review_id: rec.review_id, reviewed_at: rec.reviewed_at } }, review, revisions }));
     }
-    if (/%7B|\{/i.test(p)) return send(res, 404, err5("NOT_FOUND", "the path contains a {placeholder} from the docs", "replace {contract} with a token's contract address; GET /v1/assets lists them"));
-    return send(res, 404, err5("NOT_FOUND", `no route ${p}`, "see /llms.txt"));
+    if (/%7B|\{/i.test(p)) return send(res, 404, err6("NOT_FOUND", "the path contains a {placeholder} from the docs", "replace {contract} with a token's contract address; GET /v1/assets lists them"));
+    return send(res, 404, err6("NOT_FOUND", `no route ${p}`, "see /llms.txt"));
   } catch (e2) {
     console.error("keldrin api error:", e2.stack ?? e2);
-    return send(res, 500, err5("INTERNAL", "internal error", "retry later; if it persists the service is degraded (see /health)"));
+    return send(res, 500, err6("INTERNAL", "internal error", "retry later; if it persists the service is degraded (see /health)"));
   }
 }
 var paidInner = /* @__PURE__ */ new WeakSet();
@@ -145016,10 +145426,10 @@ async function handleTopup(db2, req, res, p, url3) {
   const pack = TOPUP_PATHS[p];
   const t = url3.searchParams.get("t") ?? "";
   const paying = Boolean(req.headers["payment-signature"]);
-  if (paying && !TOPUP_TOKEN.test(t)) return send(res, 400, err5("BAD_LINK", "this top-up needs its one-time payment link (?t=gtu_\u2026); nothing was charged", "POST /v1/guard/credits/topup with your Guard key gives one"), void 0, "no-store");
+  if (paying && !TOPUP_TOKEN.test(t)) return send(res, 400, err6("BAD_LINK", "this top-up needs its one-time payment link (?t=gtu_\u2026); nothing was charged", "POST /v1/guard/credits/topup with your Guard key gives one"), void 0, "no-store");
   const cfg2 = guardConfig();
-  if (!x402Configured() || !cfg2) return send(res, 503, err5("X402_NOT_CONFIGURED", "Guard top-ups are not switched on yet; nothing was charged"), void 0, "no-store");
-  const unavailable = () => send(res, 503, err5("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), void 0, "no-store");
+  if (!x402Configured() || !cfg2) return send(res, 503, err6("X402_NOT_CONFIGURED", "Guard top-ups are not switched on yet; nothing was charged"), void 0, "no-store");
+  const unavailable = () => send(res, 503, err6("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), void 0, "no-store");
   let http4;
   try {
     http4 = await x402Server();
@@ -145034,7 +145444,7 @@ async function handleTopup(db2, req, res, p, url3) {
   } catch {
     return unavailable();
   }
-  if (result.type === "no-payment-required") return send(res, 500, err5("X402_ROUTE_MISSING", "paid route is not configured"), void 0, "no-store");
+  if (result.type === "no-payment-required") return send(res, 500, err6("X402_ROUTE_MISSING", "paid route is not configured"), void 0, "no-store");
   if (result.type === "payment-error") return writePaymentError(res, result.response);
   const h = keyHash(cfg2, t), claimId = randomBytes4(16).toString("hex");
   const cancel2 = async (status, body) => {
@@ -145046,9 +145456,9 @@ async function handleTopup(db2, req, res, p, url3) {
   try {
     claim2 = await guardOne(db2, GUARD_SQL.topup_claim, [h, pack, claimId]);
   } catch {
-    return cancel2(503, err5("UNAVAILABLE", "keldrin's database can't be reached; nothing was charged", "retry in a minute"));
+    return cancel2(503, err6("UNAVAILABLE", "keldrin's database can't be reached; nothing was charged", "retry in a minute"));
   }
-  if (!claim2 || claim2.error) return cancel2(claim2?.error === "BUSY" ? 409 : 400, err5(String(claim2?.error ?? "BAD_LINK"), String(claim2?.detail ?? "this payment link is not valid") + "; nothing was charged"));
+  if (!claim2 || claim2.error) return cancel2(claim2?.error === "BUSY" ? 409 : 400, err6(String(claim2?.error ?? "BAD_LINK"), String(claim2?.detail ?? "this payment link is not valid") + "; nothing was charged"));
   let settled;
   const receiptBody = Buffer.from(JSON.stringify({ topup: true }));
   try {
@@ -145062,7 +145472,7 @@ async function handleTopup(db2, req, res, p, url3) {
     );
   } catch {
     await holdLink(db2, h, claimId);
-    return send(res, 402, err5("SETTLEMENT_FAILED", "the payment could not be confirmed as settled, and this link is now closed. Check the payment transaction before asking for a new link: if it settled, keldrin credits it by hand."), void 0, "no-store");
+    return send(res, 402, err6("SETTLEMENT_FAILED", "the payment could not be confirmed as settled, and this link is now closed. Check the payment transaction before asking for a new link: if it settled, keldrin credits it by hand."), void 0, "no-store");
   }
   if (!settled.success) {
     await holdLink(db2, h, claimId);
@@ -145084,17 +145494,17 @@ async function handleTopup(db2, req, res, p, url3) {
       res,
       202,
       { "content-type": "application/json", ...settleHeaders, "cache-control": "no-store" },
-      JSON.stringify(err5("PAID_NOT_CREDITED", `your payment settled (transaction ${tx}) but the credit could not be written yet; keldrin credits it by hand from the onchain payment`, "nothing else to do; GET /v1/guard/credits shows the balance once credited"))
+      JSON.stringify(err6("PAID_NOT_CREDITED", `your payment settled (transaction ${tx}) but the credit could not be written yet; keldrin credits it by hand from the onchain payment`, "nothing else to do; GET /v1/guard/credits shows the balance once credited"))
     );
   }
   return writeOut(res, 200, { "content-type": "application/json", ...settleHeaders, "cache-control": "private, no-store" }, JSON.stringify({ data: credit.ok, meta: { as_of: (/* @__PURE__ */ new Date()).toISOString(), note: "Prepaid keldrin Guard credit; non-refundable, non-transferable." } }));
 }
 async function handlePaid(db2, req, res, p, url3) {
   const fp = freePath(p, url3);
-  const badToken = () => send(res, 400, err5("BAD_REQUEST", "error" in fp ? fp.error : "bad request", "GET /v1/assets lists every tracked token; nothing was charged"), void 0, "no-store");
+  const badToken = () => send(res, 400, err6("BAD_REQUEST", "error" in fp ? fp.error : "bad request", "GET /v1/assets lists every tracked token; nothing was charged"), void 0, "no-store");
   if ("error" in fp && req.headers["payment-signature"]) return badToken();
-  if (!x402Configured()) return send(res, 503, err5("X402_NOT_CONFIGURED", "keldrin's direct x402 routes are not switched on yet; nothing was charged", `the same answer is free at ${("error" in fp ? X402_ROUTES[p].free : fp.path).split("?")[0]} (snapshot and report: 3 free a day), or pay through the Bankr links in /llms.txt`), void 0, "no-store");
-  const unavailable = () => send(res, 503, err5("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), void 0, "no-store");
+  if (!x402Configured()) return send(res, 503, err6("X402_NOT_CONFIGURED", "keldrin's direct x402 routes are not switched on yet; nothing was charged", `the same answer is free at ${("error" in fp ? X402_ROUTES[p].free : fp.path).split("?")[0]} (snapshot and report: 3 free a day), or pay through the Bankr links in /llms.txt`), void 0, "no-store");
+  const unavailable = () => send(res, 503, err6("X402_UNAVAILABLE", "the payment facilitator can't be reached right now; nothing was charged", "retry in a minute"), void 0, "no-store");
   let http4;
   try {
     http4 = await x402Server();
@@ -145109,14 +145519,14 @@ async function handlePaid(db2, req, res, p, url3) {
   } catch {
     return unavailable();
   }
-  if (result.type === "no-payment-required") return send(res, 500, err5("X402_ROUTE_MISSING", "paid route is not configured"), void 0, "no-store");
+  if (result.type === "no-payment-required") return send(res, 500, err6("X402_ROUTE_MISSING", "paid route is not configured"), void 0, "no-store");
   if (result.type === "payment-error") return writePaymentError(res, result.response);
   if ("error" in fp) return badToken();
   let answer;
   try {
     answer = await paidAnswer(db2, req, p, url3, fp.path);
   } catch {
-    answer = { status: 500, headers: { "content-type": "application/json" }, body: JSON.stringify(err5("INTERNAL", "unexpected error; nothing was charged")) };
+    answer = { status: 500, headers: { "content-type": "application/json" }, body: JSON.stringify(err6("INTERNAL", "unexpected error; nothing was charged")) };
   }
   if (answer.status !== 200) {
     const cancel2 = await result.cancellationDispatcher.cancel({ reason: "handler_failed", responseStatus: answer.status }).catch(() => null);
@@ -145138,7 +145548,7 @@ async function handlePaid(db2, req, res, p, url3) {
     }
     return writeOut(res, 200, { ...answer.headers, ...Object.fromEntries(Object.entries(settled.headers).map(([k, v]) => [k, String(v)])), "cache-control": "private, no-store" }, answer.body);
   } catch {
-    return send(res, 402, err5("SETTLEMENT_FAILED", "the payment could not be confirmed as settled, so no answer is given; check the payment transaction before paying again"), void 0, "no-store");
+    return send(res, 402, err6("SETTLEMENT_FAILED", "the payment could not be confirmed as settled, so no answer is given; check the payment transaction before paying again"), void 0, "no-store");
   }
 }
 
