@@ -418,6 +418,7 @@ async function guardCall(body) {
   } catch { return { error: "Could not reach keldrin." }; }
 }
 let guardShown = ""; // a key or message to show once above the list, then forgotten
+let guardCode = ""; // a new beta code, shown once inside the Beta codes box, then forgotten
 async function loadGuard() {
   const box = document.getElementById("guard"); if (!box) return;
   const d = await guardCall(null);
@@ -429,12 +430,13 @@ async function loadGuard() {
   const g = d.data || {}, teams = Array.isArray(g.accounts) ? g.accounts : [], hook = Array.isArray(g.test_hook) ? g.test_hook : [];
   const testOpen = teams.some((t) => t.name === "keldrin test" && t.status !== "closed");
   const keyRow = (t, k) => `<div>${esc(k.prefix)}… ${k.label ? esc(k.label) + " · " : ""}${k.revoked ? '<span class="bad">cancelled</span>' : `last used ${esc(k.last_used_at ? day(k.last_used_at) : "never")} <button type="button" class="copy" data-g-revoke="${esc(t.account)}" data-g-prefix="${esc(k.prefix)}">Cancel key</button>`}</div>`;
+  const codeShown = guardCode; guardCode = "";
   box.innerHTML = `${guardShown}
     <div class="k"><div><b>${n(g.events_24h)}</b>alerts in 24 h</div><div><b class="${Number(g.deliveries_failing) ? "bad" : ""}">${n(g.deliveries_failing)}</b>deliveries failing</div><div><b>${n(teams.filter((t) => t.status === "active").length)}</b>open teams</div></div>
     <div class="card"><b>New team</b><div class="acts"><input id="g-name" maxlength="80" placeholder="Team name" style="max-width:260px">
       <select id="g-plan"><option value="pilot">pilot</option><option value="developer">developer</option><option value="team">team</option><option value="business">business</option></select>
       <button type="button" class="go" id="g-create">Create team</button></div></div>
-    <div class="card"><b>Beta codes</b> <span class="note">one per team, used once, valid 14 days. Using it makes the team (pilot plan) and gives it the gift. The code is shown once.</span>
+    <div class="card"><b>Beta codes</b> <span class="note">one per team, used once, valid 14 days. Using it makes the team (pilot plan) and gives it the gift. The code is shown once.</span>${codeShown}
       <div class="acts"><input id="g-code-team" maxlength="80" placeholder="Team name" style="max-width:220px"> <input id="g-code-gift" inputmode="decimal" placeholder="Gift credits, $ (optional)" style="max-width:190px"> <input id="g-code-note" maxlength="200" placeholder="Note (optional)" style="max-width:220px"> <button type="button" class="go" id="g-code">Make code</button></div>
       ${cl.error ? `<p class="note">Codes are not available yet: ${esc(cl.error)}</p>` : `<div class="scroll"><table><tr><th>Code</th><th>Team</th><th>Gift</th><th>Status</th><th>Expires</th><th></th></tr>${codes.length ? codes.map((c) => `<tr><td><code>${esc(c.prefix)}-…</code></td><td>${esc(c.team)}${c.note ? `<br><span class="note">${esc(c.note)}</span>` : ""}</td><td>$${esc(c.gift_usd)}</td><td>${c.status === "open" ? '<span class="ok">open</span>' : c.status === "used" ? `used ${esc(day(c.used_at))}` : esc(c.status)}</td><td>${esc(day(c.expires_at))}</td><td>${c.status === "open" ? `<button type="button" class="copy" data-g-codex="${esc(c.prefix)}">Cancel code</button>` : ""}</td></tr>`).join("") : '<tr><td colspan="6" class="note">No codes yet.</td></tr>'}</table></div>`}</div>
     <div class="card${topBad ? " hot" : ""}"><b>Top-ups</b> <span class="note">credit bought with USDC: pay links ($10, $50, $200) and transfers from a team's connected wallet ($5 to $1,000). Each is checked against the onchain payment counted by the research robot. "Paid, not credited" means a $10, $50 or $200 payment arrived but no credit was written: credit it to the right team, or mark it "not a top-up" with a reason if it was a test or a transfer. "Not claimed yet" is not an alarm: a team may still claim it.</span>
@@ -466,18 +468,19 @@ document.addEventListener("click", async (e) => {
   else return;
   t.disabled = true;
   const r = await guardCall(body);
+  guardShown = "";
   if (r.error) guardShown = `<p class="bad">Not done: ${esc(r.error)}</p>`;
   else if (body.action === "create_key" && r.data?.key) guardShown = `<div class="card hot"><b>New key for ${esc(body.account)}: shown once.</b> Copy it now and send it to the team privately (never in a public place, and never in a chat with Claude). keldrin keeps only its fingerprint.
       <div style="margin-top:8px"><code style="font-size:14px;user-select:all">${esc(r.data.key)}</code></div><button type="button" class="copy" data-copy="${esc(r.data.key)}">Copy key</button></div>`;
-  else if (body.action === "create_code" && r.data?.code) guardShown = `<div class="card hot"><b>Beta code for ${esc(r.data.team)}: shown once.</b> Copy it now and send it to the team privately. It works once, until ${esc(day(r.data.expires_at))}${r.data.gift_usd !== "0.00" ? `, and gives $${esc(r.data.gift_usd)} of credits` : ""}. keldrin keeps only its fingerprint.
+  else if (body.action === "create_code" && r.data?.code) guardCode = `<div class="card hot" id="g-newcode"><b>Beta code for ${esc(r.data.team)}: shown once.</b> Copy it now and send it to the team privately. It works once, until ${esc(day(r.data.expires_at))}${r.data.gift_usd !== "0.00" ? `, and gives $${esc(r.data.gift_usd)} of credits` : ""}. keldrin keeps only its fingerprint.
       <div style="margin-top:8px"><code style="font-size:14px;user-select:all">${esc(r.data.code)}</code></div><button type="button" class="copy" data-copy="${esc(r.data.code)}">Copy code</button></div>`;
   else if (body.action === "credits" || body.action === "gift_credits" || body.action === "credit_paid") { const c = body.action === "credits" ? r.data : r.data?.credits; guardShown = `<div class="card"><b>Credits${r.data?.name ? " for " + esc(r.data.name) : ""}: $${esc(c?.balance_usd)}</b> <span class="note">gift $${esc(c?.gift_usd)} · paid $${esc(c?.paid_usd)}</span>
       <div class="scroll"><table><tr><th>When</th><th>What</th><th>Amount</th><th>Why</th></tr>${(c?.lines || []).map((l) => `<tr><td>${esc(day(l.at))}</td><td>${esc(l.kind)}</td><td>${esc(l.usd)}</td><td>${esc(l.reason)}</td></tr>`).join("") || '<tr><td colspan="4" class="note">No credit records yet.</td></tr>'}</table></div></div>`; }
   else guardShown = `<p class="ok">Done.</p>`;
   await loadGuard();
   // a new key or code is shown once, at the top of the Guard section: bring it into view (it was off-screen below)
-  const shown = document.querySelector("#guard > .card.hot, #guard > p.bad, #guard > p.ok");
-  if (shown && guardShown) shown.scrollIntoView({ behavior: "smooth", block: "center" });
+  const shown = document.getElementById("g-newcode") || document.querySelector("#guard > .card.hot, #guard > p.bad, #guard > p.ok");
+  if (shown) shown.scrollIntoView({ behavior: "smooth", block: "center" });
 });
 document.addEventListener("input", (e) => { if (e.target.dataset?.grokFor) grokText[e.target.dataset.grokFor] = e.target.value; });
 document.addEventListener("change", (e) => {
