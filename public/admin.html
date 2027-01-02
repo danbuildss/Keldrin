@@ -474,7 +474,10 @@ document.addEventListener("click", async (e) => {
   else if (body.action === "credits" || body.action === "gift_credits" || body.action === "credit_paid") { const c = body.action === "credits" ? r.data : r.data?.credits; guardShown = `<div class="card"><b>Credits${r.data?.name ? " for " + esc(r.data.name) : ""}: $${esc(c?.balance_usd)}</b> <span class="note">gift $${esc(c?.gift_usd)} · paid $${esc(c?.paid_usd)}</span>
       <div class="scroll"><table><tr><th>When</th><th>What</th><th>Amount</th><th>Why</th></tr>${(c?.lines || []).map((l) => `<tr><td>${esc(day(l.at))}</td><td>${esc(l.kind)}</td><td>${esc(l.usd)}</td><td>${esc(l.reason)}</td></tr>`).join("") || '<tr><td colspan="4" class="note">No credit records yet.</td></tr>'}</table></div></div>`; }
   else guardShown = `<p class="ok">Done.</p>`;
-  loadGuard();
+  await loadGuard();
+  // a new key or code is shown once, at the top of the Guard section: bring it into view (it was off-screen below)
+  const shown = document.querySelector("#guard > .card.hot, #guard > p.bad, #guard > p.ok");
+  if (shown && guardShown) shown.scrollIntoView({ behavior: "smooth", block: "center" });
 });
 document.addEventListener("input", (e) => { if (e.target.dataset?.grokFor) grokText[e.target.dataset.grokFor] = e.target.value; });
 document.addEventListener("change", (e) => {
