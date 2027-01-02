@@ -1,5 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { TOPUP_PACKS_RAW } from "../guard/topup.ts";
+import { scanTreasury, TREASURY_FROM_BLOCK } from "../guard/wallet.ts";
 import { randomUUID } from "node:crypto";
 import { CHAIN_ID } from "../config.ts";
 import { decodeBuilderCodes } from "./builderCodes.ts";
@@ -97,7 +98,27 @@ export async function indexPayments(db: PGlite, rpc: Rpc, rpcHost: string): Prom
   await db.query("INSERT INTO x402_payment_scans (scan_id, chain_id, from_block, to_block, payments_found, rpc_host) VALUES ($1,$2,$3,$4,$5,$6)",
     [randomUUID(), CHAIN_ID, from.toString(), to.toString(), found.length, rpcHost]);
   await fillPaymentCodes(db, rpc).catch(() => 0); // builder codes are extra detail: never fail the payment count for them
+  // Guard wallet top-ups' independent check: if it fails, wallet credits stay "checking" and turn red after 36 h
+  await indexTreasury(db, rpc, to).catch((e) => console.error(`treasury count skipped: ${e instanceof Error ? e.message : e}`));
   return { from, to, found: found.length, skipped: false };
+}
+
+/**
+ * Guard wallet top-ups (founder approved 2027-01-02): every USDC transfer of $5 or more into the treasury (DIRECT_PAY_TO)
+ * up to the finalized block `to`, appended to treasury_transfers. Guard's reconcile matches each wallet credit to it.
+ */
+export async function indexTreasury(db: PGlite, rpc: Rpc, to: bigint): Promise<number> {
+  const last = (await db.query<{ to_block: string | null }>("SELECT max(to_block)::text AS to_block FROM treasury_transfer_scans WHERE chain_id = $1", [CHAIN_ID])).rows[0]?.to_block;
+  const from = last ? BigInt(last) + 1n : TREASURY_FROM_BLOCK;
+  if (to < from) return 0;
+  const found = await scanTreasury(rpc, DIRECT_PAY_TO, from, to, CHUNK);
+  for (const t of found) {
+    await db.query("INSERT INTO treasury_transfers (chain_id, tx_hash, log_index, block_number, sender, payout, amount_raw) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",
+      [CHAIN_ID, t.tx_hash, t.log_index, t.block_number.toString(), t.sender, DIRECT_PAY_TO.toLowerCase(), t.amount_raw.toString()]);
+  }
+  await db.query("INSERT INTO treasury_transfer_scans (scan_id, chain_id, from_block, to_block, transfers_found) VALUES ($1,$2,$3,$4,$5)",
+    [randomUUID(), CHAIN_ID, from.toString(), to.toString(), found.length]);
+  return found.length;
 }
 
 /**

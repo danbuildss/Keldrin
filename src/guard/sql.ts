@@ -29,6 +29,10 @@ export const GUARD_SQL = {
   topup_hold: "SELECT guard_topup_hold($1, $2) AS r",
   topup_credit: "SELECT guard_topup_credit($1, $2, $3, $4, $5) AS r",
   topup_health: "SELECT guard_topup_health($1) AS r",
+  wallet_add: "SELECT guard_wallet_add($1, $2) AS r",
+  wallet_list: "SELECT guard_wallet_list($1) AS r",
+  wallet_remove: "SELECT guard_wallet_remove($1, $2) AS r",
+  wallet_credit: "SELECT guard_wallet_credit($1, $2, $3, $4, $5, $6) AS r",
 } as const;
 export const GUARD_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_SQL));
 
