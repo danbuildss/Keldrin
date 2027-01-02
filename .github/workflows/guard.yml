@@ -2,7 +2,7 @@ name: keldrin Guard
 # keldrin Guard job (G1 design approved 2026-12-29). Private beta: this workflow has no schedule and runs only when the
 # founder switches it on (GUARD_ENABLED, after G2) and a scheduler starts it through workflow_dispatch every 5 minutes.
 # It reads keldrin's own public answers, stores Guard events (writer login, supabase/050) and sends signed webhooks.
-# The job gets only GUARD_SECRET_KEY (to sign webhooks), never the API-key pepper. Guard secrets live only in the keldrin-research environment, never in the repository or logs.
+# The job gets only GUARD_SECRET_KEY (to sign webhooks) and TELEGRAM_BOT_TOKEN (to send Telegram alerts through keldrin's bot), never the API-key pepper. Guard secrets live only in the keldrin-research environment, never in the repository or logs.
 on:
   workflow_dispatch:
 permissions:
@@ -30,3 +30,4 @@ jobs:
           DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
           GUARD_SECRET_KEY: ${{ secrets.GUARD_SECRET_KEY }}
           KELDRIN_INTERNAL_KEY: ${{ secrets.KELDRIN_INTERNAL_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }} # Telegram alerts (guard app, 2027-01-02); unset = Telegram deliveries fail and retry
