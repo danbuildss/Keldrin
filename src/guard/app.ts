@@ -142,6 +142,13 @@ export function appKey(cfg: GuardConfig, user: string): string {
 export type AppReq = { method: string; path: string; query: URLSearchParams; headers: Record<string, string | string[] | undefined>; body: string | null };
 export type AppOut = GuardOut & { setCookie?: string };
 
+/** The app only answers on its own host (independent review 2027-01-02): a sign-in cookie must never live on the same
+ *  origin as the marketing site or /admin. Local development and keldrin's Vercel preview addresses are allowed too. */
+export function appHost(h: AppReq["headers"]): boolean {
+  const host = String(h["x-forwarded-host"] ?? h.host ?? "").toLowerCase();
+  return host === "app.usekeldrin.co" || /^(localhost|127\.0\.0\.1):\d{1,5}$/.test(host) || /^keldrin-[a-z0-9-]+\.vercel\.app$/.test(host);
+}
+
 /** A change must come from this same host (the app page), as JSON. */
 function sameOrigin(h: AppReq["headers"]): boolean {
   const origin = String(h.origin ?? ""), host = String(h["x-forwarded-host"] ?? h.host ?? "");
@@ -150,6 +157,7 @@ function sameOrigin(h: AppReq["headers"]): boolean {
 
 export async function appApi(db: PGlite, r: AppReq, cfg: GuardConfig | null = guardConfig(), pc: PrivyConfig = privyConfig()): Promise<AppOut> {
   if (!cfg) return err(503, "NOT_CONFIGURED", "Guard is not switched on");
+  if (!appHost(r.headers)) return err(404, "NOT_FOUND", "the keldrin app lives at https://app.usekeldrin.co");
   const seg = r.path.replace(/\/+$/, "").split("/").slice(3); // after /v1/app
   const write = r.method !== "GET" && r.method !== "HEAD";
   if (write) {
@@ -226,7 +234,7 @@ export async function appApi(db: PGlite, r: AppReq, cfg: GuardConfig | null = gu
     }
     if (/^ge_[0-9a-z]{12,32}$/.test(seg[1] ?? "") && seg[2] === "types" && seg.length === 3 && r.method === "PUT") {
       const t = json.types;
-      if (t !== null && (!Array.isArray(t) || t.some((x) => typeof x !== "string" || !ALERT_KINDS.includes(x)))) return err(400, "BAD_PARAM", "types: null (all) or a list of alert kinds");
+      if (t !== null && (!Array.isArray(t) || t.length === 0 || t.some((x) => typeof x !== "string" || !ALERT_KINDS.includes(x)))) return err(400, "BAD_PARAM", "types: null (all) or a non-empty list of alert kinds");
       const all = t === null || ALERT_KINDS.every((k) => (t as string[]).includes(k));
       return viaSql(await guardOne(db, GUARD_SQL.endpoint_types, [h, seg[1], all ? null : `{${[...new Set(t as string[])].join(",")}}`]), "no such alert destination on this team");
     }

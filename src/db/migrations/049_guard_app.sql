@@ -8,6 +8,10 @@
 -- Teams also make and cancel their own API keys here (at most 5 live ones), for their own code.
 
 ALTER TABLE guard_api_keys ADD COLUMN IF NOT EXISTS app boolean NOT NULL DEFAULT false;
+-- each login has exactly one app key (independent review 2027-01-02: the API login must not be able to add a second,
+-- chosen key for a team login)
+ALTER TABLE guard_api_keys ADD COLUMN IF NOT EXISTS login_id bigint REFERENCES guard_logins (id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX IF NOT EXISTS guard_api_keys_one_app_key ON guard_api_keys (login_id) WHERE app;
 
 -- The app's sign-in: is this login on a team? If so, make sure its app key exists, and keep the display label fresh.
 CREATE OR REPLACE FUNCTION guard_app_session(p_user text, p_key_hash text, p_label text) RETURNS jsonb LANGUAGE plpgsql AS $$
@@ -22,8 +26,12 @@ BEGIN
   IF p_label IS NOT NULL AND length(p_label) BETWEEN 1 AND 120 AND p_label IS DISTINCT FROM l.label THEN
     UPDATE guard_logins SET label = p_label WHERE id = l.login_id;
   END IF;
-  INSERT INTO guard_api_keys (account_id, prefix, key_hash, label, app) VALUES (l.acc, 'kg_live_APP', p_key_hash, 'keldrin app sign-in', true)
-    ON CONFLICT (key_hash) DO NOTHING; -- a key the founder cancelled stays cancelled
+  IF EXISTS (SELECT 1 FROM guard_api_keys WHERE login_id = l.login_id AND app AND key_hash <> p_key_hash) THEN
+    RETURN jsonb_build_object('error', 'LOGIN_OFF', 'detail', 'this sign-in could not be matched; contact keldrin');
+  END IF;
+  INSERT INTO guard_api_keys (account_id, prefix, key_hash, label, app, login_id)
+    VALUES (l.acc, 'kg_live_APP', p_key_hash, 'keldrin app sign-in', true, l.login_id)
+    ON CONFLICT DO NOTHING; -- a key the founder cancelled stays cancelled
   IF NOT EXISTS (SELECT 1 FROM guard_api_keys WHERE key_hash = p_key_hash AND account_id = l.acc AND app AND revoked_at IS NULL) THEN
     RETURN jsonb_build_object('error', 'LOGIN_OFF', 'detail', 'this sign-in was switched off by keldrin; contact keldrin');
   END IF;
@@ -149,7 +157,6 @@ BEGIN
    WHERE l.token_hash = p_token_hash AND l.used_at IS NULL AND l.expires_at > now() AND a.status = 'active' FOR UPDATE OF l;
   IF t IS NULL THEN RETURN jsonb_build_object('error', 'BAD_LINK', 'detail', 'this link has expired or was used; press Connect in the keldrin app again'); END IF;
   IF p_chat IS NULL OR p_chat !~ '^-?[0-9]{1,20}$' THEN RETURN jsonb_build_object('error', 'BAD_PARAM'); END IF;
-  UPDATE guard_telegram_links SET used_at = now() WHERE token_hash = p_token_hash;
   SELECT guard_limits(plan) INTO lim FROM guard_accounts WHERE id = t.account_id FOR UPDATE;
   IF EXISTS (SELECT 1 FROM guard_endpoints WHERE account_id = t.account_id AND kind = 'telegram' AND deleted_at IS NULL) THEN
     UPDATE guard_endpoints SET chat_id = p_chat, label = nullif(left(coalesce(p_label, ''), 120), ''), active = true, disabled_reason = NULL, failing_since = NULL
@@ -161,6 +168,7 @@ BEGIN
     INSERT INTO guard_endpoints (public_id, account_id, url, secret_enc, secret_prefix, kind, chat_id, label)
     VALUES (p_new_id, t.account_id, 'https://api.telegram.org', p_secret_enc, 'telegram', 'telegram', p_chat, nullif(left(coalesce(p_label, ''), 120), '')) RETURNING * INTO e;
   END IF;
+  UPDATE guard_telegram_links SET used_at = now() WHERE token_hash = p_token_hash; -- used up only once it worked
   RETURN jsonb_build_object('ok', jsonb_build_object('team', t.name, 'endpoint', e.public_id));
 END $$;
 
@@ -176,3 +184,45 @@ BEGIN
   GET DIAGNOSTICS n = ROW_COUNT;
   RETURN CASE WHEN n = 1 THEN jsonb_build_object('ok', true) ELSE jsonb_build_object('error', 'NOT_FOUND') END;
 END $$;
+
+-- The app's own calls don't use up the team's daily API limit (independent review 2027-01-02: a team whose code hit the
+-- limit could not claim credit or remove a destination in the app). They are still counted in the usage figures.
+CREATE OR REPLACE FUNCTION guard_auth(p_key_hash text) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE k record; n integer; lim jsonb;
+BEGIN
+  SELECT a.id, a.public_id, a.name, a.plan, a.status, key.id AS key_id, key.app INTO k
+    FROM guard_api_keys key JOIN guard_accounts a ON a.id = key.account_id
+   WHERE key.key_hash = p_key_hash AND key.revoked_at IS NULL;
+  IF k IS NULL OR k.status <> 'active' THEN RETURN NULL; END IF;
+  lim := guard_limits(k.plan);
+  INSERT INTO guard_usage (account_id, day, api_calls) VALUES (k.id, (now() AT TIME ZONE 'UTC')::date, 1)
+    ON CONFLICT (account_id, day) DO UPDATE SET api_calls = guard_usage.api_calls + 1 RETURNING api_calls INTO n;
+  UPDATE guard_api_keys SET last_used_at = now() WHERE id = k.key_id AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute');
+  RETURN jsonb_build_object('account', k.public_id, 'name', k.name, 'plan', k.plan, 'limits', lim,
+    'api_calls_today', n, 'limited', NOT k.app AND n > (lim->>'api_calls_per_day')::int);
+END $$;
+
+-- closing a team also wipes Telegram chat details at once (independent review 2027-01-02)
+CREATE OR REPLACE FUNCTION guard_admin_account_close(p_account text) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE acc bigint;
+BEGIN
+  UPDATE guard_accounts SET status = 'closed', closed_at = now() WHERE public_id = p_account AND status <> 'closed' RETURNING id INTO acc;
+  IF acc IS NULL THEN RETURN jsonb_build_object('error', 'NOT_FOUND'); END IF;
+  UPDATE guard_api_keys SET revoked_at = now() WHERE account_id = acc AND revoked_at IS NULL;
+  UPDATE guard_watchlists SET active = false WHERE account_id = acc;
+  UPDATE guard_endpoints SET active = false, disabled_reason = 'account closed', url = 'https://deleted.invalid/', secret_enc = 'deleted',
+         chat_id = NULL, label = NULL, deleted_at = coalesce(deleted_at, now())
+   WHERE account_id = acc;
+  RETURN jsonb_build_object('ok', jsonb_build_object('account', p_account, 'closed', true, 'removed_after_days', 30));
+END $$;
+
+-- CREATE OR REPLACE resets a function's settings. On production (where these roles exist) put back at once the ones
+-- this file replaces, so existing API customers are never without them between 049 and supabase/055.
+DO $do$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'keldrin_reader') THEN
+    ALTER FUNCTION guard_endpoint_delete(text, text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+    ALTER FUNCTION guard_auth(text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+    ALTER FUNCTION guard_admin_account_close(text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+    ALTER FUNCTION guard_endpoint_json(guard_endpoints) SET search_path = keldrin, pg_temp;
+  END IF;
+END $do$;

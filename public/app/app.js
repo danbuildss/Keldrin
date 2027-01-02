@@ -142,7 +142,7 @@
       const r = await api("POST", "/redeem", { code });
       $("#go").disabled = false;
       if (r.ok) { state.me = r.data; say(`Welcome to Guard, ${r.data.name ?? "team"}.`); render(); return; }
-      $("#msg").innerHTML = `<div class="notice bad">${esc(r.error?.message ?? "That didn't work")}${r.error?.code === "BAD_CODE" ? "" : ""}</div>`;
+      $("#msg").innerHTML = `<div class="notice bad">${esc(r.error?.message ?? "That didn't work")}</div>`;
     };
     $("#go").addEventListener("click", go);
     $("#code").addEventListener("keydown", (e) => e.key === "Enter" && go());
@@ -462,10 +462,12 @@
       if (!connected.includes(from.toLowerCase())) return say("Your wallet is on an account that isn't connected here. Switch account or connect it first.", true);
       const chain = await eth().request({ method: "eth_chainId" });
       if (chain !== "0x2105") await eth().request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x2105" }] });
-      const micros = BigInt(Math.round(amount * 100)) * 10000n;
+      if ((await eth().request({ method: "eth_chainId" })) !== "0x2105") return say("Switch your wallet to the Base network, then press Pay again. Nothing was sent.", true);
+      const cents = Math.round(amount * 100); amount = cents / 100;
+      const micros = BigInt(cents) * 10000n;
       const data = "0xa9059cbb" + TREASURY.slice(2).toLowerCase().padStart(64, "0") + micros.toString(16).padStart(64, "0");
       msg.innerHTML = `<div class="notice">Confirm the ${usd(amount)} USDC payment in your wallet.</div>`;
-      const tx = await eth().request({ method: "eth_sendTransaction", params: [{ from, to: USDC, data, value: "0x0" }] });
+      const tx = await eth().request({ method: "eth_sendTransaction", params: [{ from, to: USDC, data, value: "0x0", chainId: "0x2105" }] });
       await claim(tx, msg, true);
     } catch (e) {
       msg.innerHTML = e?.code === 4001 ? "" : `<div class="notice bad">The payment didn't go through in your wallet. Nothing was sent.</div>`;

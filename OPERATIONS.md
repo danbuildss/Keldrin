@@ -49,7 +49,7 @@ Session closure: log date/commit, tasks, files, test results, actual costs, fail
   budget (130 s) counts from the start of the run so the run finishes well inside the job's 5-minute limit.
 
 ### keldrin app for Guard teams (founder approved 2027-01-02)
-- **Where:** `app.usekeldrin.co` (vercel.json rewrites that host's `/` to `public/app.html`; `/app` works on any keldrin host). Server routes: `/v1/app/*` (src/guard/app.ts) and `/v1/telegram/webhook`.
+- **Where:** `app.usekeldrin.co` (vercel.json redirects that host's `/` to `/app`, served from `public/app.html`). The server routes answer only on `app.usekeldrin.co`, `keldrin-*.vercel.app` previews and localhost, so the sign-in cookie never shares an origin with the marketing site or /admin. The app pages get their own CSP (the site-wide one skips them). Server routes: `/v1/app/*` (src/guard/app.ts) and `/v1/telegram/webhook`.
 - **Sign-in:** Privy (X, Google). The browser bundle `public/app/privy.js` is built by `npm run build:app` from the pinned `@privy-io/js-sdk-core`. Only app pages may connect to `auth.privy.io` (CSP in vercel.json).
 - **Vercel settings (founder sets; never in chat):** `PRIVY_APP_SECRET` (Privy dashboard, App settings), or instead `PRIVY_VERIFICATION_KEY` (the public verification key from the same page). `PRIVY_APP_ID` is optional (the public id is built in). Telegram: `TELEGRAM_BOT_TOKEN` (from @BotFather), `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (24+ random characters). The Guard job (GitHub Actions secret) also needs `TELEGRAM_BOT_TOKEN` to send Telegram alerts.
 - **Privy dashboard:** turn on X and Google; allowed domains `app.usekeldrin.co` (and a preview domain while testing).

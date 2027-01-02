@@ -143801,12 +143801,17 @@ function appKey(cfg2, user) {
   }
   return "kg_live_" + s;
 }
+function appHost(h) {
+  const host = String(h["x-forwarded-host"] ?? h.host ?? "").toLowerCase();
+  return host === "app.usekeldrin.co" || /^(localhost|127\.0\.0\.1):\d{1,5}$/.test(host) || /^keldrin-[a-z0-9-]+\.vercel\.app$/.test(host);
+}
 function sameOrigin(h) {
   const origin2 = String(h.origin ?? ""), host = String(h["x-forwarded-host"] ?? h.host ?? "");
   return !!host && (origin2 === `https://${host}` || host.startsWith("localhost:") && origin2 === `http://${host}`);
 }
 async function appApi(db2, r, cfg2 = guardConfig(), pc = privyConfig()) {
   if (!cfg2) return err5(503, "NOT_CONFIGURED", "Guard is not switched on");
+  if (!appHost(r.headers)) return err5(404, "NOT_FOUND", "the keldrin app lives at https://app.usekeldrin.co");
   const seg = r.path.replace(/\/+$/, "").split("/").slice(3);
   const write2 = r.method !== "GET" && r.method !== "HEAD";
   if (write2) {
@@ -143880,7 +143885,7 @@ async function appApi(db2, r, cfg2 = guardConfig(), pc = privyConfig()) {
     }
     if (/^ge_[0-9a-z]{12,32}$/.test(seg[1] ?? "") && seg[2] === "types" && seg.length === 3 && r.method === "PUT") {
       const t = json2.types;
-      if (t !== null && (!Array.isArray(t) || t.some((x) => typeof x !== "string" || !ALERT_KINDS.includes(x)))) return err5(400, "BAD_PARAM", "types: null (all) or a list of alert kinds");
+      if (t !== null && (!Array.isArray(t) || t.length === 0 || t.some((x) => typeof x !== "string" || !ALERT_KINDS.includes(x)))) return err5(400, "BAD_PARAM", "types: null (all) or a non-empty list of alert kinds");
       const all3 = t === null || ALERT_KINDS.every((k) => t.includes(k));
       return viaSql(await guardOne(db2, GUARD_SQL.endpoint_types, [h, seg[1], all3 ? null : `{${[...new Set(t)].join(",")}}`]), "no such alert destination on this team");
     }
@@ -144631,7 +144636,8 @@ async function handleRoute(db2, req, res) {
       return send(res, out.status, out.body, void 0, "no-store");
     }
     if (p === "/v1/app" || p.startsWith("/v1/app/") || p === "/v1/telegram/webhook") {
-      const wait2 = rateLimited("app:" + (fwd || req.socket?.remoteAddress || "unknown"));
+      const bot = p === "/v1/telegram/webhook";
+      const wait2 = rateLimited((bot ? "tgbot:" : "app:") + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), bot ? 1200 : RATE.limit);
       if (wait2 !== null) {
         res.setHeader("retry-after", String(wait2));
         return send(res, 429, err6("RATE_LIMITED", "too many requests", `retry after ${wait2} s`), void 0, "no-store");

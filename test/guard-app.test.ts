@@ -38,7 +38,7 @@ async function setup() {
     const h: Record<string, string> = { ...(o.headers ?? {}) };
     if (o.cookie) h.cookie = `${COOKIE}=${o.cookie}`;
     if (o.origin !== null && method !== "GET") h.origin = o.origin ?? `https://${host}`;
-    h["x-forwarded-host"] = host;
+    h["x-forwarded-host"] = o.headers?.["x-forwarded-host"] ?? host;
     if (o.body !== undefined) h["content-type"] = o.type ?? "application/json";
     const r = await fetch(`http://${host}${path}`, { method, headers: h, body: o.body === undefined ? undefined : typeof o.body === "string" ? o.body : JSON.stringify(o.body) });
     return { status: r.status, json: (await r.json()) as any, cookie: r.headers.get("set-cookie"), cache: r.headers.get("cache-control") };
@@ -151,6 +151,8 @@ test("app: changes only from the app's own origin and as JSON", async () => {
     assert.equal((await t.call("POST", "/v1/app/keys", { body: {}, cookie: c, origin: null })).json.error.code, "BAD_ORIGIN");
     assert.equal((await t.call("POST", "/v1/app/keys", { body: "label=x", cookie: c, type: "application/x-www-form-urlencoded" })).json.error.code, "JSON_ONLY");
     assert.equal((await t.call("POST", "/v1/app/session", { body: { token: jwt({}) }, origin: "https://evil.example" })).status, 403);
+    // the app answers only on its own host, never on usekeldrin.co (where the marketing site and /admin live)
+    assert.equal((await t.call("GET", "/v1/app/me", { cookie: c, headers: { "x-forwarded-host": "usekeldrin.co" } })).status, 404);
   } finally { t.close(); }
 });
 
@@ -198,6 +200,7 @@ test("alerts: Discord paste, Telegram connect via the bot, per-kind switches, de
     assert.equal(tgEp.label, "@alertfan");
     // switch a kind off; bad kinds refused
     assert.equal((await t.call("PUT", `/v1/app/channels/${tgEp.id}/types`, { body: { types: ["nope"] }, cookie: c })).status, 400);
+    assert.equal((await t.call("PUT", `/v1/app/channels/${tgEp.id}/types`, { body: { types: [] }, cookie: c })).status, 400);
     const ty = await t.call("PUT", `/v1/app/channels/${tgEp.id}/types`, { body: { types: ["nav.stale", "nav.recovered"] }, cookie: c });
     assert.deepEqual(ty.json.data.types, ["nav.stale", "nav.recovered"]);
     // another team can't touch it

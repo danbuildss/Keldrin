@@ -387,7 +387,9 @@ async function handleRoute(db: PGlite, req: IncomingMessage, res: ServerResponse
     }
     // keldrin app for Guard teams (founder approved 2027-01-02): sign-in cookie, never cached, its own per-IP budget
     if (p === "/v1/app" || p.startsWith("/v1/app/") || p === "/v1/telegram/webhook") {
-      const wait = rateLimited("app:" + (fwd || req.socket?.remoteAddress || "unknown"));
+      // the Telegram bot's updates come from a few Telegram addresses: their own bucket, so app users can't crowd it out
+      const bot = p === "/v1/telegram/webhook";
+      const wait = rateLimited((bot ? "tgbot:" : "app:") + (fwd || req.socket?.remoteAddress || "unknown"), Date.now(), bot ? 1200 : RATE.limit);
       if (wait !== null) { res.setHeader("retry-after", String(wait)); return send(res, 429, err("RATE_LIMITED", "too many requests", `retry after ${wait} s`), undefined, "no-store"); }
       const body = req.method === "GET" || req.method === "HEAD" ? null : await readRawBody(req, 64 * 1024);
       if (req.method !== "GET" && req.method !== "HEAD" && body === null) return send(res, 413, err("TOO_LARGE", "request body over 64 KB"), undefined, "no-store");
