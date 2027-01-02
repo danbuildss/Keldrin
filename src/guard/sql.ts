@@ -38,6 +38,10 @@ export const GUARD_SQL = {
   keys_list: "SELECT guard_keys_list($1) AS r",
   key_create: "SELECT guard_key_create($1, $2, $3, $4) AS r",
   key_revoke: "SELECT guard_key_revoke($1, $2) AS r",
+  channel_discord: "SELECT guard_channel_discord($1, $2, $3, $4) AS r",
+  endpoint_types: "SELECT guard_endpoint_types($1, $2, $3::text[]) AS r",
+  telegram_link_create: "SELECT guard_telegram_link_create($1, $2) AS r",
+  telegram_link_use: "SELECT guard_telegram_link_use($1, $2, $3, $4, $5) AS r",
 } as const;
 export const GUARD_SQL_SET: ReadonlySet<string> = new Set(Object.values(GUARD_SQL));
 

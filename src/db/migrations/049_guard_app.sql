@@ -63,3 +63,116 @@ BEGIN
   IF n = 0 THEN RETURN jsonb_build_object('error', 'NOT_FOUND'); END IF;
   RETURN jsonb_build_object('ok', jsonb_build_object('prefix', p_prefix, 'revoked', true));
 END $$;
+
+-- Telegram and Discord alerts (founder, 2 Jan 2027: "Add both now"). They are endpoints of another kind, so they use the
+-- same queue, retries and 72-hour switch-off as webhooks:
+--   discord   url = the channel's Discord webhook URL (https://discord.com/api/webhooks/…), sent as a Discord message
+--   telegram  chat_id = the Telegram chat that pressed Start in keldrin's bot; url is the fixed Telegram API address
+-- `types` = the alert kinds this endpoint gets (null = all). One Discord and one Telegram per team.
+ALTER TABLE guard_endpoints ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'webhook';
+ALTER TABLE guard_endpoints ADD COLUMN IF NOT EXISTS types text[];
+ALTER TABLE guard_endpoints ADD COLUMN IF NOT EXISTS chat_id text;
+ALTER TABLE guard_endpoints ADD COLUMN IF NOT EXISTS label text;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'guard_endpoints_kind_check') THEN
+    ALTER TABLE guard_endpoints ADD CONSTRAINT guard_endpoints_kind_check CHECK (kind IN ('webhook', 'discord', 'telegram'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'guard_endpoints_chat_check') THEN
+    ALTER TABLE guard_endpoints ADD CONSTRAINT guard_endpoints_chat_check CHECK ((kind = 'telegram' OR chat_id IS NULL) AND (chat_id IS NULL OR chat_id ~ '^-?[0-9]{1,20}$') AND (label IS NULL OR length(label) <= 120));
+  END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS guard_endpoints_one_chat ON guard_endpoints (account_id, kind) WHERE kind <> 'webhook' AND deleted_at IS NULL;
+
+CREATE OR REPLACE FUNCTION guard_endpoint_json(e guard_endpoints) RETURNS jsonb LANGUAGE sql STABLE AS $$
+  SELECT jsonb_build_object('id', e.public_id, 'kind', e.kind,
+    'url', CASE WHEN e.kind = 'webhook' THEN e.url WHEN e.kind = 'discord' THEN regexp_replace(e.url, '/[^/]+$', '/…') ELSE NULL END,
+    'label', e.label, 'types', to_jsonb(e.types), 'secret_prefix', CASE WHEN e.kind = 'webhook' THEN e.secret_prefix END, 'active', e.active,
+    'disabled_reason', e.disabled_reason, 'failing_since', e.failing_since, 'created_at', e.created_at)
+$$;
+
+-- Telegram connect: a one-time token (10 minutes) the team opens in keldrin's bot (t.me/<bot>?start=<token>)
+CREATE TABLE IF NOT EXISTS guard_telegram_links (
+  token_hash text PRIMARY KEY CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+  account_id bigint NOT NULL REFERENCES guard_accounts (id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL DEFAULT now() + interval '10 minutes',
+  used_at timestamptz
+);
+
+-- Discord: add or replace the team's Discord webhook (the URL is checked by the API first)
+CREATE OR REPLACE FUNCTION guard_channel_discord(p_key_hash text, p_new_id text, p_url text, p_secret_enc text) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE acc bigint := guard_account_of(p_key_hash); lim jsonb; e guard_endpoints;
+BEGIN
+  IF acc IS NULL THEN RETURN NULL; END IF;
+  IF p_url !~ '^https://(discord\.com|discordapp\.com)/api/webhooks/[0-9]{5,25}/[A-Za-z0-9_-]{20,100}$' THEN
+    RETURN jsonb_build_object('error', 'BAD_URL', 'detail', 'paste a Discord webhook URL (https://discord.com/api/webhooks/…)');
+  END IF;
+  SELECT guard_limits(plan) INTO lim FROM guard_accounts WHERE id = acc FOR UPDATE;
+  IF EXISTS (SELECT 1 FROM guard_endpoints WHERE account_id = acc AND kind = 'discord' AND deleted_at IS NULL) THEN
+    UPDATE guard_endpoints SET url = p_url, active = true, disabled_reason = NULL, failing_since = NULL
+     WHERE account_id = acc AND kind = 'discord' AND deleted_at IS NULL RETURNING * INTO e;
+    RETURN jsonb_build_object('ok', guard_endpoint_json(e));
+  END IF;
+  IF (SELECT count(*) FROM guard_endpoints WHERE account_id = acc AND deleted_at IS NULL) >= (lim->>'endpoints')::int THEN
+    RETURN jsonb_build_object('error', 'PLAN_LIMIT', 'detail', format('at most %s alert destinations on this plan', lim->>'endpoints'));
+  END IF;
+  INSERT INTO guard_endpoints (public_id, account_id, url, secret_enc, secret_prefix, kind) VALUES (p_new_id, acc, p_url, p_secret_enc, 'discord', 'discord') RETURNING * INTO e;
+  RETURN jsonb_build_object('ok', guard_endpoint_json(e));
+END $$;
+
+-- which alert kinds an endpoint gets (null or the full list = all)
+CREATE OR REPLACE FUNCTION guard_endpoint_types(p_key_hash text, p_id text, p_types text[]) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE acc bigint := guard_account_of(p_key_hash); e guard_endpoints;
+BEGIN
+  IF acc IS NULL THEN RETURN NULL; END IF;
+  UPDATE guard_endpoints SET types = p_types WHERE public_id = p_id AND account_id = acc AND deleted_at IS NULL RETURNING * INTO e;
+  RETURN CASE WHEN e IS NULL THEN jsonb_build_object('error', 'NOT_FOUND') ELSE jsonb_build_object('ok', guard_endpoint_json(e)) END;
+END $$;
+
+CREATE OR REPLACE FUNCTION guard_telegram_link_create(p_key_hash text, p_token_hash text) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE acc bigint := guard_account_of(p_key_hash);
+BEGIN
+  IF acc IS NULL THEN RETURN NULL; END IF;
+  DELETE FROM guard_telegram_links WHERE expires_at < now() - interval '1 day';
+  IF (SELECT count(*) FROM guard_telegram_links WHERE account_id = acc AND created_at > now() - interval '1 hour') >= 10 THEN
+    RETURN jsonb_build_object('error', 'RATE_LIMITED', 'detail', 'too many connect links; try again within the hour');
+  END IF;
+  INSERT INTO guard_telegram_links (token_hash, account_id) VALUES (p_token_hash, acc);
+  RETURN jsonb_build_object('ok', jsonb_build_object('expires_in_minutes', 10));
+END $$;
+
+-- keldrin's bot got "/start <token>" from a chat: link that chat to the token's team (replacing an earlier Telegram chat)
+CREATE OR REPLACE FUNCTION guard_telegram_link_use(p_token_hash text, p_chat text, p_label text, p_new_id text, p_secret_enc text) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE t record; lim jsonb; e guard_endpoints;
+BEGIN
+  SELECT l.*, a.name INTO t FROM guard_telegram_links l JOIN guard_accounts a ON a.id = l.account_id
+   WHERE l.token_hash = p_token_hash AND l.used_at IS NULL AND l.expires_at > now() AND a.status = 'active' FOR UPDATE OF l;
+  IF t IS NULL THEN RETURN jsonb_build_object('error', 'BAD_LINK', 'detail', 'this link has expired or was used; press Connect in the keldrin app again'); END IF;
+  IF p_chat IS NULL OR p_chat !~ '^-?[0-9]{1,20}$' THEN RETURN jsonb_build_object('error', 'BAD_PARAM'); END IF;
+  UPDATE guard_telegram_links SET used_at = now() WHERE token_hash = p_token_hash;
+  SELECT guard_limits(plan) INTO lim FROM guard_accounts WHERE id = t.account_id FOR UPDATE;
+  IF EXISTS (SELECT 1 FROM guard_endpoints WHERE account_id = t.account_id AND kind = 'telegram' AND deleted_at IS NULL) THEN
+    UPDATE guard_endpoints SET chat_id = p_chat, label = nullif(left(coalesce(p_label, ''), 120), ''), active = true, disabled_reason = NULL, failing_since = NULL
+     WHERE account_id = t.account_id AND kind = 'telegram' AND deleted_at IS NULL RETURNING * INTO e;
+  ELSE
+    IF (SELECT count(*) FROM guard_endpoints WHERE account_id = t.account_id AND deleted_at IS NULL) >= (lim->>'endpoints')::int THEN
+      RETURN jsonb_build_object('error', 'PLAN_LIMIT', 'detail', 'this team has no free alert destination; remove one in the keldrin app');
+    END IF;
+    INSERT INTO guard_endpoints (public_id, account_id, url, secret_enc, secret_prefix, kind, chat_id, label)
+    VALUES (p_new_id, t.account_id, 'https://api.telegram.org', p_secret_enc, 'telegram', 'telegram', p_chat, nullif(left(coalesce(p_label, ''), 120), '')) RETURNING * INTO e;
+  END IF;
+  RETURN jsonb_build_object('ok', jsonb_build_object('team', t.name, 'endpoint', e.public_id));
+END $$;
+
+-- deleting wipes the address, secret, Telegram chat and label at once (as for webhooks in 044)
+CREATE OR REPLACE FUNCTION guard_endpoint_delete(p_key_hash text, p_id text) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE acc bigint; n integer;
+BEGIN
+  acc := guard_account_of(p_key_hash);
+  IF acc IS NULL THEN RETURN NULL; END IF;
+  UPDATE guard_endpoints SET active = false, disabled_reason = 'deleted by the account', url = 'https://deleted.invalid/', secret_enc = 'deleted',
+         chat_id = NULL, label = NULL, deleted_at = now()
+   WHERE public_id = p_id AND account_id = acc AND deleted_at IS NULL;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN CASE WHEN n = 1 THEN jsonb_build_object('ok', true) ELSE jsonb_build_object('error', 'NOT_FOUND') END;
+END $$;

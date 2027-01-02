@@ -14,7 +14,9 @@
 // same host (Origin header) with a JSON body.
 import { createHmac, createPublicKey, timingSafeEqual, verify as cryptoVerify, type KeyObject } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
-import { guardConfig, keyHash, newApiKey, newId, normaliseBetaCode, type GuardConfig } from "./crypto.ts";
+import { encryptSecret, guardConfig, keyHash, newApiKey, newId, newWebhookSecret, normaliseBetaCode, randomBase62, type GuardConfig } from "./crypto.ts";
+import { ALERT_KINDS, telegramBot, telegramReply } from "./channels.ts";
+import { httpsSender, type Sender } from "./deliver.ts";
 import { guardApi, guardOne, type GuardOut } from "./api.ts";
 import { GUARD_SQL } from "./sql.ts";
 
@@ -37,28 +39,28 @@ export function privyConfig(env: Record<string, string | undefined> = process.en
 
 // ---- Privy: verification key, token check, display label ---------------------------------------------------------
 type Fetch = (url: string, init?: { headers?: Record<string, string> }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
-let deps: { fetch: Fetch } = { fetch: (u, i) => fetch(u, i) as never };
+let deps: { fetch: Fetch; send?: Sender } = { fetch: (u, i) => fetch(u, i) as never };
 /** Tests replace the network. */
 export function useAppDeps(d: Partial<typeof deps>): void { deps = { ...deps, ...d }; keyCache = null; }
 
-let keyCache: { pem: string; at: number; key: KeyObject } | null = null;
+let keyCache: { pem: string; at: number; key: KeyObject; fetched: boolean; appId: string } | null = null;
 const PRIVY_API = "https://auth.privy.io";
 const basic = (c: PrivyConfig) => ({ authorization: "Basic " + Buffer.from(`${c.appId}:${c.secret}`).toString("base64"), "privy-app-id": c.appId });
 
 /** Privy's public verification key: from PRIVY_VERIFICATION_KEY if set, else Privy's app settings (needs the secret). */
 export async function privyKey(c: PrivyConfig, now = Date.now()): Promise<KeyObject | null> {
   if (c.verificationKey) {
-    if (!keyCache || keyCache.pem !== c.verificationKey) keyCache = { pem: c.verificationKey, at: now, key: createPublicKey(c.verificationKey) };
+    if (!keyCache || keyCache.fetched || keyCache.pem !== c.verificationKey) keyCache = { pem: c.verificationKey, at: now, key: createPublicKey(c.verificationKey), fetched: false, appId: c.appId };
     return keyCache.key;
   }
-  if (keyCache && now - keyCache.at < 3600_000) return keyCache.key;
+  if (keyCache?.fetched && keyCache.appId === c.appId && now - keyCache.at < 3600_000) return keyCache.key;
   if (!c.secret) return null;
   try {
     const r = await deps.fetch(`${PRIVY_API}/api/v1/apps/${encodeURIComponent(c.appId)}`, { headers: basic(c) });
     if (!r.ok) return null;
     const pem = (await r.json() as { verification_key?: string }).verification_key;
     if (typeof pem !== "string" || !pem.includes("BEGIN PUBLIC KEY")) return null;
-    keyCache = { pem, at: now, key: createPublicKey(pem) };
+    keyCache = { pem, at: now, key: createPublicKey(pem), fetched: true, appId: c.appId };
     return keyCache.key;
   } catch { return null; }
 }
@@ -185,7 +187,7 @@ export async function appApi(db: PGlite, r: AppReq, cfg: GuardConfig | null = gu
     if (r.method !== "POST") return err(405, "METHOD_NOT_ALLOWED", "POST only");
     const code = normaliseBetaCode(json.code);
     const who = keyHash(cfg, "app-redeem|" + user); // wrong tries are counted per login
-    const label = typeof json.label === "string" ? json.label.slice(0, 120) : null;
+    const label = await privyLabel(pc, user); // from Privy, never from the page
     const res = await guardOne(db, GUARD_SQL.code_redeem, [code ? keyHash(cfg, code) : "0".repeat(64), who, user, label, newId("ga"), newId("gcl")]);
     if (!res) return err(500, "FAILED", "try again");
     if (res.error) return err(res.error === "RATE_LIMITED" ? 429 : 400, String(res.error), String(res.detail ?? ""));
@@ -208,6 +210,29 @@ export async function appApi(db: PGlite, r: AppReq, cfg: GuardConfig | null = gu
     return err(405, "METHOD_NOT_ALLOWED", "GET /keys, POST /keys {label}, DELETE /keys/{prefix}");
   }
 
+  // Telegram and Discord alerts (founder 2027-01-02). List, test and remove go through /guard/endpoints like webhooks.
+  if (seg[0] === "channels") {
+    if (seg[1] === "discord" && seg.length === 2 && r.method === "POST") {
+      const url = typeof json.url === "string" ? json.url.trim() : "";
+      return viaSql(await guardOne(db, GUARD_SQL.channel_discord, [h, newId("ge"), url, encryptSecret(cfg, newWebhookSecret())]));
+    }
+    if (seg[1] === "telegram" && seg.length === 2 && r.method === "POST") {
+      const bot = telegramBot();
+      if (!bot) return err(503, "NOT_CONFIGURED", "Telegram alerts are not switched on yet");
+      const token = randomBase62(32);
+      const out = await guardOne(db, GUARD_SQL.telegram_link_create, [h, keyHash(cfg, "tg-link|" + token)]);
+      if (!out?.ok) return viaSql(out);
+      return ok({ url: `https://t.me/${bot}?start=${token}`, expires_in_minutes: 10 });
+    }
+    if (/^ge_[0-9a-z]{12,32}$/.test(seg[1] ?? "") && seg[2] === "types" && seg.length === 3 && r.method === "PUT") {
+      const t = json.types;
+      if (t !== null && (!Array.isArray(t) || t.some((x) => typeof x !== "string" || !ALERT_KINDS.includes(x)))) return err(400, "BAD_PARAM", "types: null (all) or a list of alert kinds");
+      const all = t === null || ALERT_KINDS.every((k) => (t as string[]).includes(k));
+      return viaSql(await guardOne(db, GUARD_SQL.endpoint_types, [h, seg[1], all ? null : `{${[...new Set(t as string[])].join(",")}}`]), "no such alert destination on this team");
+    }
+    return err(405, "METHOD_NOT_ALLOWED", "POST /channels/discord {url}, POST /channels/telegram, PUT /channels/{id}/types {types}");
+  }
+
   // everything else: the normal Guard customer API, acting for this login's team
   if (seg[0] === "guard") {
     const path = "/v1/guard" + (seg.length > 1 ? "/" + seg.slice(1).join("/") : "");
@@ -224,3 +249,30 @@ function viaSql(r: Json | null, notFound = "not found"): GuardOut {
   return ok(r.ok ?? r);
 }
 
+
+/** keldrin's Telegram bot webhook (POST /v1/telegram/webhook). Telegram sends the secret we gave it when the webhook was
+ *  set (TELEGRAM_WEBHOOK_SECRET) in x-telegram-bot-api-secret-token. Only "/start <token>" does anything. Always 200 for a
+ *  correct secret, so Telegram does not retry. */
+export async function telegramWebhook(db: PGlite, headers: AppReq["headers"], body: string | null, cfg: GuardConfig | null = guardConfig(), send: Sender = deps.send ?? httpsSender, env = process.env): Promise<GuardOut> {
+  const want = env.TELEGRAM_WEBHOOK_SECRET ?? "";
+  const got = String(headers["x-telegram-bot-api-secret-token"] ?? "");
+  if (!cfg || want.length < 24) return err(503, "NOT_CONFIGURED", "not switched on");
+  const a = Buffer.from(got), b = Buffer.from(want);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return err(401, "UNAUTHORIZED", "wrong secret");
+  let u: any = null;
+  try { u = JSON.parse(body ?? ""); } catch { return ok({ ignored: true }); }
+  const m = u?.message;
+  const chat = m?.chat?.id, text = typeof m?.text === "string" ? m.text : "";
+  if ((typeof chat !== "number" && typeof chat !== "string") || !/^-?[0-9]{1,20}$/.test(String(chat))) return ok({ ignored: true });
+  const start = /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+([A-Za-z0-9]{32}))?\s*$/.exec(text.trim());
+  if (!start) {
+    if (m?.chat?.type === "private") await telegramReply(String(chat), "This is keldrin Guard's alert bot. To get alerts here, press Connect under Telegram in the keldrin app.", send, env);
+    return ok({ ignored: true });
+  }
+  if (!start[1]) { await telegramReply(String(chat), "Open the keldrin app, go to Alerts and press Connect under Telegram to link this chat.", send, env); return ok({ ignored: true }); }
+  const who = m.chat.username ? "@" + String(m.chat.username) : m.chat.title ? String(m.chat.title) : null;
+  const res = await guardOne(db, GUARD_SQL.telegram_link_use, [keyHash(cfg, "tg-link|" + start[1]), String(chat), who ? who.replace(/[\u0000-\u001f]/g, "").slice(0, 120) : null, newId("ge"), encryptSecret(cfg, newWebhookSecret())]);
+  await telegramReply(String(chat), res?.ok ? "Connected. keldrin Guard alerts for your team will arrive in this chat. You can change or stop them under Alerts in the keldrin app."
+    : String(res?.detail ?? "This link did not work; press Connect in the keldrin app again."), send, env);
+  return ok({ linked: Boolean(res?.ok) });
+}

@@ -141,7 +141,8 @@ export async function guardPass(db: PGlite, read: Reader, now = new Date()): Pro
         sent.add(w.account_id);
         await db.query("INSERT INTO guard_inbox (account_id, event_id, watchlist_id, created_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [w.account_id, d.event.event_id, w.watchlist_id, iso]);
         inbox++;
-        const eps = (await db.query<{ id: number }>("SELECT id FROM guard_endpoints WHERE account_id = $1 AND active AND deleted_at IS NULL", [w.account_id])).rows;
+        // each endpoint gets only the alert kinds it asked for (types null = all; 049, Telegram and Discord)
+        const eps = (await db.query<{ id: number }>("SELECT id FROM guard_endpoints WHERE account_id = $1 AND active AND deleted_at IS NULL AND (types IS NULL OR $2 = ANY(types))", [w.account_id, d.event.type])).rows;
         let queued = 0;
         for (const ep of eps) {
           const q = await db.query("INSERT INTO guard_deliveries (public_id, event_id, account_id, endpoint_id, body, next_attempt_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $6) ON CONFLICT DO NOTHING RETURNING id",

@@ -24,6 +24,9 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   // wallet top-ups (048/054, founder approved 2027-01-02)
   await db.exec("SET search_path = keldrin, public;\n" + readFileSync(new URL("../src/db/migrations/048_guard_wallet_topups.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../src/db/migrations/supabase/054_guard_wallet_topups_grants.sql", import.meta.url), "utf8"));
+  // keldrin app + Telegram/Discord alerts (049/055, founder approved 2027-01-02)
+  await db.exec("SET search_path = keldrin, public;\n" + readFileSync(new URL("../src/db/migrations/049_guard_app.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../src/db/migrations/supabase/055_guard_app_grants.sql", import.meta.url), "utf8"));
   
   // seed as owner
   
@@ -33,6 +36,7 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   await ok("reader cannot read accounts", "SELECT * FROM guard_accounts", [], true);
   await ok("reader cannot read keys", "SELECT * FROM guard_api_keys", [], true);
   await ok("reader cannot read endpoints", "SELECT * FROM guard_endpoints", [], true);
+  await ok("reader cannot read Telegram link tokens", "SELECT * FROM guard_telegram_links", [], true);
   await ok("reader cannot call helper", "SELECT guard_account_of('x')", [], true);
   await ok("reader cannot create accounts", "SELECT guard_admin_account_create('ga_bbbbbbbbbbbb','B','pilot')", [], true);
   await ok("reader cannot create keys", "SELECT guard_admin_key_create('ga_aaaaaaaaaaaa','kg_live_y','" + "c".repeat(64) + "',null)", [], true);
@@ -162,7 +166,7 @@ test("guard grants: least privilege for the API login and the Guard job", async 
   const admin = await callable("keldrin_guard_admin");
   if (JSON.stringify(admin) !== JSON.stringify(["guard_admin_account_close", "guard_admin_account_create", "guard_admin_code_create", "guard_admin_code_revoke", "guard_admin_codes", "guard_admin_credit_gift", "guard_admin_credit_paid", "guard_admin_credits", "guard_admin_key_create", "guard_admin_key_revoke", "guard_admin_overview", "guard_admin_test_setup", "guard_admin_topup_dismiss", "guard_admin_topups"])) bad.push("admin login can call: " + admin.join(", "));
   const reader = await callable("keldrin_reader");
-  if (reader.some((f) => f.startsWith("guard_admin") || f === "guard_cleanup" || ["guard_account_of", "guard_limits", "guard_usd", "guard_credit_left", "guard_credits_json", "guard_credit_charge", "guard_topup_reconcile"].includes(f)) || !["guard_wallet_add", "guard_wallet_list", "guard_wallet_remove", "guard_wallet_credit", "guard_topup_claim", "guard_topup_hold", "guard_topup_credit", "guard_topup_link_create", "guard_topup_health"].every((f) => reader.includes(f))) bad.push("reader can call: " + reader.join(", "));
+  if (reader.some((f) => f.startsWith("guard_admin") || f === "guard_cleanup" || ["guard_account_of", "guard_limits", "guard_usd", "guard_credit_left", "guard_credits_json", "guard_credit_charge", "guard_topup_reconcile"].includes(f)) || !["guard_wallet_add", "guard_wallet_list", "guard_wallet_remove", "guard_wallet_credit", "guard_topup_claim", "guard_topup_hold", "guard_topup_credit", "guard_topup_link_create", "guard_topup_health", "guard_app_session", "guard_keys_list", "guard_key_create", "guard_key_revoke", "guard_channel_discord", "guard_endpoint_types", "guard_telegram_link_create", "guard_telegram_link_use"].every((f) => reader.includes(f)) || reader.includes("guard_endpoint_json")) bad.push("reader can call: " + reader.join(", "));
   // nobody may charge credits yet (the monthly charge job comes with the G3 prices), and the job reads no credit table
   for (const role of ["keldrin_reader", "keldrin_writer", "keldrin_verifier", "keldrin_guard_admin", "anon", "authenticated"]) {
     if ((await callable(role)).includes("guard_credit_charge")) bad.push(role + " can charge credits");

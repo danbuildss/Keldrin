@@ -10,6 +10,7 @@ import { request } from "node:https";
 import type { PGlite } from "@electric-sql/pglite";
 import { decryptSecret, sign, type SigningConfig } from "./crypto.ts";
 import { isPrivateAddress, resolvesPublic, webhookUrlProblem } from "./ssrf.ts";
+import { sendChannel } from "./channels.ts";
 
 export const RETRY_MINUTES = [1, 5, 15, 60, 180, 360, 720];
 export const DISABLE_AFTER_MS = 72 * 3600_000;
@@ -79,7 +80,7 @@ export const httpsSender: Sender = async (url, headers, body) => {
  *  and a run that is killed mid-send cannot block the queue. Stops starting new sends after `budgetMs`. */
 export async function deliverDue(db: PGlite, cfg: SigningConfig, send: Sender = httpsSender, now = new Date(), limit = 200, budgetMs = 150_000): Promise<{ sent: number; failed: number; dead: number; disabled: number }> {
   const t0 = Date.now();
-  const due = (await db.query<{ id: number; account_id: number; n: number | string; event_id: string; body: unknown; attempts: number; endpoint_id: number; url: string; secret_enc: string }>(
+  const due = (await db.query<{ id: number; account_id: number; n: number | string; event_id: string; body: unknown; attempts: number; endpoint_id: number; url: string; secret_enc: string; kind: string; chat_id: string | null }>(
     `WITH ranked AS (
        SELECT d.id, row_number() OVER (PARTITION BY d.account_id ORDER BY d.next_attempt_at, d.id) AS n FROM guard_deliveries d
          JOIN guard_endpoints e ON e.id = d.endpoint_id JOIN guard_accounts a ON a.id = d.account_id
@@ -90,7 +91,7 @@ export async function deliverDue(db: PGlite, cfg: SigningConfig, send: Sender = 
         ORDER BY r.n, d.next_attempt_at, d.id LIMIT $2 FOR UPDATE OF d SKIP LOCKED)
      UPDATE guard_deliveries d SET next_attempt_at = $3 FROM c, guard_endpoints e
       WHERE d.id = c.id AND e.id = d.endpoint_id
-     RETURNING d.id, d.account_id, c.n, d.event_id, d.body, d.attempts, e.id AS endpoint_id, e.url, e.secret_enc`,
+     RETURNING d.id, d.account_id, c.n, d.event_id, d.body, d.attempts, e.id AS endpoint_id, e.url, e.secret_enc, e.kind, e.chat_id`,
     [now.toISOString(), limit, new Date(now.getTime() + CLAIM_MS).toISOString(), PER_ACCOUNT_PER_RUN]))
     // round-robin: every account's first delivery, then every account's second, … (G2 review 2026-12-29: sending in id
     // order let one account's old deliveries use most of the run)
@@ -105,7 +106,8 @@ export async function deliverDue(db: PGlite, cfg: SigningConfig, send: Sender = 
     const secret = decryptSecret(cfg, d.secret_enc);
     const body = typeof d.body === "string" ? d.body : JSON.stringify(d.body);
     const ts = Math.floor(Date.now() / 1000); // per send, so a late send in a long run is still inside the 5-minute window
-    const r: SendResult = secret === null
+    const r: SendResult = d.kind === "discord" || d.kind === "telegram" ? await sendChannel(d.kind, d.url, d.chat_id, body, send)
+      : secret === null
       ? { ok: false, status: null, error: "signing secret unreadable (key changed?)", ms: 0 }
       : await send(d.url, { "content-type": "application/json", "user-agent": "keldrin-guard/1", "keldrin-event-id": d.event_id, "keldrin-timestamp": String(ts), "keldrin-signature": sign(secret, ts, body) }, body);
     // slow = timed out, or answered with an error only after 8 s (re-review 2026-12-29: a 5xx at 9.9 s dodged the cap)

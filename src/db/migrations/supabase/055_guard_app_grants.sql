@@ -12,3 +12,23 @@ GRANT EXECUTE ON FUNCTION keldrin.guard_key_create(text, text, text, text) TO ke
 ALTER FUNCTION keldrin.guard_key_revoke(text, text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
 REVOKE ALL ON FUNCTION keldrin.guard_key_revoke(text, text) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
 GRANT EXECUTE ON FUNCTION keldrin.guard_key_revoke(text, text) TO keldrin_reader;
+-- Telegram and Discord alerts (founder 2027-01-02): the link table is private; the API login only calls the functions
+REVOKE ALL ON keldrin.guard_telegram_links FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+ALTER TABLE keldrin.guard_telegram_links ENABLE ROW LEVEL SECURITY;
+ALTER FUNCTION keldrin.guard_channel_discord(text, text, text, text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+REVOKE ALL ON FUNCTION keldrin.guard_channel_discord(text, text, text, text) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+GRANT EXECUTE ON FUNCTION keldrin.guard_channel_discord(text, text, text, text) TO keldrin_reader;
+ALTER FUNCTION keldrin.guard_endpoint_types(text, text, text[]) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+REVOKE ALL ON FUNCTION keldrin.guard_endpoint_types(text, text, text[]) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+GRANT EXECUTE ON FUNCTION keldrin.guard_endpoint_types(text, text, text[]) TO keldrin_reader;
+ALTER FUNCTION keldrin.guard_telegram_link_create(text, text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+REVOKE ALL ON FUNCTION keldrin.guard_telegram_link_create(text, text) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+GRANT EXECUTE ON FUNCTION keldrin.guard_telegram_link_create(text, text) TO keldrin_reader;
+ALTER FUNCTION keldrin.guard_telegram_link_use(text, text, text, text, text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+REVOKE ALL ON FUNCTION keldrin.guard_telegram_link_use(text, text, text, text, text) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+GRANT EXECUTE ON FUNCTION keldrin.guard_telegram_link_use(text, text, text, text, text) TO keldrin_reader;
+ALTER FUNCTION keldrin.guard_endpoint_delete(text, text) SECURITY DEFINER SET search_path = keldrin, pg_temp SET TimeZone = 'UTC';
+REVOKE ALL ON FUNCTION keldrin.guard_endpoint_delete(text, text) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;
+GRANT EXECUTE ON FUNCTION keldrin.guard_endpoint_delete(text, text) TO keldrin_reader;
+ALTER FUNCTION keldrin.guard_endpoint_json(keldrin.guard_endpoints) SET search_path = keldrin, pg_temp;
+REVOKE ALL ON FUNCTION keldrin.guard_endpoint_json(keldrin.guard_endpoints) FROM PUBLIC, anon, authenticated, keldrin_reader, keldrin_writer, keldrin_verifier, keldrin_guard_admin;

@@ -22,6 +22,7 @@ const KNOWN_RE = [
   /^\/research\/(latest|index|\{date\})\.(json|md|png)$/,
   /^\/v1\/guard(\/(usage|watchlists|events|endpoints)(\/\{id\}(\/test)?)?|\/deliveries\/\{id\}\/replay|\/test-hook\/\{id\})?$/,
   /^\/v1\/internal\/guard(-health)?$/,
+  /^\/v1\/app\/(session|me|redeem|keys(\/\{id\})?|channels\/(discord|telegram|\{id\}\/types)|guard(\/[a-z/{}-]+)?)$|^\/v1\/telegram\/webhook$/, // the keldrin app (2027-01-02)
   /^\/v1\/guard\/(credits(\/(topup|claim))?|wallets(\/(challenge|\{contract\}))?)$/, // credits and wallet top-ups (2027-01-02)
 ];
 
@@ -30,6 +31,7 @@ const KNOWN_RE = [
  *  known route shape is stored: anything else is stored as its kind (helpErrors.notFoundKind), never its text. */
 export function routeTemplate(path: string, status: number): string {
   const t = path.replace(ADDR, "{contract}").replace(/^(\/v1\/guard\/(?:watchlists|events|endpoints|deliveries|test-hook)\/)(?:g[wed]|gev|gd)_[0-9a-z]+/, "$1{id}")
+    .replace(/^(\/v1\/app\/(?:guard\/(?:watchlists|events|endpoints|deliveries)|channels)\/)(?:g[wed]|gev|gd)_[0-9a-z]+/, "$1{id}").replace(/^\/v1\/app\/keys\/kg_(live|test)_[0-9A-Za-z]+$/, "/v1/app/keys/{id}")
     .replace(/^\/v1\/assets\/([^/]+)(?=\/|$)/, (m, seg: string) => (seg === "{contract}" ? m : `/v1/assets/${/^(%7B|\{).*(%7D|\})$/i.test(seg) ? "{placeholder}" : /^[A-Za-z][A-Za-z0-9.]{0,11}$/.test(seg) ? "{symbol}" : "{invalid}"}`))
     .replace(/^\/v1\/actions\/[^/]+$/, "/v1/actions/{record_id}")
     .replace(/^\/stocks\/(?!\{contract\})[A-Za-z0-9.-]{1,24}?(\.png)?$/, (_m, png?: string) => `/stocks/{symbol}${png ?? ""}`)
